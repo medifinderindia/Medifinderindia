@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://medifinderindia.com/sitemap.xml
+Sitemap: https://www.medifinderindia.com/sitemap.xml
