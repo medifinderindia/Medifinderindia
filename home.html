@@ -243,6 +243,56 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
  #page-home #mf-live-home-demo-structure button{font-size:12px!important;padding:10px!important}
 }
 </style>
+
+<style id="mf-home-section-polish-v2">
+/* Homepage-only polish across existing sections. No markup, handlers, or portal flows removed. */
+#page-home .auto-slider-section{margin:0 clamp(8px,2vw,20px)!important;border-radius:22px!important;overflow:hidden!important}
+#page-home #prescription-upload-section{margin:18px clamp(12px,3vw,28px)!important}
+#page-home .presc-card{display:flex;align-items:center;flex-wrap:wrap;gap:14px!important;padding:clamp(16px,3vw,24px)!important;background:linear-gradient(135deg,#fff,#fff8f8)!important}
+#page-home .categories-section .section-title,#page-home .products-showcase-section .section-title{font-size:clamp(18px,2.2vw,24px)!important;font-weight:850!important;letter-spacing:-.02em!important}
+#page-home .categories-grid-scroll{padding:4px 1px 8px!important}
+#page-home .category-item{min-width:90px!important;max-width:140px!important;flex:1 0 auto!important}
+#page-home .category-item.active{border-color:#d6334a!important;box-shadow:0 5px 16px rgba(214,51,74,.12)!important}
+#page-home #mf-products .section-header-row{align-items:center!important;gap:10px!important}
+#page-home #mf-products .mf-readmore{font-weight:800!important;margin:8px 0 16px!important}
+#page-home #main-products-grid{gap:clamp(9px,1.6vw,16px)!important}
+#page-home .mf-services-section,#page-home .mf-why-section,#page-home #mf-partners,#page-home #mf-about,#page-home #mf-faq{scroll-margin-top:80px}
+#page-home .mf-services-section{padding:clamp(24px,4vw,42px) clamp(12px,3vw,28px)!important;background:linear-gradient(180deg,#fff,#f8fbff)!important}
+#page-home .mf-public-section-head{max-width:1240px!important;margin-left:auto!important;margin-right:auto!important}
+#page-home .mf-public-section-head h2{font-size:clamp(21px,3vw,30px)!important;letter-spacing:-.025em!important;font-weight:850!important}
+#page-home .mf-service-grid{max-width:1240px!important;gap:14px!important}
+#page-home .mf-service-card{min-height:185px!important;padding:clamp(14px,2vw,20px)!important;border-radius:20px!important}
+#page-home .mf-why-section{padding:clamp(24px,4vw,42px) clamp(12px,3vw,28px)!important;background:#f7f9fc!important}
+#page-home .mf-why-grid{max-width:1240px!important;gap:14px!important}
+#page-home .mf-why-card{border-radius:20px!important;padding:clamp(15px,2vw,21px)!important;transition:transform .2s,box-shadow .2s}
+#page-home .mf-why-card:hover{transform:translateY(-3px);box-shadow:0 14px 28px rgba(20,30,50,.08)!important}
+#page-home #mf-partners{padding:clamp(24px,4vw,42px) clamp(12px,3vw,28px)!important;background:#fff!important}
+#page-home .mf-partner-grid{max-width:1240px!important;gap:14px!important}
+#page-home .mf-partner-card{border-radius:20px!important;min-height:190px!important;box-shadow:0 8px 24px rgba(20,30,50,.045)!important;transition:transform .2s,box-shadow .2s}
+#page-home .mf-partner-card:hover{transform:translateY(-3px);box-shadow:0 14px 28px rgba(20,30,50,.09)!important}
+#page-home #mf-about{padding:clamp(22px,4vw,40px) clamp(12px,3vw,28px)!important;background:#f8fafc!important}
+#page-home .mf-public-info-grid{max-width:1240px!important;gap:14px!important}
+#page-home .mf-info-card{border-radius:20px!important;padding:clamp(16px,3vw,24px)!important}
+#page-home #mf-faq{padding:clamp(24px,4vw,42px) clamp(12px,3vw,28px)!important;background:#fff!important}
+#page-home .mf-faq-list{max-width:1000px!important;margin:0 auto!important}
+#page-home .mf-faq-list details{border-radius:16px!important;margin:9px 0!important;padding:14px 16px!important;background:#fff!important}
+#page-home .mf-faq-list summary{font-weight:750!important;cursor:pointer!important}
+#page-home .mf-public-footer{padding-top:clamp(24px,4vw,42px)!important}
+@media(max-width:760px){
+ #page-home .mf-service-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #page-home .mf-partner-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #page-home .mf-why-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #page-home .mf-info-card{min-width:0!important}
+ #page-home .presc-card{align-items:flex-start!important}
+}
+@media(max-width:430px){
+ #page-home .mf-service-card,#page-home .mf-partner-card{min-height:unset!important}
+ #page-home .mf-why-grid{grid-template-columns:1fr!important}
+ #page-home .mf-partner-grid{grid-template-columns:1fr!important}
+ #page-home .categories-section,#page-home .products-showcase-section{padding:14px!important}
+ #page-home .mf-faq-list details{padding:12px!important}
+}
+</style>
 </head>
 <body>
     <script id="mf-loader-safety-fallback">
