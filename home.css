@@ -1,0 +1,62 @@
+/* MediFinder India — fresh Home Part 1 storefront (scoped) */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+:root{--red:#E10600;--red-dark:#B30000;--red-tint:#FDECEC;--mfnew-text:#1A1A1A;--mfnew-muted:#6B7280;--mfnew-border:#EEE;--mfnew-radius:14px;--mfnew-shadow:0 4px 18px rgba(225,6,0,.10)}
+#page-home,#page-home #main-scroll{font-family:Poppins,sans-serif!important;color:var(--mfnew-text)!important;background:#fff!important}
+#page-home .top-bar{height:36px;overflow:hidden;background:var(--red)!important;color:#fff!important;font-size:13px}
+#page-home .top-bar-scroll{display:flex;justify-content:space-between;align-items:center;gap:20px;min-width:0}
+#page-home .top-bar-scroll span{white-space:nowrap}
+#page-home #home-only-header{position:sticky!important;top:0!important;z-index:75!important;background:white!important;box-shadow:0 4px 14px #0000000b!important;border:0!important;padding:14px clamp(12px,3vw,36px)!important}
+#page-home .home-greeting-wrap{display:none!important}
+#page-home .mf-new-brand{display:flex;align-items:center;gap:8px;flex-shrink:0}
+#page-home .mf-new-brand .mfbrand-mark{font-size:30px;color:var(--red)}
+#page-home .mf-new-brand .mfbrand-name{font-weight:800;font-size:clamp(18px,2vw,24px);line-height:1;color:#222}
+#page-home .mf-new-brand .mfbrand-name span{color:var(--red)}
+#page-home .mf-new-brand small{display:block;font-size:10px;color:#777;font-weight:500}
+#page-home .mf-desktop-nav button{font-family:Poppins,sans-serif!important}
+#page-home .truemeds-search-section{position:relative!important;top:auto!important;background:#fff!important;padding:10px clamp(12px,3vw,36px)!important}
+#page-home .truemeds-search-bar{background:#fff!important;border:1px solid #eee!important;border-radius:999px!important;box-shadow:var(--mfnew-shadow)!important;min-height:48px}
+#page-home .quick-services-menu{background:white!important}
+#page-home .auto-slider-section{margin:16px clamp(12px,3vw,36px)!important;border-radius:20px!important;min-height:350px!important;overflow:hidden!important;box-shadow:var(--mfnew-shadow)!important}
+#page-home #mf-live-home-demo-structure{display:none!important}
+#page-home .mf-new-hero{position:relative;min-height:350px;overflow:hidden;margin:16px clamp(12px,3vw,36px);border-radius:22px;background:linear-gradient(110deg,#fff5f5,#fff 60%,#f8e5e5);display:grid;grid-template-columns:1.05fr .95fr;align-items:center;padding:clamp(22px,4vw,48px);gap:20px}
+#page-home .mf-new-hero h1{font-size:clamp(32px,4.2vw,56px);line-height:1.12;font-weight:800;margin:10px 0;color:#222}
+#page-home .mf-new-hero h1 em{color:var(--red);font-style:normal}
+#page-home .mf-new-hero p{color:#555;line-height:1.65}
+#page-home .mf-new-hero .hero-pill{display:inline-block;background:var(--red);color:white;border-radius:999px;padding:8px 16px;font-weight:600}
+#page-home .mf-new-hero .hero-checks{display:grid;gap:10px;margin:18px 0;color:#333;font-weight:600}
+#page-home .mf-new-hero .hero-checks i{color:var(--red);margin-right:8px}
+#page-home .mf-new-hero .mf-shop-cta{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:999px;background:var(--red);color:#fff;padding:0 24px;font-weight:600;text-decoration:none;transition:.2s}
+#page-home .mf-new-hero .mf-shop-cta:hover{background:var(--red-dark);transform:translateY(-2px)}
+#page-home .mf-new-hero .hero-visual{min-height:270px;display:grid;place-items:center;position:relative}
+#page-home .mf-new-hero .hero-visual img{max-width:100%;width:520px;height:320px;object-fit:contain}
+#page-home .mf-new-hero .hero-heart{position:absolute;right:4%;top:8%;font-size:clamp(48px,6vw,82px);color:var(--red);filter:drop-shadow(0 8px 10px #e1060022)}
+#page-home .mf-new-brandstrip{text-align:center;padding:24px 12px;background:linear-gradient(90deg,#fff,#fff4f4,#fff);margin:12px 0}
+#page-home .mf-new-brandstrip h2{font-size:clamp(19px,3vw,27px);letter-spacing:2px;color:var(--red);font-weight:800;margin:0}
+#page-home .mf-new-brandstrip p{color:#555;margin:5px 0 12px}
+#page-home .mf-new-chips{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#page-home .mf-new-chip{border:1px solid #f4d9d9;background:white;border-radius:999px;padding:10px 14px;font-size:12px;font-weight:600;color:#333}
+#page-home .mf-new-chip i{color:var(--red);margin-right:7px}
+#page-home .categories-section{border:1px solid #eee!important;border-radius:18px!important;background:white!important;box-shadow:none!important}
+#page-home .categories-grid-scroll{grid-template-columns:repeat(3,minmax(0,1fr))!important;overflow-x:auto!important}
+#page-home .category-item{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;gap:12px!important;min-width:210px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:white!important;padding:16px!important}
+#page-home .category-item:not(:last-child){border-right:1px solid #eee!important}
+#page-home .category-item .cat-icon-wrapper{font-size:26px}
+#page-home .category-item span{font-weight:700}
+#page-home .category-item:after{content:'Shop Now →';color:var(--red);font-weight:600;font-size:12px}
+#page-home .mf-new-trust{background:#fff5f5;padding:20px clamp(12px,3vw,36px);display:grid;grid-template-columns:repeat(5,1fr);gap:12px;text-align:center}
+#page-home .mf-new-trust div{padding:10px;border-right:1px solid #f0d5d5;font-size:12px;font-weight:600}
+#page-home .mf-new-trust div:last-child{border:0}
+#page-home .mf-new-trust i{display:block;color:var(--red);font-size:22px;margin-bottom:7px}
+#page-home .mf-new-promos{display:flex;gap:14px;margin:20px clamp(12px,3vw,36px);overflow-x:auto;scroll-snap-type:x mandatory}
+#page-home .mf-new-promo{flex:1 0 30%;min-width:260px;min-height:190px;border-radius:16px;padding:20px;color:white;position:relative;overflow:hidden;scroll-snap-align:start;background:linear-gradient(135deg,#b30000,#e10600);display:flex;flex-direction:column;justify-content:center}
+#page-home .mf-new-promo:nth-child(2){background:#fdecec;color:#9b0000}
+#page-home .mf-new-promo h3{font-size:22px;font-weight:800;margin:0 0 8px}
+#page-home .mf-new-promo strong{color:#ffdb43}
+#page-home .mf-new-promo:nth-child(2) strong{color:#b30000}
+#page-home .mf-new-promo a{display:inline-flex;background:white;color:#b30000;border-radius:999px;padding:9px 16px;text-decoration:none;font-weight:700;margin-top:10px;align-self:flex-start}
+#page-home .mf-new-promo img{position:absolute;right:8px;bottom:0;width:42%;height:75%;object-fit:contain;transition:transform .25s}
+#page-home .mf-new-promo:hover img{transform:scale(1.05)}
+@media(max-width:1024px){#page-home .mf-new-trust{grid-template-columns:repeat(3,1fr)}#page-home .mf-new-hero{grid-template-columns:1fr 1fr}#page-home .mf-new-promo{min-width:280px}}
+@media(max-width:768px){#page-home .top-bar-scroll span:not(:nth-child(3)){display:none}#page-home .top-bar-scroll span:nth-child(3){margin:auto;animation:mfmarquee 12s linear infinite}#page-home .mf-new-hero{grid-template-columns:1fr;min-height:420px;padding:22px}#page-home .mf-new-hero .hero-visual{min-height:200px}#page-home .mf-new-hero .hero-visual img{height:230px}#page-home .mf-new-hero h1{font-size:clamp(32px,9vw,45px)}#page-home .mf-new-chips{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap}#page-home .mf-new-chip{white-space:nowrap}#page-home .categories-grid-scroll{display:flex!important;scroll-snap-type:x mandatory}#page-home .category-item{scroll-snap-align:start;min-width:240px!important}#page-home .mf-new-trust{grid-template-columns:repeat(2,1fr)}#page-home .mf-new-trust div:nth-child(2n){border-right:0}#page-home .mf-new-promo{min-width:84%;flex:0 0 84%}}
+@media(max-width:480px){#page-home #home-only-header{padding:10px!important}#page-home .mf-new-brand .mfbrand-name{font-size:18px}#page-home .mf-new-hero{margin:12px;min-height:420px}#page-home .mf-new-trust{gap:6px;padding:12px}#page-home .mf-new-trust div{font-size:11px;padding:8px}#page-home .mf-new-promo{min-width:90%;flex-basis:90%}}
+@keyframes mfmarquee{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
