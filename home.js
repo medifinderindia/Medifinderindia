@@ -16,11 +16,11 @@
    oldHero.insertAdjacentElement('afterend',hero);oldHero.remove();
    hero.querySelectorAll('[data-mfnew-shop]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var target=document.getElementById('mf-products');if(target)target.scrollIntoView({behavior:'smooth'});});});
    var slides=Array.from(hero.querySelectorAll('.mf-hero-slide')),dots=Array.from(hero.querySelectorAll('.mf-hero-dots button')),idx=0,timer=null;
-   function show(n){idx=(n+slides.length)%slides.length;slides.forEach(function(s,i){s.classList.toggle('is-active',i===idx);});dots.forEach(function(d,i){d.classList.toggle('is-active',i===idx);d.setAttribute('aria-current',i===idx?'true':'false');});}
+   function show(n){idx=(n+slides.length)%slides.length;slides.forEach(function(s,i){s.classList.toggle('is-active',i===idx);s.setAttribute('aria-hidden',i===idx?'false':'true');});dots.forEach(function(d,i){d.classList.toggle('is-active',i===idx);d.setAttribute('aria-current',i===idx?'true':'false');});}
    function start(){stop();timer=setInterval(function(){show(idx+1);},5000);}function stop(){if(timer){clearInterval(timer);timer=null;}}
    hero.querySelector('.mf-prev').addEventListener('click',function(){show(idx-1);start();});hero.querySelector('.mf-next').addEventListener('click',function(){show(idx+1);start();});dots.forEach(function(d,i){d.addEventListener('click',function(){show(i);start();});});
    hero.addEventListener('mouseenter',stop);hero.addEventListener('mouseleave',start);hero.addEventListener('focusin',stop);hero.addEventListener('focusout',start);
-   var sx=0;hero.addEventListener('touchstart',function(e){sx=e.changedTouches[0].clientX;stop();},{passive:true});hero.addEventListener('touchend',function(e){var dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>45)show(idx+(dx<0?1:-1));start();},{passive:true});start();
+   var sx=0;hero.addEventListener('touchstart',function(e){sx=e.changedTouches[0].clientX;stop();},{passive:true});hero.addEventListener('touchend',function(e){var dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>45)show(idx+(dx<0?1:-1));start();},{passive:true});document.addEventListener('visibilitychange',function(){if(document.hidden)stop();else start();});show(0);start();
   }
   var categories=document.querySelector('#page-home .categories-section');
   if(categories&&!home.querySelector('.mf-new-brandstrip')){
