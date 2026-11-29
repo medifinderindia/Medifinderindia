@@ -3097,7 +3097,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
    var msg=document.getElementById('no-products-msg');if(msg)msg.style.display=n?'none':'block';var heading=document.getElementById('products-section-heading');if(heading)heading.textContent=key==='all'?'Available Products':tile.textContent.trim();
    var search=document.getElementById('home-medicine-search');if(search)search.value='';var badge=document.getElementById('product-count-badge');if(badge){badge.textContent=n+' items';badge.style.display=key==='all'?'none':'';}
   });
-  grid.addEventListener('DOMNodeInserted',function(){var active=wrap.querySelector('.category-item.active');if(active&&active.dataset.category!=='all')active.click();});
+  var mo=new MutationObserver(function(){var active=wrap.querySelector('.category-item.active');if(active&&active.getAttribute('data-category')!=='all'){var key=active.getAttribute('data-category');grid.querySelectorAll('.product-card:not(.skeleton-card)').forEach(function(c){c.style.display=matches(c,key)?'':'none';});}});mo.observe(grid,{childList:true});
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
