@@ -183,6 +183,42 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 <script src="btn-loading.js?v=135bec08"></script>
 <script src="app-env.js?v=b38a28fb"></script>
 <link rel="stylesheet" href="design-system.css?v=4a936fd9">
+
+<style id="mf-premium-home-redesign-v1">
+/* Homepage visual refresh only: retain original markup, controls, SEO and app logic. */
+#page-home #main-scroll{background:#f7f8fc!important;color:#20263b}
+#page-home .top-bar{background:linear-gradient(90deg,#b71c1c,#e31b23)!important;color:#fff!important}
+#page-home #home-only-header{background:#fff!important;border-bottom:1px solid #edf0f5!important;box-shadow:0 5px 18px rgba(20,30,50,.055)!important;padding:14px clamp(12px,3vw,32px)!important;gap:14px!important}
+#page-home .home-greeting-name{font-weight:850!important;color:#b71c1c!important}
+#page-home .mf-desktop-nav{gap:6px!important;flex-wrap:wrap}
+#page-home .mf-desktop-nav button{border-radius:999px!important;padding:9px 13px!important;font-weight:700!important;transition:background .18s ease,color .18s ease}
+#page-home .mf-desktop-nav button:hover{background:#fff0f0!important;color:#c51f2a!important}
+#page-home .header-actions button,#page-home .action-btn{border-radius:14px!important}
+#page-home .truemeds-search-section{background:#fff!important;padding:10px clamp(12px,3vw,28px)!important;box-shadow:0 6px 18px rgba(25,35,55,.045)!important}
+#page-home .truemeds-search-bar{border:1.5px solid #e7eaf1!important;border-radius:18px!important;box-shadow:0 5px 20px rgba(20,30,50,.045)!important;max-width:1200px!important;margin:auto!important}
+#page-home .quick-services-menu{background:#fff!important;border-bottom:1px solid #eef1f5!important;padding:12px clamp(12px,3vw,28px)!important}
+#page-home .service-item{border:1px solid #eef0f5!important;border-radius:16px!important;background:#fff!important;min-width:92px!important;padding:10px 8px!important;transition:transform .2s ease,box-shadow .2s ease!important}
+#page-home .service-item:hover{transform:translateY(-2px);box-shadow:0 7px 18px rgba(20,30,50,.07)!important}
+#page-home .auto-slider-section{overflow:hidden!important;border-radius:0 0 24px 24px!important}
+#page-home .prescription-upload-section{margin:16px clamp(12px,3vw,28px)!important}
+#page-home .presc-card{border-radius:22px!important;border:1px solid #ffe0e2!important;box-shadow:0 8px 24px rgba(30,40,60,.055)!important}
+#page-home .categories-section{margin:16px clamp(12px,3vw,28px)!important;padding:18px!important;background:#fff!important;border:1px solid #edf0f5!important;border-radius:22px!important;box-shadow:0 8px 24px rgba(20,30,50,.04)!important}
+#page-home .categories-grid-scroll{gap:12px!important}
+#page-home .category-item{border:1px solid #edf0f5!important;border-radius:18px!important;background:#fff!important;padding:13px 10px!important;transition:transform .18s ease,box-shadow .18s ease!important}
+#page-home .category-item:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(20,30,50,.07)!important}
+#page-home .products-showcase-section{margin:16px clamp(12px,3vw,28px)!important;padding:18px!important;background:#fff!important;border:1px solid #edf0f5!important;border-radius:22px!important;box-shadow:0 8px 24px rgba(20,30,50,.04)!important}
+#page-home .product-card{border:1px solid #edf0f5!important;border-radius:18px!important;background:#fff!important;box-shadow:0 5px 15px rgba(20,30,50,.035)!important;transition:transform .18s ease,box-shadow .18s ease!important;overflow:hidden!important}
+#page-home .product-card:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(20,30,50,.09)!important}
+#page-home .mf-services-section,#page-home .mf-why-section,#page-home .mf-public-partner-section,#page-home .mf-public-info-section,#page-home .mf-public-faq-section{border-radius:24px!important;margin:16px clamp(12px,3vw,28px)!important;overflow:hidden!important}
+#page-home .mf-service-card,#page-home .mf-partner-card{border-radius:20px!important;box-shadow:0 6px 22px rgba(20,30,50,.055)!important}
+#page-home .mf-public-section-head h2,#page-home .section-title{letter-spacing:-.025em!important}
+#page-home .mf-public-footer{margin-top:18px!important;border-radius:24px 24px 0 0!important}
+@media(min-width:1000px){#page-home .categories-grid-scroll{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important}#page-home .products-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}}
+@media(max-width:999px){#page-home #home-only-header{flex-wrap:wrap!important}#page-home .mf-desktop-nav{width:100%;overflow-x:auto;flex-wrap:nowrap!important;white-space:nowrap;scrollbar-width:none}#page-home .mf-desktop-nav::-webkit-scrollbar{display:none}#page-home .categories-grid-scroll{scrollbar-width:thin}}
+@media(max-width:700px){#page-home .truemeds-search-section{padding:8px 12px!important}#page-home .quick-services-menu{padding:9px 10px!important}#page-home .service-item{min-width:82px!important}#page-home .prescription-upload-section,#page-home .categories-section,#page-home .products-showcase-section,#page-home .mf-services-section,#page-home .mf-why-section,#page-home .mf-public-partner-section,#page-home .mf-public-info-section,#page-home .mf-public-faq-section{margin:12px!important}#page-home .categories-section,#page-home .products-showcase-section{padding:14px!important;border-radius:18px!important}#page-home .product-card{border-radius:15px!important}#page-home .mf-service-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}#page-home .mf-why-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:420px){#page-home .mf-service-grid{grid-template-columns:1fr 1fr!important;gap:9px!important}#page-home .mf-why-grid{grid-template-columns:1fr!important}#page-home .category-item{padding:10px 7px!important}}
+@media(prefers-reduced-motion:reduce){#page-home .product-card,#page-home .category-item,#page-home .service-item{transition:none!important}}
+</style>
 </head>
 <body>
     <script id="mf-loader-safety-fallback">
