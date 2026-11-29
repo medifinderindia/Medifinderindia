@@ -3080,5 +3080,27 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 })();
 </script>
 
+
+<script id="mf-home-category-click-fix">
+(function(){
+ 'use strict';
+ function init(){
+  var wrap=document.querySelector('#page-home .categories-grid-scroll'),grid=document.getElementById('main-products-grid');
+  if(!wrap||!grid||wrap.dataset.mfFilterBound==='1')return;wrap.dataset.mfFilterBound='1';
+  function norm(v){return String(v||'').toLowerCase().replace(/[&/]+/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();}
+  function matches(card,key){if(key==='all')return true;var raw=norm((card.getAttribute('data-category-raw')||'')+' '+(card.getAttribute('data-product-type')||'')+' '+(card.getAttribute('data-category')||''));
+   var groups={medicine:['medicine','medicines','drug','tablet','capsule','syrup','pharma'],supplies:['supply','supplies','medical device','device','equipment'],personal:['personal care','hygiene','soap','skin care'],general:['daily essential','essential'],grocery:['grocery','food','snack'],baby:['baby','infant','diaper']};
+   return (groups[key]||[key]).some(function(w){return raw.indexOf(norm(w))!==-1;});}
+  wrap.addEventListener('click',function(e){var tile=e.target.closest('.category-item');if(!tile||!wrap.contains(tile))return;var key=tile.getAttribute('data-category')||'all';
+   wrap.querySelectorAll('.category-item').forEach(function(t){t.classList.toggle('active',t===tile);});
+   var cards=grid.querySelectorAll('.product-card:not(.skeleton-card)'),n=0;cards.forEach(function(c){var show=matches(c,key);c.style.display=show?'':'none';c.classList.remove('mf-top-hide');if(show)n++;});
+   var msg=document.getElementById('no-products-msg');if(msg)msg.style.display=n?'none':'block';var heading=document.getElementById('products-section-heading');if(heading)heading.textContent=key==='all'?'Available Products':tile.textContent.trim();
+   var search=document.getElementById('home-medicine-search');if(search)search.value='';var badge=document.getElementById('product-count-badge');if(badge){badge.textContent=n+' items';badge.style.display=key==='all'?'none':'';}
+  });
+  grid.addEventListener('DOMNodeInserted',function(){var active=wrap.querySelector('.category-item.active');if(active&&active.dataset.category!=='all')active.click();});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
 </body>
 </html>
