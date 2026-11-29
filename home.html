@@ -1355,9 +1355,10 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
                             <!-- STEP 2: "have you completed the payment?" confirmation -->
                             <div id="upi-payment-confirm" style="display:none;border:1px solid #eef2f5;border-radius:12px;padding:16px;background:#fafbfc;text-align:center;">
                                 <p style="font-size:0.9rem;font-weight:700;color:#1a1a2e;margin-bottom:12px;">Have you completed the payment?</p>
-                                <button type="button" id="upi-payment-completed-btn" style="width:100%;padding:12px;border-radius:10px;border:none;background:#1E9E6B;color:#fff;font-weight:700;font-size:0.85rem;cursor:pointer;margin-bottom:8px;">
-                                    <i class="fa-solid fa-check"></i> Payment Completed
+                                <button type="button" id="upi-payment-completed-btn" disabled aria-disabled="true" style="width:100%;padding:12px;border-radius:10px;border:none;background:#94a3b8;color:#fff;font-weight:700;font-size:0.85rem;cursor:not-allowed;margin-bottom:8px;">
+                                    <i class="fa-solid fa-lock"></i> UPI Checkout Temporarily Unavailable
                                 </button>
+                                <p style="font-size:12px;color:#b45309;background:#fff7ed;border:1px solid #fed7aa;padding:10px;border-radius:9px;margin:8px 0;">UPI payments are paused until an approved payment provider and automatic verification are connected. Do not send money manually.</p>
                                 <button type="button" id="upi-payment-goback-btn" style="width:100%;padding:10px;border-radius:10px;border:1px solid #dcdde1;background:#fff;color:#475569;font-weight:600;font-size:0.8rem;cursor:pointer;">
                                     <i class="fa-solid fa-arrow-left"></i> Go Back
                                 </button>
