@@ -17,7 +17,7 @@
 #page-home .truemeds-search-bar{background:#fff!important;border:1px solid #eee!important;border-radius:999px!important;box-shadow:var(--mfnew-shadow)!important;min-height:48px}
 #page-home .quick-services-menu{background:white!important}
 #page-home .auto-slider-section{margin:16px clamp(12px,3vw,36px)!important;border-radius:20px!important;min-height:350px!important;overflow:hidden!important;box-shadow:var(--mfnew-shadow)!important}
-#page-home #mf-live-home-demo-structure{display:none!important}
+/* Old hero is removed only after the replacement is successfully inserted (JS). */
 #page-home .mf-new-hero{position:relative;min-height:350px;overflow:hidden;margin:16px clamp(12px,3vw,36px);border-radius:22px;background:linear-gradient(110deg,#fff5f5,#fff 60%,#f8e5e5);display:grid;grid-template-columns:1.05fr .95fr;align-items:center;padding:clamp(22px,4vw,48px);gap:20px}
 #page-home .mf-new-hero h1{font-size:clamp(32px,4.2vw,56px);line-height:1.12;font-weight:800;margin:10px 0;color:#222}
 #page-home .mf-new-hero h1 em{color:var(--red);font-style:normal}
@@ -76,3 +76,10 @@
 @keyframes mfheroenter{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:768px){#page-home .mf-new-hero,#page-home .mf-hero-slides{min-height:440px}#page-home .mf-hero-slide{min-height:440px;grid-template-columns:1fr;padding:24px 24px 46px}#page-home .mf-hero-slide.is-active{display:grid}#page-home .mf-hero-slide .hero-visual{min-height:170px}#page-home .mf-hero-slide .hero-visual img{height:210px}#page-home .mf-hero-arrow{width:34px;height:34px;font-size:24px;top:auto;bottom:10px;transform:none}#page-home .mf-prev{left:14px}#page-home .mf-next{right:14px}}
 @media(prefers-reduced-motion:reduce){#page-home .mf-hero-slide.is-active{animation:none}}
+
+/* Carousel layout refinements and safe fallback */
+#page-home .auto-slider-section:has(.mf-new-hero){min-height:0!important;height:auto!important;padding:0!important;background:transparent!important;box-shadow:none!important}
+#page-home .mf-new-hero{background:radial-gradient(circle at 92% 8%,#ffe3e5,transparent 42%),linear-gradient(110deg,#fff7f7,#fff 62%,#f5f8ff)!important}
+#page-home .mf-hero-slide .hero-visual img{border-radius:18px}
+#page-home .mf-hero-arrow:focus-visible,#page-home .mf-hero-dots button:focus-visible,#page-home .mf-shop-cta:focus-visible{outline:3px solid #222!important;outline-offset:3px}
+#page-home .mf-hero-slide[aria-hidden="true"]{visibility:hidden}
