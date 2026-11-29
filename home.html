@@ -219,6 +219,30 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 @media(max-width:420px){#page-home .mf-service-grid{grid-template-columns:1fr 1fr!important;gap:9px!important}#page-home .mf-why-grid{grid-template-columns:1fr!important}#page-home .category-item{padding:10px 7px!important}}
 @media(prefers-reduced-motion:reduce){#page-home .product-card,#page-home .category-item,#page-home .service-item{transition:none!important}}
 </style>
+
+<style id="mf-home-real-demo-final">
+/* Final premium home hero: this layer styles the existing demo markup without replacing any controls or sections. */
+#page-home #mf-live-home-demo-structure{padding:clamp(20px,4vw,42px) clamp(12px,3vw,32px) 20px!important;background:radial-gradient(ellipse at 90% 5%,#ffe2e7 0,transparent 38%),linear-gradient(135deg,#fff8f8 0%,#fff 52%,#f3f7ff 100%)!important}
+#page-home #mf-live-home-demo-structure .mf-live-welcome{max-width:1240px!important;gap:clamp(16px,3vw,32px)!important}
+#page-home #mf-live-home-demo-structure .mf-live-welcome>div:first-child{padding:clamp(4px,2vw,18px)!important}
+#page-home #mf-live-home-demo-structure h1{font-weight:850!important;max-width:740px!important}
+#page-home #mf-live-home-demo-structure .mf-live-welcome>div:nth-child(2){border-radius:28px!important;box-shadow:0 18px 50px rgba(113,34,49,.10)!important;border-color:#f6dfe4!important}
+#page-home #mf-live-home-demo-structure button{min-height:46px;transition:transform .18s,box-shadow .18s}
+#page-home #mf-live-home-demo-structure button:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(214,51,74,.14)}
+#page-home #mf-live-home-demo-structure .mf-demo-trust-grid{max-width:1240px!important}
+#page-home #mf-live-home-demo-structure .mf-demo-trust{box-shadow:0 6px 18px rgba(25,35,55,.035);min-width:0}
+@media(max-width:760px){
+ #page-home #mf-live-home-demo-structure{padding-top:18px!important}
+ #page-home #mf-live-home-demo-structure h1{font-size:clamp(27px,7vw,38px)!important}
+ #page-home #mf-live-home-demo-structure .mf-demo-trust-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #page-home #mf-live-home-demo-structure .mf-live-welcome>div:nth-child(2){padding:16px!important}
+}
+@media(max-width:380px){
+ #page-home #mf-live-home-demo-structure .mf-demo-trust{gap:7px!important}
+ #page-home #mf-live-home-demo-structure .mf-demo-trust i{font-size:18px!important}
+ #page-home #mf-live-home-demo-structure button{font-size:12px!important;padding:10px!important}
+}
+</style>
 </head>
 <body>
     <script id="mf-loader-safety-fallback">
