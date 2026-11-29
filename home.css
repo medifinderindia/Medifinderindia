@@ -121,3 +121,23 @@
 #page-home .mf-new-promo a{position:relative;z-index:1}
 @media(max-width:768px){#page-home .categories-section{margin:12px!important;padding:12px!important}#page-home .mf-new-trust{margin:12px!important}#page-home .mf-new-promos{margin:14px 12px!important;gap:12px}#page-home .mf-new-promo{min-height:215px}#page-home .mf-new-promo p{max-width:72%}}
 @media(max-width:480px){#page-home .mf-new-brandstrip{padding:18px 10px}#page-home .mf-new-promo{padding:16px}#page-home .mf-new-promo h3{font-size:20px}}
+
+/* MediFinder premium storefront finishing pass: inspired by leading commerce UX */
+#page-home #main-scroll{background:#f6f7f9!important}
+#page-home .mf-new-brandstrip,#page-home .mf-new-trust,#page-home .mf-new-promos,#page-home .categories-section,#page-home #mf-products,#page-home .prescription-upload-section{max-width:1440px;margin-left:auto!important;margin-right:auto!important}
+#page-home .mf-new-brandstrip{margin-top:18px!important;border-radius:18px!important;background:#fff!important;border:1px solid #eef0f3!important;padding:20px 16px!important}
+#page-home .mf-new-hero{max-width:1440px!important;margin:18px auto!important;width:calc(100% - 32px)!important}
+#page-home .mf-hero-slide h1{letter-spacing:-.035em!important}
+#page-home .mf-hero-slide .hero-copy{padding:4px}
+#page-home .categories-section{width:calc(100% - 32px)!important;margin-top:18px!important;margin-bottom:18px!important}
+#page-home .categories-grid-scroll{display:flex!important;align-items:stretch!important;gap:12px!important}
+#page-home .category-item{flex:0 0 auto!important;min-width:110px!important;max-width:160px!important;display:flex!important;flex-direction:column!important;justify-content:center!important;text-align:center!important;border:1px solid #f0f1f3!important;border-radius:16px!important;padding:15px 12px!important}
+#page-home .category-item:after{content:none!important}
+#page-home #mf-products{width:calc(100% - 32px)!important;background:#fff!important;border:1px solid #edf0f2!important;border-radius:20px!important;padding:clamp(14px,2.5vw,24px)!important}
+#page-home #main-products-grid .product-card{border:1px solid #edf0f2!important;border-radius:16px!important;background:#fff!important;box-shadow:0 3px 12px rgba(30,40,50,.04)!important;transition:transform .2s ease,box-shadow .2s ease!important}
+#page-home #main-products-grid .product-card:hover{transform:translateY(-3px)!important;box-shadow:0 10px 24px rgba(30,40,50,.08)!important}
+#page-home .mf-new-trust{width:calc(100% - 32px)!important;grid-template-columns:repeat(5,minmax(0,1fr))!important}
+#page-home .mf-new-promos{width:calc(100% - 32px)!important;margin:18px auto!important}
+#page-home .mf-new-promo{border-radius:18px!important}
+@media(max-width:768px){#page-home .mf-new-hero{width:calc(100% - 24px)!important;margin:12px auto!important}#page-home .categories-section,#page-home #mf-products{width:calc(100% - 24px)!important}#page-home .mf-new-trust{width:calc(100% - 24px)!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}#page-home .mf-new-promos{width:calc(100% - 24px)!important;margin:12px auto!important}#page-home .category-item{min-width:104px!important}#page-home #main-products-grid .product-card:hover{transform:none!important}}
+@media(max-width:480px){#page-home .mf-new-brandstrip{width:calc(100% - 24px)!important;margin:12px auto!important}#page-home .mf-new-hero{border-radius:18px!important}#page-home .mf-new-promo{flex-basis:88%!important;min-width:88%!important}}
