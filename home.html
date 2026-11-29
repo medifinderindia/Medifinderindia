@@ -185,7 +185,15 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 <link rel="stylesheet" href="design-system.css?v=4a936fd9">
 </head>
 <body>
-    <div id="mf-boot-loader" role="status" aria-label="Loading">
+    <script id="mf-loader-safety-fallback">
+/* Public-home fail-safe: prevent a stuck splash loader from blocking taps if the main bundle fails. */
+(function(){
+  function release(){var el=document.getElementById("mf-boot-loader");if(!el)return;el.classList.add("mf-loader-hidden");el.style.pointerEvents="none";setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},450);}
+  window.addEventListener("load",release,{once:true});
+  setTimeout(release,1800);
+})();
+</script>
+<div id="mf-boot-loader" role="status" aria-label="Loading">
         <div class="mf-sk-screen" aria-hidden="true">
             <div class="mf-sk mf-sk-search"></div>
             <div class="mf-sk-row"><div class="mf-sk mf-sk-tile"></div><div class="mf-sk mf-sk-tile"></div><div class="mf-sk mf-sk-tile"></div></div>
