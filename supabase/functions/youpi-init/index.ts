@@ -30,6 +30,12 @@ Deno.serve(async (req) => {
     const amount = Number(order.final_amount ?? order.total_amount ?? order.total);
     if (!Number.isFinite(amount) || amount <= 0) return json({ error: "Invalid order amount" }, 400);
     const result = await createYoupiAttempt({ orderId, amountPaise: Math.round(amount * 100), currency: "INR", idempotencyKey: orderId, returnUrl: "https://medifinderindia.com/payment-return.html" });
+    const saveResp = await fetch(projectUrl + "/rest/v1/youpi_payment_attempts?on_conflict=idempotency_key", {
+      method: "POST",
+      headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ order_id: orderId, payment_id: result.paymentId, idempotency_key: orderId, amount_paise: Math.round(amount * 100), currency: "INR", status: "pending", checkout_url: result.checkoutUrl })
+    });
+    if (!saveResp.ok) { console.error("Attempt persistence failed", saveResp.status); return json({ error: "Payment attempt could not be saved; please retry" }, 503); }
     return json({ paymentId: result.paymentId, checkoutUrl: result.checkoutUrl, status: "pending" });
   } catch (e) {
     console.error("YouPI init error", e);
