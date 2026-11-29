@@ -18,3 +18,8 @@ The existing public checkout UI contains a user-operated “Payment Completed”
 
 ## Receiving UPI
 The UPI handle `medifinderindia@axl` is user-provided and has not been verified or connected to an acquirer. A QR or UPI URI alone is not automated confirmation.
+
+
+## Website checkout safety update (Part 5)
+
+On 2026-11-29, the manual UPI confirmation buttons on `home.html` and `user.html` were disabled and replaced with a warning. This is a temporary safety measure: a user-click/UTR submission must not be treated as confirmed settlement. No live gateway has been connected yet. Keep alternative payment methods (if present) subject to their existing verified flow; verify actual site behavior after deployment.
