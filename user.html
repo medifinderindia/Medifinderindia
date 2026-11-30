@@ -70,9 +70,7 @@
 <link rel="stylesheet" href="design-system.css?v=4a936fd9">
 
 <style id="mf-disable-manual-upi-checkout">
-/* Safety patch: hide the self-declared/manual UPI/QR payment option until a real gateway is connected. COD remains available. */
-.payment-options label.pay-option:has(input[name="payment_method"][value="ONLINE"]),
-.payment-options label:has(input[name="payment_method"][value="ONLINE"]),
+/* Hide legacy manual payment controls only; Online selector remains available. */
 #upi-pay-drawer,#upi-payment-confirm,#upi-utr-input,#paid-via-qr-btn,#upi-payment-completed-btn { display:none!important; }
 </style>
 </head>
@@ -2324,7 +2322,7 @@
     </nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=00ded7fb" defer></script>
-    <script src="user.min.js?v=e88773c1" defer></script>
+    <script src="user.js?v=upigateway1"></script>
     <script src="ux-final.js?v=346553eb" defer></script>
 <script src="offer.js?v=ee17ca87" defer></script>
 <script src="campaign-page.js?v=78f5e57d" defer></script>
