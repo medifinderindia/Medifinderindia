@@ -5194,8 +5194,14 @@ async function mfResumeGatewayPayment() {
     const draftId=localStorage.getItem('mf_gateway_pending_draft');
     if(!draftId||!supabase) return;
     try {
-        const {data:status,error}=await supabase.functions.invoke('upigateway-checkout?action=draft_status',{body:{draft_id:draftId}});
-        if(error) return;
+        let status=null;
+        for(let attempt=0;attempt<8;attempt++){
+            const result=await supabase.functions.invoke('upigateway-checkout?action=draft_status',{body:{draft_id:draftId}});
+            if(result.error) return;
+            status=result.data;
+            if(status?.status==='verified'||status?.status==='finalized') break;
+            await new Promise(resolve=>setTimeout(resolve,2000));
+        }
         if(status?.status==='verified'||status?.status==='finalized'){
             const {data:finalized,error:finalError}=await supabase.functions.invoke('upigateway-checkout?action=finalize_draft',{body:{draft_id:draftId}});
             if(finalError||!finalized) {showToast('Payment verified. Order finalization is pending; do not pay again.', 'error');return;}
@@ -5205,6 +5211,8 @@ async function mfResumeGatewayPayment() {
         }
     } catch(e) { console.warn('Gateway return verification:',e); }
 }
+
+window.addEventListener('load',()=>{mfResumeGatewayPayment();});
 
 async function processFinalOrderPayload() {
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
