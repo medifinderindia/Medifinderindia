@@ -183,7 +183,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 <script src="btn-loading.js?v=135bec08"></script>
 <script src="app-env.js?v=b38a28fb"></script>
 <link rel="stylesheet" href="design-system.css?v=4a936fd9">
-</head>
+<style id="mf-safety-fixes">.upi-qr-box,.upi-divider,#upi-method-choice,#lb_upiStepConfirm,#lb_upiStepSuccess,#upi-pay-drawer .upi-pay-now-btn,#upi-pay-drawer .upi-done-btn{display:none!important}.review-item,.medicine-reviews,.reviews-section,.product-reviews{display:none!important}</style></head>
 <body>
     <div id="mf-boot-loader" role="status" aria-label="Loading">
         <div class="mf-sk-screen" aria-hidden="true">
@@ -208,8 +208,8 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
     <main class="main-content-scrollable" id="main-scroll">
     <div class="top-bar" id="top-delivery-bar">
         <div class="top-bar-scroll">
-            <span><i class="fa-solid fa-bolt animate-flash"></i> DELIVERY ON DOORSTEP IN 30+ MINUTES</span>
-            <span><i class="fa-solid fa-shield-halved animate-flash"></i> 100% GENUINE MEDICINES GUARANTEED</span>
+            <span><i class="fa-solid fa-bolt animate-flash"></i> DELIVERY ON DOORDelivery time estimates vary by location</span>
+            <span><i class="fa-solid fa-shield-halved animate-flash"></i> Medicines supplied by licensed partner pharmacies</span>
             <span><i class="fa-solid fa-truck-fast animate-flash"></i> FREE DELIVERY ON ORDERS ABOVE ₹499</span>
             <span><i class="fa-solid fa-certificate animate-flash"></i> LICENCED PHARMACY VERIFIED</span>
         </div>
@@ -544,7 +544,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
             <details><summary>What is the delivery charge?</summary><p>Delivery charges depend on your distance from the pharmacy and the order value. The exact charge is shown on the checkout page before you pay.</p></details>
             <details><summary>How do I track my order?</summary><p>Go to My Orders and tap Track on any active order to see the live delivery status and location on the map.</p></details>
             <details><summary>How do I cancel an order?</summary><p>Open My Orders, select the order and tap Cancel. Orders that are already out for delivery may not be cancellable.</p></details>
-            <details><summary>Which payment methods are accepted?</summary><p>You can pay by UPI, card or Cash on Delivery (COD).</p></details>
+            <details><summary>Which payment methods are accepted?</summary><p>Cash on Delivery (COD) is currently available. Online payments are temporarily unavailable.</p></details>
             <details><summary>My payment failed but the amount was deducted. What should I do?</summary><p>If a payment fails after the amount was deducted, it is automatically reversed to your account within 24-48 hours. If it is not reversed after that, please contact support.</p></details>
             <details><summary>What is the refund policy?</summary><p>Refunds for cancelled or returned orders are processed back to your original payment method, typically within 5-7 business days. Please read our Refund &amp; Cancellation policy for full details.</p></details>
             <details><summary>What is the return policy?</summary><p>Damaged, expired or incorrect items can be returned within 24 hours of delivery. Medicines cannot be returned once the seal is opened, except in case of a genuine error.</p></details>
@@ -674,7 +674,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
                     
                     <div class="description-block">
                         <h4><i class="fa-solid fa-circle-info" style="color:var(--primary-color);"></i> Product Overview</h4>
-                        <p id="modal-description">Medicine description data placeholder...</p>
+                        <p id="modal-description"></p>
                     </div>
 
                     <div class="medicine-details-block">
@@ -682,7 +682,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
                         <div class="detail-grid">
                             <div class="detail-item"><span class="detail-label">Composition</span><span class="detail-value" id="modal-composition">Active Pharma Ingredient</span></div>
                             <div class="detail-item"><span class="detail-label">Storage</span><span class="detail-value">Store below 30°C</span></div>
-                            <div class="detail-item"><span class="detail-label">Side Effects</span><span class="detail-value">Nausea, Dizziness (rare)</span></div>
+                            <div class="detail-item"><span class="detail-label">Side Effects</span><span class="detail-value"></span></div>
                             <div class="detail-item"><span class="detail-label">Pack Size</span><span class="detail-value">1 Strip (10 tablets)</span></div>
                         </div>
                     </div>
@@ -691,17 +691,17 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
                         <h4><i class="fa-solid fa-comments" style="color:var(--primary-color);"></i> Verified Customer Reviews</h4>
                         <div class="review-item">
                             <div class="review-meta">
-                                <span class="reviewer-name">Rahul S.</span>
+                                <span class="reviewer-name"></span>
                                 <span class="review-stars"><i class="fa-solid fa-star"></i> 5/5</span>
                             </div>
-                            <p class="review-text">Very good medicine, got authentic strip with safe 30+ min express handling delivery.</p>
+                            <p class="review-text"> delivery.</p>
                         </div>
                         <div class="review-item">
                             <div class="review-meta">
-                                <span class="reviewer-name">Priyanka D.</span>
+                                <span class="reviewer-name"></span>
                                 <span class="review-stars"><i class="fa-solid fa-star"></i> 4.5/5</span>
                             </div>
-                            <p class="review-text">Long expiry date provided, fully satisfied with Tata 1mg grade service experience!</p>
+                            <p class="review-text">Long expiry date provided, fully satisfied with  experience!</p>
                         </div>
                     </div>
                 </div>
@@ -1426,7 +1426,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
                 <div class="flipkart-order-info-card">
                     <div class="flipkart-order-row">
                         <span class="flipkart-order-label">Order ID</span>
-                        <span class="flipkart-order-value" id="success-order-id">ORD-XXXX</span>
+                        <span class="flipkart-order-value" id="success-order-id"></span>
                     </div>
                     <div class="flipkart-order-row">
                         <span class="flipkart-order-label">Payment</span>
@@ -1439,7 +1439,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
                 </div>
                 <div class="flipkart-delivery-code-box" id="success-otp-box">
                     <p class="flipkart-otp-label">Your Delivery OTP</p>
-                    <p class="flipkart-otp-code" id="success-otp-code">123456</p>
+                    <p class="flipkart-otp-code" id="success-otp-code"></p><p class="flipkart-otp-hint"</p>
                     <p class="flipkart-otp-hint">Share this code with delivery partner</p>
                 </div>
                 <button class="flipkart-track-btn" id="go-to-orders-after-success">
@@ -1494,7 +1494,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
     <main class="profile-screen">
         <div class="profile-header-card">
             <div class="image-container">
-                <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" alt="Profile Picture" id="profile-pic">
+                <img src="favicon.png" alt="Profile Picture" id="profile-pic">
                 <label for="upload-photo" class="add-photo-btn">
                     <i class="fa-solid fa-camera"></i>
                 </label>
@@ -1675,7 +1675,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
             <div class="menu-card-item premium-menu-item" id="open-delete-account-btn">
                 <div class="menu-icon" style="background:#fff0f0;color:#D6334A;"><i class="fa-solid fa-user-slash"></i></div>
                 <div class="menu-text">
-                    <h3>Delete Account <span class="premium-tag"><i class="fa-solid fa-crown"></i> PREMIUM</span></h3>
+                    <h3>Delete Account <span </span></h3>
                     <p>Permanently delete your account and data</p>
                 </div>
                 <i class="fa-solid fa-chevron-right" style="color:#ccc;"></i>
@@ -2035,7 +2035,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
             <div class="upi-qr-hint">Scan this QR code using any UPI app</div>
           </div>
 
-          <button class="upi-done-btn" id="lb_upiDoneBtn" type="button"><i class="fa-solid fa-check"></i> I've Completed the Payment</button>
+          <button class="upi-done-btn" id="lb_upiDoneBtn" type="button" disabled aria-disabled="true"><i class="fa-solid fa-check"></i> I've Completed the Payment</button>
         </div>
 
         <div id="lb_upiStepConfirm" style="display:none;">
@@ -2482,7 +2482,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 
 <div class="section-title">
   <h2>Earn Tablet Coin</h2>
-  <p>Watch a short ad, get instantly rewarded — just like Flipkart SuperCoin</p>
+  <p>Watch a short ad, get instantly rewarded — </p>
 </div>
 
 <div class="grid" id="tc_earnGrid"></div>
