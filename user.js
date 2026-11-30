@@ -4907,7 +4907,7 @@ async function refreshShiprocketRateAndBill() {
       try {
         const {data: inventory,error} = await supabase.from('medicines').select('id, merchant_id, weight_kg').in('id',medicineIds);
         if(error || !inventory || inventory.length !== medicineIds.length) throw new Error('Inventory quote inputs unavailable');
-        const cacheKey = mfShiprocketQuoteFingerprint(deliveryPincode, inventory, selectedPaymentMethod);
+        const cacheKey = mfShiprocketQuoteFingerprint(deliveryPincode, inventory, selectedPaymentMethod) + '|' + medicineIds.map(id => id + ':' + (Number(currentCart.find(i => String(i.id) === id)?.qty)||1)).join(',');
         const cached = mfShiprocketQuoteCache.get(cacheKey);
         if (cached && Date.now()-cached.time < 45000) {
           cartShiprocketRate=cached.rate; cartShiprocketUnserviceable=!!cached.unserviceable; recalculateBill(); return;
