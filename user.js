@@ -5170,8 +5170,11 @@ async function mfStartGatewayCheckout() {
     const subtotal=currentCart.reduce((s,i)=>s+(Number(i.price)||0)*(Number(i.qty)||0),0);
     const displayedTotal=Number((document.getElementById('bill-grand-total')?.innerText||'').replace(/[^0-9.]/g,''));
     if (!Number.isFinite(displayedTotal)||displayedTotal<=0) { showToast('Please refresh the bill and try again.', 'error'); return; }
-    const expected=subtotal>=499?subtotal:subtotal+21;
-    if (Math.abs(displayedTotal-expected)>0.02) { showToast('Online gateway cannot match the current fee calculation. COD is available.', 'error'); return; }
+    const deliveryPin=String(addr.pincode||document.getElementById('addr-pincode')?.value||'').replace(/\D/g,'');
+    if(!/^\d{6}$/.test(deliveryPin)){showToast('Please enter a valid delivery PIN for Shiprocket rate.', 'error');return;}
+    if(subtotal<499&&(!Number.isFinite(cartShiprocketRate)||cartShiprocketRate<0)){showToast('Shiprocket delivery rate is not ready. Please wait for the bill to refresh.', 'error');return;}
+    const expected=Math.round((subtotal+(subtotal>=499?0:Number(cartShiprocketRate||0)))*100)/100;
+    if(Math.abs(displayedTotal-expected)>0.02){showToast('Gateway bill does not match the verified Shiprocket fee. Refresh the bill and retry.', 'error');return;}
     const mobile=String(addr.phone||document.getElementById('addr-phone')?.value||'').replace(/\D/g,'').slice(-10);
     const customer={name:String(addr.name||document.getElementById('addr-name')?.value||'').trim(),phone:mobile,address:[addr.house,addr.area,addr.city,addr.pincode,addr.landmark].filter(Boolean).join(', ')};
     if (!customer.name||!/^\d{10}$/.test(mobile)||customer.address.length<8) { showToast('Please check your delivery name, mobile and address.', 'error'); return; }
@@ -5179,7 +5182,7 @@ async function mfStartGatewayCheckout() {
     const btns=[document.getElementById('place-order-final-btn'),document.getElementById('place-order-sticky-btn')].filter(Boolean);
     btns.forEach(b=>{b.disabled=true;});
     try {
-        const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer}}});
+        const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer,delivery_postcode:deliveryPin}}});
         if(dErr||!draft?.draft?.id) throw new Error(draft?.error||dErr?.message||'Could not create payment draft');
         localStorage.setItem('mf_gateway_pending_draft',draft.draft.id);
         const {data:checkout,error:cErr}=await supabase.functions.invoke('upigateway-checkout?action=checkout_draft',{body:{draft_id:draft.draft.id}});
