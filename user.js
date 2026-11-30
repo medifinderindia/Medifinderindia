@@ -4880,72 +4880,64 @@ async function fetchShiprocketRateForMerchant(merchantId, deliveryPincode, weigh
     }
 }
 
+// Quote refresh is deduplicated and cached per cart/PIN/payment mode so rapid UI
+// updates do not fan out duplicate Shiprocket requests or leave an older result active.
+let mfShiprocketQuotePromise = null;
+let mfShiprocketQuoteKey = '';
+let mfShiprocketQuoteCache = new Map();
+function mfShiprocketQuoteFingerprint(pin, inventory, mode) {
+    return [pin, mode, ...inventory.map(m => String(m.id)+':'+String(m.merchant_id)+':'+String(m.weight_kg||0))].join('|');
+}
 async function refreshShiprocketRateAndBill() {
     if (selectedDeliverySpeed !== 'manual') {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-        return;
+        cartShiprocketRate = null; cartShiprocketUnserviceable = false; recalculateBill(); return;
     }
-    const deliveryPincode = document.getElementById('addr-pincode')?.value?.trim();
-    if (!supabase || !deliveryPincode || currentCart.length === 0) {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-        return;
+    const deliveryPincode = String(document.getElementById('addr-pincode')?.value || '').trim();
+    if (!supabase || !/^\\d{6}$/.test(deliveryPincode) || currentCart.length === 0) {
+        cartShiprocketRate = null; cartShiprocketUnserviceable = false; recalculateBill(); return;
     }
-
-    try {
-        // Use the database inventory weights and merchant IDs as the source of truth,
-        // matching the server-side Gateway draft validation.
-        const medicineIds = [...new Set(currentCart.map(i => String(i.id || '')).filter(Boolean))];
-        if (medicineIds.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
-        const { data: inventory, error } = await supabase.from('medicines').select('id, merchant_id, weight_kg').in('id', medicineIds);
-        if (error || !inventory || inventory.length !== medicineIds.length) { cartShiprocketRate = null; recalculateBill(); return; }
-
-        const weightByMerchant = {};
-        inventory.forEach(m => {
-            const mId = String(m.merchant_id || '');
-            if (!mId) return;
-            const item = currentCart.find(i => String(i.id) === String(m.id));
-            const qty = Number(item?.qty) || 1;
-            const weight = Number(m.weight_kg);
-            const unitWeight = Number.isFinite(weight) && weight > 0 ? weight : 0.5;
-            weightByMerchant[mId] = (weightByMerchant[mId] || 0) + unitWeight * qty;
+    const medicineIds = [...new Set(currentCart.map(i => String(i.id || '')).filter(Boolean))];
+    if (!medicineIds.length) { cartShiprocketRate = null; recalculateBill(); return; }
+    const refreshKey = deliveryPincode + '|' + selectedPaymentMethod + '|' + medicineIds.map(id => {
+        const item = currentCart.find(i => String(i.id) === id); return id + ':' + (Number(item?.qty)||1);
+    }).join(',');
+    if (mfShiprocketQuotePromise && mfShiprocketQuoteKey === refreshKey) return mfShiprocketQuotePromise;
+    mfShiprocketQuoteKey = refreshKey;
+    const task = (async () => {
+      try {
+        const {data: inventory,error} = await supabase.from('medicines').select('id, merchant_id, weight_kg').in('id',medicineIds);
+        if(error || !inventory || inventory.length !== medicineIds.length) throw new Error('Inventory quote inputs unavailable');
+        const cacheKey = mfShiprocketQuoteFingerprint(deliveryPincode, inventory, selectedPaymentMethod);
+        const cached = mfShiprocketQuoteCache.get(cacheKey);
+        if (cached && Date.now()-cached.time < 45000) {
+          cartShiprocketRate=cached.rate; cartShiprocketUnserviceable=!!cached.unserviceable; recalculateBill(); return;
+        }
+        const weightByMerchant={};
+        inventory.forEach(m=>{
+          const mid=String(m.merchant_id||''); if(!mid) throw new Error('Merchant ID missing');
+          const item=currentCart.find(i=>String(i.id)===String(m.id));
+          const qty=Math.max(1,Number(item?.qty)||1), w=Number(m.weight_kg);
+          weightByMerchant[mid]=(weightByMerchant[mid]||0)+(Number.isFinite(w)&&w>0?w:0.5)*qty;
         });
-
-        const isCOD = selectedPaymentMethod === 'COD';
-        const results = await Promise.all(Object.keys(weightByMerchant).map(mId =>
-            fetchShiprocketRateForMerchant(mId, deliveryPincode, weightByMerchant[mId], isCOD)
-        ));
-
-        // Any merchant that couldn't be rated (missing pincode, network
-        // issue, Shiprocket error) → fail open to the distance table rather
-        // than show a broken/partial total.
-        if (results.some(r => r === null)) {
-            cartShiprocketRate = null;
-            cartShiprocketUnserviceable = false;
-            recalculateBill();
-            return;
+        const isCOD=selectedPaymentMethod==='COD';
+        const quotePromise=Promise.all(Object.keys(weightByMerchant).map(mid=>fetchShiprocketRateForMerchant(mid,deliveryPincode,weightByMerchant[mid],isCOD)));
+        const results=await Promise.race([quotePromise,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Shiprocket quote timeout')),10000))]);
+        if(results.some(r=>r===null)) throw new Error('Rate quote unavailable');
+        if(results.some(r=>r.unserviceable)){
+          cartShiprocketRate=null; cartShiprocketUnserviceable=true;
+          mfShiprocketQuoteCache.set(cacheKey,{time:Date.now(),unserviceable:true}); recalculateBill(); return;
         }
-
-        if (results.some(r => r.unserviceable)) {
-            cartShiprocketRate = null;
-            cartShiprocketUnserviceable = true;
-            recalculateBill();
-            return;
-        }
-
-        cartShiprocketRate = results.reduce((sum, r) => sum + (r.rate || 0), 0);
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-    } catch (e) {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-    }
+        const rate=results.reduce((sum,r)=>sum+(Number(r.rate)||0),0);
+        cartShiprocketRate=rate; cartShiprocketUnserviceable=false;
+        mfShiprocketQuoteCache.set(cacheKey,{time:Date.now(),rate,unserviceable:false}); recalculateBill();
+      } catch(e) {
+        console.warn('[Shiprocket quote refresh]',e);
+        cartShiprocketRate=null; cartShiprocketUnserviceable=false; recalculateBill();
+      }
+    })();
+    mfShiprocketQuotePromise=task;
+    try { await task; } finally { if(mfShiprocketQuoteKey===refreshKey) mfShiprocketQuotePromise=null; }
 }
-
 function getStandardDeliveryFee(tierDeliveryFee) {
     if (selectedDeliverySpeed !== 'manual') return tierDeliveryFee;
     if (typeof cartShiprocketRate === 'number' && Number.isFinite(cartShiprocketRate)) return cartShiprocketRate;
