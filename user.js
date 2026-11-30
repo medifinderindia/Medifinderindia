@@ -4994,9 +4994,17 @@ function recalculateBill() {
     if (subtotal > 0 && !freeDelivery) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         delivery = getStandardDeliveryFee(tier.delivery);
-        shipping = tier.shipping;
-        dynamicPlatformFee = tier.platform;
-        dynamicProcessingCharge = tier.processing;
+        if (selectedPaymentMethod === 'ONLINE') {
+            // Gateway amount parity: the verified Shiprocket quote is the only delivery charge.
+            // Do not add distance-table shipping/platform/processing fees to this gateway bill.
+            shipping = 0;
+            dynamicPlatformFee = 0;
+            dynamicProcessingCharge = 0;
+        } else {
+            shipping = tier.shipping;
+            dynamicPlatformFee = tier.platform;
+            dynamicProcessingCharge = tier.processing;
+        }
     }
     let cod = (selectedPaymentMethod === "COD" && subtotal > 0) ? 10 : 0;
     let speedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
