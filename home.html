@@ -180,8 +180,8 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 .mf-faq-actions{max-width:900px;margin:14px auto 0;display:flex;flex-direction:column;align-items:center;gap:4px}
 </style>
 <link rel="stylesheet" href="btn-loading.css?v=dddee0db">
-<script src="btn-loading.js?v=135bec08"></script>
-<script src="app-env.js?v=b38a28fb"></script>
+<script src="btn-loading.js?v=20261130-loadingfix"></script>
+<script src="app-env.js?v=20261130-loadingfix"></script>
 <link rel="stylesheet" href="design-system.css?v=4a936fd9">
 </head>
 <body>
@@ -2562,8 +2562,8 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
     </nav>
 <script src="push-notifications.js?v=81cb258c" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-    <script src="prod-utils.js?v=00ded7fb"></script>
-    <script src="user.min.js?v=e88773c1"></script>
+    <script src="prod-utils.js?v=20261130-loadingfix"></script>
+    <script src="user.min.js?v=20261130-loadingfix"></script>
     <script>
     function mfScrollToSection(id) {
         var el = document.getElementById(id);
@@ -2883,9 +2883,10 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
       var skeletons=grid.querySelectorAll('.skeleton-card');
       if(!skeletons.length)return;
       skeletons.forEach(function(el){el.remove();});
-      if(msg){msg.style.display='block';msg.innerHTML='Products are taking longer than expected to load. <button type="button" id="mf-home-retry" style="display:inline-block;margin:12px;padding:10px 18px;border:0;border-radius:10px;background:#D6334A;color:#fff;font-weight:700">Retry</button>';}
+      if(msg){msg.style.display='block';msg.innerHTML='Medicines could not load. Please retry. <button type="button" id="mf-home-retry" style="display:inline-block;margin:12px;padding:10px 18px;border:0;border-radius:10px;background:#D6334A;color:#fff;font-weight:700">Retry</button>';}
       var retry=document.getElementById('mf-home-retry');if(retry)retry.addEventListener('click',function(){retry.disabled=true;retry.textContent='Reloading…';window.location.reload();});
-    },15000);
+      var heading=document.getElementById('products-section-heading');if(heading)heading.textContent='Available Products';
+    },8000);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arm,{once:true});else arm();
 })();
