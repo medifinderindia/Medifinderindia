@@ -5151,16 +5151,59 @@ function handlePayWithUpiClick() {
 }
 
 async function handlePlaceOrderClick() {
-    // Public-home flow: a guest can browse and fill a cart, but placing an order
-    // needs an account. The cart (localStorage) survives the login round-trip.
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
-    if (selectedPaymentMethod === 'ONLINE') {
-        const upiDrawer = document.getElementById('upi-pay-drawer');
-        if (upiDrawer) upiDrawer.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        showToast('Please complete your UPI payment above, then tap "Payment Completed".', 'info');
-        return;
-    }
+    if (selectedPaymentMethod === 'ONLINE') return mfStartGatewayCheckout();
     processFinalOrderPayload();
+}
+async function mfStartGatewayCheckout() {
+    if (!supabase) { showToast('Payment service is unavailable. Please try again.', 'error'); return; }
+    if (!currentCart.length) { showToast('Your cart is empty!', 'error'); return; }
+    const addr = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
+    if (!addr || !addr.house) { showToast('Please enter your delivery address first!', 'error'); return; }
+    if (selectedDeliverySpeed !== 'manual' || discountAmount > 0 || (window.__mfCoinDiscount || 0) > 0 || appliedCouponInfo || currentCart.some(i => i.isRx === true || i.isRx === 'true')) {
+        showToast('Online checkout currently supports standard delivery, no discounts/coins/coupons and non-prescription items only. Adjust your cart or use COD.', 'error'); return;
+    }
+    const merchantIds=[...new Set(currentCart.map(i=>String(i.merchantId||'')).filter(Boolean))];
+    if (merchantIds.length>1) { showToast('Online checkout currently supports items from one merchant only.', 'error'); return; }
+    const subtotal=currentCart.reduce((s,i)=>s+(Number(i.price)||0)*(Number(i.qty)||0),0);
+    const displayedTotal=Number((document.getElementById('bill-grand-total')?.innerText||'').replace(/[^0-9.]/g,''));
+    if (!Number.isFinite(displayedTotal)||displayedTotal<=0) { showToast('Please refresh the bill and try again.', 'error'); return; }
+    const expected=subtotal>=499?subtotal:subtotal+21;
+    if (Math.abs(displayedTotal-expected)>0.02) { showToast('Online gateway cannot match the current fee calculation. COD is available.', 'error'); return; }
+    const mobile=String(addr.phone||document.getElementById('addr-phone')?.value||'').replace(/\D/g,'').slice(-10);
+    const customer={name:String(addr.name||document.getElementById('addr-name')?.value||'').trim(),phone:mobile,address:[addr.house,addr.area,addr.city,addr.pincode,addr.landmark].filter(Boolean).join(', ')};
+    if (!customer.name||!/^\d{10}$/.test(mobile)||customer.address.length<8) { showToast('Please check your delivery name, mobile and address.', 'error'); return; }
+    const items=currentCart.map(i=>({id:i.id,qty:i.qty,rxVerified:!!i.rxVerified}));
+    const btns=[document.getElementById('place-order-final-btn'),document.getElementById('place-order-sticky-btn')].filter(Boolean);
+    btns.forEach(b=>{b.disabled=true;});
+    try {
+        const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer}}});
+        if(dErr||!draft?.draft?.id) throw new Error(draft?.error||dErr?.message||'Could not create payment draft');
+        localStorage.setItem('mf_gateway_pending_draft',draft.draft.id);
+        const {data:checkout,error:cErr}=await supabase.functions.invoke('upigateway-checkout?action=checkout_draft',{body:{draft_id:draft.draft.id}});
+        if(cErr||!checkout?.payment_url) throw new Error(checkout?.error||cErr?.message||'Gateway checkout could not be opened');
+        const paymentUrl=new URL(checkout.payment_url);
+        if(paymentUrl.protocol!=='https:'||!(paymentUrl.hostname==='upigateway.dev'||paymentUrl.hostname.endsWith('.upigateway.dev'))) throw new Error('Gateway returned an untrusted payment link');
+        window.location.assign(checkout.payment_url);
+    } catch(e) {
+        localStorage.removeItem('mf_gateway_pending_draft');
+        showToast(e.message||'Gateway checkout failed. COD is still available.', 'error');
+    } finally { btns.forEach(b=>{b.disabled=false;}); }
+}
+async function mfResumeGatewayPayment() {
+    const draftId=localStorage.getItem('mf_gateway_pending_draft');
+    if(!draftId||!supabase) return;
+    try {
+        const {data:status,error}=await supabase.functions.invoke('upigateway-checkout?action=draft_status',{body:{draft_id:draftId}});
+        if(error) return;
+        if(status?.status==='verified'||status?.status==='finalized'){
+            const {data:finalized,error:finalError}=await supabase.functions.invoke('upigateway-checkout?action=finalize_draft',{body:{draft_id:draftId}});
+            if(finalError||!finalized) {showToast('Payment verified. Order finalization is pending; do not pay again.', 'error');return;}
+            localStorage.removeItem('mf_gateway_pending_draft');
+            showToast('Payment verified and order created successfully.', 'success');
+            if(typeof navigateTo==='function') navigateTo('order');
+        }
+    } catch(e) { console.warn('Gateway return verification:',e); }
 }
 
 async function processFinalOrderPayload() {
