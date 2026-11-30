@@ -85,6 +85,26 @@
         </div>
     </div>
 
+    <!-- Watchdog for the stuck initial skeleton screen -->
+    <script id="mf-user-loader-watchdog">
+    (function(){
+      var released=false;
+      function release(){
+        if(released)return; released=true;
+        var el=document.getElementById('mf-boot-loader');
+        if(!el)return;
+        el.setAttribute('aria-hidden','true');
+        el.style.cssText+=';opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s ease';
+        setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},250);
+      }
+      setTimeout(release,1200);
+      window.addEventListener('load',release,{once:true});
+      setTimeout(release,3500);
+      window.addEventListener('error',release);
+      window.addEventListener('unhandledrejection',release);
+    })();
+    </script>
+
     <div id="page-home" class="app-page active" data-page="home">
 
     <!-- Toast Notification Container -->
