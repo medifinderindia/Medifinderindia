@@ -70,7 +70,7 @@
 <link rel="stylesheet" href="design-system.css?v=4a936fd9">
 
 <style id="mf-disable-manual-upi-checkout">
-/* Hide legacy manual payment controls only; Online selector remains available. */
+/* Disable manual UPI/QR and self-declared payment confirmation in medicine checkout. */
 #upi-pay-drawer,#upi-payment-confirm,#upi-utr-input,#paid-via-qr-btn,#upi-payment-completed-btn { display:none!important; }
 </style>
 </head>
@@ -1035,7 +1035,7 @@
                     <label class="pay-option">
                         <div class="option-header-row">
                             <input type="radio" name="payment_method" value="ONLINE">
-                            <span class="option-title"><i class="fa-solid fa-qrcode"></i><span><strong>UPI / QR Payment</strong><small>Pay securely using any UPI app</small></span></span>
+                            <span class="option-title"><i class="fa-solid fa-qrcode"></i><span><strong>Online Gateway Payment</strong><small>Pay securely on the payment gateway page</small></span></span>
                         </div>
                         <div class="upi-pay-drawer" id="upi-pay-drawer" style="display:none;padding:4px 0 6px;">
 
