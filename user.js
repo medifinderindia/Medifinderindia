@@ -4890,7 +4890,7 @@ function mfShiprocketQuoteFingerprint(pin, inventory, mode) {
 }
 let mfCourierQuoteRun=0;
 async function refreshShiprocketRateAndBill() {
-    const runId=++mfCourierQuoteRun;
+    const runId=mfCourierQuoteRun+1;
     if (selectedDeliverySpeed !== 'manual') { cartShiprocketRate=null; cartShiprocketUnserviceable=false; recalculateBill(); return; }
     const deliveryPincode=String(document.getElementById('addr-pincode')?.value||'').trim();
     if(!supabase||!/^[0-9]{6}$/.test(deliveryPincode)||currentCart.length===0){cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();return;}
@@ -4898,6 +4898,7 @@ async function refreshShiprocketRateAndBill() {
     if(!medicineIds.length){cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();return;}
     const refreshKey=deliveryPincode+'|'+selectedPaymentMethod+'|'+medicineIds.map(id=>{const item=currentCart.find(i=>String(i.id)===id);return id+':'+(Number(item?.qty)||1)}).join(',');
     if(mfShiprocketQuotePromise&&mfShiprocketQuoteKey===refreshKey){await mfShiprocketQuotePromise;return;}
+    mfCourierQuoteRun=runId;
     mfShiprocketQuoteKey=refreshKey;
     cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();
     const task=(async()=>{
@@ -4926,7 +4927,7 @@ async function refreshShiprocketRateAndBill() {
         if(pairs.some(p=>!p.valid)){cartShiprocketRate=null;cartShiprocketUnserviceable=true;mfShiprocketQuoteCache.set(cacheKey,{time:Date.now(),unserviceable:true});recalculateBill();return;}
         const rate=pairs.reduce((sum,p)=>sum+p.rate,0);
         cartShiprocketRate=rate;cartShiprocketUnserviceable=false;mfShiprocketQuoteCache.set(cacheKey,{time:Date.now(),rate,unserviceable:false});recalculateBill();
-      }catch(e){if(runId===mfCourierQuoteRun){console.warn('[courier quote comparison]',e);cartShiprocketRate=null;cartShiprocketQuoteCache?.clear?.();cartShiprocketUnserviceable=false;recalculateBill();}}
+      }catch(e){if(runId===mfCourierQuoteRun){console.warn('[courier quote comparison]',e);cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();}}
     })();
     mfShiprocketQuotePromise=task;try{await task;}finally{if(runId===mfCourierQuoteRun){mfShiprocketQuotePromise=null;}}
 }
