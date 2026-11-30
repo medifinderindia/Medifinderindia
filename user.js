@@ -4887,13 +4887,14 @@ async function refreshDeliveryDistanceAndBill() {
 let cartShiprocketRate = null;           // cached total Standard-delivery ₹ from Shiprocket, or null when not available/applicable
 let cartShiprocketUnserviceable = false; // true only when Shiprocket explicitly reported no courier for this pincode pair
 
-async function fetchShiprocketRateForMerchant(pickupPincode, deliveryPincode, weightKg, isCOD) {
-    if (!supabase || !pickupPincode || !deliveryPincode) return null;
+async function fetchShiprocketRateForMerchant(merchantId, deliveryPincode, weightKg, isCOD) {
+    if (!supabase || !merchantId || !deliveryPincode) return null;
     try {
         const { data, error } = await supabase.functions.invoke('shiprocket', {
             body: {
-                pickup_postcode: pickupPincode,
-                delivery_postcode: deliveryPincode,
+                action: 'rate_verified',
+                merchant_id: Number(merchantId),
+                delivery_postcode: String(deliveryPincode),
                 weight: Math.max(0.1, weightKg || 0.5),
                 cod: isCOD ? 1 : 0
             }
@@ -4902,6 +4903,7 @@ async function fetchShiprocketRateForMerchant(pickupPincode, deliveryPincode, we
         if (data.serviceable === false) return { unserviceable: true };
         return { rate: Number(data.rate) || 0 };
     } catch (e) {
+        console.warn('[Shiprocket quote] failed', e);
         return null;
     }
 }
@@ -4940,7 +4942,7 @@ async function refreshShiprocketRateAndBill() {
 
         const isCOD = selectedPaymentMethod === 'COD';
         const results = await Promise.all(Object.keys(weightByMerchant).map(mId =>
-            fetchShiprocketRateForMerchant(pincodeByMerchant[mId], deliveryPincode, weightByMerchant[mId], isCOD)
+            fetchShiprocketRateForMerchant(mId, deliveryPincode, weightByMerchant[mId], isCOD)
         ));
 
         // Any merchant that couldn't be rated (missing pincode, network
