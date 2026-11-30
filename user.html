@@ -1047,25 +1047,10 @@
                                     <p id="upi-pay-status-msg" style="font-size:0.72rem;margin:8px 0 0;display:none;"></p>
                                 </div>
 
-                                <div style="display:flex;align-items:center;gap:10px;margin:14px 0;">
-                                    <hr style="flex:1;border:none;border-top:1px solid #eef2f5;">
-                                    <span style="font-size:0.72rem;color:#94a3b8;font-weight:700;">OR</span>
-                                    <hr style="flex:1;border:none;border-top:1px solid #eef2f5;">
-                                </div>
-
-                                <div style="border:1px solid #eef2f5;border-radius:12px;padding:14px;background:#fafbfc;text-align:center;">
-                                    <p style="font-size:0.8rem;font-weight:700;color:#1a1a2e;margin-bottom:10px;"><i class="fa-solid fa-qrcode" style="color:#D6334A;"></i> Pay via QR Code</p>
-                                    <img src="medifinderqr.jpeg" alt="MediFinder India UPI QR Code" style="width:100%;max-width:220px;height:auto;border-radius:10px;border:1px solid #eef2f5;margin:0 auto;display:block;">
-                                    <p style="font-size:0.72rem;color:#6c757d;margin:10px 0 0;">UPI ID</p>
-                                    <p style="font-size:0.85rem;font-weight:700;color:#1a1a2e;margin:2px 0 8px;">9593625498@ibl</p>
-                                    <p style="font-size:0.72rem;color:#6c757d;margin-bottom:12px;">Scan this QR code using any UPI app</p>
-                                    <button type="button" id="paid-via-qr-btn" style="width:100%;padding:11px;border-radius:10px;border:1px solid #D6334A;background:#fff8f8;color:#D6334A;font-weight:700;font-size:0.8rem;cursor:pointer;">
-                                        <i class="fa-solid fa-check"></i> I've Completed the Payment
-                                    </button>
-                                </div>
+                                                <div style="border:1px solid #fed7aa;border-radius:12px;padding:12px;background:#fff7ed;text-align:center;"><p style="color:#9a3412;font-weight:700;margin:0;">Online payment temporarily unavailable</p><p style="color:#9a3412;font-size:12px;margin:6px 0 0;">Verified gateway checkout is being connected. Please choose Cash on Delivery meanwhile.</p></div>
                             </div>
 
-                            <!-- STEP 2: "have you completed the payment?" confirmation -->
+            <!-- STEP 2: "have you completed the payment?" confirmation -->
                             <div id="upi-payment-confirm" style="display:none;border:1px solid #eef2f5;border-radius:12px;padding:16px;background:#fafbfc;text-align:center;">
                                 <p style="font-size:0.9rem;font-weight:700;color:#1a1a2e;margin-bottom:12px;">Have you completed the payment?</p>
                                 <input type="text" id="upi-utr-input" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Enter 12-digit UTR / Ref. No." style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #dcdde1;border-radius:10px;font-size:15px;letter-spacing:2px;text-align:center;margin:0 0 10px;">
