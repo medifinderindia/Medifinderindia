@@ -4974,7 +4974,11 @@ async function refreshShiprocketRateAndBill() {
 
 function getStandardDeliveryFee(tierDeliveryFee) {
     if (selectedDeliverySpeed !== 'manual') return tierDeliveryFee;
-    if (typeof cartShiprocketRate === 'number') return cartShiprocketRate;
+    if (typeof cartShiprocketRate === 'number' && Number.isFinite(cartShiprocketRate)) return cartShiprocketRate;
+    // Fail closed for Online Gateway: never show or charge a guessed flat fee.
+    // Checkout separately blocks until a verified Shiprocket quote is available.
+    if (selectedPaymentMethod === 'ONLINE') return 0;
+    // Preserve existing COD fee behavior pending a separately approved COD policy change.
     return 15;
 }
 
