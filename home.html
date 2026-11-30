@@ -2872,5 +2872,31 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init); else init();
 })();
 </script>
+
+<!-- MF boot-loader watchdog: never allow the initial skeleton to cover the page indefinitely -->
+<script id="mf-boot-watchdog">
+(function(){
+  "use strict";
+  var done=false;
+  function release(){
+    if(done)return; done=true;
+    var loader=document.getElementById('mf-boot-loader');
+    if(!loader)return;
+    loader.classList.add('mf-loader-hidden');
+    loader.setAttribute('aria-hidden','true');
+    loader.style.pointerEvents='none';
+    loader.style.opacity='0';
+    loader.style.visibility='hidden';
+    loader.style.transition='opacity .25s ease';
+    setTimeout(function(){if(loader.parentNode)loader.parentNode.removeChild(loader);},350);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(release,1800);},{once:true});
+  else setTimeout(release,800);
+  window.addEventListener('load',release,{once:true});
+  setTimeout(release,5000);
+  window.addEventListener('error',function(){setTimeout(release,0);});
+  window.addEventListener('unhandledrejection',function(){setTimeout(release,0);});
+})();
+</script>
 </body>
 </html>
