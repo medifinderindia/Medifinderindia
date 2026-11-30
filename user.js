@@ -4896,20 +4896,22 @@ async function refreshShiprocketRateAndBill() {
     }
 
     try {
-        const merchantIds = [...new Set(currentCart.map(i => i.merchantId).filter(Boolean))];
-        if (merchantIds.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
-        const { data: merchants, error } = await supabase.from('merchants_public').select('id, pincode').in('id', merchantIds);
-        if (error || !merchants || merchants.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
-
-        const pincodeByMerchant = {};
-        merchants.forEach(m => { if (m.pincode) pincodeByMerchant[m.id] = m.pincode; });
+        // Use the database inventory weights and merchant IDs as the source of truth,
+        // matching the server-side Gateway draft validation.
+        const medicineIds = [...new Set(currentCart.map(i => String(i.id || '')).filter(Boolean))];
+        if (medicineIds.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
+        const { data: inventory, error } = await supabase.from('medicines').select('id, merchant_id, weight_kg').in('id', medicineIds);
+        if (error || !inventory || inventory.length !== medicineIds.length) { cartShiprocketRate = null; recalculateBill(); return; }
 
         const weightByMerchant = {};
-        currentCart.forEach(item => {
-            const mId = item.merchantId;
+        inventory.forEach(m => {
+            const mId = String(m.merchant_id || '');
             if (!mId) return;
-            const itemWeight = (parseFloat(item.weight) || 0.5) * (item.qty || 1);
-            weightByMerchant[mId] = (weightByMerchant[mId] || 0) + itemWeight;
+            const item = currentCart.find(i => String(i.id) === String(m.id));
+            const qty = Number(item?.qty) || 1;
+            const weight = Number(m.weight_kg);
+            const unitWeight = Number.isFinite(weight) && weight > 0 ? weight : 0.5;
+            weightByMerchant[mId] = (weightByMerchant[mId] || 0) + unitWeight * qty;
         });
 
         const isCOD = selectedPaymentMethod === 'COD';
