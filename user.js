@@ -4888,29 +4888,31 @@ let mfShiprocketQuoteCache = new Map();
 function mfShiprocketQuoteFingerprint(pin, inventory, mode) {
     return [pin, mode, ...inventory.map(m => String(m.id)+':'+String(m.merchant_id)+':'+String(m.weight_kg||0))].join('|');
 }
+let mfCourierQuoteRun=0;
 async function refreshShiprocketRateAndBill() {
+    const runId=++mfCourierQuoteRun;
     if (selectedDeliverySpeed !== 'manual') { cartShiprocketRate=null; cartShiprocketUnserviceable=false; recalculateBill(); return; }
     const deliveryPincode=String(document.getElementById('addr-pincode')?.value||'').trim();
-    if(!supabase||!/^\d{6}$/.test(deliveryPincode)||currentCart.length===0){cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();return;}
+    if(!supabase||!/^[0-9]{6}$/.test(deliveryPincode)||currentCart.length===0){cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();return;}
     const medicineIds=[...new Set(currentCart.map(i=>String(i.id||'')).filter(Boolean))];
-    if(!medicineIds.length){cartShiprocketRate=null;recalculateBill();return;}
+    if(!medicineIds.length){cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();return;}
     const refreshKey=deliveryPincode+'|'+selectedPaymentMethod+'|'+medicineIds.map(id=>{const item=currentCart.find(i=>String(i.id)===id);return id+':'+(Number(item?.qty)||1)}).join(',');
-    if(mfShiprocketQuotePromise&&mfShiprocketQuoteKey===refreshKey)return mfShiprocketQuotePromise;
+    if(mfShiprocketQuotePromise&&mfShiprocketQuoteKey===refreshKey){await mfShiprocketQuotePromise;return;}
     mfShiprocketQuoteKey=refreshKey;
+    cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();
     const task=(async()=>{
       try{
         const {data:inventory,error}=await supabase.from('medicines').select('id,merchant_id,weight_kg').in('id',medicineIds);
+        if(runId!==mfCourierQuoteRun)return;
         if(error||!inventory||inventory.length!==medicineIds.length)throw new Error('Inventory quote inputs unavailable');
         const cacheKey=mfShiprocketQuoteFingerprint(deliveryPincode,inventory,selectedPaymentMethod)+'|'+medicineIds.map(id=>id+':'+(Number(currentCart.find(i=>String(i.id)===id)?.qty)||1)).join(',');
         const cached=mfShiprocketQuoteCache.get(cacheKey);
-        if(cached&&Date.now()-cached.time<45000){cartShiprocketRate=cached.rate;cartShiprocketUnserviceable=!!cached.unserviceable;recalculateBill();return;}
+        if(cached&&Date.now()-cached.time<45000){if(runId===mfCourierQuoteRun){cartShiprocketRate=cached.rate;cartShiprocketUnserviceable=!!cached.unserviceable;recalculateBill();}return;}
         const weightByMerchant={},valueByMerchant={};
         inventory.forEach(m=>{const mid=String(m.merchant_id||'');if(!mid)throw new Error('Merchant ID missing');const item=currentCart.find(i=>String(i.id)===String(m.id));const qty=Math.max(1,Number(item?.qty)||1),w=Number(m.weight_kg);weightByMerchant[mid]=(weightByMerchant[mid]||0)+(Number.isFinite(w)&&w>0?w:0.5)*qty;valueByMerchant[mid]=(valueByMerchant[mid]||0)+(Number(item?.price)||0)*qty;});
         const isCOD=selectedPaymentMethod==='COD';
         const pairs=await Promise.all(Object.keys(weightByMerchant).map(async mid=>{
-          // Providers are queried independently: a Shiprocket outage must not
-          // block a valid NimbusPost quote (and vice versa).
-          const [srResult, nbResult]=await Promise.allSettled([
+          const [srResult,nbResult]=await Promise.allSettled([
             fetchShiprocketRateForMerchant(mid,deliveryPincode,weightByMerchant[mid],isCOD),
             !isCOD ? supabase.functions.invoke('courier',{body:{action:'checkout_quote_nimbus',merchant_id:Number(mid),delivery_pincode:deliveryPincode,weight_kg:Math.min(50,Math.max(0.1,weightByMerchant[mid])),value:valueByMerchant[mid]}}) : Promise.resolve(null)
           ]);
@@ -4920,12 +4922,13 @@ async function refreshShiprocketRateAndBill() {
           const validRates=[sr,nb].filter(v=>Number.isFinite(v)&&v>0);
           return validRates.length?{valid:true,rate:Math.min(...validRates)}:{valid:false};
         }));
+        if(runId!==mfCourierQuoteRun)return;
         if(pairs.some(p=>!p.valid)){cartShiprocketRate=null;cartShiprocketUnserviceable=true;mfShiprocketQuoteCache.set(cacheKey,{time:Date.now(),unserviceable:true});recalculateBill();return;}
         const rate=pairs.reduce((sum,p)=>sum+p.rate,0);
         cartShiprocketRate=rate;cartShiprocketUnserviceable=false;mfShiprocketQuoteCache.set(cacheKey,{time:Date.now(),rate,unserviceable:false});recalculateBill();
-      }catch(e){console.warn('[courier quote comparison]',e);cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();}
+      }catch(e){if(runId===mfCourierQuoteRun){console.warn('[courier quote comparison]',e);cartShiprocketRate=null;cartShiprocketQuoteCache?.clear?.();cartShiprocketUnserviceable=false;recalculateBill();}}
     })();
-    mfShiprocketQuotePromise=task;try{await task;}finally{if(mfShiprocketQuoteKey===refreshKey)mfShiprocketQuotePromise=null;}
+    mfShiprocketQuotePromise=task;try{await task;}finally{if(runId===mfCourierQuoteRun){mfShiprocketQuotePromise=null;}}
 }
 function getStandardDeliveryFee(tierDeliveryFee) {
     if (selectedDeliverySpeed !== 'manual') return tierDeliveryFee;
