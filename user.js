@@ -4891,7 +4891,7 @@ function mfShiprocketQuoteFingerprint(pin, inventory, mode) {
 async function refreshShiprocketRateAndBill() {
     if (selectedDeliverySpeed !== 'manual') { cartShiprocketRate=null; cartShiprocketUnserviceable=false; recalculateBill(); return; }
     const deliveryPincode=String(document.getElementById('addr-pincode')?.value||'').trim();
-    if(!supabase||!/^\\d{6}$/.test(deliveryPincode)||currentCart.length===0){cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();return;}
+    if(!supabase||!/^\d{6}$/.test(deliveryPincode)||currentCart.length===0){cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();return;}
     const medicineIds=[...new Set(currentCart.map(i=>String(i.id||'')).filter(Boolean))];
     if(!medicineIds.length){cartShiprocketRate=null;recalculateBill();return;}
     const refreshKey=deliveryPincode+'|'+selectedPaymentMethod+'|'+medicineIds.map(id=>{const item=currentCart.find(i=>String(i.id)===id);return id+':'+(Number(item?.qty)||1)}).join(',');
