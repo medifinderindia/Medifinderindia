@@ -979,8 +979,10 @@ window.markNotificationRead = async function(id) {
             try { await supabase.from('notifications').update({ is_read: true }).eq('id', id); } catch (e) {}
         }
     }
-    // Keep the customer on the Notifications page after reading an item.
-    // Reading a notification must not trigger an automatic Home navigation.
+    const currentPage = window.location.pathname.split('/').pop();
+    if (currentPage && currentPage !== 'userhome.html') {
+        navigateTo('home');
+    }
 };
 
 window.deleteUserNotification = async function(id, event) {
@@ -3697,54 +3699,19 @@ function renderShopDetail(m, totalOrders) {
     const bannerImg = document.getElementById('sd-banner-img');
     const logoImg = document.getElementById('sd-logo-img');
     const logoSrc = m.merchant_avatar || m.avatar_url || '';
-    const bannerSrc = m.shop_banner_url || logoSrc || '';
-    if (bannerImg) {
-        bannerImg.onerror = function () { this.style.display = 'none'; };
-        if (bannerSrc) { bannerImg.src = bannerSrc; bannerImg.style.display = 'block'; }
-        else { bannerImg.removeAttribute('src'); bannerImg.style.display = 'none'; }
-    }
+    if (bannerImg) bannerImg.src = m.shop_banner_url || logoSrc || '';
     if (logoImg) {
-        logoImg.onerror = function () { this.style.display = 'none'; };
         if (logoSrc) { logoImg.src = logoSrc; logoImg.style.display = 'block'; }
-        else { logoImg.removeAttribute('src'); logoImg.style.display = 'none'; }
+        else { logoImg.style.display = 'none'; }
     }
 
-    // Shop availability is independent of KYC/account approval.
-    const manualStatus = String(m.manual_shop_status || 'auto').toLowerCase();
-    const openTime = m.opening_time || '';
-    const closeTime = m.closing_time || '';
-    let shopOpen = null;
-    if (manualStatus === 'open') shopOpen = true;
-    else if (manualStatus === 'closed') shopOpen = false;
-    else if (openTime && closeTime) {
-        try {
-            const parts = new Intl.DateTimeFormat('en-GB', {
-                timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-            }).formatToParts(new Date());
-            const part = type => Number((parts.find(x => x.type === type) || {}).value || 0);
-            const nowMins = part('hour') * 60 + part('minute');
-            const [oh, om] = openTime.slice(0, 5).split(':').map(Number);
-            const [ch, cm] = closeTime.slice(0, 5).split(':').map(Number);
-            const openMins = oh * 60 + om, closeMins = ch * 60 + cm;
-            shopOpen = openMins <= closeMins
-                ? nowMins >= openMins && nowMins < closeMins
-                : nowMins >= openMins || nowMins < closeMins;
-        } catch (e) { shopOpen = null; }
-    }
     const statusBadge = document.getElementById('sd-status-badge');
+    const isActive = ['active', 'approved'].includes(String(m.status || '').toLowerCase());
     if (statusBadge) {
-        statusBadge.textContent = shopOpen === true ? 'Open' : shopOpen === false ? 'Closed' : 'Hours not set';
-        statusBadge.className = 'sd-status-badge ' + (shopOpen === true ? 'sd-open' : shopOpen === false ? 'sd-closed' : 'sd-status-unknown');
+        statusBadge.textContent = isActive ? 'Open' : 'Closed';
+        statusBadge.className = 'sd-status-badge ' + (isActive ? 'sd-open' : 'sd-closed');
     }
-    const formatShopTime = value => {
-        if (!value) return '';
-        const [h, min] = value.slice(0, 5).split(':').map(Number);
-        const d = new Date(2000, 0, 1, h, min);
-        return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
-    };
-    setText('sd-hours', openTime && closeTime
-        ? formatShopTime(openTime) + ' – ' + formatShopTime(closeTime)
-        : 'Timing not available');
+    setText('sd-hours', m.opening_hours || 'Timing not available');
 
     // Rating — no dedicated shop-rating column exists; shown as "New" (same
     // convention as a product with no reviews yet) rather than a fake number.
@@ -4406,16 +4373,15 @@ async function refreshDeliverySpeedAvailability(pincode) {
 }
 
 window.selectCartSavedAddress = async function(id) {
+    await window.selectSavedAddressAsActive(id);
     const a = savedAddresses.find(x => x.id === id);
-    if (!a) return;
-    const activeAddress = { id: a.id, name: a.name, phone: a.phone, house: a.address1, area: a.address2 || '', city: a.city, pincode: a.pincode, landmark: a.landmark || '', tag: a.tag || 'Home', isDefault: !!a.is_default };
-    showSavedAddress(activeAddress);
-    renderCartAddressList(savedAddresses, a.id);
-    refreshDeliverySpeedAvailability(a.pincode);
-    refreshShiprocketRateAndBill();
-    refreshDeliveryDistanceAndBill();
-    // Save the selection in the background; never block the first tap on a network check.
-    window.selectSavedAddressAsActive(id).catch(() => {});
+    if (a) {
+        showSavedAddress({ id: a.id, name: a.name, phone: a.phone, house: a.address1, area: a.address2 || '', city: a.city, pincode: a.pincode, landmark: a.landmark || '', tag: a.tag || 'Home', isDefault: !!a.is_default });
+        renderCartAddressList(savedAddresses, a.id);
+        refreshDeliverySpeedAvailability(a.pincode);
+        refreshShiprocketRateAndBill();
+        refreshDeliveryDistanceAndBill();
+    }
 };
 
 function showSavedAddress(addr) {
@@ -5400,20 +5366,11 @@ async function processFinalOrderPayload() {
                 }
                 try { refreshOrdersFromServer(); } catch (e) {}
                 pushUserNotification(currentUserId, 'order_placed', 'Order Placed', `Your order ${orderId} has been placed successfully.`, orderId);
-                // Send confirmation only after Supabase confirms the order row exists.
-                try {
-                    const { error: emailError } = await supabase.functions.invoke('send-order-email', {
-                        body: { order_id: orderId }
-                    });
-                    if (emailError) console.warn('[Medifinder email] Order confirmation invocation:', emailError.message || emailError);
-                } catch (emailErr) {
-                    console.warn('[Medifinder email] Order confirmation invocation failed:', emailErr);
-                }
                 // Snapshot real product data onto each order line so the invoice shows
                 // true manufacturer / batch / expiry / HSN / GST even if the listing changes later.
                 let medMap = {};
                 try {
-                    const medIds = currentCart.map(i => i.id).filter(id => id != null && /^\d+$/.test(String(id)));
+                    const medIds = currentCart.map(i => i.id).filter(id => id && /^[0-9a-f-]{32,36}$/i.test(String(id)));
                     if (medIds.length) {
                         const medRes = await Promise.race([
                             supabase.from('medicines').select('*').in('id', medIds),
@@ -5426,7 +5383,7 @@ async function processFinalOrderPayload() {
                     const med = medMap[String(item.id)] || null;
                     return {
                     order_id: orderId,
-                    medicine_id: med ? med.id : (/^\d+$/.test(String(item.id)) ? Number(item.id) : null),
+                    medicine_id: med ? med.id : null,
                     manufacturer: med ? (med.manufacturer || med.brand_name || null) : null,
                     batch_number: med ? (med.batch_number || med.lot_number || null) : null,
                     expiry_date: med ? (med.expiry_date || null) : null,
@@ -5497,7 +5454,22 @@ async function processFinalOrderPayload() {
                         }
                     }
                 }
-                // Stock is deducted atomically by the database when the order is shipped.
+                for (const item of currentCart) {
+                    if (item.id && item.qty) {
+                        try {
+                            const { error: rpcErr } = await supabase.rpc('decrement_stock', { med_id: item.id, qty: item.qty });
+                            if (rpcErr) throw rpcErr;
+                        } catch (e) {
+                            try {
+                                const { data: currMed } = await supabase.from('medicines').select('stock_qty').eq('id', item.id).single();
+                                if (currMed) {
+                                    const newQty = Math.max(0, currMed.stock_qty - item.qty);
+                                    await supabase.from('medicines').update({ stock_qty: newQty }).eq('id', item.id);
+                                }
+                            } catch (e2) {}
+                        }
+                    }
+                }
                 const notifiedMerchants = new Set();
                 for (const item of currentCart) {
                     const mid = item.merchantId || primaryMerchantId;
@@ -5970,114 +5942,52 @@ async function setupOrdersPageModules() {
     setupOrdersHelpButton();
 }
 
-function setupOrdersHelpButton() { document.getElementById('orders-help-btn')?.remove(); // Help belongs inside order details only.
+function setupOrdersHelpButton() {
+    const ordersPage = document.getElementById('page-order') || document.getElementById('order-list')?.closest('.app-page');
+    if (!ordersPage) return;
+    if (document.getElementById('orders-help-btn')) { _ordersHelpButtonBound = true; return; }
+
+    // Make sure the page can host an absolutely-positioned corner button
+    // without disturbing its existing layout.
+    const computedPos = window.getComputedStyle(ordersPage).position;
+    if (computedPos === 'static') ordersPage.style.position = 'relative';
+
+    const helpBtn = document.createElement('button');
+    helpBtn.id = 'orders-help-btn';
+    helpBtn.type = 'button';
+    helpBtn.setAttribute('aria-label', 'Help');
+    helpBtn.innerHTML = '<i class="fa-solid fa-circle-question"></i>';
+    helpBtn.style.cssText = 'position:absolute;top:14px;right:14px;z-index:40;width:38px;height:38px;border-radius:50%;border:none;background:#1c82aa;color:#fff;font-size:1rem;box-shadow:0 3px 10px rgba(28,130,170,0.35);cursor:pointer;display:flex;align-items:center;justify-content:center;';
+    ordersPage.insertBefore(helpBtn, ordersPage.firstChild);
+
+    if (!_ordersHelpButtonBound) {
+        helpBtn.addEventListener('click', openOrdersHelpSheet);
+        _ordersHelpButtonBound = true;
+    }
 }
 
-function openOrdersHelpSheet(order) {
- const id=order?(order.order_id||order.id||''):'', status=String(order?.status||'').toLowerCase(), delivered=status==='delivered';
- document.getElementById('orders-help-modal')?.remove();
- const modal=document.createElement('div');modal.id='orders-help-modal';modal.style.cssText='position:fixed;inset:0;background:#f4f6fb;z-index:10020;display:flex;justify-content:center;';
- const items=delivered
- ? [['cancelreturn','fa-rotate-left','#d94c63','Return order','Start a return request for this delivered order'],['chat','fa-robot','#7654cf','Chat with Mediguide','Chat in Bengali, English or Hindi']]
- : (status==='cancelled'
- ? [['chat','fa-robot','#7654cf','Chat with Mediguide','Chat in Bengali, English or Hindi']]
- : [['contact','fa-phone-volume','#5b6ee1','Change phone no. / email ID','Update contact details for this order'],['address','fa-location-dot','#159c88','Change delivery address','Request a delivery address change'],['date','fa-calendar-check','#d18a22','Change received date','Choose a preferred delivery date'],['cancelreturn','fa-ban','#d94c63','Cancel order / Return','Cancel before merchant acceptance or review return help'],['chat','fa-robot','#7654cf','Chat with Mediguide','Chat in Bengali, English or Hindi']]);
- let buttons='';
- items.forEach(x=>{buttons+='<button type="button" data-help-action="'+x[0]+'" style="width:100%;display:flex;align-items:center;gap:13px;text-align:left;padding:15px;border:1px solid #e9edf5;border-radius:15px;background:#fff;color:#263248;font-weight:700;font-size:.86rem;box-shadow:0 5px 18px rgba(26,42,74,.05);cursor:pointer;margin-bottom:11px;"><span style="width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:'+x[2]+'18;color:'+x[2]+';display:grid;place-items:center;font-size:1.05rem;"><i class="fa-solid '+x[1]+'"></i></span><span style="flex:1;"><span style="display:block;">'+x[3]+'</span><small style="display:block;margin-top:4px;color:#8a94a6;font-weight:500;font-size:.72rem;">'+x[4]+'</small></span><i class="fa-solid fa-chevron-right" style="color:#aab2c0;"></i></button>';});
- modal.innerHTML='<div id="mf-help-home" style="width:100%;max-width:520px;height:100%;overflow-y:auto;background:#f4f6fb;"><header style="position:sticky;top:0;z-index:2;background:linear-gradient(120deg,#a91635,#e33d58 58%,#f07a58);padding:18px;color:#fff;box-shadow:0 5px 18px #a9163528;"><button id="mf-help-close" style="border:0;background:#ffffff24;color:#fff;border-radius:10px;padding:8px 11px;"><i class="fa-solid fa-arrow-left"></i></button><div style="margin-top:15px;display:flex;align-items:center;gap:12px;"><div style="width:44px;height:44px;border-radius:14px;background:#ffffff24;display:grid;place-items:center;font-size:1.2rem;"><i class="fa-solid fa-headset"></i></div><div><h2 style="margin:0;font-size:1.15rem;">Order Help Centre</h2><p style="margin:4px 0 0;font-size:.76rem;opacity:.9;">Medifinder India · Order '+mfEsc(id)+'</p></div></div></header><main style="padding:18px;"><div style="padding:14px 15px;border-radius:14px;background:#fff;border:1px solid #e9edf5;margin-bottom:13px;"><div style="font-size:.72rem;color:#8590a3;font-weight:700;">CURRENT ORDER</div><div style="margin-top:5px;font-weight:800;color:#27334a;">'+mfEsc(getOrderDisplayStatus(order))+'</div><div style="font-size:.75rem;color:#8993a4;margin-top:3px;">Order ID: '+mfEsc(id)+'</div></div>'+buttons+'<p style="text-align:center;color:#9aa3b2;font-size:.7rem;margin:8px 0 12px;">Medifinder India Customer Support</p></main></div>';
- document.body.appendChild(modal);
- modal.querySelector('#mf-help-close').onclick=()=>modal.remove();
- modal.querySelectorAll('[data-help-action]').forEach(b=>b.onclick=()=>{const k=b.dataset.helpAction;if(k==='chat')openMediguideChat(order,modal);else if(k==='cancelreturn')openOrderCancelReturnHelp(order,modal);else openOrderChangePage(order,k,modal);});
-}
-function mfHelpHeader(title,id){return '<header style="position:sticky;top:0;z-index:3;background:linear-gradient(120deg,#a91635,#e33d58 58%,#f07a58);padding:14px 17px;color:#fff;display:flex;align-items:center;gap:12px;box-shadow:0 5px 18px #a9163528;"><button type="button" data-help-back style="border:0;background:#ffffff24;color:#fff;border-radius:10px;padding:9px 11px;"><i class="fa-solid fa-arrow-left"></i></button><div><b style="font-size:.98rem;">'+title+'</b><div style="font-size:.7rem;opacity:.85;margin-top:3px;">Order '+mfEsc(id)+'</div></div></header>';}
-function openOrderChangePage(order,kind,parent){
- const id=order.order_id||order.id||'',cfg={
- contact:{title:'Change phone / email',fields:'<label class="mf-help-label">New phone number</label><input id="mf-help-phone" type="tel" value="'+mfEsc(order.customer_phone||'')+'" placeholder="Enter new phone number" class="mf-help-input"><label class="mf-help-label">New email ID</label><input id="mf-help-email" type="email" value="'+mfEsc(order.customer_email||order.email||'')+'" placeholder="Enter new email address" class="mf-help-input">'},
- address:{title:'Change delivery address',fields:'<label class="mf-help-label">New delivery address</label><textarea id="mf-help-address" class="mf-help-input" rows="3" placeholder="House / Flat, Street, Area">'+mfEsc(order.customer_address||order.delivery_address||order.address||'')+'</textarea><label class="mf-help-label">Landmark (optional)</label><input id="mf-help-landmark" class="mf-help-input" placeholder="Nearby landmark"><label class="mf-help-label">City / District</label><input id="mf-help-city" class="mf-help-input" placeholder="City / District"><label class="mf-help-label">State</label><input id="mf-help-state" class="mf-help-input" value="West Bengal" placeholder="State"><label class="mf-help-label">PIN code</label><input id="mf-help-pin" class="mf-help-input" inputmode="numeric" maxlength="6" placeholder="6-digit PIN code">'},
- date:{title:'Change received date',fields:'<label class="mf-help-label">Preferred delivery date</label><input id="mf-help-date" type="date" class="mf-help-input" min="'+new Date().toISOString().slice(0,10)+'"><label class="mf-help-label">Preferred time (optional)</label><select id="mf-help-time" class="mf-help-input"><option value="">Any time</option><option>Morning (9 AM–12 PM)</option><option>Afternoon (12 PM–4 PM)</option><option>Evening (4 PM–8 PM)</option></select>'}
- }[kind];
- parent.querySelector('#mf-help-home')?.remove();
- const page=document.createElement('div');page.id='mf-help-change-page';page.style.cssText='width:100%;max-width:520px;height:100%;overflow-y:auto;background:#f4f6fb;';
- page.innerHTML='<style>.mf-help-label{display:block;font-size:.76rem;font-weight:700;color:#536078;margin:12px 0 6px}.mf-help-input{display:block;width:100%;box-sizing:border-box;border:1px solid #dfe5ed;border-radius:11px;padding:12px;background:#fbfcfe;color:#263248;font:inherit;font-size:.84rem;outline:none}.mf-help-input:focus{border-color:#c52e4b;box-shadow:0 0 0 3px #c52e4b16}</style>'+mfHelpHeader(cfg.title,id)+'<main style="padding:20px 17px;"><div style="background:#fff;border:1px solid #e9edf5;border-radius:17px;padding:17px;box-shadow:0 6px 20px rgba(26,42,74,.04);"><div style="font-size:.8rem;color:#67748a;margin-bottom:15px;">Enter the updated details for this order.</div>'+cfg.fields+'<div style="background:#fff8e8;border:1px solid #f6e3b7;border-radius:12px;padding:12px;margin-top:15px;color:#8b671e;font-size:.75rem;line-height:1.5;"><i class="fa-solid fa-circle-info"></i> Courier updates are sent where supported. If the courier needs manual confirmation, your request will be queued for support.</div><button type="button" id="mf-help-submit" style="width:100%;margin-top:16px;border:0;border-radius:12px;padding:14px;background:linear-gradient(110deg,#a91635,#e34c62);color:#fff;font-weight:800;box-shadow:0 7px 16px #a9163530;">Submit request</button></div></main>';
- parent.appendChild(page);page.querySelector('[data-help-back]').onclick=()=>{page.remove();openOrdersHelpSheet(order);};
- page.querySelector('#mf-help-submit').onclick=async()=>{
-  const btn=page.querySelector('#mf-help-submit');if(btn.disabled)return;btn.disabled=true;btn.textContent='Submitting…';
-  try{
-   if(!supabase)throw new Error('Please sign in again and retry.');
-   const payload={action:kind,order_id:id};
-   if(kind==='contact'){payload.phone=page.querySelector('#mf-help-phone')?.value||'';payload.email=page.querySelector('#mf-help-email')?.value||'';}
-   if(kind==='address'){payload.address=page.querySelector('#mf-help-address')?.value||'';payload.landmark=page.querySelector('#mf-help-landmark')?.value||'';payload.city=page.querySelector('#mf-help-city')?.value||'';payload.state=page.querySelector('#mf-help-state')?.value||'';payload.pincode=page.querySelector('#mf-help-pin')?.value||'';}
-   if(kind==='date'){payload.date=page.querySelector('#mf-help-date')?.value||'';payload.time=page.querySelector('#mf-help-time')?.value||'';}
-   const {data,error}=await supabase.functions.invoke('order-help',{body:payload});
-   if(error)throw error;if(!data?.success)throw new Error(data?.error||'Request could not be submitted.');
-   page.remove();document.getElementById('orders-help-modal')?.remove();
-   showToast(data.message||'Your request has been submitted.','success');
-   if(typeof refreshOrdersFromServer==='function')refreshOrdersFromServer();
-  }catch(e){showToast(e?.message||'Request failed. Please try again.','error');btn.disabled=false;btn.textContent='Submit request';}
- };
-}
-function openOrderCancelReturnHelp(order,parent){
- const id=order.order_id||order.id||'',s=String(order.status||'').toLowerCase(),delivered=s==='delivered';
- parent.querySelector('#mf-help-home')?.remove();
- const page=document.createElement('div');page.style.cssText='width:100%;max-width:520px;height:100%;overflow-y:auto;background:#f4f6fb;';
- page.innerHTML=mfHelpHeader(delivered?'Return order':'Cancel order / Return',id)+'<main style="padding:18px;"><div style="background:#fff;border:1px solid #e9edf5;border-radius:16px;padding:16px;color:#46536a;font-size:.82rem;line-height:1.6;">'+(delivered?'Your order is marked delivered. You can review return eligibility and start a return request below.':'Cancellation is available only until the merchant accepts the order. Once accepted, the cancellation window closes.')+'</div><div style="display:grid;gap:10px;margin-top:14px;">'+(!delivered&&s==='pending'?'<button id="mf-help-cancel-now" style="padding:14px;border:0;border-radius:13px;background:#d83f58;color:#fff;font-weight:800;">Cancel this order</button>':'')+(delivered?'<button id="mf-help-return-now" style="padding:14px;border:0;border-radius:13px;background:linear-gradient(110deg,#a91635,#e34c62);color:#fff;font-weight:800;">Open Return / Exchange</button>':'')+'<button data-help-back style="padding:13px;border:1px solid #e1e6ee;border-radius:13px;background:#fff;color:#4d5a70;font-weight:700;">Back to Help</button></div></main>';
- parent.appendChild(page);page.querySelector('[data-help-back]').onclick=()=>{page.remove();openOrdersHelpSheet(order);};
- page.querySelector('#mf-help-cancel-now')?.addEventListener('click',()=>window.handleCancelOrderFlow(id,order.status));
- page.querySelector('#mf-help-return-now')?.addEventListener('click',()=>{parent.remove();document.getElementById('order-detail-modal')?.remove();window.openOrderDetailModal(id).then(()=>setTimeout(()=>document.getElementById('od-return-btn')?.click(),700));});
-}
-function openMediguideChat(order,parent){
- const id=order.order_id||order.id||'',s=String(order.status||'').toLowerCase();
- parent.querySelector('#mf-help-home')?.remove();
- const page=document.createElement('div');page.style.cssText='width:100%;max-width:520px;height:100%;display:flex;flex-direction:column;background:#e9edf2;';
- page.innerHTML='<header style="background:linear-gradient(110deg,#a91635,#df405a);color:#fff;padding:13px 15px;display:flex;align-items:center;gap:11px;box-shadow:0 3px 12px #0002;"><button type="button" data-help-back style="border:0;background:#ffffff24;color:#fff;border-radius:10px;padding:9px 11px;"><i class="fa-solid fa-arrow-left"></i></button><div style="width:37px;height:37px;border-radius:50%;background:#ffffff25;display:grid;place-items:center;"><i class="fa-solid fa-robot"></i></div><div style="flex:1;"><b>Mediguide</b><div style="font-size:.68rem;opacity:.85;">Order assistant · '+mfEsc(id)+'</div></div><span style="font-size:.68rem;background:#ffffff20;border-radius:20px;padding:5px 8px;">● Online</span></header><div id="mf-mg-messages" style="flex:1;overflow-y:auto;padding:15px;display:flex;flex-direction:column;gap:10px;background-color:#e9edf2;background-image:radial-gradient(#d6dde6 .7px,transparent .7px);background-size:14px 14px;"></div><div id="mf-mg-stage" style="background:#fff;padding:12px;border-top:1px solid #e0e5ec;"></div>';
- parent.appendChild(page);
- const messages=page.querySelector('#mf-mg-messages'),stage=page.querySelector('#mf-mg-stage');
- const tr={
- bn:{choose:'তোমার পছন্দের ভাষা বেছে নাও।',how:'কীভাবে সাহায্য করতে পারি? নিচের প্রশ্ন বেছে নাও অথবা নিজের প্রশ্ন লিখো।',ph:'এখানে মেসেজ লেখো…',topics:['অর্ডারের বর্তমান অবস্থা','কখন Ship হবে?','কবে Delivery হবে?','কুরিয়ার ও Tracking তথ্য','ডেলিভারি দেরি হচ্ছে','ফোন / ঠিকানা পরিবর্তন','Payment ও Refund','Cancel / Return','Prescription / Medicine help','অন্য প্রশ্ন'],a:[
- 'তোমার অর্ডারের বর্তমান Status: '+getOrderDisplayStatus(order)+'. Order ID: '+id,
- 'Merchant Accept করার পর order processing ও shipment update দেখা যাবে। Courier/AWB তথ্য পাওয়া গেলে Track Order-এ দেখাবে।',
- Number(order.eta_minutes)>0?'সিস্টেমে আনুমানিক '+order.eta_minutes+' মিনিট দেখানো হয়েছে। সময় বদলাতে পারে; Live Track দেখো।':'এই অর্ডারের নির্ভরযোগ্য Delivery ETA এখন পাওয়া যাচ্ছে না। Courier tracking-এর সর্বশেষ scan দেখো।',
- order.courier_tracking?'Courier: '+(order.courier_name||order.courier_provider||'Delivery partner')+' · AWB: '+order.courier_tracking+'. Track Order খুলে বিস্তারিত দেখো।':'এখনও Courier/AWB Tracking নম্বর পাওয়া যায়নি। Shipment তৈরি হলে আপডেট হবে।',
- 'Delivery দেরি হলে Track Order-এর সর্বশেষ scan দেখো। Tracking update না এলে Order Help থেকে Medifinder Support-এ যোগাযোগ করো.',
- 'Help Centre → Change phone no. / email ID অথবা Change delivery address বেছে নাও। Courier API যুক্ত না হওয়া পর্যন্ত পরিবর্তন কার্যকর হবে না.',
- 'Payment status Order Details / Bill Details-এ দেখো। Refund timing payment provider ও order review-এর ওপর নির্ভর করে.',
- s==='pending'?'Merchant Accept করার আগে Cancel করা যায়। Merchant Accept করলেই cancellation window বন্ধ হয়.':'Your order cancellation window has been closed. Merchant ইতিমধ্যে order accept করেছে.',
- 'ওষুধের ডোজ বা ব্যবহার বিষয়ে অনুমান কোরো না। প্যাকেটের নির্দেশনা বা চিকিৎসকের পরামর্শ অনুসরণ করো।',
- 'তোমার প্রশ্নটি আরেকটু বিস্তারিত লিখো। নিশ্চিত তথ্য না থাকলে Medifinder Support-এর সঙ্গে যোগাযোগ করো.'
- ]},
- en:{choose:'Please choose your preferred language.',how:'How can I help you? Choose a question below or type your own message.',ph:'Type a message…',topics:['My order status','When will it ship?','When will it arrive?','Courier & tracking details','Delivery is delayed','Change phone / address','Payment & refund','Cancel / return','Prescription / medicine help','Other question'],a:[
- 'Your current order status is '+getOrderDisplayStatus(order)+'. Order ID: '+id,
- 'Shipment updates appear after the merchant accepts and processes your order. Courier/AWB details appear in Track Order when available.',
- Number(order.eta_minutes)>0?'The system currently estimates '+order.eta_minutes+' minutes. This may change; check Live Track.':'A reliable delivery ETA is not available yet. Check the latest courier scan.',
- order.courier_tracking?'Courier: '+(order.courier_name||order.courier_provider||'Delivery partner')+' · AWB: '+order.courier_tracking+'. Open Track Order for details.':'A courier/AWB number is not available yet. It should appear after shipment creation.',
- 'For a delayed delivery, check the latest scan in Track Order. If tracking has not updated, contact Medifinder Support from Order Help.',
- 'Open Help Centre → Change phone no. / email ID or Change delivery address. The change will not take effect until the courier update API is connected.',
- 'Check Payment Status in Order Details / Bill Details. Refund timing depends on the payment provider and order review.',
- s==='pending'?'You can cancel before the merchant accepts the order. The cancellation window closes as soon as the merchant accepts it.':'Your order cancellation window has been closed. The merchant has accepted this order.',
- 'Do not guess medicine dosage or usage. Follow the pack instructions or your clinician’s advice. This chat is for order-related assistance.',
- 'Please describe your question in more detail. For anything not confirmed by order information, contact Medifinder Support.'
- ]},
- hi:{choose:'कृपया अपनी पसंद की भाषा चुनें।',how:'मैं आपकी कैसे मदद कर सकता हूँ? नीचे सवाल चुनें या अपना सवाल लिखें।',ph:'मैसेज लिखें…',topics:['मेरे ऑर्डर की स्थिति','कब शिप होगा?','कब डिलीवर होगा?','कूरियर और ट्रैकिंग','डिलीवरी में देरी','फोन / पता बदलें','भुगतान और रिफंड','रद्द / रिटर्न','प्रिस्क्रिप्शन / दवा सहायता','अन्य सवाल'],a:[
- 'आपके ऑर्डर की वर्तमान स्थिति '+getOrderDisplayStatus(order)+' है। Order ID: '+id,
- 'मर्चेंट के ऑर्डर स्वीकार और प्रोसेस करने के बाद शिपमेंट अपडेट दिखेंगे। Courier/AWB जानकारी Track Order में मिलेगी.',
- Number(order.eta_minutes)>0?'सिस्टम में लगभग '+order.eta_minutes+' मिनट का अनुमान है। यह बदल सकता है; Live Track देखें।':'इस ऑर्डर का सटीक डिलीवरी समय अभी उपलब्ध नहीं है। कूरियर का नवीनतम अपडेट देखें।',
- order.courier_tracking?'Courier: '+(order.courier_name||order.courier_provider||'Delivery partner')+' · AWB: '+order.courier_tracking+'। Track Order खोलें।':'अभी Courier/AWB नंबर उपलब्ध नहीं है। शिपमेंट बनने के बाद दिखेगा।',
- 'देरी होने पर Track Order में नवीनतम अपडेट देखें। अपडेट न मिले तो Order Help से Medifinder Support से संपर्क करें।',
- 'Help Centre → Change phone no. / email ID या Change delivery address चुनें। Courier API जुड़ने तक बदलाव लागू नहीं होगा।',
- 'Payment Status, Order Details / Bill Details में देखें। Refund का समय भुगतान सेवा और जाँच पर निर्भर करता है।',
- s==='pending'?'मर्चेंट के स्वीकार करने से पहले ऑर्डर रद्द किया जा सकता है। स्वीकार होते ही रद्द करने की अवधि बंद हो जाती है।':'आपके ऑर्डर की cancellation window बंद हो गई है। मर्चेंट ऑर्डर स्वीकार कर चुका है।',
- 'दवा की खुराक या उपयोग का अनुमान न लगाएँ। पैक के निर्देश या डॉक्टर की सलाह मानें। यह चैट ऑर्डर सहायता के लिए है।',
- 'कृपया अपना सवाल थोड़ा विस्तार से लिखें। पुष्टि की गई जानकारी से बाहर के लिए Medifinder Support से संपर्क करें।'
- ]}
- };
- let lang=null,started=false;
- function bubble(text,me){const el=document.createElement('div');el.style.cssText='max-width:86%;align-self:'+(me?'flex-end':'flex-start')+';background:'+(me?'#d9fdd3':'#fff')+';color:#263248;padding:10px 12px;border-radius:'+(me?'13px 4px 13px 13px':'4px 13px 13px 13px')+';box-shadow:0 2px 5px #26324812;font-size:.82rem;line-height:1.5;white-space:pre-wrap;';el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;}
- function showTopics(){const t=tr[lang];stage.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:9px;">'+t.topics.map((x,i)=>'<button data-topic="'+i+'" style="padding:9px 8px;border:1px solid #e3e8ef;border-radius:12px;background:#f8fafc;color:#43516a;font-size:.72rem;text-align:left;">'+x+'</button>').join('')+'</div><form id="mf-mg-form" style="display:flex;gap:7px;"><input id="mf-mg-input" placeholder="'+t.ph+'" style="flex:1;min-width:0;border:1px solid #dfe5ed;border-radius:22px;padding:11px 14px;outline:none;"><button style="border:0;border-radius:22px;padding:0 17px;background:#c52e4b;color:#fff;font-weight:800;">Send</button></form>';stage.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.topic);bubble(t.topics[n],true);bubble(t.a[n],false);});stage.querySelector('#mf-mg-form').onsubmit=e=>{e.preventDefault();const inp=stage.querySelector('#mf-mg-input'),v=inp.value.trim();if(!v)return;bubble(v,true);const q=v.toLowerCase();let n=9;if(/status|অবস্থা|কোথায়|स्थिति|कहाँ/.test(q))n=0;else if(/ship|dispatch|শিপ|पठ|भेज/.test(q))n=1;else if(/deliver|কবে|ডেলিভারি|डिलीवर|पहुँच/.test(q))n=2;else if(/track|awb|courier|ট্র্যাক|কুরিয়ার|कूरियर/.test(q))n=3;else if(/late|delay|দেরি|देरी/.test(q))n=4;else if(/phone|email|address|ঠিকানা|ফোন|पता|फोन/.test(q))n=5;else if(/payment|refund|পেমেন্ট|রিফান্ড|भुगतान/.test(q))n=6;else if(/cancel|return|রিটার্ন|বাতিল|रिटर्न/.test(q))n=7;else if(/medicine|dose|ওষুধ|ডোজ|दवा/.test(q))n=8;bubble(t.a[n],false);};}
- function showLanguage(){bubble(tr.en.choose,false);stage.innerHTML='<div style="font-weight:700;font-size:.82rem;color:#46536a;margin-bottom:9px;">Select your language</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"><button data-lang="bn" style="padding:12px;border:1px solid #e6eaf0;border-radius:12px;background:#fff;font-weight:700;">বাংলা</button><button data-lang="en" style="padding:12px;border:1px solid #e6eaf0;border-radius:12px;background:#fff;font-weight:700;">English</button><button data-lang="hi" style="padding:12px;border:1px solid #e6eaf0;border-radius:12px;background:#fff;font-weight:700;">हिन्दी</button></div>';stage.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;bubble(b.textContent,true);bubble(tr[lang].how,false);showTopics();});}
- bubble('Hi! Welcome to Mediguide. Type Hi below and tap Send to begin.',false);
- stage.innerHTML='<form id="mf-mg-start" style="display:flex;gap:7px;"><input id="mf-mg-start-input" placeholder="Type Hi to start…" style="flex:1;min-width:0;border:1px solid #dfe5ed;border-radius:22px;padding:11px 14px;outline:none;"><button style="border:0;border-radius:22px;padding:0 17px;background:#c52e4b;color:#fff;font-weight:800;">Send</button></form>';
- stage.querySelector('#mf-mg-start').onsubmit=e=>{e.preventDefault();const v=stage.querySelector('#mf-mg-start-input').value.trim();if(!v)return;bubble(v,true);if(!started){started=true;showLanguage();}};
- page.querySelector('[data-help-back]').onclick=()=>{page.remove();openOrdersHelpSheet(order);};
+function openOrdersHelpSheet() {
+    document.getElementById('orders-help-modal')?.remove();
+    const whatsappMsg = encodeURIComponent("Hi, I am medifinderina's user\nI need help\nProblem: ");
+    const modal = document.createElement('div');
+    modal.id = 'orders-help-modal';
+    modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:10000;display:flex;align-items:flex-end;justify-content:center;';
+    modal.innerHTML = `
+        <div style="background:#fff;border-radius:20px 20px 0 0;padding:22px 20px 26px;width:100%;max-width:420px;box-sizing:border-box;">
+            <h3 style="margin:0 0 4px;font-size:1.05rem;color:#2f3542;"><i class="fa-solid fa-headset" style="color:#1c82aa;"></i> Need help with an order?</h3>
+            <p style="margin:0 0 16px;font-size:0.8rem;color:#747d8c;">Reach out to MediFinder India support any time.</p>
+            <a href="mailto:medifinderindia@gmail.com" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #eef2f5;border-radius:12px;margin-bottom:10px;text-decoration:none;color:#2f3542;font-weight:600;font-size:0.85rem;">
+                <i class="fa-solid fa-envelope" style="color:#1c82aa;width:20px;text-align:center;"></i> medifinderindia@gmail.com
+            </a>
+            <a href="https://api.whatsapp.com/send?phone=919382262825&text=${whatsappMsg}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #eef2f5;border-radius:12px;margin-bottom:16px;text-decoration:none;color:#2f3542;font-weight:600;font-size:0.85rem;">
+                <i class="fa-brands fa-whatsapp" style="color:#25D366;width:20px;text-align:center;"></i> Chat on WhatsApp
+            </a>
+            <button type="button" id="orders-help-close" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;background:#fff;font-weight:600;cursor:pointer;">Close</button>
+        </div>`;
+    document.body.appendChild(modal);
+    const close = () => modal.remove();
+    modal.querySelector('#orders-help-close').addEventListener('click', close);
+    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
 }
 
 let userOrdersChannel = null;
@@ -6224,30 +6134,68 @@ function renderOrdersUI() {
 }
 
 window.handleCancelOrderFlow = function(orderId, pipelineStatus) {
- const ps=(pipelineStatus||'').toLowerCase();
- if(ps!=='pending'){showToast('Your order cancellation window has been closed. The merchant has already accepted this order.','error');return;}
- showConfirmationModal("Cancel this order?",async()=>{
-  if(!supabase){showToast('Unable to cancel right now. Please try again.','error');return;}
-  try{
-   if(String(orderId).startsWith('RX-')){
-    const rxId=orderId.replace(/^RX-/,'');
-    const result=await supabase.from('prescription_orders').update({status:'cancelled'}).eq('id',rxId).eq('status','pending').select('id');
-    if(result.error)throw result.error;
-    if(!result.data||!result.data.length){showToast('Your order cancellation window has been closed. The pharmacy has already accepted this order.','error');refreshOrdersFromServer();return;}
-   }else{
-    const result=await supabase.from('orders').update({status:'cancelled',cancellation_reason:'Cancelled by user'}).eq('order_id',orderId).eq('status','pending').select('order_id,customer_name,total_amount,total_bill,payment_mode');
-    if(result.error)throw result.error;
-    if(!result.data||!result.data.length){showToast('Your order cancellation window has been closed. The merchant has already accepted this order.','error');refreshOrdersFromServer();return;}
-    const target=result.data[0];
-    const inserted=await supabase.from('cancelled_orders').insert([{order_id:orderId,customer:target.customer_name||'',total_amount:target.total_amount||target.total_bill||0,reason:'Cancelled by user',payment:target.payment_mode||'Online',status:'Pending'}]);
-    if(inserted.error)console.warn('Cancelled-order record save error:',inserted.error.message||inserted.error);
-    pushUserNotification(await getCurrentAuthUserId(),'cancelled','Order Cancelled','Your order '+orderId+' has been cancelled.',orderId);
-   }
-   const active=(JSON.parse(localStorage.getItem('medi_active_orders'))||[]).filter(o=>(o.order_id||o.id)!==orderId);
-   localStorage.setItem('medi_active_orders',JSON.stringify(active));
-   showToast('Order cancelled successfully.','success');document.getElementById('order-detail-modal')?.remove();refreshOrdersFromServer();
-  }catch(e){showToast('Cancellation failed: '+(e.message||e),'error');}
- });
+    // Prescription orders route to their own, much simpler cancel path — they
+    // live in `prescription_orders`, not `orders`, and can only be cancelled
+    // before a pharmacy accepts.
+    if (String(orderId).startsWith('RX-')) {
+        const rxId = orderId.replace(/^RX-/, '');
+        if ((pipelineStatus || '').toLowerCase() !== 'pending') {
+            showToast("This prescription has already been accepted and can't be cancelled here.", "error");
+            return;
+        }
+        showConfirmationModal("Cancel this prescription order?", async () => {
+            let activeOrdersList = JSON.parse(localStorage.getItem('medi_active_orders')) || [];
+            activeOrdersList = activeOrdersList.filter(o => (o.order_id || o.id) !== orderId);
+            localStorage.setItem('medi_active_orders', JSON.stringify(activeOrdersList));
+            if (supabase) {
+                try { await supabase.from('prescription_orders').update({ status: 'cancelled' }).eq('id', rxId); }
+                catch (e) { showToast('Cancel failed: ' + (e.message || e), 'error'); }
+            }
+            showToast("Prescription order cancelled.", "info");
+            document.getElementById('order-detail-modal')?.remove();
+            refreshOrdersFromServer();
+        });
+        return;
+    }
+    const ps = (pipelineStatus || '').toLowerCase();
+    if (ps === "shipped" || ps === "broadcasted" || ps === "picked_up" || ps === "delivered") {
+        showToast("This order is out for delivery and cannot be canceled.", "error");
+        return;
+    }
+    showConfirmationModal("Are you sure you want to cancel this order?", async () => {
+        let activeOrdersList = JSON.parse(localStorage.getItem('medi_active_orders')) || [];
+        const targetOrder = activeOrdersList.find(o => (o.order_id || o.id) === orderId);
+        activeOrdersList = activeOrdersList.filter(o => (o.order_id || o.id) !== orderId);
+        localStorage.setItem('medi_active_orders', JSON.stringify(activeOrdersList));
+
+        if (supabase) {
+            try {
+                const { error: updateErr } = await supabase.from('orders')
+                    .update({ status: 'cancelled', cancellation_reason: 'Cancelled by user' })
+                    .eq('order_id', orderId);
+                if (updateErr) showToast('Order status update error: ' + (updateErr.message || updateErr), 'error');
+
+                // This row is what actually makes the cancellation show up on the admin
+                // refund panel (adminuser.js reads from the 'cancelled_orders' table).
+                const { error: cancelInsertErr } = await supabase.from('cancelled_orders').insert([{
+                    order_id: orderId,
+                    customer: targetOrder?.customer_name || '',
+                    total_amount: targetOrder?.total_amount || targetOrder?.total_bill || 0,
+                    reason: 'Cancelled by user',
+                    payment: targetOrder?.payment_mode || 'Online',
+                    status: 'Pending'
+                }]);
+                if (cancelInsertErr) showToast('Cancelled-order record save error: ' + (cancelInsertErr.message || cancelInsertErr), 'error');
+                const cancelUid = await getCurrentAuthUserId();
+                pushUserNotification(cancelUid, 'cancelled', 'Order Cancelled', `Your order ${orderId} has been cancelled.`, orderId);
+            } catch (e) {
+                showToast('Cancellation sync error: ' + (e.message || e), 'error');
+            }
+        }
+        showToast("Order canceled successfully.", "success");
+        document.getElementById('order-detail-modal')?.remove();
+        setupOrdersPageModules();
+    });
 };
 
 window.handleReturnOrder = async function (orderId) {
@@ -6435,19 +6383,6 @@ window.buyAgainFromOrder = async function (orderId, btn) {
     }
 };
 
-function getOrderMediguideAnswer(order, topic, lang) {
- const status=getOrderDisplayStatus(order), raw=String(order.status||'').toLowerCase(), eta=Number(order.eta_minutes||0), courier=order.courier_name||order.courier_provider||'delivery partner', id=order.order_id||order.id;
- const a={
- bn:{status:'তোমার অর্ডারের বর্তমান স্ট্যাটাস: '+status+'। Order ID: '+id,ship:raw==='pending'?'Merchant এখনও অর্ডার Accept করেনি। Accept করার পর প্রস্তুতি ও শিপমেন্টের আপডেট দেখাবে।':raw==='accepted'?'Merchant অর্ডার Accept করেছে। Courier-এর হাতে দেওয়ার পর Tracking আপডেট হবে।':'Order Status ও Track অংশে সর্বশেষ আপডেট দেখো।',delivery:eta>0?'সিস্টেমে আনুমানিক '+eta+' মিনিট দেখানো হয়েছে। সময় বদলাতে পারে; Track দেখো।':'নির্দিষ্ট Delivery Date/Time এখনও পাওয়া যাচ্ছে না। Courier Tracking-এ আপডেট এলে সময় বোঝা যাবে।',track:order.courier_tracking?'Courier: '+courier+'। Tracking/AWB: '+order.courier_tracking+'। Track বাটনে বিস্তারিত দেখো।':'এখনও Courier Tracking/AWB নম্বর পাওয়া যায়নি। Shipment তৈরি হলে আপডেট আসবে।',cancel:raw==='pending'?'Merchant Accept করার আগে Cancel করা যাবে। Merchant Accept করলেই Cancellation Window বন্ধ হবে।':'Your order cancellation window has been closed. Merchant অর্ডার Accept করেছে।'},
- en:{status:'Your current order status is '+status+'. Order ID: '+id,ship:raw==='pending'?'The merchant has not accepted this order yet. Preparation and shipment updates will appear after acceptance.':raw==='accepted'?'The merchant accepted your order. Tracking will update after the parcel is handed to the courier.':'Check Order Status and Track for the latest update.',delivery:eta>0?'The system currently shows an estimated '+eta+' minutes. This may change; check Track.':'An exact delivery date/time is not available yet. Check courier tracking for the latest scan.',track:order.courier_tracking?'Courier: '+courier+'. Tracking/AWB: '+order.courier_tracking+'. Open Track for details.':'A courier tracking/AWB number is not available yet. It will appear after shipment creation.',cancel:raw==='pending'?'You can cancel before the merchant accepts the order. Cancellation closes as soon as the merchant accepts it.':'Your order cancellation window has been closed. The merchant has already accepted this order.'},
- hi:{status:'आपके ऑर्डर की वर्तमान स्थिति: '+status+'। Order ID: '+id,ship:raw==='pending'?'मर्चेंट ने अभी ऑर्डर स्वीकार नहीं किया है। स्वीकार करने के बाद तैयारी और शिपमेंट अपडेट दिखेंगे।':raw==='accepted'?'मर्चेंट ने ऑर्डर स्वीकार कर लिया है। कूरियर को सौंपने के बाद ट्रैकिंग अपडेट होगा।':'नवीनतम जानकारी के लिए Order Status और Track देखें।',delivery:eta>0?'सिस्टम में लगभग '+eta+' मिनट दिख रहे हैं। यह बदल सकता है; Track देखें।':'अभी सटीक डिलीवरी तारीख/समय उपलब्ध नहीं है। कूरियर ट्रैकिंग देखें।',track:order.courier_tracking?'Courier: '+courier+'। Tracking/AWB: '+order.courier_tracking+'। विवरण के लिए Track दबाएँ।':'अभी कूरियर Tracking/AWB नंबर उपलब्ध नहीं है। शिपमेंट बनने पर दिखेगा।',cancel:raw==='pending'?'मर्चेंट के ऑर्डर स्वीकार करने से पहले आप Cancel कर सकते हैं। स्वीकार होते ही Cancellation Window बंद होगी।':'आपके ऑर्डर की cancellation window बंद हो गई है। मर्चेंट ऑर्डर स्वीकार कर चुका है。'}};
- return (a[lang]||a.en)[topic]||a.en.status;
-}
-function renderOrderMediguide(order){
- const card=document.getElementById('od-mediguide-card');if(!card)return;const lang=card.querySelector('#od-mg-language').value;
- const labels={bn:{status:'আমার Order Status',ship:'কখন Ship হবে?',delivery:'কবে Delivery হবে?',track:'Tracking Help',cancel:'Cancel নিয়ম',placeholder:'প্রশ্ন বেছে নাও।'},en:{status:'My order status',ship:'When will it ship?',delivery:'When will it arrive?',track:'Tracking help',cancel:'Cancellation rules',placeholder:'Choose a question.'},hi:{status:'मेरे ऑर्डर की स्थिति',ship:'कब शिप होगा?',delivery:'कब डिलीवर होगा?',track:'ट्रैकिंग सहायता',cancel:'रद्द करने के नियम',placeholder:'एक सवाल चुनें।'}};const l=labels[lang]||labels.en;
- card.querySelectorAll('[data-mg-topic]').forEach(btn=>{btn.textContent=l[btn.dataset.mgTopic]||btn.dataset.mgTopic;btn.onclick=()=>{card.querySelector('#od-mg-answer').textContent=getOrderMediguideAnswer(order,btn.dataset.mgTopic,lang);};});card.querySelector('#od-mg-answer').textContent=l.placeholder;
-}
 window.openOrderDetailModal = async function (orderId) {
     try {
         document.getElementById('order-detail-modal')?.remove();
@@ -6502,7 +6437,7 @@ window.openOrderDetailModal = async function (orderId) {
 
         const shopName = !isRx && order.merchant_id ? await getMerchantNameCached(order.merchant_id) : '';
 
-        const canCancel = s === 'pending';
+        const canCancel = isRx ? (s === 'pending') : !['shipped', 'broadcasted', 'picked_up', 'delivered', 'cancelled'].includes(s);
         // OTP is only for MediFinder rider deliveries (Express / Same-day). Standard (courier) orders have no OTP.
         const showOtp = !['cancelled', 'delivered'].includes(s) && (isRx || __orderIsPersonalRider(order));
         const showTrack = s !== 'cancelled';
@@ -6546,12 +6481,11 @@ window.openOrderDetailModal = async function (orderId) {
             ${(s === 'delivered' && !isRx) ? `<button type="button" id="od-reorder-btn" style="flex:1;min-width:100px;background:#D6334A;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-rotate-right"></i> Buy Again</button>` : ''}
             ${showInvoice ? `<button type="button" id="od-invoice-btn" style="flex:1;min-width:100px;background:#57606f;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-file-invoice"></i> Invoice</button>` : ''}
             ${showOtp ? `<button type="button" id="od-otp-btn" style="flex:1;min-width:100px;background:#1E9E6B;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;">View OTP</button>` : ''}
-            ${s !== 'cancelled' ? '<button type="button" id="od-help-btn" style="flex:1;min-width:100px;background:#57606f;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-circle-question"></i> Help</button>' : ''}
             ${canCancel ? `<button type="button" id="od-cancel-btn" style="flex:1;min-width:100px;background:#ff4d4d;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;">Cancel</button>` : ''}
             ${canReturnOrExchange && !existingReturn ? `<button type="button" id="od-return-btn" style="flex:1;min-width:100px;background:#D6334A;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-rotate-left"></i> ${returnInfo.eligible && returnInfo.exchangeEligible ? 'Return / Exchange' : (returnInfo.eligible ? 'Return' : 'Exchange')}</button>` : ''}
           </div>
 
-          ${s === 'cancelled' ? `<div style="background:#fff5f5;border:1px solid #ffd6d6;color:#D6334A;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:0.82rem;font-weight:600;"><i class="fa-solid fa-circle-xmark"></i> This order was cancelled.</div>` : (s !== 'pending' ? `<div style="background:#fff9db;border:1px solid #ffe8a1;color:#8a6500;border-radius:12px;padding:11px 13px;margin-bottom:14px;font-size:0.78rem;font-weight:600;">Your order cancellation window has been closed.</div>` : '')}
+          ${s === 'cancelled' ? `<div style="background:#fff5f5;border:1px solid #ffd6d6;color:#D6334A;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:0.82rem;font-weight:600;"><i class="fa-solid fa-circle-xmark"></i> This order was cancelled.</div>` : ''}
 
           ${existingReturn ? (() => {
               const retTimeline = buildReturnStatusTimeline(existingReturn);
@@ -6656,8 +6590,6 @@ window.openOrderDetailModal = async function (orderId) {
             const otpBtn = document.getElementById('od-otp-btn');
             if (otpBtn) otpBtn.addEventListener('click', () => window.openDeliveryBoyVerificationModal(id, isRx));
         }
-        const helpBtn = document.getElementById('od-help-btn');
-        if (helpBtn) helpBtn.addEventListener('click', () => openOrdersHelpSheet(order));
         if (canCancel) {
             const cancelBtn = document.getElementById('od-cancel-btn');
             if (cancelBtn) cancelBtn.addEventListener('click', () => window.handleCancelOrderFlow(id, order.status));
