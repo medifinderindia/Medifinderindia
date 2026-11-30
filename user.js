@@ -4137,34 +4137,6 @@ function setupCartPageModules() {
     const applyCouponBtn = document.getElementById('apply-coupon-btn');
     if (applyCouponBtn) applyCouponBtn.addEventListener('click', handleCouponApplication);
 
-    const payWithUpiBtn = document.getElementById('pay-with-upi-btn');
-    if (payWithUpiBtn) payWithUpiBtn.addEventListener('click', async function (e) {
-        if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
-        return handlePayWithUpiClick.call(this, e);
-    });
-
-    // "I've Completed the Payment" under the QR card — same confirmation step
-    // as the UPI-app path, just without an app-open attempt first.
-    const paidViaQrBtn = document.getElementById('paid-via-qr-btn');
-    if (paidViaQrBtn) paidViaQrBtn.addEventListener('click', async () => {
-        if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
-        const amountRupees = getCartGrandTotalRupees();
-        if (amountRupees <= 0) { showToast('Your cart total is ₹0.00 — add items before paying.', 'error'); return; }
-        if (!pendingOnlineOrderId) pendingOnlineOrderId = generateOrderId();
-        selectedOnlinePaymentMethod = 'UPI_QR';
-        showUpiPaymentConfirmStep();
-    });
-
-    const upiGoBackBtn = document.getElementById('upi-payment-goback-btn');
-    if (upiGoBackBtn) upiGoBackBtn.addEventListener('click', hideUpiPaymentConfirmStep);
-
-    const upiPaymentCompletedBtn = document.getElementById('upi-payment-completed-btn');
-    if (upiPaymentCompletedBtn) upiPaymentCompletedBtn.addEventListener('click', () => {
-        if (!selectedOnlinePaymentMethod) selectedOnlinePaymentMethod = 'UPI';
-        if (!mfReadUtr('upi-utr-input')) { showToast('Enter the 12-digit UTR / reference number from your payment app.', 'error'); return; }
-        processFinalOrderPayload();
-    });
-
     const methodRadios = document.querySelectorAll('input[name="payment_method"]');
     methodRadios.forEach(radio => {
         radio.addEventListener('change', (e) => {
@@ -4887,13 +4859,14 @@ async function refreshDeliveryDistanceAndBill() {
 let cartShiprocketRate = null;           // cached total Standard-delivery ₹ from Shiprocket, or null when not available/applicable
 let cartShiprocketUnserviceable = false; // true only when Shiprocket explicitly reported no courier for this pincode pair
 
-async function fetchShiprocketRateForMerchant(pickupPincode, deliveryPincode, weightKg, isCOD) {
-    if (!supabase || !pickupPincode || !deliveryPincode) return null;
+async function fetchShiprocketRateForMerchant(merchantId, deliveryPincode, weightKg, isCOD) {
+    if (!supabase || !merchantId || !deliveryPincode) return null;
     try {
         const { data, error } = await supabase.functions.invoke('shiprocket', {
             body: {
-                pickup_postcode: pickupPincode,
-                delivery_postcode: deliveryPincode,
+                action: 'rate_verified',
+                merchant_id: Number(merchantId),
+                delivery_postcode: String(deliveryPincode),
                 weight: Math.max(0.1, weightKg || 0.5),
                 cod: isCOD ? 1 : 0
             }
@@ -4902,6 +4875,7 @@ async function fetchShiprocketRateForMerchant(pickupPincode, deliveryPincode, we
         if (data.serviceable === false) return { unserviceable: true };
         return { rate: Number(data.rate) || 0 };
     } catch (e) {
+        console.warn('[Shiprocket quote] failed', e);
         return null;
     }
 }
@@ -4922,25 +4896,27 @@ async function refreshShiprocketRateAndBill() {
     }
 
     try {
-        const merchantIds = [...new Set(currentCart.map(i => i.merchantId).filter(Boolean))];
-        if (merchantIds.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
-        const { data: merchants, error } = await supabase.from('merchants_public').select('id, pincode').in('id', merchantIds);
-        if (error || !merchants || merchants.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
-
-        const pincodeByMerchant = {};
-        merchants.forEach(m => { if (m.pincode) pincodeByMerchant[m.id] = m.pincode; });
+        // Use the database inventory weights and merchant IDs as the source of truth,
+        // matching the server-side Gateway draft validation.
+        const medicineIds = [...new Set(currentCart.map(i => String(i.id || '')).filter(Boolean))];
+        if (medicineIds.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
+        const { data: inventory, error } = await supabase.from('medicines').select('id, merchant_id, weight_kg').in('id', medicineIds);
+        if (error || !inventory || inventory.length !== medicineIds.length) { cartShiprocketRate = null; recalculateBill(); return; }
 
         const weightByMerchant = {};
-        currentCart.forEach(item => {
-            const mId = item.merchantId;
+        inventory.forEach(m => {
+            const mId = String(m.merchant_id || '');
             if (!mId) return;
-            const itemWeight = (parseFloat(item.weight) || 0.5) * (item.qty || 1);
-            weightByMerchant[mId] = (weightByMerchant[mId] || 0) + itemWeight;
+            const item = currentCart.find(i => String(i.id) === String(m.id));
+            const qty = Number(item?.qty) || 1;
+            const weight = Number(m.weight_kg);
+            const unitWeight = Number.isFinite(weight) && weight > 0 ? weight : 0.5;
+            weightByMerchant[mId] = (weightByMerchant[mId] || 0) + unitWeight * qty;
         });
 
         const isCOD = selectedPaymentMethod === 'COD';
         const results = await Promise.all(Object.keys(weightByMerchant).map(mId =>
-            fetchShiprocketRateForMerchant(pincodeByMerchant[mId], deliveryPincode, weightByMerchant[mId], isCOD)
+            fetchShiprocketRateForMerchant(mId, deliveryPincode, weightByMerchant[mId], isCOD)
         ));
 
         // Any merchant that couldn't be rated (missing pincode, network
@@ -4972,7 +4948,11 @@ async function refreshShiprocketRateAndBill() {
 
 function getStandardDeliveryFee(tierDeliveryFee) {
     if (selectedDeliverySpeed !== 'manual') return tierDeliveryFee;
-    if (typeof cartShiprocketRate === 'number') return cartShiprocketRate;
+    if (typeof cartShiprocketRate === 'number' && Number.isFinite(cartShiprocketRate)) return cartShiprocketRate;
+    // Fail closed for Online Gateway: never show or charge a guessed flat fee.
+    // Checkout separately blocks until a verified Shiprocket quote is available.
+    if (selectedPaymentMethod === 'ONLINE') return 0;
+    // Preserve existing COD fee behavior pending a separately approved COD policy change.
     return 15;
 }
 
@@ -4988,9 +4968,17 @@ function recalculateBill() {
     if (subtotal > 0 && !freeDelivery) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         delivery = getStandardDeliveryFee(tier.delivery);
-        shipping = tier.shipping;
-        dynamicPlatformFee = tier.platform;
-        dynamicProcessingCharge = tier.processing;
+        if (selectedPaymentMethod === 'ONLINE') {
+            // Gateway amount parity: the verified Shiprocket quote is the only delivery charge.
+            // Do not add distance-table shipping/platform/processing fees to this gateway bill.
+            shipping = 0;
+            dynamicPlatformFee = 0;
+            dynamicProcessingCharge = 0;
+        } else {
+            shipping = tier.shipping;
+            dynamicPlatformFee = tier.platform;
+            dynamicProcessingCharge = tier.processing;
+        }
     }
     let cod = (selectedPaymentMethod === "COD" && subtotal > 0) ? 10 : 0;
     let speedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
@@ -5069,99 +5057,78 @@ function generateSecureSixDigitOTP() {
     return String(100000 + (buf[0] % 900000));
 }
 
-const UPI_PAYEE_VPA = "9593625498@ibl";
-const UPI_PAYEE_NAME = "MediFinder India";
-
-function isMobileDeviceForUpi() {
-    return /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(navigator.userAgent || '');
-}
-
-// Same "ORD-..." shape used everywhere else in this file — factored out so
-// the id shown in the UPI app's note (tn=) is the exact same id the order
-// row is saved under once "Payment Completed" is tapped.
 function generateOrderId() {
     return "ORD-" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substring(2, 6).toUpperCase();
 }
 
-function getCartGrandTotalRupees() {
-    const amountText = document.getElementById('bill-grand-total')?.innerText || document.getElementById('sticky-total-price')?.innerText || '₹0.00';
-    return parseFloat(amountText.replace(/[^0-9.]/g, '')) || 0;
-}
-
-function showUpiPaymentConfirmStep() {
-    const choice = document.getElementById('upi-method-choice');
-    const confirmStep = document.getElementById('upi-payment-confirm');
-    if (choice) choice.style.display = 'none';
-    if (confirmStep) confirmStep.style.display = 'block';
-}
-
-function hideUpiPaymentConfirmStep() {
-    const choice = document.getElementById('upi-method-choice');
-    const confirmStep = document.getElementById('upi-payment-confirm');
-    if (choice) choice.style.display = 'block';
-    if (confirmStep) confirmStep.style.display = 'none';
-}
-
-function buildUpiDeepLink(amountRupees, orderIdForNote) {
-    const amt = (Math.round((parseFloat(amountRupees) || 0) * 100) / 100).toFixed(2);
-    let link = `upi://pay?pa=${encodeURIComponent(UPI_PAYEE_VPA)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&am=${amt}&cu=INR`;
-    if (orderIdForNote) link += `&tn=${encodeURIComponent('MediFinder India Order ' + orderIdForNote)}`;
-    return link;
-}
-
-function handlePayWithUpiClick() {
-    const statusMsg = document.getElementById('upi-pay-status-msg');
-    const showStatus = (text, color) => {
-        if (!statusMsg) return;
-        statusMsg.style.display = 'block';
-        statusMsg.style.color = color;
-        statusMsg.innerText = text;
-    };
-
-    const amountRupees = getCartGrandTotalRupees();
-    if (amountRupees <= 0) { showToast('Your cart total is ₹0.00 — add items before paying.', 'error'); return; }
-
-    if (!pendingOnlineOrderId) pendingOnlineOrderId = generateOrderId();
-
-    if (!isMobileDeviceForUpi()) {
-        showStatus('UPI app payment is available on mobile devices. Please use the QR Code option below.', '#ff9f43');
-        return;
-    }
-
-    const upiLink = buildUpiDeepLink(amountRupees, pendingOnlineOrderId);
-    localStorage.setItem('medi_last_upi_attempt', JSON.stringify({ amount: amountRupees.toFixed(2), orderId: pendingOnlineOrderId, time: Date.now() }));
-
-    let appOpened = false;
-    const markOpened = () => { appOpened = true; };
-    document.addEventListener('visibilitychange', markOpened, { once: true });
-    window.addEventListener('blur', markOpened, { once: true });
-
-    window.location.href = upiLink;
-
-    setTimeout(() => {
-        document.removeEventListener('visibilitychange', markOpened);
-        window.removeEventListener('blur', markOpened);
-        if (!appOpened) {
-            showStatus('Unable to open UPI app? Please use the QR Code option below.', '#ff4d4d');
-        } else {
-            selectedOnlinePaymentMethod = 'UPI';
-            showUpiPaymentConfirmStep();
-        }
-    }, 2000);
-}
-
 async function handlePlaceOrderClick() {
-    // Public-home flow: a guest can browse and fill a cart, but placing an order
-    // needs an account. The cart (localStorage) survives the login round-trip.
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
-    if (selectedPaymentMethod === 'ONLINE') {
-        const upiDrawer = document.getElementById('upi-pay-drawer');
-        if (upiDrawer) upiDrawer.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        showToast('Please complete your UPI payment above, then tap "Payment Completed".', 'info');
-        return;
-    }
+    if (selectedPaymentMethod === 'ONLINE') return mfStartGatewayCheckout();
     processFinalOrderPayload();
 }
+async function mfStartGatewayCheckout() {
+    if (!supabase) { showToast('Payment service is unavailable. Please try again.', 'error'); return; }
+    if (!currentCart.length) { showToast('Your cart is empty!', 'error'); return; }
+    const addr = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
+    if (!addr || !addr.house) { showToast('Please enter your delivery address first!', 'error'); return; }
+    if (selectedDeliverySpeed !== 'manual' || discountAmount > 0 || (window.__mfCoinDiscount || 0) > 0 || appliedCouponInfo || currentCart.some(i => i.isRx === true || i.isRx === 'true')) {
+        showToast('Online checkout currently supports standard delivery, no discounts/coins/coupons and non-prescription items only. Adjust your cart or use COD.', 'error'); return;
+    }
+    const merchantIds=[...new Set(currentCart.map(i=>String(i.merchantId||'')).filter(Boolean))];
+    if (merchantIds.length>1) { showToast('Online checkout currently supports items from one merchant only.', 'error'); return; }
+    // Refresh the live Shiprocket quote before reading the bill to reduce stale-fee mismatches.
+    await refreshShiprocketRateAndBill();
+    const subtotal=currentCart.reduce((s,i)=>s+(Number(i.price)||0)*(Number(i.qty)||0),0);
+    const displayedTotal=Number((document.getElementById('bill-grand-total')?.innerText||'').replace(/[^0-9.]/g,''));
+    if (!Number.isFinite(displayedTotal)||displayedTotal<=0) { showToast('Please refresh the bill and try again.', 'error'); return; }
+    const deliveryPin=String(addr.pincode||document.getElementById('addr-pincode')?.value||'').replace(/\D/g,'');
+    if(!/^\d{6}$/.test(deliveryPin)){showToast('Please enter a valid delivery PIN for Shiprocket rate.', 'error');return;}
+    if(subtotal<499&&(!Number.isFinite(cartShiprocketRate)||cartShiprocketRate<0)){showToast('Shiprocket delivery rate is not ready. Please wait for the bill to refresh.', 'error');return;}
+    const expected=Math.round((subtotal+(subtotal>=499?0:Number(cartShiprocketRate||0)))*100)/100;
+    if(Math.abs(displayedTotal-expected)>0.02){showToast('Gateway bill does not match the verified Shiprocket fee. Refresh the bill and retry.', 'error');return;}
+    const mobile=String(addr.phone||document.getElementById('addr-phone')?.value||'').replace(/\D/g,'').slice(-10);
+    const customer={name:String(addr.name||document.getElementById('addr-name')?.value||'').trim(),phone:mobile,address:[addr.house,addr.area,addr.city,addr.pincode,addr.landmark].filter(Boolean).join(', ')};
+    if (!customer.name||!/^\d{10}$/.test(mobile)||customer.address.length<8) { showToast('Please check your delivery name, mobile and address.', 'error'); return; }
+    const items=currentCart.map(i=>({id:i.id,qty:i.qty,rxVerified:!!i.rxVerified}));
+    const btns=[document.getElementById('place-order-final-btn'),document.getElementById('place-order-sticky-btn')].filter(Boolean);
+    btns.forEach(b=>{b.disabled=true;});
+    try {
+        const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer,delivery_postcode:deliveryPin}}});
+        if(dErr||!draft?.draft?.id) throw new Error(draft?.error||dErr?.message||'Could not create payment draft');
+        localStorage.setItem('mf_gateway_pending_draft',draft.draft.id);
+        const {data:checkout,error:cErr}=await supabase.functions.invoke('upigateway-checkout?action=checkout_draft',{body:{draft_id:draft.draft.id}});
+        if(cErr||!checkout?.payment_url) throw new Error(checkout?.error||cErr?.message||'Gateway checkout could not be opened');
+        const paymentUrl=new URL(checkout.payment_url);
+        if(paymentUrl.protocol!=='https:'||!(paymentUrl.hostname==='upigateway.dev'||paymentUrl.hostname.endsWith('.upigateway.dev'))) throw new Error('Gateway returned an untrusted payment link');
+        window.location.assign(checkout.payment_url);
+    } catch(e) {
+        localStorage.removeItem('mf_gateway_pending_draft');
+        showToast(e.message||'Gateway checkout failed. COD is still available.', 'error');
+    } finally { btns.forEach(b=>{b.disabled=false;}); }
+}
+async function mfResumeGatewayPayment() {
+    const draftId=localStorage.getItem('mf_gateway_pending_draft');
+    if(!draftId||!supabase) return;
+    try {
+        let status=null;
+        for(let attempt=0;attempt<8;attempt++){
+            const result=await supabase.functions.invoke('upigateway-checkout?action=draft_status',{body:{draft_id:draftId}});
+            if(result.error) return;
+            status=result.data;
+            if(status?.status==='verified'||status?.status==='finalized') break;
+            await new Promise(resolve=>setTimeout(resolve,2000));
+        }
+        if(status?.status==='verified'||status?.status==='finalized'){
+            const {data:finalized,error:finalError}=await supabase.functions.invoke('upigateway-checkout?action=finalize_draft',{body:{draft_id:draftId}});
+            if(finalError||!finalized) {showToast('Payment verified. Order finalization is pending; do not pay again.', 'error');return;}
+            localStorage.removeItem('mf_gateway_pending_draft');
+            showToast('Payment verified and order created successfully.', 'success');
+            if(typeof navigateTo==='function') navigateTo('order');
+        }
+    } catch(e) { console.warn('Gateway return verification:',e); }
+}
+
+window.addEventListener('load',()=>{mfResumeGatewayPayment();});
 
 async function processFinalOrderPayload() {
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
