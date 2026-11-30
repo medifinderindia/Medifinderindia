@@ -4137,34 +4137,6 @@ function setupCartPageModules() {
     const applyCouponBtn = document.getElementById('apply-coupon-btn');
     if (applyCouponBtn) applyCouponBtn.addEventListener('click', handleCouponApplication);
 
-    const payWithUpiBtn = document.getElementById('pay-with-upi-btn');
-    if (payWithUpiBtn) payWithUpiBtn.addEventListener('click', async function (e) {
-        if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
-        return handlePayWithUpiClick.call(this, e);
-    });
-
-    // "I've Completed the Payment" under the QR card — same confirmation step
-    // as the UPI-app path, just without an app-open attempt first.
-    const paidViaQrBtn = document.getElementById('paid-via-qr-btn');
-    if (paidViaQrBtn) paidViaQrBtn.addEventListener('click', async () => {
-        if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
-        const amountRupees = getCartGrandTotalRupees();
-        if (amountRupees <= 0) { showToast('Your cart total is ₹0.00 — add items before paying.', 'error'); return; }
-        if (!pendingOnlineOrderId) pendingOnlineOrderId = generateOrderId();
-        selectedOnlinePaymentMethod = 'UPI_QR';
-        showUpiPaymentConfirmStep();
-    });
-
-    const upiGoBackBtn = document.getElementById('upi-payment-goback-btn');
-    if (upiGoBackBtn) upiGoBackBtn.addEventListener('click', hideUpiPaymentConfirmStep);
-
-    const upiPaymentCompletedBtn = document.getElementById('upi-payment-completed-btn');
-    if (upiPaymentCompletedBtn) upiPaymentCompletedBtn.addEventListener('click', () => {
-        if (!selectedOnlinePaymentMethod) selectedOnlinePaymentMethod = 'UPI';
-        if (!mfReadUtr('upi-utr-input')) { showToast('Enter the 12-digit UTR / reference number from your payment app.', 'error'); return; }
-        processFinalOrderPayload();
-    });
-
     const methodRadios = document.querySelectorAll('input[name="payment_method"]');
     methodRadios.forEach(radio => {
         radio.addEventListener('change', (e) => {
@@ -5083,85 +5055,8 @@ function generateSecureSixDigitOTP() {
     return String(100000 + (buf[0] % 900000));
 }
 
-const UPI_PAYEE_VPA = "9593625498@ibl";
-const UPI_PAYEE_NAME = "MediFinder India";
-
-function isMobileDeviceForUpi() {
-    return /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(navigator.userAgent || '');
-}
-
-// Same "ORD-..." shape used everywhere else in this file — factored out so
-// the id shown in the UPI app's note (tn=) is the exact same id the order
-// row is saved under once "Payment Completed" is tapped.
 function generateOrderId() {
     return "ORD-" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substring(2, 6).toUpperCase();
-}
-
-function getCartGrandTotalRupees() {
-    const amountText = document.getElementById('bill-grand-total')?.innerText || document.getElementById('sticky-total-price')?.innerText || '₹0.00';
-    return parseFloat(amountText.replace(/[^0-9.]/g, '')) || 0;
-}
-
-function showUpiPaymentConfirmStep() {
-    const choice = document.getElementById('upi-method-choice');
-    const confirmStep = document.getElementById('upi-payment-confirm');
-    if (choice) choice.style.display = 'none';
-    if (confirmStep) confirmStep.style.display = 'block';
-}
-
-function hideUpiPaymentConfirmStep() {
-    const choice = document.getElementById('upi-method-choice');
-    const confirmStep = document.getElementById('upi-payment-confirm');
-    if (choice) choice.style.display = 'block';
-    if (confirmStep) confirmStep.style.display = 'none';
-}
-
-function buildUpiDeepLink(amountRupees, orderIdForNote) {
-    const amt = (Math.round((parseFloat(amountRupees) || 0) * 100) / 100).toFixed(2);
-    let link = `upi://pay?pa=${encodeURIComponent(UPI_PAYEE_VPA)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&am=${amt}&cu=INR`;
-    if (orderIdForNote) link += `&tn=${encodeURIComponent('MediFinder India Order ' + orderIdForNote)}`;
-    return link;
-}
-
-function handlePayWithUpiClick() {
-    const statusMsg = document.getElementById('upi-pay-status-msg');
-    const showStatus = (text, color) => {
-        if (!statusMsg) return;
-        statusMsg.style.display = 'block';
-        statusMsg.style.color = color;
-        statusMsg.innerText = text;
-    };
-
-    const amountRupees = getCartGrandTotalRupees();
-    if (amountRupees <= 0) { showToast('Your cart total is ₹0.00 — add items before paying.', 'error'); return; }
-
-    if (!pendingOnlineOrderId) pendingOnlineOrderId = generateOrderId();
-
-    if (!isMobileDeviceForUpi()) {
-        showStatus('UPI app payment is available on mobile devices. Please use the QR Code option below.', '#ff9f43');
-        return;
-    }
-
-    const upiLink = buildUpiDeepLink(amountRupees, pendingOnlineOrderId);
-    localStorage.setItem('medi_last_upi_attempt', JSON.stringify({ amount: amountRupees.toFixed(2), orderId: pendingOnlineOrderId, time: Date.now() }));
-
-    let appOpened = false;
-    const markOpened = () => { appOpened = true; };
-    document.addEventListener('visibilitychange', markOpened, { once: true });
-    window.addEventListener('blur', markOpened, { once: true });
-
-    window.location.href = upiLink;
-
-    setTimeout(() => {
-        document.removeEventListener('visibilitychange', markOpened);
-        window.removeEventListener('blur', markOpened);
-        if (!appOpened) {
-            showStatus('Unable to open UPI app? Please use the QR Code option below.', '#ff4d4d');
-        } else {
-            selectedOnlinePaymentMethod = 'UPI';
-            showUpiPaymentConfirmStep();
-        }
-    }, 2000);
 }
 
 async function handlePlaceOrderClick() {
