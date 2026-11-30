@@ -4892,7 +4892,7 @@ let mfCourierQuoteRun=0;
 async function refreshShiprocketRateAndBill() {
     const runId=mfCourierQuoteRun+1;
     if (selectedDeliverySpeed !== 'manual') { cartShiprocketRate=null; cartShiprocketUnserviceable=false; recalculateBill(); return; }
-    const deliveryPincode=String(document.getElementById('addr-pincode')?.value||'').trim();
+    const savedAddr=(()=>{try{return JSON.parse(localStorage.getItem('medi_delivery_address')||'null')}catch(e){return null}})(); const deliveryPincode=String(savedAddr?.pincode||document.getElementById('addr-pincode')?.value||'').replace(/\D/g,'').trim();
     if(!supabase||!/^[0-9]{6}$/.test(deliveryPincode)||currentCart.length===0){cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();return;}
     const medicineIds=[...new Set(currentCart.map(i=>String(i.id||'')).filter(Boolean))];
     if(!medicineIds.length){cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();return;}
