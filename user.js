@@ -4908,10 +4908,17 @@ async function refreshShiprocketRateAndBill() {
         inventory.forEach(m=>{const mid=String(m.merchant_id||'');if(!mid)throw new Error('Merchant ID missing');const item=currentCart.find(i=>String(i.id)===String(m.id));const qty=Math.max(1,Number(item?.qty)||1),w=Number(m.weight_kg);weightByMerchant[mid]=(weightByMerchant[mid]||0)+(Number.isFinite(w)&&w>0?w:0.5)*qty;valueByMerchant[mid]=(valueByMerchant[mid]||0)+(Number(item?.price)||0)*qty;});
         const isCOD=selectedPaymentMethod==='COD';
         const pairs=await Promise.all(Object.keys(weightByMerchant).map(async mid=>{
-          const sr=await fetchShiprocketRateForMerchant(mid,deliveryPincode,weightByMerchant[mid],isCOD);
-          if(!sr||sr.unserviceable)return {valid:false};
-          let nb=null;if(!isCOD){try{const {data,error}=await supabase.functions.invoke('courier',{body:{action:'checkout_quote_nimbus',merchant_id:Number(mid),delivery_pincode:deliveryPincode,weight_kg:Math.min(50,Math.max(0.1,weightByMerchant[mid])),value:valueByMerchant[mid]}});if(!error&&data?.success&&data?.serviceable&&Number(data.rate)>0)nb=Number(data.rate);}catch(e){}}
-          return {valid:true,rate:nb!==null&&nb<Number(sr.rate)?nb:Number(sr.rate)};
+          // Providers are queried independently: a Shiprocket outage must not
+          // block a valid NimbusPost quote (and vice versa).
+          const [srResult, nbResult]=await Promise.allSettled([
+            fetchShiprocketRateForMerchant(mid,deliveryPincode,weightByMerchant[mid],isCOD),
+            !isCOD ? supabase.functions.invoke('courier',{body:{action:'checkout_quote_nimbus',merchant_id:Number(mid),delivery_pincode:deliveryPincode,weight_kg:Math.min(50,Math.max(0.1,weightByMerchant[mid])),value:valueByMerchant[mid]}}) : Promise.resolve(null)
+          ]);
+          const sr=srResult.status==='fulfilled'&&srResult.value&&!srResult.value.unserviceable&&Number(srResult.value.rate)>0?Number(srResult.value.rate):null;
+          const nbData=nbResult.status==='fulfilled'&&nbResult.value?nbResult.value.data:null;
+          const nb=nbData?.success&&nbData?.serviceable&&Number(nbData.rate)>0?Number(nbData.rate):null;
+          const validRates=[sr,nb].filter(v=>Number.isFinite(v)&&v>0);
+          return validRates.length?{valid:true,rate:Math.min(...validRates)}:{valid:false};
         }));
         if(pairs.some(p=>!p.valid)){cartShiprocketRate=null;cartShiprocketUnserviceable=true;mfShiprocketQuoteCache.set(cacheKey,{time:Date.now(),unserviceable:true});recalculateBill();return;}
         const rate=pairs.reduce((sum,p)=>sum+p.rate,0);
