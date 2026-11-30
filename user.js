@@ -4880,7 +4880,7 @@ async function fetchShiprocketRateForMerchant(merchantId, deliveryPincode, weigh
     }
 }
 
-async function refreshShiprocketRateAndBill() {
+async async function refreshShiprocketRateAndBill() {
     if (selectedDeliverySpeed !== 'manual') {
         cartShiprocketRate = null;
         cartShiprocketUnserviceable = false;
