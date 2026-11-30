@@ -68,6 +68,13 @@
     <script src="supabase-constants.js" defer></script>
 <script src="app-env.js?v=b38a28fb"></script>
 <link rel="stylesheet" href="design-system.css?v=4a936fd9">
+
+<style id="mf-disable-manual-upi-checkout">
+/* Safety patch: hide the self-declared/manual UPI/QR payment option until a real gateway is connected. COD remains available. */
+.payment-options label.pay-option:has(input[name="payment_method"][value="ONLINE"]),
+.payment-options label:has(input[name="payment_method"][value="ONLINE"]),
+#upi-pay-drawer,#upi-payment-confirm,#upi-utr-input,#paid-via-qr-btn,#upi-payment-completed-btn { display:none!important; }
+</style>
 </head>
 <body>
     <div id="mf-boot-loader" role="status" aria-label="Loading">
