@@ -185,9 +185,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 <link rel="stylesheet" href="design-system.css?v=4a936fd9">
 
 <style id="mf-disable-manual-upi-checkout">
-/* Safety patch: hide the self-declared/manual UPI/QR payment option until a real gateway is connected. COD remains available. */
-.payment-options label.pay-option:has(input[name="payment_method"][value="ONLINE"]),
-.payment-options label:has(input[name="payment_method"][value="ONLINE"]),
+/* Keep ONLINE selectable so the verified Gateway flow runs from Place Order. Hide legacy manual QR/UPI drawer only. */
 #upi-pay-drawer,#upi-payment-confirm,#upi-utr-input,#paid-via-qr-btn,#upi-payment-completed-btn { display:none!important; }
 </style>
 </head>
