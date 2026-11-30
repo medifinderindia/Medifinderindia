@@ -5076,6 +5076,8 @@ async function mfStartGatewayCheckout() {
     }
     const merchantIds=[...new Set(currentCart.map(i=>String(i.merchantId||'')).filter(Boolean))];
     if (merchantIds.length>1) { showToast('Online checkout currently supports items from one merchant only.', 'error'); return; }
+    // Refresh the live Shiprocket quote before reading the bill to reduce stale-fee mismatches.
+    await refreshShiprocketRateAndBill();
     const subtotal=currentCart.reduce((s,i)=>s+(Number(i.price)||0)*(Number(i.qty)||0),0);
     const displayedTotal=Number((document.getElementById('bill-grand-total')?.innerText||'').replace(/[^0-9.]/g,''));
     if (!Number.isFinite(displayedTotal)||displayedTotal<=0) { showToast('Please refresh the bill and try again.', 'error'); return; }
