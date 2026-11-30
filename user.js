@@ -4910,7 +4910,7 @@ async function refreshShiprocketRateAndBill() {
         const pairs=await Promise.all(Object.keys(weightByMerchant).map(async mid=>{
           const sr=await fetchShiprocketRateForMerchant(mid,deliveryPincode,weightByMerchant[mid],isCOD);
           if(!sr||sr.unserviceable)return {valid:false};
-          let nb=null;try{const {data,error}=await supabase.functions.invoke('courier',{body:{action:'checkout_quote_nimbus',merchant_id:Number(mid),delivery_pincode:deliveryPincode,weight_kg:Math.min(50,Math.max(0.1,weightByMerchant[mid])),value:valueByMerchant[mid]}});if(!error&&data?.success&&data?.serviceable&&Number(data.rate)>0)nb=Number(data.rate);}catch(e){}
+          let nb=null;if(!isCOD){try{const {data,error}=await supabase.functions.invoke('courier',{body:{action:'checkout_quote_nimbus',merchant_id:Number(mid),delivery_pincode:deliveryPincode,weight_kg:Math.min(50,Math.max(0.1,weightByMerchant[mid])),value:valueByMerchant[mid]}});if(!error&&data?.success&&data?.serviceable&&Number(data.rate)>0)nb=Number(data.rate);}catch(e){}}
           return {valid:true,rate:nb!==null&&nb<Number(sr.rate)?nb:Number(sr.rate)};
         }));
         if(pairs.some(p=>!p.valid)){cartShiprocketRate=null;cartShiprocketUnserviceable=true;mfShiprocketQuoteCache.set(cacheKey,{time:Date.now(),unserviceable:true});recalculateBill();return;}
