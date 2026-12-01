@@ -247,7 +247,7 @@ console.log("marchent.js v15 loaded");
       modelNumber: r.model_number || '', color: r.item_color || '', deviceType: r.device_type || '', display: r.display_spec || '',
       battery: r.battery_info || '', range: r.measurement_range || '', warranty: r.warranty_period || 'No Warranty',
       care: type === 'instrument' ? (r.storage_condition || '') : '',
-      gst: r.gst_rate != null ? Number(r.gst_rate) : '', hsn: r.hsn_code || '', weight: r.weight_kg != null ? Number(r.weight_kg) : '', sideEffects: r.side_effects || '',
+      gst: r.gst_rate != null ? Number(r.gst_rate) : '', hsn: r.hsn_code || '', weight: r.weight_kg != null ? Number(r.weight_kg) : '', shipWeight: r.weight_kg != null ? Number(r.weight_kg) : '', shipWeightUnit: 'kg', sideEffects: r.side_effects || '',
       returnable: !!r.is_returnable, returnDays: r.return_window_days != null ? r.return_window_days : '',
       exchangeable: !!r.is_exchangeable, exchangeDays: r.exchange_window_days != null ? r.exchange_window_days : '',
       createdAt: r.created_at
@@ -283,7 +283,7 @@ console.log("marchent.js v15 loaded");
       },
       status, admin_approved
     };
-    row.weight_kg = (p.weight === '' || p.weight == null) ? null : (p.type === 'medicine' && p.weightUnit === 'gm' ? Number(p.weight) / 1000 : Number(p.weight));
+    row.weight_kg = (p.shipWeight === '' || p.shipWeight == null) ? null : (p.shipWeightUnit === 'gm' ? Number(p.shipWeight) / 1000 : Number(p.shipWeight));
     if (isMed) Object.assign(row, {
       dosage_form: p.dosageForm || '', strength: p.strength || '', pack_size: p.packSize || null, composition: p.composition || '',
       prescription_req: p.rxRequired ? 'Yes' : 'No', is_rx: !!p.rxRequired,
@@ -2760,7 +2760,7 @@ console.log("marchent.js v15 loaded");
       mrp: '', price: '', stock: '', minStock: 5,
       composition: '', rxRequired: false, batchNo: '', mfd: '', expiry: '', lotNo: '', storage: '',
       warranty: 'No Warranty', care: '',
-      gst: '', hsn: '', weight: '', sideEffects: '',
+      gst: '', hsn: '', weight: '', shipWeight: '', shipWeightUnit: 'kg', sideEffects: '',
       returnable: false, returnDays: '', exchangeable: false, exchangeDays: '',
       isCombo: false, combo: [blankComboItem(), blankComboItem()],
       active: true, status: 'draft'
@@ -3048,7 +3048,7 @@ console.log("marchent.js v15 loaded");
       case 'basic': return noteHtml + renderFields(d, formFields(d, 'basic'));
       case 'details': return noteHtml + renderFields(d, formFields(d, 'details'));
       case 'batch': return noteHtml + batchHtml(d) + '<div style="margin-top:14px"></div>' + renderFields(d, formFields(d, 'batchExtra'));
-      case 'price': return priceHtml(d);
+      case 'price': return `<div class=\"form-row two\">${pField('shipWeight', 'Courier shipping weight*', d.shipWeight, { type: 'number', req: true, hint: 'Parcel weight', attrs: 'min=\"0.001\" step=\"0.001\" inputmode=\"decimal\"' })}${pSelect('shipWeightUnit', 'Weight unit*', ['gm', 'kg'], d.shipWeightUnit || 'kg', true)}</div><p class=\"field-hint\" style=\"margin-bottom:12px\">Enter the actual packed product weight. Gram values are automatically converted to kg for courier booking.</p>` + priceHtml(d);
       case 'combo': return comboStepHtml(d);
       case 'compliance': return noteHtml + renderFields(d, formFields(d, 'compliance'));
       case 'images': return imagesHtml(d);
@@ -3076,7 +3076,7 @@ console.log("marchent.js v15 loaded");
       const m = missingRequired(d, k);
       if (m.length) out.push({ label: `${stepMeta(k, d.type).title}: ${m.slice(0, 2).join(', ')}${m.length > 2 ? ` +${m.length - 2} more` : ''}`, ok: false, step: k });
     });
-    out.push({ label: 'Price', ok: priceOk, step: 'price' });
+    out.push({ label: 'Price', ok: priceOk, step: 'price' });\n    out.push({ label: 'Courier weight (gm/kg)', ok: Number(d.shipWeight) > 0 && ['gm','kg'].includes(d.shipWeightUnit), step: 'price' });
     const bs = d.batches || [];
     out.push({ label: 'Stock (quantity in every batch)', ok: bs.length > 0 && bs.every(b => b.qty !== '' && b.qty != null && Number(b.qty) >= 0), step: 'batch' });
     if (expiryRequired(d)) out.push({ label: 'Expiry date on every batch', ok: bs.length > 0 && bs.every(b => !!b.expiry), step: 'batch' });
@@ -3228,7 +3228,7 @@ console.log("marchent.js v15 loaded");
       const bad = d.batches.find(b => b.mfd && b.expiry && b.expiry <= b.mfd);
       if (bad) { showToast('Expiry must be after the manufacturing date', 'error'); return false; }
     }
-    if (key === 'price' && Number(d.price) > Number(d.mrp)) { showToast('Selling price can’t be higher than MRP', 'error'); return false; }
+    if (key === 'price' && (!(Number(d.shipWeight) > 0) || !['gm','kg'].includes(d.shipWeightUnit))) { showToast('Enter a valid courier shipping weight and select gm or kg', 'error'); return false; }\n    if (key === 'price' && Number(d.price) > Number(d.mrp)) { showToast('Selling price can’t be higher than MRP', 'error'); return false; }
     if (key === 'price' && d.returnable && !(Number(d.returnDays) >= 1)) { showToast('Enter the return window in days', 'error'); return false; }
     if (key === 'price' && d.exchangeable && !(Number(d.exchangeDays) >= 1)) { showToast('Enter the replacement window in days', 'error'); return false; }
     if (key === 'combo' && d.isCombo) {
