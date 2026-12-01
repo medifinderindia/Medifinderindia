@@ -5053,7 +5053,14 @@ async function mfStartGatewayCheckout() {
     if (merchantIds.length>1) { showToast('Online checkout currently supports items from one merchant only.', 'error'); return; }
     // Refresh the PIN/weight-based manual delivery fee; carrier quotes do not determine checkout charges.
     await refreshShiprocketRateAndBill();
-    const subtotal=currentCart.reduce((s,i)=>s+(Number(i.price)||0)*(Number(i.qty)||0),0);
+    // Sync cart unit prices to authoritative inventory before validating the gateway bill.
+    const priceIds=[...new Set(currentCart.map(i=>String(i.id)))];
+    const {data:verifiedPriceRows,error:priceSyncError}=await supabase.from('medicines').select('id,selling_price,unit_price,mrp').in('id',priceIds);
+    if(priceSyncError||!verifiedPriceRows||verifiedPriceRows.length!==priceIds.length){showToast('Could not verify medicine prices. Refresh checkout and try again.', 'error');return;}
+    const verifiedPriceMap=new Map(verifiedPriceRows.map(m=>[String(m.id),Number(m.selling_price??m.unit_price??m.mrp)]));
+    for(const item of currentCart){const verifiedPrice=verifiedPriceMap.get(String(item.id));if(!Number.isFinite(verifiedPrice)||verifiedPrice<=0){showToast('A medicine price could not be verified.', 'error');return;}item.price=verifiedPrice;}
+    const subtotal=Math.round(currentCart.reduce((s,i)=>s+(Number(i.price)||0)*(Number(i.qty)||0),0)*100)/100;
+    if(typeof recalculateBill==='function')recalculateBill();
     const displayedTotal=Number((document.getElementById('bill-grand-total')?.innerText||'').replace(/[^0-9.]/g,''));
     if (!Number.isFinite(displayedTotal)||displayedTotal<=0) { showToast('Please refresh the bill and try again.', 'error'); return; }
     const deliveryPin=String(addr.pincode||document.getElementById('addr-pincode')?.value||'').replace(/\D/g,'');
