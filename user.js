@@ -4859,7 +4859,7 @@ async function refreshDeliveryDistanceAndBill() {
 let cartShiprocketRate = null;           // cached total Standard-delivery ₹ from Shiprocket, or null when not available/applicable
 let cartShiprocketUnserviceable = false; // true only when Shiprocket explicitly reported no courier for this pincode pair
 
-async async function fetchShiprocketRateForMerchant(merchantId, deliveryPincode, weightKg, isCOD) {
+async function fetchShiprocketRateForMerchant(merchantId, deliveryPincode, weightKg, isCOD) {
     if (!supabase || !merchantId || !deliveryPincode) return null;
     try {
         const { data, error } = await supabase.functions.invoke('shiprocket', {
