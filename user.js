@@ -4902,7 +4902,8 @@ async function refreshShiprocketRateAndBill() {
       if(error||!merchants||!merchants.length)throw new Error('Merchant PIN lookup unavailable');
       const mp=new Map(merchants.map(m=>[String(m.id),String(m.pincode||'')]));
       let weight=0,zone='rest';
-      currentCart.forEach(item=>{const w=Number(item.weight_kg);weight+=(Number.isFinite(w)&&w>0?w:0.5)*(Number(item.qty)||1);});
+      const medIds=[...new Set(currentCart.map(i=>String(i.id)))];const {data:weightRows,error:weightErr}=await supabase.from('medicines').select('id,weight_kg').in('id',medIds);if(weightErr||!weightRows||weightRows.length!==medIds.length)throw new Error('Weight lookup unavailable');
+      const weightMap=new Map(weightRows.map(m=>[String(m.id),Number(m.weight_kg)]));currentCart.forEach(item=>{const w=weightMap.get(String(item.id));weight+=(Number.isFinite(w)&&w>0?w:0.5)*(Number(item.qty)||1);});
       const mPin=mp.get(String(currentCart[0].merchantId))||'';
       if(!/^\d{6}$/.test(mPin))throw new Error('Invalid pickup PIN');
       if(pin===mPin)zone='city';else if(pin.slice(0,3)===mPin.slice(0,3))zone='regional';else if(pin[0]===mPin[0])zone='state';else if(['7','9'].includes(pin[0])||['7','9'].includes(mPin[0]))zone='remote';
