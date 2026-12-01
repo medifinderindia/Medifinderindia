@@ -5058,8 +5058,7 @@ async function mfStartGatewayCheckout() {
     if (!Number.isFinite(displayedTotal)||displayedTotal<=0) { showToast('Please refresh the bill and try again.', 'error'); return; }
     const deliveryPin=String(addr.pincode||document.getElementById('addr-pincode')?.value||'').replace(/\D/g,'');
     if(!/^[0-9]{6}$/.test(deliveryPin)){showToast('Please enter a valid delivery PIN.', 'error');return;}
-    const expected=Math.round((subtotal+(subtotal>=499?0:Number(cartShiprocketRate??69)))*100)/100;
-    if(Math.abs(displayedTotal-expected)>0.02){showToast('Gateway bill does not match the manual delivery fee. Refresh the bill and retry.', 'error');return;}
+    // Server verifies PIN/weight fee; avoid rejecting using a legacy carrier estimate.
     const mobile=String(addr.phone||document.getElementById('addr-phone')?.value||'').replace(/\D/g,'').slice(-10);
     const customer={name:String(addr.name||document.getElementById('addr-name')?.value||'').trim(),phone:mobile,address:[addr.house,addr.area,addr.city,addr.pincode,addr.landmark].filter(Boolean).join(', ')};
     if (!customer.name||!/^\d{10}$/.test(mobile)||customer.address.length<8) { showToast('Please check your delivery name, mobile and address.', 'error'); return; }
@@ -5068,13 +5067,14 @@ async function mfStartGatewayCheckout() {
     btns.forEach(b=>{b.disabled=true;});
     try {
         const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer,delivery_postcode:deliveryPin}}});
-        if(dErr||!draft?.draft?.id) throw new Error(draft?.error||dErr?.message||'Could not create payment draft');
+        if(dErr||!draft?.draft?.id){let detail=draft?.error||dErr?.message||'Could not create payment draft';try{const ctx=dErr?.context;if(ctx&&typeof ctx.json==='function'){const payload=await ctx.clone().json();detail=payload?.error||detail;if(payload?.verified_total!=null)detail+=' Server total: ₹'+payload.verified_total;if(payload?.verified_subtotal!=null)detail+=' Verified subtotal: ₹'+payload.verified_subtotal;}}catch{}throw new Error(detail);}
         localStorage.setItem('mf_gateway_pending_draft',draft.draft.id);
         const {data:checkout,error:cErr}=await supabase.functions.invoke('upigateway-checkout?action=checkout_draft',{body:{draft_id:draft.draft.id}});
-        if(cErr||!checkout?.payment_url) throw new Error(checkout?.error||cErr?.message||'Gateway checkout could not be opened');
+        if(cErr||!checkout?.payment_url){let detail=checkout?.error||cErr?.message||'Gateway checkout could not be opened';try{const ctx=cErr?.context;if(ctx&&typeof ctx.json==='function'){const payload=await ctx.clone().json();detail=payload?.notice||payload?.error||detail;}}catch{}throw new Error(detail);}
         const paymentUrl=new URL(checkout.payment_url);
         if(paymentUrl.protocol!=='https:'||!(paymentUrl.hostname==='upigateway.dev'||paymentUrl.hostname.endsWith('.upigateway.dev'))) throw new Error('Gateway returned an untrusted payment link');
-        window.location.assign(checkout.payment_url);
+        // Same-tab navigation avoids popup blockers on Android/mobile browsers.
+        window.location.href=checkout.payment_url;
     } catch(e) {
         // Keep the draft ID so a failed/interrupted redirect can be recovered safely.
         // Never discard a possibly-created gateway session: users must not pay twice.
