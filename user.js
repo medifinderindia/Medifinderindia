@@ -4895,23 +4895,35 @@ async function refreshShiprocketRateAndBill() {
     if(selectedDeliverySpeed!=='manual'){cartShiprocketRate=null;cartShiprocketUnserviceable=false;recalculateBill();return;}
     const savedAddr=(()=>{try{return JSON.parse(localStorage.getItem('medi_delivery_address')||'null')}catch(e){return null}})();
     const pin=String(savedAddr?.pincode||document.getElementById('addr-pincode')?.value||'').replace(/\D/g,'');
-    if(!/^[0-9]{6}$/.test(pin)||!currentCart.length||!supabase){cartShiprocketRate=69;cartShiprocketUnserviceable=false;recalculateBill();return;}
+    if(!/^\d{6}$/.test(pin)||!currentCart.length||!supabase){cartShiprocketRate=69;cartShiprocketUnserviceable=false;recalculateBill();return;}
     try{
       const mids=[...new Set(currentCart.map(i=>Number(i.merchantId)).filter(Number.isFinite))];
       const {data:merchants,error}=await supabase.from('merchants').select('id,pincode').in('id',mids);
       if(error||!merchants||!merchants.length)throw new Error('Merchant PIN lookup unavailable');
       const mp=new Map(merchants.map(m=>[String(m.id),String(m.pincode||'')]));
-      let weight=0,zone='rest';
-      const medIds=[...new Set(currentCart.map(i=>String(i.id)))];const {data:weightRows,error:weightErr}=await supabase.from('medicines').select('id,weight_kg').in('id',medIds);if(weightErr||!weightRows||weightRows.length!==medIds.length)throw new Error('Weight lookup unavailable');
-      const weightMap=new Map(weightRows.map(m=>[String(m.id),Number(m.weight_kg)]));currentCart.forEach(item=>{const w=weightMap.get(String(item.id));weight+=(Number.isFinite(w)&&w>0?w:0.5)*(Number(item.qty)||1);});
-      const mPin=mp.get(String(currentCart[0].merchantId))||'';
-      if(!/^\d{6}$/.test(mPin))throw new Error('Invalid pickup PIN');
-      if(pin===mPin)zone='city';else if(pin.slice(0,3)===mPin.slice(0,3))zone='regional';else if(pin[0]===mPin[0])zone='state';else if(['7','9'].includes(pin[0])||['7','9'].includes(mPin[0]))zone='remote';
+      const medIds=[...new Set(currentCart.map(i=>String(i.id)))];
+      const {data:weightRows,error:weightErr}=await supabase.from('medicines').select('id,weight_kg').in('id',medIds);
+      if(weightErr||!weightRows||weightRows.length!==medIds.length)throw new Error('Weight lookup unavailable');
+      const weightMap=new Map(weightRows.map(m=>[String(m.id),Number(m.weight_kg)]));
+      const groups=new Map();
+      currentCart.forEach(item=>{const mid=String(item.merchantId);if(!groups.has(mid))groups.set(mid,[]);groups.get(mid).push(item);});
       const rates={city:[29,39,49,69,99,149],state:[39,59,79,99,149,199],regional:[49,69,99,129,179,229],metro:[59,79,109,139,189,239],rest:[69,99,139,179,249,299],remote:[89,119,169,219,299,399]};
-      const slab=weight<=0.5?0:weight<=1?1:weight<=2?2:weight<=3?3:weight<=5?4:5;
-      const fee=(rates[zone]||rates.rest)[slab];
+      let totalFee=0;
+      for(const [mid,items] of groups){
+        let weight=0;items.forEach(item=>{const w=weightMap.get(String(item.id));weight+=(Number.isFinite(w)&&w>0?w:0.5)*(Number(item.qty)||1);});
+        const mPin=String(mp.get(mid)||'');let zone='rest';
+        if(!/^\d{6}$/.test(mPin)){totalFee+=69;continue;}
+        if(pin===mPin)zone='city';else if(pin.slice(0,3)===mPin.slice(0,3))zone='regional';else if(pin[0]===mPin[0])zone='state';else if(['7','9'].includes(pin[0])||['7','9'].includes(mPin[0]))zone='remote';
+        const slab=weight<=0.5?0:weight<=1?1:weight<=2?2:weight<=3?3:weight<=5?4:5;
+        totalFee+=(rates[zone]||rates.rest)[slab];
+      }
+      const multi=groups.size>1;
+      const discountedFee=multi?Math.round(totalFee*0.85*100)/100:totalFee;
       if(runId!==mfCourierQuoteRun)return;
-      cartShiprocketRate=fee;cartShiprocketUnserviceable=false;recalculateBill();
+      cartShiprocketRate=discountedFee;cartShiprocketUnserviceable=false;
+      const notice=document.getElementById('mf-multi-merchant-notice');
+      if(notice){notice.style.display=multi?'block':'none';notice.innerHTML=multi?'⚠ <strong>Multi-Merchant Order:</strong> Your order comes from '+groups.size+' different merchants. A 15% discount has been applied to the total delivery fee.':'';}
+      recalculateBill();
     }catch(e){if(runId===mfCourierQuoteRun){console.warn('[manual delivery fee]',e);cartShiprocketRate=69;cartShiprocketUnserviceable=false;recalculateBill();}}
 }
 function getStandardDeliveryFee(tierDeliveryFee) {
