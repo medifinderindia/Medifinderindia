@@ -5083,7 +5083,7 @@ async function mfStartGatewayCheckout() {
         showToast('Gateway verified bill total: ₹'+verifiedGatewayAmount.toFixed(2),'success');
         localStorage.setItem('mf_gateway_pending_draft',draft.draft.id);
         const {data:checkout,error:cErr}=await supabase.functions.invoke('upigateway-checkout?action=checkout_draft',{body:{draft_id:draft.draft.id}});
-        if(cErr||!checkout?.payment_url){let detail=checkout?.error||cErr?.message||'Gateway checkout could not be opened';try{const ctx=cErr?.context;if(ctx&&typeof ctx.json==='function'){const payload=await ctx.clone().json();detail=payload?.notice||payload?.error||detail;}}catch{}throw new Error(detail);}
+        if(cErr||!checkout?.payment_url){let detail=checkout?.notice||checkout?.error||cErr?.message||'Gateway checkout could not be opened';try{const ctx=cErr?.context;if(ctx&&typeof ctx.json==='function'){const payload=await ctx.clone().json();detail=payload?.notice||payload?.error||detail;if(payload?.diagnostic){const d=payload.diagnostic;detail+=' (HTTP '+(d.gateway_http_status??'—')+', response status '+(d.response_status??'—')+', order match '+(d.order_id_match?'yes':'no')+', payment URL '+(d.payment_url_present?'present':'missing')+')';}}}catch{}throw new Error(detail);}
         const paymentUrl=new URL(checkout.payment_url);
         if(paymentUrl.protocol!=='https:'||!(paymentUrl.hostname==='upigateway.dev'||paymentUrl.hostname.endsWith('.upigateway.dev'))) throw new Error('Gateway returned an untrusted payment link');
         // Same-tab navigation avoids popup blockers on Android/mobile browsers.
