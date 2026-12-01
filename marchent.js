@@ -283,7 +283,7 @@ console.log("marchent.js v15 loaded");
       },
       status, admin_approved
     };
-    if (!isMed) row.weight_kg = (p.weight === '' || p.weight == null) ? null : Number(p.weight);
+    row.weight_kg = (p.weight === '' || p.weight == null) ? null : Number(p.weight);
     if (isMed) Object.assign(row, {
       dosage_form: p.dosageForm || '', strength: p.strength || '', pack_size: p.packSize || null, composition: p.composition || '',
       prescription_req: p.rxRequired ? 'Yes' : 'No', is_rx: !!p.rxRequired,
@@ -2564,6 +2564,7 @@ console.log("marchent.js v15 loaded");
         fT('strength', 'Strength', { top: true, ph: 'e.g. 500 mg' }),
         fS('dosageForm', 'Dosage form', ['Tablet', 'Capsule', 'Syrup', 'Cream', 'Drops', 'Other'], { top: true }),
         fT('packSize', 'Pack size', { top: true, ph: 'e.g. 10 tablets / 100 ml · Combo: 3 pcs' }),
+        fN('weight', 'Shipping weight (kg)', { top: true, hint: 'Enter parcel/product weight in kg (e.g. 0.25 for 250 gm)', step: '0.001' }),
         fT('manufacturer', 'Manufacturer name', { req: true }),
         fT('marketer', 'Marketer name'),
         fS('category', 'Category', null, { top: true, req: true }),
