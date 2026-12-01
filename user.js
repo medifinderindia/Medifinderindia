@@ -5076,8 +5076,9 @@ async function mfStartGatewayCheckout() {
         if(paymentUrl.protocol!=='https:'||!(paymentUrl.hostname==='upigateway.dev'||paymentUrl.hostname.endsWith('.upigateway.dev'))) throw new Error('Gateway returned an untrusted payment link');
         window.location.assign(checkout.payment_url);
     } catch(e) {
-        localStorage.removeItem('mf_gateway_pending_draft');
-        showToast(e.message||'Gateway checkout failed. COD is still available.', 'error');
+        // Keep the draft ID so a failed/interrupted redirect can be recovered safely.
+        // Never discard a possibly-created gateway session: users must not pay twice.
+        showToast((e.message||'Gateway checkout could not open.')+' Your payment draft is saved; return to checkout and retry status safely. Do not pay twice.', 'error');
     } finally { btns.forEach(b=>{b.disabled=false;}); }
 }
 async function mfResumeGatewayPayment() {
