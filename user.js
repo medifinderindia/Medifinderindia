@@ -4942,17 +4942,11 @@ function recalculateBill() {
     if (subtotal > 0 && !freeDelivery) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         delivery = getStandardDeliveryFee(tier.delivery);
-        if (selectedPaymentMethod === 'ONLINE') {
-            // Gateway amount parity: the verified Shiprocket quote is the only delivery charge.
-            // Do not add distance-table shipping/platform/processing fees to this gateway bill.
-            shipping = 0;
-            dynamicPlatformFee = 0;
-            dynamicProcessingCharge = 0;
-        } else {
-            shipping = tier.shipping;
-            dynamicPlatformFee = tier.platform;
-            dynamicProcessingCharge = tier.processing;
-        }
+        // Keep the existing distance/subtotal fee schedule for both payment methods.
+        // Online checkout displays these fees and the server recomputes them before gateway checkout.
+        shipping = tier.shipping;
+        dynamicPlatformFee = tier.platform;
+        dynamicProcessingCharge = tier.processing;
     }
     let cod = (selectedPaymentMethod === "COD" && subtotal > 0) ? 10 : 0;
     let speedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
@@ -5073,7 +5067,7 @@ async function mfStartGatewayCheckout() {
     const btns=[document.getElementById('place-order-final-btn'),document.getElementById('place-order-sticky-btn')].filter(Boolean);
     btns.forEach(b=>{b.disabled=true;});
     try {
-        const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer,delivery_postcode:deliveryPin}}});
+        const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer,delivery_postcode:deliveryPin,delivery_distance_km:cartDeliveryDistanceKm}}});
         if(dErr||!draft?.draft?.id){let detail=draft?.error||dErr?.message||'Could not create payment draft';try{const ctx=dErr?.context;if(ctx&&typeof ctx.json==='function'){const payload=await ctx.clone().json();detail=payload?.error||detail;if(payload?.verified_total!=null)detail+=' Server total: ₹'+payload.verified_total;if(payload?.verified_subtotal!=null)detail+=' Verified subtotal: ₹'+payload.verified_subtotal;}}catch{}throw new Error(detail);}
         // Show the backend-authoritative amount (inventory + server fee calculation) before redirect.
         const verifiedGatewayAmount=Number(draft.draft.amount);
