@@ -5026,6 +5026,7 @@ function generateOrderId() {
 async function handlePlaceOrderClick() {
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     if (selectedPaymentMethod === 'ONLINE') return mfStartGatewayCheckout();
+    await refreshShiprocketRateAndBill();
     processFinalOrderPayload();
 }
 async function mfStartGatewayCheckout() {
