@@ -5127,22 +5127,10 @@ async function mfStartGatewayCheckout() {
         showToast('FamGateway payment amount: ₹'+exactFamGatewayAmount.toFixed(2),'success');
         const paymentUrl=new URL(checkout.payment_url);
         if(paymentUrl.protocol!=='https:'||paymentUrl.hostname!=='famgateway.in'||paymentUrl.pathname!=='/pay.php') throw new Error('Gateway returned an untrusted FamGateway hosted checkout link');
-        // Keep the customer on MediFinder checkout and present the selected UPI app / dynamic QR.
-        window.__mfGatewayCheckout={draftId:draft.draft.id,paymentUrl:paymentUrl.toString(),upiIntent:String(checkout.upi_intent||''),qrUrl:String(checkout.qr_url||''),amount:exactFamGatewayAmount};
-        const qrImage=document.getElementById('mf-upi-dynamic-qr');
-        const qrAmount=document.getElementById('mf-upi-qr-amount');
-        const paymentPanel=document.getElementById('upi-pay-drawer');
-        const statusEl=document.getElementById('mf-upi-payment-status');
-        if(!window.__mfGatewayCheckout.upiIntent||!window.__mfGatewayCheckout.qrUrl) throw new Error('FamGateway did not return both UPI intent and dynamic QR details.');
-        if(qrImage) qrImage.src=window.__mfGatewayCheckout.qrUrl;
-        if(qrAmount) qrAmount.textContent='Pay exactly ₹'+exactFamGatewayAmount.toFixed(2);
-        if(paymentPanel) paymentPanel.style.display='block';
-        if(statusEl) statusEl.textContent='Waiting for payment confirmation from FamGateway…';
-        document.getElementById('mf-upi-qr-panel').style.display='none';
-        document.getElementById('mf-upi-app-select').value='';
-        document.getElementById('mf-upi-app-pay').disabled=true;
-        paymentPanel?.scrollIntoView({behavior:'smooth',block:'center'});
-        mfResumeGatewayPayment(draft.draft.id);
+        // FamGateway hosted checkout provides its native UPI apps + QR screen.
+        // The pending draft is saved before redirect so return verification can resume.
+        window.__mfGatewayCheckout={draftId:draft.draft.id,paymentUrl:paymentUrl.toString(),amount:exactFamGatewayAmount};
+        window.location.assign(paymentUrl.toString());
     } catch(e) {
         // Keep the draft ID so a failed/interrupted redirect can be recovered safely.
         // Never discard a possibly-created gateway session: users must not pay twice.
