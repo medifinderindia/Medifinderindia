@@ -7656,3 +7656,21 @@ html[data-theme="dark"] picture {
 .bottom-nav{background:rgba(255,255,255,.98)}
 .notification-dropdown{background:rgba(255,255,255,.99)}
 #page-product-detail .pd-sticky-actions{background:rgba(255,255,255,.98)}
+
+
+/* MediFinder India: FamGateway UPI app selector and dynamic QR checkout */
+.mf-online-payment-panel{margin-top:14px;padding:16px;border:1px solid #e7e9ef;border-radius:16px;background:#fff;box-shadow:0 8px 24px rgba(20,30,50,.06)}
+.mf-upi-section{display:flex;flex-direction:column;gap:10px}
+.mf-upi-section label,.mf-upi-qr-title{font-weight:800;color:#202534;font-size:15px}
+.mf-upi-section select{width:100%;min-height:48px;padding:0 14px;border:1px solid #d8dce5;border-radius:11px;background:#fff;color:#202534;font-size:15px}
+.mf-upi-primary-btn,.mf-upi-other-btn,.mf-upi-back-btn{width:100%;min-height:46px;border:0;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer}
+.mf-upi-primary-btn{background:#D6334A;color:#fff}
+.mf-upi-primary-btn:disabled{opacity:.45;cursor:not-allowed}
+.mf-upi-other-btn{margin-top:12px;background:#f7f7fa;color:#242938;border:1px solid #dfe2e9}
+.mf-upi-qr-panel{margin-top:14px;padding:16px;text-align:center;border:1px solid #e5e7ee;border-radius:14px;background:#fbfcff}
+.mf-upi-qr-panel img{display:block;width:min(240px,75%);height:auto;aspect-ratio:1;object-fit:contain;margin:14px auto;background:#fff;padding:8px;border:1px solid #e5e7eb;border-radius:12px}
+.mf-upi-qr-amount{font-size:17px;font-weight:800;color:#D6334A;margin:8px 0 14px}
+.mf-upi-back-btn{background:#eef0f5;color:#252b39}
+.mf-upi-payment-status{margin:14px 0 0;color:#4b5563;font-size:13px;font-weight:700;text-align:center}
+.mf-upi-security-note{margin:9px 0 0;color:#687080;font-size:11px;text-align:center}
+.mf-upi-security-note i{color:#15945d;margin-right:4px}
