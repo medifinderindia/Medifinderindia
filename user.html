@@ -1035,6 +1035,29 @@
                     </label>
 
                 </div>
+                <div id="upi-pay-drawer" class="mf-online-payment-panel" style="display:none;">
+                    <div class="mf-upi-section">
+                        <label for="mf-upi-app-select">Pay by UPI App</label>
+                        <select id="mf-upi-app-select">
+                            <option value="">Select UPI App</option>
+                            <option value="paytm">Paytm</option>
+                            <option value="navi">Navi</option>
+                            <option value="bhim">BHIM</option>
+                            <option value="phonepe">PhonePe</option>
+                            <option value="gpay">Google Pay</option>
+                        </select>
+                        <button type="button" id="mf-upi-app-pay" class="mf-upi-primary-btn" disabled>Continue to UPI App</button>
+                    </div>
+                    <button type="button" id="mf-upi-other-method" class="mf-upi-other-btn">Other Method — Pay by QR Code</button>
+                    <div id="mf-upi-qr-panel" class="mf-upi-qr-panel" style="display:none;">
+                        <div class="mf-upi-qr-title">Scan QR Code with any UPI App</div>
+                        <img id="mf-upi-dynamic-qr" alt="Secure dynamic payment QR code" src="">
+                        <div id="mf-upi-qr-amount" class="mf-upi-qr-amount"></div>
+                        <button type="button" id="mf-upi-back-to-app" class="mf-upi-back-btn">Back to UPI Apps</button>
+                    </div>
+                    <p id="mf-upi-payment-status" class="mf-upi-payment-status" role="status">Waiting for payment confirmation from FamGateway…</p>
+                    <p class="mf-upi-security-note"><i class="fa-solid fa-lock"></i> Payment is securely verified by FamGateway. Do not close this page until confirmation.</p>
+                </div>
             </div>
 
             <div class="price-breakdown">
