@@ -4172,6 +4172,46 @@ function setupCartPageModules() {
         });
     });
 
+    const appSelect=document.getElementById('mf-upi-app-select');
+    const appPayBtn=document.getElementById('mf-upi-app-pay');
+    const appPackages={paytm:'net.one97.paytm',navi:'com.naviapp',bhim:'in.org.npci.upiapp',phonepe:'com.phonepe.app',gpay:'com.google.android.apps.nbu.paisa.user'};
+    if(appSelect&&!appSelect.dataset.bound){
+        appSelect.dataset.bound='1';
+        appSelect.addEventListener('change',()=>{if(appPayBtn)appPayBtn.disabled=!appSelect.value;});
+    }
+    if(appPayBtn&&!appPayBtn.dataset.bound){
+        appPayBtn.dataset.bound='1';
+        appPayBtn.addEventListener('click',()=>{
+            const checkout=window.__mfGatewayCheckout;
+            const app=appSelect?.value;
+            if(!checkout?.upiIntent||!app||!appPackages[app]){showToast('Select a UPI app first.','error');return;}
+            try{
+                const upi=new URL(checkout.upiIntent);
+                if(upi.protocol!=='upi:'||upi.hostname!=='pay')throw new Error('Invalid UPI payment link');
+                const intentUrl='intent://pay?'+upi.searchParams.toString()+'#Intent;scheme=upi;package='+appPackages[app]+';end';
+                window.location.href=intentUrl;
+            }catch(e){showToast('Could not open the selected UPI app. Use Other Method to scan the QR code.','error');}
+        });
+    }
+    const otherMethodBtn=document.getElementById('mf-upi-other-method');
+    if(otherMethodBtn&&!otherMethodBtn.dataset.bound){
+        otherMethodBtn.dataset.bound='1';
+        otherMethodBtn.addEventListener('click',()=>{
+            const qr=document.getElementById('mf-upi-qr-panel');
+            if(qr)qr.style.display='block';
+            otherMethodBtn.style.display='none';
+        });
+    }
+    const backToAppBtn=document.getElementById('mf-upi-back-to-app');
+    if(backToAppBtn&&!backToAppBtn.dataset.bound){
+        backToAppBtn.dataset.bound='1';
+        backToAppBtn.addEventListener('click',()=>{
+            const qr=document.getElementById('mf-upi-qr-panel');
+            if(qr)qr.style.display='none';
+            if(otherMethodBtn)otherMethodBtn.style.display='block';
+        });
+    }
+
     const placeOrderBtn = document.getElementById('place-order-final-btn');
     if (placeOrderBtn) placeOrderBtn.addEventListener('click', handlePlaceOrderClick);
 
@@ -5087,8 +5127,22 @@ async function mfStartGatewayCheckout() {
         showToast('FamGateway payment amount: ₹'+exactFamGatewayAmount.toFixed(2),'success');
         const paymentUrl=new URL(checkout.payment_url);
         if(paymentUrl.protocol!=='https:'||paymentUrl.hostname!=='famgateway.in'||paymentUrl.pathname!=='/pay.php') throw new Error('Gateway returned an untrusted FamGateway hosted checkout link');
-        // Open FamGateway's own Razorpay-style hosted checkout page. It displays both QR and UPI App choices.
-        window.location.assign(paymentUrl.toString());
+        // Keep the customer on MediFinder checkout and present the selected UPI app / dynamic QR.
+        window.__mfGatewayCheckout={draftId:draft.draft.id,paymentUrl:paymentUrl.toString(),upiIntent:String(checkout.upi_intent||''),qrUrl:String(checkout.qr_url||''),amount:exactFamGatewayAmount};
+        const qrImage=document.getElementById('mf-upi-dynamic-qr');
+        const qrAmount=document.getElementById('mf-upi-qr-amount');
+        const paymentPanel=document.getElementById('upi-pay-drawer');
+        const statusEl=document.getElementById('mf-upi-payment-status');
+        if(!window.__mfGatewayCheckout.upiIntent||!window.__mfGatewayCheckout.qrUrl) throw new Error('FamGateway did not return both UPI intent and dynamic QR details.');
+        if(qrImage) qrImage.src=window.__mfGatewayCheckout.qrUrl;
+        if(qrAmount) qrAmount.textContent='Pay exactly ₹'+exactFamGatewayAmount.toFixed(2);
+        if(paymentPanel) paymentPanel.style.display='block';
+        if(statusEl) statusEl.textContent='Waiting for payment confirmation from FamGateway…';
+        document.getElementById('mf-upi-qr-panel').style.display='none';
+        document.getElementById('mf-upi-app-select').value='';
+        document.getElementById('mf-upi-app-pay').disabled=true;
+        paymentPanel?.scrollIntoView({behavior:'smooth',block:'center'});
+        mfResumeGatewayPayment(draft.draft.id);
     } catch(e) {
         // Keep the draft ID so a failed/interrupted redirect can be recovered safely.
         // Never discard a possibly-created gateway session: users must not pay twice.
@@ -5098,7 +5152,7 @@ async function mfStartGatewayCheckout() {
 
 // Razorpay-style two-option FamGateway checkout: QR scan OR open a UPI app.
 async function mfResumeGatewayPayment() {
-    const draftId=localStorage.getItem('mf_gateway_pending_draft');
+    const draftId=arguments.length ? arguments[0] : localStorage.getItem('mf_gateway_pending_draft');
     if(!draftId||!supabase) return;
     try {
         let status=null;
@@ -5114,8 +5168,10 @@ async function mfResumeGatewayPayment() {
             const {data:finalized,error:finalError}=await supabase.functions.invoke('upigateway-checkout?action=famgateway_finalize_draft',{body:{draft_id:draftId}});
             if(finalError||!finalized) {showToast('Payment verified. Order finalization is pending; do not pay again.', 'error');return;}
             localStorage.removeItem('mf_gateway_pending_draft');
+            const statusEl=document.getElementById('mf-upi-payment-status');
+            if(statusEl) statusEl.textContent='Payment successful! Your order is confirmed.';
             showToast('Payment verified and order created successfully.', 'success');
-            if(typeof navigateTo==='function') navigateTo('order');
+            if(typeof navigateTo==='function') setTimeout(()=>navigateTo('order'),900);
         }
     } catch(e) { console.warn('Gateway return verification:',e); }
 }
