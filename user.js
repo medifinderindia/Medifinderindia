@@ -5086,9 +5086,17 @@ async function mfStartGatewayCheckout() {
         if(exactTotalEl) exactTotalEl.innerText='₹'+exactFamGatewayAmount.toFixed(2);
         showToast('FamGateway payment amount: ₹'+exactFamGatewayAmount.toFixed(2),'success');
         const paymentUrl=new URL(checkout.payment_url);
-        if(paymentUrl.protocol!=='https:'||paymentUrl.hostname!=='famgateway.in'||!paymentUrl.pathname.endsWith('/pay.php')) throw new Error('Gateway returned an untrusted FamGateway payment link');
-        // Same-tab navigation avoids popup blockers on Android/mobile browsers.
-        window.location.href=checkout.payment_url;
+        if(paymentUrl.protocol!=='https:'||paymentUrl.hostname!=='famgateway.in'||paymentUrl.pathname!=='/pay.php') throw new Error('Gateway returned an untrusted FamGateway payment link');
+        const upiIntent=String(checkout.upi_intent||'').trim();
+        let intentUrl=null;try{intentUrl=new URL(upiIntent);}catch{}
+        if(intentUrl&&intentUrl.protocol==='upi:'&&intentUrl.hostname==='pay'){
+            showToast('Opening your UPI app…','success');
+            // Use the exact UPI deep link returned by FamGateway; same-tab navigation avoids popup blockers.
+            window.location.href=upiIntent;
+        } else {
+            // Hosted QR checkout remains available if a valid UPI intent is not returned.
+            window.location.href=paymentUrl.toString();
+        }
     } catch(e) {
         // Keep the draft ID so a failed/interrupted redirect can be recovered safely.
         // Never discard a possibly-created gateway session: users must not pay twice.
