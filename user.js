@@ -5086,13 +5086,9 @@ async function mfStartGatewayCheckout() {
         if(exactTotalEl) exactTotalEl.innerText='₹'+exactFamGatewayAmount.toFixed(2);
         showToast('FamGateway payment amount: ₹'+exactFamGatewayAmount.toFixed(2),'success');
         const paymentUrl=new URL(checkout.payment_url);
-        if(paymentUrl.protocol!=='https:'||paymentUrl.hostname!=='famgateway.in'||paymentUrl.pathname!=='/pay.php') throw new Error('Gateway returned an untrusted FamGateway payment link');
-        const qrUrl=new URL(String(checkout.qr_url||''));
-        if(qrUrl.protocol!=='https:'||qrUrl.hostname!=='famgateway.in'||qrUrl.pathname!=='/api/qr-image.php') throw new Error('FamGateway did not return a valid QR image');
-        const upiIntent=String(checkout.upi_intent||'').trim();
-        let intentUrl=null;try{intentUrl=new URL(upiIntent);}catch{}
-        if(!intentUrl||intentUrl.protocol!=='upi:'||intentUrl.hostname!=='pay') throw new Error('FamGateway did not return a valid UPI app link');
-        mfShowFamGatewayPayment({draftId:draft.draft.id,amount:exactFamGatewayAmount,qrUrl:qrUrl.toString(),upiIntent,orderId:checkout.gateway_order_id||checkout.order_id,expiresAt:Date.now()+300000});
+        if(paymentUrl.protocol!=='https:'||paymentUrl.hostname!=='famgateway.in'||paymentUrl.pathname!=='/pay.php') throw new Error('Gateway returned an untrusted FamGateway hosted checkout link');
+        // Open FamGateway's own Razorpay-style hosted checkout page. It displays both QR and UPI App choices.
+        window.location.assign(paymentUrl.toString());
     } catch(e) {
         // Keep the draft ID so a failed/interrupted redirect can be recovered safely.
         // Never discard a possibly-created gateway session: users must not pay twice.
@@ -5101,89 +5097,6 @@ async function mfStartGatewayCheckout() {
 }
 
 // Razorpay-style two-option FamGateway checkout: QR scan OR open a UPI app.
-function mfShowFamGatewayPayment(payment) {
-    document.getElementById('mf-fam-pay-modal')?.remove();
-    const root=document.createElement('div');
-    root.id='mf-fam-pay-modal';
-    root.innerHTML=`
-      <style>
-       #mf-fam-pay-modal{position:fixed;inset:0;z-index:2147483000;background:rgba(12,18,32,.72);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit}
-       #mf-fam-pay-modal .mf-pay-card{width:min(100%,440px);max-height:92dvh;overflow:auto;background:#fff;border-radius:22px;padding:22px;box-shadow:0 18px 60px #0004;color:#182033}
-       #mf-fam-pay-modal .mf-pay-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-       #mf-fam-pay-modal .mf-pay-title{font-size:20px;font-weight:800}
-       #mf-fam-pay-modal .mf-pay-amount{font-size:30px;font-weight:850;margin:12px 0 18px}
-       #mf-fam-pay-modal .mf-pay-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-       #mf-fam-pay-modal .mf-pay-option{border:1.5px solid #e4e8ef;background:#f8fafc;border-radius:13px;padding:13px 8px;font-weight:750;color:#344054}
-       #mf-fam-pay-modal .mf-pay-option.active{border-color:#d13b61;background:#fff3f6;color:#b51f4b}
-       #mf-fam-pay-modal .mf-pay-panel{margin-top:16px;border:1px solid #edf0f4;border-radius:16px;padding:16px;text-align:center}
-       #mf-fam-pay-modal .mf-pay-qr{width:210px;height:210px;object-fit:contain;max-width:100%;display:block;margin:0 auto 10px}
-       #mf-fam-pay-modal .mf-pay-open{display:block;width:100%;padding:15px;border:0;border-radius:12px;background:#e10600;color:white;font-weight:800;font-size:16px;text-decoration:none;margin-top:14px}
-       #mf-fam-pay-modal .mf-pay-muted{font-size:13px;color:#667085;line-height:1.5}
-       #mf-fam-pay-modal .mf-pay-status{margin-top:14px;padding:12px;border-radius:12px;background:#eff8ff;color:#175cd3;font-size:13px;font-weight:700}
-       #mf-fam-pay-modal .mf-pay-close{border:0;background:#f2f4f7;border-radius:50%;width:36px;height:36px;font-size:20px}
-      </style>
-      <section class="mf-pay-card" role="dialog" aria-modal="true" aria-label="Choose payment method">
-       <div class="mf-pay-head"><div class="mf-pay-title">Complete your payment</div><button class="mf-pay-close" type="button" aria-label="Close">×</button></div>
-       <div class="mf-pay-muted">MediFinder India · Secure UPI checkout</div>
-       <div class="mf-pay-amount"></div>
-       <div class="mf-pay-options">
-        <button class="mf-pay-option active" type="button" data-mode="qr">▦ &nbsp; QR Code</button>
-        <button class="mf-pay-option" type="button" data-mode="app">▣ &nbsp; UPI App</button>
-       </div>
-       <div class="mf-pay-panel" data-panel="qr">
-        <img class="mf-pay-qr" alt="Dynamic UPI payment QR code"/>
-        <div class="mf-pay-muted">Scan using Google Pay, PhonePe, Paytm or any UPI app</div>
-       </div>
-       <div class="mf-pay-panel" data-panel="app" hidden>
-        <div style="font-size:42px;margin:12px">▣</div>
-        <div style="font-weight:800">Pay using any installed UPI app</div>
-        <div class="mf-pay-muted" style="margin-top:8px">Your phone will show the available UPI apps. Confirm the exact amount in your UPI app.</div>
-        <button type="button" class="mf-pay-open">Open UPI App</button>
-       </div>
-       <div class="mf-pay-status" aria-live="polite">Waiting for payment confirmation…</div>
-       <div class="mf-pay-muted" style="text-align:center;margin-top:10px">Order: <span class="mf-pay-order"></span> · Do not pay twice.</div>
-      </section>`;
-    document.body.appendChild(root);
-    root.querySelector('.mf-pay-amount').textContent='₹'+Number(payment.amount).toFixed(2);
-    root.querySelector('.mf-pay-order').textContent=String(payment.orderId||'');
-    root.querySelector('.mf-pay-qr').src=payment.qrUrl;
-    const statusEl=root.querySelector('.mf-pay-status');
-    let done=false,checking=false;
-    const close=()=>{root.remove();};
-    root.querySelector('.mf-pay-close').addEventListener('click',close);
-    root.querySelectorAll('.mf-pay-option').forEach(btn=>btn.addEventListener('click',()=>{
-      root.querySelectorAll('.mf-pay-option').forEach(x=>x.classList.toggle('active',x===btn));
-      root.querySelectorAll('.mf-pay-panel').forEach(panel=>panel.hidden=panel.dataset.panel!==btn.dataset.mode);
-    }));
-    root.querySelector('.mf-pay-open').addEventListener('click',()=>{window.location.href=payment.upiIntent;});
-    const check=async()=>{
-      if(done||checking)return;checking=true;
-      try{
-        const result=await supabase.functions.invoke('upigateway-checkout?action=famgateway_draft_status',{body:{draft_id:payment.draftId}});
-        const state=result.data;
-        if(!result.error&&(state?.status==='verified'||state?.status==='finalized')){
-          done=true;statusEl.textContent='Payment verified. Creating your order…';
-          const final=await supabase.functions.invoke('upigateway-checkout?action=famgateway_finalize_draft',{body:{draft_id:payment.draftId}});
-          if(final.error||!final.data){statusEl.textContent='Payment verified; order finalization is pending. Do not pay again.';return;}
-          localStorage.removeItem('mf_gateway_pending_draft');
-          statusEl.textContent='Payment successful! Your order is confirmed.';
-          showToast('Payment verified and order created successfully.','success');
-          setTimeout(()=>{close();if(typeof navigateTo==='function')navigateTo('order');},1200);
-        }else if(!result.error&&state?.status==='failed'){
-          done=true;statusEl.textContent='Payment session expired or failed. No payment was confirmed.';
-        }else if(Date.now()>payment.expiresAt){
-          statusEl.textContent='Payment window expired. Checking final status; do not pay again.';
-        }
-      }catch(e){console.warn('FamGateway payment status check:',e);}
-      finally{checking=false;}
-    };
-    const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return;}check();},3000);
-    root.querySelector('.mf-pay-close').addEventListener('click',()=>clearInterval(timer));
-    window.addEventListener('focus',check,{once:false});
-    root.addEventListener('remove',()=>window.removeEventListener('focus',check));
-    check();
-}
-
 async function mfResumeGatewayPayment() {
     const draftId=localStorage.getItem('mf_gateway_pending_draft');
     if(!draftId||!supabase) return;
