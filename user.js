@@ -5127,10 +5127,26 @@ async function mfStartGatewayCheckout() {
         showToast('FamGateway payment amount: ₹'+exactFamGatewayAmount.toFixed(2),'success');
         const paymentUrl=new URL(checkout.payment_url);
         if(paymentUrl.protocol!=='https:'||paymentUrl.hostname!=='famgateway.in'||paymentUrl.pathname!=='/pay.php') throw new Error('Gateway returned an untrusted FamGateway hosted checkout link');
-        // FamGateway hosted checkout provides its native UPI apps + QR screen.
-        // The pending draft is saved before redirect so return verification can resume.
-        window.__mfGatewayCheckout={draftId:draft.draft.id,paymentUrl:paymentUrl.toString(),amount:exactFamGatewayAmount};
-        window.location.assign(paymentUrl.toString());
+        // Render FamGateway's dynamic UPI intent and QR inside MediFinder's
+        // checkout drawer. The API key stays server-side; only public payment
+        // session URLs/intent are returned to this authenticated customer.
+        window.__mfGatewayCheckout={
+            draftId:draft.draft.id,
+            paymentUrl:paymentUrl.toString(),
+            amount:exactFamGatewayAmount,
+            upiIntent:String(checkout.upi_intent||''),
+            qrUrl:String(checkout.qr_url||'')
+        };
+        const qrImage=document.getElementById('mf-upi-dynamic-qr');
+        if(qrImage)qrImage.src=window.__mfGatewayCheckout.qrUrl;
+        const qrAmount=document.getElementById('mf-upi-qr-amount');
+        if(qrAmount)qrAmount.textContent='Amount to pay: ₹'+exactFamGatewayAmount.toFixed(2);
+        const drawer=document.getElementById('upi-pay-drawer');
+        if(drawer)drawer.style.display='block';
+        const paymentStatus=document.getElementById('mf-upi-payment-status');
+        if(paymentStatus)paymentStatus.textContent='Choose a UPI app or select Other Method to scan the dynamic QR code.';
+        // Start secure server-side status checks while the customer pays.
+        mfResumeGatewayPayment(draft.draft.id);
     } catch(e) {
         // Keep the draft ID so a failed/interrupted redirect can be recovered safely.
         // Never discard a possibly-created gateway session: users must not pay twice.
