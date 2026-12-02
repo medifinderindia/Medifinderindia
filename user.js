@@ -5076,10 +5076,15 @@ async function mfStartGatewayCheckout() {
         if(totalEl)totalEl.innerText='₹'+verifiedGatewayAmount.toFixed(2);
         showToast('Gateway verified bill total: ₹'+verifiedGatewayAmount.toFixed(2),'success');
         localStorage.setItem('mf_gateway_pending_draft',draft.draft.id);
-        const {data:checkout,error:cErr}=await supabase.functions.invoke('upigateway-checkout?action=checkout_draft',{body:{draft_id:draft.draft.id}});
+        const {data:checkout,error:cErr}=await supabase.functions.invoke('upigateway-checkout?action=powerpay_checkout_draft',{body:{draft_id:draft.draft.id}});
         if(cErr||!checkout?.payment_url){let detail=checkout?.notice||checkout?.error||cErr?.message||'Gateway checkout could not be opened';const diagnostic=checkout?.diagnostic; if(diagnostic){detail+=' [Gateway diagnostic: HTTP '+(diagnostic.gateway_http_status??'—')+', response status '+(diagnostic.response_status??'—')+', order match '+(diagnostic.order_id_match?'yes':'no')+', payment URL '+(diagnostic.payment_url_present?'present':'missing')+', keys '+(diagnostic.response_keys||[]).join(',')+']';}try{const ctx=cErr?.context;if(ctx&&typeof ctx.json==='function'){const payload=await ctx.clone().json();detail=payload?.notice||payload?.error||detail;if(payload?.diagnostic){const d=payload.diagnostic;detail+=' (HTTP '+(d.gateway_http_status??'—')+', response status '+(d.response_status??'—')+', order match '+(d.order_id_match?'yes':'no')+', payment URL '+(d.payment_url_present?'present':'missing')+')';}}}catch{}throw new Error(detail);}
+        const exactPayPowerAmount=Number(checkout.amount);
+        if(!Number.isFinite(exactPayPowerAmount)||exactPayPowerAmount<=0) throw new Error('PayPower returned an invalid exact payment amount');
+        const exactTotalEl=document.getElementById('bill-grand-total');
+        if(exactTotalEl) exactTotalEl.innerText='₹'+exactPayPowerAmount.toFixed(2);
+        showToast('PayPower payment amount: ₹'+exactPayPowerAmount.toFixed(2),'success');
         const paymentUrl=new URL(checkout.payment_url);
-        if(paymentUrl.protocol!=='https:'||!(paymentUrl.hostname==='upigateway.dev'||paymentUrl.hostname.endsWith('.upigateway.dev'))) throw new Error('Gateway returned an untrusted payment link');
+        if(paymentUrl.protocol!=='https:'||paymentUrl.hostname!=='paypower.in'||!paymentUrl.pathname.endsWith('/doc/checkout.php')) throw new Error('Gateway returned an untrusted PayPower payment link');
         // Same-tab navigation avoids popup blockers on Android/mobile browsers.
         window.location.href=checkout.payment_url;
     } catch(e) {
@@ -5094,14 +5099,14 @@ async function mfResumeGatewayPayment() {
     try {
         let status=null;
         for(let attempt=0;attempt<8;attempt++){
-            const result=await supabase.functions.invoke('upigateway-checkout?action=draft_status',{body:{draft_id:draftId}});
+            const result=await supabase.functions.invoke('upigateway-checkout?action=powerpay_draft_status',{body:{draft_id:draftId}});
             if(result.error) return;
             status=result.data;
             if(status?.status==='verified'||status?.status==='finalized') break;
             await new Promise(resolve=>setTimeout(resolve,2000));
         }
         if(status?.status==='verified'||status?.status==='finalized'){
-            const {data:finalized,error:finalError}=await supabase.functions.invoke('upigateway-checkout?action=finalize_draft',{body:{draft_id:draftId}});
+            const {data:finalized,error:finalError}=await supabase.functions.invoke('upigateway-checkout?action=powerpay_finalize_draft',{body:{draft_id:draftId}});
             if(finalError||!finalized) {showToast('Payment verified. Order finalization is pending; do not pay again.', 'error');return;}
             localStorage.removeItem('mf_gateway_pending_draft');
             showToast('Payment verified and order created successfully.', 'success');
