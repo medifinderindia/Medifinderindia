@@ -5102,12 +5102,13 @@ async function mfResumeGatewayPayment() {
     if(!draftId||!supabase) return;
     try {
         let status=null;
-        for(let attempt=0;attempt<8;attempt++){
+        for(let attempt=0;attempt<100;attempt++){
             const result=await supabase.functions.invoke('upigateway-checkout?action=famgateway_draft_status',{body:{draft_id:draftId}});
-            if(result.error) return;
+            if(result.error) { await new Promise(resolve=>setTimeout(resolve,3000)); continue; }
             status=result.data;
             if(status?.status==='verified'||status?.status==='finalized') break;
-            await new Promise(resolve=>setTimeout(resolve,2000));
+            if(status?.status==='failed') { showToast('Payment session expired or failed. Please create a new payment.', 'error'); localStorage.removeItem('mf_gateway_pending_draft'); return; }
+            await new Promise(resolve=>setTimeout(resolve,3000));
         }
         if(status?.status==='verified'||status?.status==='finalized'){
             const {data:finalized,error:finalError}=await supabase.functions.invoke('upigateway-checkout?action=famgateway_finalize_draft',{body:{draft_id:draftId}});
