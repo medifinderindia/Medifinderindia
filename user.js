@@ -5150,33 +5150,67 @@ async function mfStartGatewayCheckout() {
     } finally { btns.forEach(b=>{b.disabled=false;}); }
 }
 
-// Razorpay-style two-option FamGateway checkout: QR scan OR open a UPI app.
-async function mfResumeGatewayPayment() {
-    const draftId=arguments.length ? arguments[0] : localStorage.getItem('mf_gateway_pending_draft');
-    if(!draftId||!supabase) return;
-    try {
-        let status=null;
-        for(let attempt=0;attempt<100;attempt++){
+// FamGateway return handling: pause checks while an external UPI app is open,
+// then immediately resume server-side verification when the browser becomes visible.
+let mfGatewayVerificationPromise=null;
+function mfWaitForCheckoutReturn(){
+    if(!document.hidden)return Promise.resolve();
+    return new Promise(resolve=>{
+        const done=()=>{if(document.hidden)return;document.removeEventListener('visibilitychange',done);resolve();};
+        document.addEventListener('visibilitychange',done);
+    });
+}
+async function mfResumeGatewayPayment(draftIdArg) {
+    const draftId=draftIdArg||localStorage.getItem('mf_gateway_pending_draft');
+    if(!draftId||!supabase)return;
+    if(mfGatewayVerificationPromise)return mfGatewayVerificationPromise;
+    mfGatewayVerificationPromise=(async()=>{
+      try {
+        let status=null,attempt=0;
+        const statusEl=document.getElementById('mf-upi-payment-status');
+        while(attempt<600){
+            await mfWaitForCheckoutReturn();
             const result=await supabase.functions.invoke('upigateway-checkout?action=famgateway_draft_status',{body:{draft_id:draftId}});
-            if(result.error) { await new Promise(resolve=>setTimeout(resolve,3000)); continue; }
+            if(result.error){
+                if(statusEl)statusEl.textContent='Checking payment securely… Please wait.';
+                await new Promise(resolve=>setTimeout(resolve,3000));attempt++;continue;
+            }
             status=result.data;
-            if(status?.status==='verified'||status?.status==='finalized') break;
-            if(status?.status==='failed') { showToast('Payment session expired or failed. Please create a new payment.', 'error'); localStorage.removeItem('mf_gateway_pending_draft'); return; }
-            await new Promise(resolve=>setTimeout(resolve,3000));
+            if(status?.status==='verified'||status?.status==='finalized')break;
+            if(status?.status==='failed'){
+                if(statusEl)statusEl.textContent='Payment was not completed. You can try again.';
+                showToast('Payment session expired or failed. No order was confirmed.','error');
+                localStorage.removeItem('mf_gateway_pending_draft');
+                return;
+            }
+            if(statusEl)statusEl.textContent='Waiting for FamGateway payment confirmation…';
+            await new Promise(resolve=>setTimeout(resolve,3000));attempt++;
         }
         if(status?.status==='verified'||status?.status==='finalized'){
             const {data:finalized,error:finalError}=await supabase.functions.invoke('upigateway-checkout?action=famgateway_finalize_draft',{body:{draft_id:draftId}});
-            if(finalError||!finalized) {showToast('Payment verified. Order finalization is pending; do not pay again.', 'error');return;}
+            if(finalError||!finalized){
+                if(statusEl)statusEl.textContent='Payment received and verified. Final order confirmation is processing — do not pay again.';
+                showToast('Payment verified. Order confirmation is processing. Do not pay again.','error');
+                return;
+            }
             localStorage.removeItem('mf_gateway_pending_draft');
-            const statusEl=document.getElementById('mf-upi-payment-status');
-            if(statusEl) statusEl.textContent='Payment successful! Your order is confirmed.';
-            showToast('Payment verified and order created successfully.', 'success');
-            if(typeof navigateTo==='function') setTimeout(()=>navigateTo('order'),900);
+            window.__mfGatewayCheckout=null;
+            if(statusEl)statusEl.textContent='Payment Successful! Order Confirmed.';
+            showToast('Payment successful! Your order is confirmed.','success');
+            if(typeof navigateTo==='function')setTimeout(()=>navigateTo('order'),700);
+        }else{
+            if(statusEl)statusEl.textContent='Payment status is still pending. Please wait or check My Orders; do not pay again.';
+            showToast('Payment status is pending. Do not pay again; we are checking with FamGateway.','error');
         }
-    } catch(e) { console.warn('Gateway return verification:',e); }
+      }catch(e){console.warn('FamGateway return verification:',e);}
+      finally{mfGatewayVerificationPromise=null;}
+    })();
+    return mfGatewayVerificationPromise;
 }
-
-window.addEventListener('load',()=>{mfResumeGatewayPayment();});
+window.addEventListener('load',()=>mfResumeGatewayPayment());
+window.addEventListener('pageshow',()=>{if(localStorage.getItem('mf_gateway_pending_draft'))mfResumeGatewayPayment();});
+window.addEventListener('focus',()=>{if(localStorage.getItem('mf_gateway_pending_draft'))mfResumeGatewayPayment();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&localStorage.getItem('mf_gateway_pending_draft'))mfResumeGatewayPayment();});
 
 async function processFinalOrderPayload() {
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
