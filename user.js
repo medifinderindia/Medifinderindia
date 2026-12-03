@@ -5090,7 +5090,7 @@ async function mfResumeGatewayPayment(draftIdArg) {
         let status=null,attempt=0;
         const statusEl=document.getElementById('mf-upi-payment-status');
         if(statusEl)statusEl.textContent='Returned from FamGateway. Verifying payment securely…';
-        while(attempt<60){
+        while(attempt<120){
             await mfWaitForCheckoutReturn();
             const result=await supabase.functions.invoke('famgateway-checkout?action=status',{body:{draft_id:draftId}});
             if(result.error){
