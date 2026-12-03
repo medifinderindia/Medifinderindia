@@ -5085,9 +5085,7 @@ async function mfStartGatewayCheckout() {
     }
     const merchantIds=[...new Set(currentCart.map(i=>String(i.merchantId||'')).filter(Boolean))];
     if (merchantIds.length>1) { showToast('Online checkout currently supports items from one merchant only.', 'error'); return; }
-    // Refresh the PIN/weight-based manual delivery fee; carrier quotes do not determine checkout charges.
     await refreshShiprocketRateAndBill();
-    // Sync cart unit prices to authoritative inventory before validating the gateway bill.
     const priceIds=[...new Set(currentCart.map(i=>String(i.id)))];
     const {data:verifiedPriceRows,error:priceSyncError}=await supabase.from('medicines').select('id,selling_price,unit_price,mrp').in('id',priceIds);
     if(priceSyncError||!verifiedPriceRows||verifiedPriceRows.length!==priceIds.length){showToast('Could not verify medicine prices. Refresh checkout and try again.', 'error');return;}
@@ -5099,7 +5097,6 @@ async function mfStartGatewayCheckout() {
     if (!Number.isFinite(displayedTotal)||displayedTotal<=0) { showToast('Please refresh the bill and try again.', 'error'); return; }
     const deliveryPin=String(addr.pincode||document.getElementById('addr-pincode')?.value||'').replace(/\D/g,'');
     if(!/^[0-9]{6}$/.test(deliveryPin)){showToast('Please enter a valid delivery PIN.', 'error');return;}
-    // Server verifies PIN/weight fee; avoid rejecting using a legacy carrier estimate.
     const mobile=String(addr.phone||document.getElementById('addr-phone')?.value||'').replace(/\D/g,'').slice(-10);
     const customer={name:String(addr.name||document.getElementById('addr-name')?.value||'').trim(),phone:mobile,address:[addr.house,addr.area,addr.city,addr.pincode,addr.landmark].filter(Boolean).join(', ')};
     if (!customer.name||!/^\d{10}$/.test(mobile)||customer.address.length<8) { showToast('Please check your delivery name, mobile and address.', 'error'); return; }
@@ -5109,60 +5106,28 @@ async function mfStartGatewayCheckout() {
     try {
         const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer,delivery_postcode:deliveryPin,delivery_distance_km:cartDeliveryDistanceKm}}});
         if(dErr||!draft?.draft?.id){let detail=draft?.error||dErr?.message||'Could not create payment draft';try{const ctx=dErr?.context;if(ctx&&typeof ctx.json==='function'){const payload=await ctx.clone().json();detail=payload?.error||detail;if(payload?.verified_total!=null)detail+=' Server total: ₹'+payload.verified_total;if(payload?.verified_subtotal!=null)detail+=' Verified subtotal: ₹'+payload.verified_subtotal;}}catch{}throw new Error(detail);}
-        // Show the backend-authoritative amount (inventory + server fee calculation) before redirect.
-        const verifiedGatewayAmount=Number(draft.draft.amount);
-        if(!Number.isFinite(verifiedGatewayAmount)||verifiedGatewayAmount<=0)throw new Error('Server returned an invalid verified payment amount');
-        const totalEl=document.getElementById('bill-grand-total');
-        if(totalEl)totalEl.innerText='₹'+verifiedGatewayAmount.toFixed(2);
-        const stickyAmount=document.getElementById('sticky-total-price');if(stickyAmount)stickyAmount.textContent='₹'+verifiedGatewayAmount.toFixed(2);
-        const drawerAmount=document.getElementById('upi-drawer-amount');if(drawerAmount)drawerAmount.textContent='₹'+verifiedGatewayAmount.toFixed(2);
-        showToast('Gateway verified bill total: ₹'+verifiedGatewayAmount.toFixed(2),'success');
+        const verifiedAmount=Number(draft.draft.amount);
+        if(!Number.isFinite(verifiedAmount)||verifiedAmount<=0)throw new Error('Server returned an invalid verified payment amount');
+        const totalEl=document.getElementById('bill-grand-total');if(totalEl)totalEl.innerText='₹'+verifiedAmount.toFixed(2);
+        const stickyAmount=document.getElementById('sticky-total-price');if(stickyAmount)stickyAmount.textContent='₹'+verifiedAmount.toFixed(2);
+        const drawerAmount=document.getElementById('upi-drawer-amount');if(drawerAmount)drawerAmount.textContent='₹'+verifiedAmount.toFixed(2);
         localStorage.setItem('mf_gateway_pending_draft',draft.draft.id);
-        const {data:checkout,error:cErr}=await supabase.functions.invoke('upigateway-checkout?action=famgateway_checkout_draft',{body:{draft_id:draft.draft.id}});
-        if(cErr||!checkout?.payment_url){let detail=checkout?.notice||checkout?.error||cErr?.message||'Gateway checkout could not be opened';const diagnostic=checkout?.diagnostic; if(diagnostic){detail+=' [Gateway diagnostic: HTTP '+(diagnostic.gateway_http_status??'—')+', response status '+(diagnostic.response_status??'—')+', order match '+(diagnostic.order_id_match?'yes':'no')+', payment URL '+(diagnostic.payment_url_present?'present':'missing')+', keys '+(diagnostic.response_keys||[]).join(',')+']';}try{const ctx=cErr?.context;if(ctx&&typeof ctx.json==='function'){const payload=await ctx.clone().json();detail=payload?.notice||payload?.error||detail;if(payload?.diagnostic){const d=payload.diagnostic;detail+=' (HTTP '+(d.gateway_http_status??'—')+', response status '+(d.response_status??'—')+', order match '+(d.order_id_match?'yes':'no')+', payment URL '+(d.payment_url_present?'present':'missing')+')';}}}catch{}throw new Error(detail);}
-        const exactFamGatewayAmount=Number(checkout.amount);
-        if(!Number.isFinite(exactFamGatewayAmount)||exactFamGatewayAmount<=0) throw new Error('FamGateway returned an invalid exact payment amount');
-        const exactTotalEl=document.getElementById('bill-grand-total');
-        if(exactTotalEl) exactTotalEl.innerText='₹'+exactFamGatewayAmount.toFixed(2);
-        showToast('FamGateway payment amount: ₹'+exactFamGatewayAmount.toFixed(2),'success');
-        const paymentUrl=new URL(checkout.payment_url);
-        if(paymentUrl.protocol!=='https:'||paymentUrl.hostname!=='famgateway.in'||paymentUrl.pathname!=='/pay.php') throw new Error('Gateway returned an untrusted FamGateway hosted checkout link');
-        // If this is a recovered existing gateway session, the provider API
-        // may only return its hosted checkout URL (not the original UPI intent/QR).
-        // Fall back to the provider-hosted page rather than showing a dead drawer.
-        if(!checkout.upi_intent||!checkout.qr_url){
-            window.location.assign(paymentUrl.toString());
-            return;
-        }
-        // Render FamGateway's dynamic UPI intent and QR inside MediFinder's
-        // checkout drawer. The API key stays server-side; only public payment
-        // session URLs/intent are returned to this authenticated customer.
-        window.__mfGatewayCheckout={
-            draftId:draft.draft.id,
-            paymentUrl:paymentUrl.toString(),
-            amount:exactFamGatewayAmount,
-            upiIntent:String(checkout.upi_intent||''),
-            qrUrl:String(checkout.qr_url||'')
-        };
-        const qrImage=document.getElementById('mf-upi-dynamic-qr');
-        if(qrImage)qrImage.src=window.__mfGatewayCheckout.qrUrl;
-        const qrAmount=document.getElementById('mf-upi-qr-amount');
-        if(qrAmount)qrAmount.textContent='Amount to pay: ₹'+exactFamGatewayAmount.toFixed(2);
-        const drawer=document.getElementById('upi-pay-drawer');
-        if(drawer)drawer.style.display='block';
-        const paymentStatus=document.getElementById('mf-upi-payment-status');
-        if(paymentStatus)paymentStatus.textContent='Choose a UPI app or select Other Method to scan the dynamic QR code.';
-        // Start secure server-side status checks while the customer pays.
-        mfResumeGatewayPayment(draft.draft.id);
+        const {data:checkout,error:cErr}=await supabase.functions.invoke('powerpay-checkout?action=create',{body:{draft_id:draft.draft.id}});
+        if(cErr||!checkout?.payment_url){const detail=checkout?.error||cErr?.message||'PayPower checkout could not be created';throw new Error(detail);}
+        const exactAmount=Number(checkout.amount);
+        if(!Number.isFinite(exactAmount)||exactAmount<=0)throw new Error('PayPower returned an invalid exact payment amount');
+        const payUrl=new URL(checkout.payment_url);
+        if(payUrl.protocol!=='https:'||payUrl.hostname!=='paypower.in'||payUrl.pathname!=='/doc/checkout.php')throw new Error('PayPower returned an untrusted checkout link');
+        if(totalEl)totalEl.innerText='₹'+exactAmount.toFixed(2);
+        showToast('Opening secure PayPower checkout · ₹'+exactAmount.toFixed(2),'success');
+        window.location.assign(payUrl.toString());
     } catch(e) {
-        // Keep the draft ID so a failed/interrupted redirect can be recovered safely.
-        // Never discard a possibly-created gateway session: users must not pay twice.
-        showToast((e.message||'Gateway checkout could not open.')+' Your payment draft is saved; return to checkout and retry status safely. Do not pay twice.', 'error');
+        showToast((e.message||'PayPower checkout could not open.')+' Your payment draft is saved. Do not pay again until its status is checked.', 'error');
     } finally { btns.forEach(b=>{b.disabled=false;}); }
 }
 
-// FamGateway return handling: pause checks while an external UPI app is open,
-// then immediately resume server-side verification when the browser becomes visible.
+// PayPower redirects customers back to this page. The server checks the order
+// directly with PayPower before the database can mark the payment as verified.
 let mfGatewayVerificationPromise=null;
 function mfWaitForCheckoutReturn(){
     if(!document.hidden)return Promise.resolve();
@@ -5172,54 +5137,52 @@ function mfWaitForCheckoutReturn(){
     });
 }
 async function mfResumeGatewayPayment(draftIdArg) {
-    const draftId=draftIdArg||localStorage.getItem('mf_gateway_pending_draft');
+    const params=new URLSearchParams(window.location.search);
+    const returnedDraft=params.get('draft_id');
+    const draftId=draftIdArg||returnedDraft||localStorage.getItem('mf_gateway_pending_draft');
     if(!draftId||!supabase)return;
+    localStorage.setItem('mf_gateway_pending_draft',draftId);
     if(mfGatewayVerificationPromise)return mfGatewayVerificationPromise;
     mfGatewayVerificationPromise=(async()=>{
       try {
         let status=null,attempt=0;
         const statusEl=document.getElementById('mf-upi-payment-status');
-        while(attempt<600){
+        if(statusEl)statusEl.textContent='Returned from PayPower. Verifying payment securely…';
+        while(attempt<60){
             await mfWaitForCheckoutReturn();
-            const result=await supabase.functions.invoke('upigateway-checkout?action=famgateway_draft_status',{body:{draft_id:draftId}});
+            const result=await supabase.functions.invoke('powerpay-checkout?action=status',{body:{draft_id:draftId}});
             if(result.error){
                 if(statusEl)statusEl.textContent='Checking payment securely… Please wait.';
                 await new Promise(resolve=>setTimeout(resolve,3000));attempt++;continue;
             }
             status=result.data;
-            if(status?.status==='verified'||status?.status==='finalized')break;
+            if(status?.status==='finalized')break;
             if(status?.status==='failed'){
-                if(statusEl)statusEl.textContent='Payment was not completed. You can try again.';
-                showToast('Payment session expired or failed. No order was confirmed.','error');
+                if(statusEl)statusEl.textContent='Payment was not completed. You can return to checkout and try again.';
+                showToast('PayPower confirmed payment failed or expired. No order was confirmed.','error');
                 localStorage.removeItem('mf_gateway_pending_draft');
                 return;
             }
-            if(statusEl)statusEl.textContent='Waiting for FamGateway payment confirmation…';
+            if(statusEl)statusEl.textContent='Waiting for PayPower confirmation… Do not pay again.';
             await new Promise(resolve=>setTimeout(resolve,3000));attempt++;
         }
-        if(status?.status==='verified'||status?.status==='finalized'){
-            const {data:finalized,error:finalError}=await supabase.functions.invoke('upigateway-checkout?action=famgateway_finalize_draft',{body:{draft_id:draftId}});
-            if(finalError||!finalized){
-                if(statusEl)statusEl.textContent='Payment received and verified. Final order confirmation is processing — do not pay again.';
-                showToast('Payment verified. Order confirmation is processing. Do not pay again.','error');
-                return;
-            }
+        if(status?.status==='finalized'){
             localStorage.removeItem('mf_gateway_pending_draft');
             window.__mfGatewayCheckout=null;
             if(statusEl)statusEl.textContent='Payment Successful! Order Confirmed.';
             showToast('Payment successful! Your order is confirmed.','success');
             if(typeof navigateTo==='function')setTimeout(()=>navigateTo('order'),700);
         }else{
-            if(statusEl)statusEl.textContent='Payment status is still pending. Please wait or check My Orders; do not pay again.';
-            showToast('Payment status is pending. Do not pay again; we are checking with FamGateway.','error');
+            if(statusEl)statusEl.textContent='Payment status is pending. Do not pay again; check My Orders or try again later.';
+            showToast('PayPower has not confirmed payment yet. Do not pay again.','error');
         }
-      }catch(e){console.warn('FamGateway return verification:',e);}
+      }catch(e){console.warn('PayPower return verification:',e);}
       finally{mfGatewayVerificationPromise=null;}
     })();
     return mfGatewayVerificationPromise;
 }
 window.addEventListener('load',()=>mfResumeGatewayPayment());
-window.addEventListener('pageshow',()=>{if(localStorage.getItem('mf_gateway_pending_draft'))mfResumeGatewayPayment();});
+window.addEventListener('pageshow',()=>{if(localStorage.getItem('mf_gateway_pending_draft')||new URLSearchParams(location.search).has('draft_id'))mfResumeGatewayPayment();});
 window.addEventListener('focus',()=>{if(localStorage.getItem('mf_gateway_pending_draft'))mfResumeGatewayPayment();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&localStorage.getItem('mf_gateway_pending_draft'))mfResumeGatewayPayment();});
 
