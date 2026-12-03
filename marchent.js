@@ -643,6 +643,19 @@ console.log("marchent.js v15 loaded");
       }
       return true;
     },
+    getWarehouses: async () => {
+      const mid = await requireMerchantId();
+      const { data, error } = await sb.from('merchant_warehouses').select('*').eq('merchant_id', mid).order('created_at', { ascending: false });
+      if (error) throw error; return data || [];
+    },
+    saveWarehouse: async (d, file, existingId) => {
+      const mid = await requireMerchantId(); let proofUrl = String(d.proofUrl || '');
+      if (file) proofUrl = await uploadKycDoc('warehouse', file);
+      if (!proofUrl) throw new Error('Upload warehouse ownership / address proof');
+      const payload = { merchant_id:mid, warehouse_name:String(d.name||'').trim(), address:String(d.address||'').trim(), city:String(d.city||'').trim(), district:String(d.district||'').trim(), state:String(d.state||'').trim(), pincode:String(d.pincode||'').trim(), latitude:d.latitude==null?null:Number(d.latitude), longitude:d.longitude==null?null:Number(d.longitude), proof_url:proofUrl, status:'pending', rejection_reason:null, reviewed_at:null, reviewed_by:null, submitted_at:new Date().toISOString() };
+      const result = existingId ? await sb.from('merchant_warehouses').update(payload).eq('id',existingId).eq('merchant_id',mid).select('*').single() : await sb.from('merchant_warehouses').insert(payload).select('*').single();
+      if (result.error) throw result.error; return result.data;
+    },
     getMerchant: async () => {
       const r = await loadMerchantRow(true);
       let verifiedOn = null;
@@ -4605,9 +4618,16 @@ console.log("marchent.js v15 loaded");
   };
   const PHOTO_PH = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#eef0f3"/></svg>');
 
+  function renderWarehouseKyc(rows) {
+    const list=Array.isArray(rows)?rows:[], meta={pending:['Pending','pill-amber'],verified:['Verified','pill-green'],rejected:['Rejected','pill-red']};
+    const summary=!list.length?['Required','pill-red']:list.some(w=>w.status==='pending')?meta.pending:list.some(w=>w.status==='rejected')?meta.rejected:meta.verified;
+    const cards=list.map(w=>{const sm=meta[w.status]||meta.pending;return '<div style="border:1px solid var(--ink-200);border-radius:12px;padding:12px;margin:9px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b>'+esc(w.warehouse_name)+'</b><span class="pill '+sm[1]+'">'+sm[0]+'</span></div><div style="font-size:12px;color:var(--ink-500);margin-top:5px">'+esc([w.address,w.city,w.pincode].filter(Boolean).join(', '))+'</div>'+(w.status==='rejected'?'<div class="rejection-note" style="margin-top:8px"><b>Reason:</b> '+esc(w.rejection_reason||'Please correct and resubmit the warehouse details.')+'</div><button type="button" class="btn btn-outline btn-sm" data-warehouse-edit="'+esc(w.id)+'" style="margin-top:9px">Correct &amp; resubmit</button>':'')+(w.status==='pending'?'<div class="field-hint" style="margin-top:7px">Submitted '+fmtDate(w.submitted_at)+' · Waiting for admin review</div>':'')+(w.status==='verified'?'<div class="field-hint" style="margin-top:7px">Verified warehouse</div>':'')+'</div>';}).join('');
+    return '<div class="nav-section-label">WAREHOUSE KYC</div><div class="card kyc-card" style="padding:16px;margin-bottom:16px"><div class="kyc-progress-head"><h3>Warehouse Verification</h3><span class="pill '+summary[1]+'">'+summary[0]+'</span></div><p style="font-size:12.5px;color:var(--ink-500);margin:7px 0 12px">Add your pickup / dispatch warehouse here. New details stay Pending until MediFinder India Admin verifies them.</p>'+(cards||'<div style="padding:10px 0;color:var(--ink-500);font-size:13px">Warehouse details not submitted yet. Status: Required.</div>')+'<button type="button" class="btn btn-primary" data-warehouse-add style="width:100%;margin-top:8px">+ Add Warehouse</button></div>';
+  }
   PAGES.profile = async () => {
     const m = await DB.getMerchant();
     state.merchant = m; refreshMerchantChrome();
+    const warehouses = await DB.getWarehouses();
     likeInfo = await DB.getLikeCounts();
     const pct = kycPercent(m);
     const meta = KYC_STATUS_META[m.kyc.status] || KYC_STATUS_META.not_started;
@@ -4660,6 +4680,7 @@ console.log("marchent.js v15 loaded");
     </div>
 
     ${kycCard}
+    ${renderWarehouseKyc(warehouses)}
 
     <div class="nav-section-label">ACCOUNT</div>
     <div class="profile-list">
@@ -4824,6 +4845,14 @@ console.log("marchent.js v15 loaded");
       }
     });
   }
+  function openWarehouseSheet(existing) {
+    const w=existing||{}, gps=(w.latitude!=null&&w.longitude!=null)?w.latitude+', '+w.longitude:'';
+    const html='<form id="warehouseKycForm"><p class="cell-muted" style="font-size:12.5px;margin:0 0 12px">Warehouse verification is separate from shop verification. After submission, status becomes Pending until Admin approval.</p>'+(w.status==='rejected'?'<div class="rejection-note" style="margin-bottom:12px"><b>Rejected:</b> '+esc(w.rejection_reason||'Please correct the details and submit again.')+'</div>':'')+'<label class="field"><span>Warehouse name*</span><input name="name" required maxlength="100" value="'+esc(w.warehouse_name||'')+'" placeholder="Main Dispatch Warehouse"></label><label class="field"><span>Full address*</span><input name="address" required maxlength="250" value="'+esc(w.address||'')+'"></label><div class="form-row two"><label class="field"><span>City*</span><input name="city" required value="'+esc(w.city||'')+'"></label><label class="field"><span>District</span><input name="district" value="'+esc(w.district||'')+'"></label></div><div class="form-row two"><label class="field"><span>State*</span><input name="state" required value="'+esc(w.state||'')+'"></label><label class="field"><span>PIN Code*</span><input name="pincode" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" value="'+esc(w.pincode||'')+'"></label></div><label class="field"><span>Warehouse GPS location <span class="field-hint">(recommended)</span></span><div style="display:flex;gap:8px"><input name="gps" value="'+esc(gps)+'" placeholder="Latitude, longitude" style="flex:1;min-width:0"><button type="button" class="btn btn-outline" id="warehouseGps">Use GPS</button></div></label><label class="field"><span>Warehouse address / ownership proof*</span><input name="proof" type="file" accept="image/*,.pdf" '+(w.proof_url?'':'required')+'></label><p class="field-hint">JPG, PNG or PDF · Maximum 8 MB</p><div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button type="submit" class="btn btn-primary" id="warehouseSubmit">Submit for verification</button></div></form>';
+    openSheet(existing?'Update warehouse details':'Add warehouse',html,{onOpen:sh=>{const form=sh.el.querySelector('#warehouseKycForm');
+      sh.el.querySelector('#warehouseGps')?.addEventListener('click',e=>{const btn=e.currentTarget;if(!navigator.geolocation)return showToast('GPS is not available on this device','error');BtnState.start(btn,'Locating…');navigator.geolocation.getCurrentPosition(p=>{form.gps.value=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6);BtnState.ok(btn,'Location Set',700);},()=>{BtnState.fail(btn,'Retry');showToast('Could not get warehouse GPS','error');},{enableHighAccuracy:true,timeout:10000});});
+      form.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(form),file=fd.get('proof');if(file&&file.size>8*1024*1024)return showToast('Proof document must be under 8 MB','error');if(file&&file.size&&!(/^image\\//i.test(file.type)||file.type==='application/pdf'))return showToast('Choose an image or PDF document','error');const raw=String(fd.get('gps')||'').trim(),coords=raw.split(',').map(v=>Number(v.trim())),hasGps=coords.length===2&&coords.every(Number.isFinite)&&Math.abs(coords[0])<=90&&Math.abs(coords[1])<=180;if(raw&&!hasGps)return showToast('Enter GPS as latitude, longitude','error');const btn=sh.el.querySelector('#warehouseSubmit');BtnState.start(btn,'Uploading…');try{await DB.saveWarehouse({name:fd.get('name'),address:fd.get('address'),city:fd.get('city'),district:fd.get('district'),state:fd.get('state'),pincode:fd.get('pincode'),latitude:hasGps?coords[0]:null,longitude:hasGps?coords[1]:null,proofUrl:w.proof_url||''},file&&file.size?file:null,w.id||null);BtnState.ok(btn,'Submitted — Pending');sh.close();showToast('Warehouse submitted. Status: Pending verification.');render(true);}catch(err){console.error(err);BtnState.fail(btn,'Submit Failed — Retry');showToast(err.message||'Could not submit warehouse','error');}});
+    }});
+  }
   function openLanguageSheet() {
     const cur = loadSettings().language;
     openSheet('Language', `<div>${MF_LANG_OPTIONS.map(([code,label]) => `<label class="radio-card"><input type="radio" name="lang" value="${code}"${(MF_LANG_OPTIONS.find(x => x[1] === cur)?.[0] || 'en') === code ? ' checked' : ''}><span class="radio-card-body"><b>${label}</b></span></label>`).join('')}</div>`, {
@@ -4850,6 +4879,8 @@ console.log("marchent.js v15 loaded");
       try { state.merchant = await DB.uploadAvatar(f); refreshMerchantChrome(); showToast('Photo updated'); render(true); }
       catch (err) { console.error(err); showToast(err.message || 'Could not upload the photo', 'error'); }
     });
+    document.querySelectorAll('[data-warehouse-add]').forEach(el=>el.addEventListener('click',()=>openWarehouseSheet(null)));
+    document.querySelectorAll('[data-warehouse-edit]').forEach(el=>el.addEventListener('click',async()=>{try{const rows=await DB.getWarehouses(),item=rows.find(x=>String(x.id)===String(el.dataset.warehouseEdit));if(item&&item.status==='rejected')openWarehouseSheet(item);}catch(err){showToast(err.message||'Could not load warehouse details','error');}}));
   };
 
   const KYC_SECTION_LABEL = { store: 'Store Information', address: 'Business Address', license: 'Documents', identity: 'Identity', bank: 'Bank & Payment' };
