@@ -4944,6 +4944,13 @@ async async function refreshShiprocketRateAndBill() {
         recalculateBill();
         return;
     }
+    const medicineSubtotal = currentCart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0), 0);
+    if (medicineSubtotal >= FREE_DELIVERY_THRESHOLD) {
+        cartShiprocketRate = 0;
+        cartShiprocketUnserviceable = false;
+        recalculateBill();
+        return;
+    }
     const savedAddr = (() => { try { return JSON.parse(localStorage.getItem('medi_delivery_address') || 'null'); } catch(e) { return null; } })();
     const pin = String(savedAddr?.pincode || document.getElementById('addr-pincode')?.value || '').replace(/\D/g, '');
     if (!/^\d{6}$/.test(pin)) {
