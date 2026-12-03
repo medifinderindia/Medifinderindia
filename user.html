@@ -1104,33 +1104,20 @@
                     <label class="pay-option">
                         <div class="option-header-row">
                             <input type="radio" name="payment_method" value="ONLINE">
-                            <span class="option-title"><i class="fa-solid fa-mobile-screen-button"></i><span><strong>Online Payment</strong><small>Pay securely via FamGateway</small></span></span>
+                            <span class="option-title"><i class="fa-solid fa-mobile-screen-button"></i><span><strong>Online Payment</strong><small>Pay securely via PayPower</small></span></span>
                         </div>
                     </label>
 
                 </div>
                 <div id="upi-pay-drawer" class="mf-online-payment-panel" style="display:none;">
                     <div class="mf-upi-section">
-                        <label for="mf-upi-app-select">Pay by UPI App</label>
-                        <select id="mf-upi-app-select">
-                            <option value="">Select UPI App</option>
-                            <option value="paytm">Paytm</option>
-                            <option value="navi">Navi</option>
-                            <option value="bhim">BHIM</option>
-                            <option value="phonepe">PhonePe</option>
-                            <option value="gpay">Google Pay</option>
-                        </select>
-                        <button type="button" id="mf-upi-app-pay" class="mf-upi-primary-btn" disabled>Continue to UPI App</button>
+                        <div style="display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #e9edf3;border-radius:14px;background:#fff;">
+                            <i class="fa-solid fa-shield-halved" style="font-size:24px;color:#16865d;"></i>
+                            <div><strong style="display:block;color:#202633;">Secure PayPower Checkout</strong><span style="display:block;color:#667085;font-size:13px;margin-top:4px;">You will be redirected to PayPower to choose your UPI app or scan the QR code.</span></div>
+                        </div>
                     </div>
-                    <button type="button" id="mf-upi-other-method" class="mf-upi-other-btn">Other Method — Pay by QR Code</button>
-                    <div id="mf-upi-qr-panel" class="mf-upi-qr-panel" style="display:none;">
-                        <div class="mf-upi-qr-title">Scan QR Code with any UPI App</div>
-                        <img id="mf-upi-dynamic-qr" alt="Secure dynamic payment QR code" src="">
-                        <div id="mf-upi-qr-amount" class="mf-upi-qr-amount"></div>
-                        <button type="button" id="mf-upi-back-to-app" class="mf-upi-back-btn">Back to UPI Apps</button>
-                    </div>
-                    <p id="mf-upi-payment-status" class="mf-upi-payment-status" role="status">Waiting for payment confirmation from FamGateway…</p>
-                    <p class="mf-upi-security-note"><i class="fa-solid fa-lock"></i> Payment is securely verified by FamGateway. Do not close this page until confirmation.</p>
+                    <p id="mf-upi-payment-status" class="mf-upi-payment-status" role="status">PayPower checkout will open securely after you place the order.</p>
+                    <p class="mf-upi-security-note"><i class="fa-solid fa-lock"></i> MediFinder India confirms payment only after secure server-to-server verification with PayPower.</p>
                 </div>
             </div>
 
@@ -2367,7 +2354,7 @@
     </nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=00ded7fb" defer></script>
-    <script src="user.js?v=gateway-review" defer></script>
+    <script src="user.js?v=paypower-1" defer></script>
     <script src="ux-final.js?v=346553eb" defer></script>
 <script src="offer.js?v=ee17ca87" defer></script>
 <script src="campaign-page.js?v=78f5e57d" defer></script>
