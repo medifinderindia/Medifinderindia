@@ -4962,6 +4962,16 @@ async function refreshShiprocketRateAndBill() {
     cartShiprocketRate = null;
     cartShiprocketUnserviceable = false;
     recalculateBill();
+    // A quote must never leave checkout in an endless "Calculating…" state.
+    // Invalidate this run after 25s; late network responses are ignored.
+    const quoteTimeoutId = setTimeout(() => {
+        if (runId !== mfCourierQuoteRun) return;
+        mfCourierQuoteRun++;
+        cartShiprocketRate = null;
+        cartShiprocketUnserviceable = true;
+        recalculateBill();
+        showToast('Shiprocket is taking too long or did not return a verified rate. Please retry or contact support.', 'error');
+    }, 25000);
     try {
         const merchantIds = [...new Set(currentCart.map(i => String(i.merchantId || '')).filter(Boolean))];
         const medicineIds = [...new Set(currentCart.map(i => String(i.id)))];
@@ -4970,6 +4980,7 @@ async function refreshShiprocketRateAndBill() {
             supabase.from('merchants').select('id,pincode').in('id', merchantIds),
             supabase.from('medicines').select('id,weight_kg').in('id', medicineIds)
         ]);
+        if (runId !== mfCourierQuoteRun) return;
         if (merchantError || !merchants || merchants.length !== merchantIds.length) throw new Error('Verified merchant pickup details unavailable');
         if (weightError || !weights || weights.length !== medicineIds.length) throw new Error('Verified product weights unavailable');
         const weightMap = new Map(weights.map(x => [String(x.id), Number(x.weight_kg)]));
@@ -5007,6 +5018,8 @@ async function refreshShiprocketRateAndBill() {
             cartShiprocketUnserviceable = true;
             recalculateBill();
         }
+    } finally {
+        clearTimeout(quoteTimeoutId);
     }
 }
 function getStandardDeliveryFee(tierDeliveryFee) {
@@ -5040,6 +5053,8 @@ function recalculateBill() {
     const coinDiscount = Math.max(0, Math.min(coinUseApplied, coinWalletBalance, coinCap));
     window.__mfCoinDiscount = coinDiscount;
     const deliveryQuoteReady = selectedDeliverySpeed !== 'manual' || Number.isFinite(cartShiprocketRate);
+    const deliveryQuotePending = selectedDeliverySpeed === 'manual' && !deliveryQuoteReady && !cartShiprocketUnserviceable;
+    const deliveryQuoteLabel = deliveryQuotePending ? 'Calculating…' : (cartShiprocketUnserviceable && selectedDeliverySpeed === 'manual' ? 'Quote unavailable' : `₹${grandTotal.toFixed(2)}`);
     const deliveryAmount = deliveryQuoteReady ? (Number(delivery) || 0) : 0;
     let grandTotal = Math.max(0, (subtotal - discountAmount - coinDiscount) + shipping + deliveryAmount + dynamicPlatformFee + dynamicProcessingCharge + cod + speedFee);
     if (typeof mfCoinRefreshUI === 'function') mfCoinRefreshUI(coinCap, coinDiscount);
@@ -5091,16 +5106,16 @@ function recalculateBill() {
         const chargeEl = document.getElementById('bill-order-charge');
         if (chargeEl) chargeEl.innerText = `₹${dynamicProcessingCharge.toFixed(2)}`;
         const totalEl = document.getElementById('bill-grand-total');
-        if (totalEl) totalEl.innerText = deliveryQuoteReady ? `₹${grandTotal.toFixed(2)}` : 'Calculating…';
+        if (totalEl) totalEl.innerText = deliveryQuoteReady ? `₹${grandTotal.toFixed(2)}` : deliveryQuoteLabel;
         const freeTag = document.getElementById('free-delivery-tag');
         if (freeTag) freeTag.style.display = freeDelivery ? 'inline-block' : 'none';
     }
 
     const stickyTotal = document.getElementById('sticky-total-price');
     const stickyBar = document.getElementById('sticky-checkout-bar');
-    if (stickyTotal) stickyTotal.textContent = deliveryQuoteReady ? `₹${grandTotal.toFixed(2)}` : 'Calculating…';
+    if (stickyTotal) stickyTotal.textContent = deliveryQuoteReady ? `₹${grandTotal.toFixed(2)}` : deliveryQuoteLabel;
     const upiAmtLive = document.getElementById('upi-drawer-amount');
-    if (upiAmtLive) upiAmtLive.textContent = deliveryQuoteReady ? `₹${grandTotal.toFixed(2)}` : 'Calculating…';
+    if (upiAmtLive) upiAmtLive.textContent = deliveryQuoteReady ? `₹${grandTotal.toFixed(2)}` : deliveryQuoteLabel;
     if (stickyBar) stickyBar.style.display = subtotal > 0 ? 'flex' : 'none';
 }
 
