@@ -5113,7 +5113,7 @@ async function mfStartGatewayCheckout() {
         const drawerAmount=document.getElementById('upi-drawer-amount');if(drawerAmount)drawerAmount.textContent='₹'+verifiedAmount.toFixed(2);
         localStorage.setItem('mf_gateway_pending_draft',draft.draft.id);
         const {data:checkout,error:cErr}=await supabase.functions.invoke('powerpay-checkout?action=create',{body:{draft_id:draft.draft.id}});
-        if(cErr||!checkout?.payment_url){const detail=checkout?.error||cErr?.message||'PayPower checkout could not be created';throw new Error(detail);}
+        if(cErr||!checkout?.payment_url){let detail=checkout?.error||cErr?.message||'PayPower checkout could not be created';try{const ctx=cErr?.context;if(ctx&&typeof ctx.clone==='function'){const payload=await ctx.clone().json();detail=payload?.error||payload?.notice||detail;if(payload?.diagnostic){const d=payload.diagnostic;detail+=' (HTTP '+(d.provider_http_status??'unknown')+(d.provider_message?': '+d.provider_message:'')+')';}}}catch{}if(checkout?.notice)detail=checkout.notice;throw new Error(detail);}
         const exactAmount=Number(checkout.amount);
         if(!Number.isFinite(exactAmount)||exactAmount<=0)throw new Error('PayPower returned an invalid exact payment amount');
         const payUrl=new URL(checkout.payment_url);
