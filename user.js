@@ -5042,9 +5042,11 @@ async function mfStartGatewayCheckout() {
     const items=currentCart.map(i=>({id:i.id,qty:i.qty,rxVerified:!!i.rxVerified}));
     const btns=[document.getElementById('place-order-final-btn'),document.getElementById('place-order-sticky-btn')].filter(Boolean);
     btns.forEach(b=>{b.disabled=true;});
+    let savedPaymentDraftId=null;
     try {
         const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer,delivery_postcode:deliveryPin,delivery_distance_km:cartDeliveryDistanceKm}}});
         if(dErr||!draft?.draft?.id){let detail=draft?.error||dErr?.message||'Could not create payment draft';try{const ctx=dErr?.context;if(ctx&&typeof ctx.json==='function'){const payload=await ctx.clone().json();detail=payload?.error||detail;if(payload?.verified_total!=null)detail+=' Server total: ₹'+payload.verified_total;if(payload?.verified_subtotal!=null)detail+=' Verified subtotal: ₹'+payload.verified_subtotal;}}catch{}throw new Error(detail);}
+        savedPaymentDraftId=draft.draft.id;
         const verifiedAmount=Number(draft.draft.amount);
         if(!Number.isFinite(verifiedAmount)||verifiedAmount<=0)throw new Error('Server returned an invalid verified payment amount');
         const totalEl=document.getElementById('bill-grand-total');if(totalEl)totalEl.innerText='₹'+verifiedAmount.toFixed(2);
@@ -5061,7 +5063,8 @@ async function mfStartGatewayCheckout() {
         showToast('Opening secure PayPower checkout · ₹'+exactAmount.toFixed(2),'success');
         window.location.assign(payUrl.toString());
     } catch(e) {
-        showToast((e.message||'PayPower checkout could not open.')+' Your payment draft is saved. Do not pay again until its status is checked.', 'error');
+        const draftNotice=savedPaymentDraftId?' Your payment draft is saved. Do not pay again until its status is checked.':'';
+        showToast((e.message||'PayPower checkout could not open.')+draftNotice, 'error');
     } finally { btns.forEach(b=>{b.disabled=false;}); }
 }
 
