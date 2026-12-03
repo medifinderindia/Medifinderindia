@@ -4930,7 +4930,7 @@ function mfShiprocketQuoteFingerprint(pin, inventory, mode) {
     return [pin, mode, ...inventory.map(m => String(m.id)+':'+String(m.merchant_id)+':'+String(m.weight_kg||0))].join('|');
 }
 let mfCourierQuoteRun=0;
-async async function refreshShiprocketRateAndBill() {
+async function refreshShiprocketRateAndBill() {
     const runId = ++mfCourierQuoteRun;
     if (selectedDeliverySpeed !== 'manual') {
         cartShiprocketRate = null;
