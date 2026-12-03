@@ -61,6 +61,9 @@ begin
   is_resubmission := old.status='rejected' and new.status='pending'
     and new.rejection_reason is null and new.reviewed_at is null and new.reviewed_by is null;
   if not public.is_admin() then
+    if old.status = 'verified' then
+      raise exception 'Verified warehouses are locked. Add another warehouse or contact support.';
+    end if;
     if not is_resubmission and (
       new.status is distinct from old.status
       or new.reviewed_at is distinct from old.reviewed_at
