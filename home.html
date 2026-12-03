@@ -1316,53 +1316,14 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
                     <label class="pay-option">
                         <div class="option-header-row">
                             <input type="radio" name="payment_method" value="ONLINE">
-                            <span class="option-title"><i class="fa-solid fa-qrcode"></i><span><strong>UPI / QR Payment</strong><small>Pay securely using any UPI app</small></span></span>
+                            <span class="option-title"><i class="fa-solid fa-shield-halved"></i><span><strong>Online Payment</strong><small>Pay securely via PayPower</small></span></span>
                         </div>
-                        <div class="upi-pay-drawer" id="upi-pay-drawer" style="display:none;padding:4px 0 6px;">
-
-                            <!-- STEP 1: choose UPI App or QR Code -->
-                            <div id="upi-method-choice">
-                                <div style="text-align:center;margin-bottom:10px;">
-                                    <p style="font-size:0.72rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px;font-weight:700;margin-bottom:2px;">Amount to Pay</p>
-                                    <p id="upi-drawer-amount" style="font-size:1.4rem;font-weight:800;color:#1a1a2e;">₹0.00</p>
-                                </div>
-
-                                <div style="border:1px solid #eef2f5;border-radius:12px;padding:14px;background:#fafbfc;text-align:center;">
-                                    <p style="font-size:0.8rem;font-weight:700;color:#1a1a2e;margin-bottom:10px;"><i class="fa-solid fa-mobile-screen-button" style="color:#1E9E6B;"></i> Pay via UPI App</p>
-                                    <button type="button" id="pay-with-upi-btn" style="width:100%;padding:12px;border-radius:10px;border:none;background:#1E9E6B;color:#fff;font-weight:700;font-size:0.85rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
-                                        <i class="fa-solid fa-bolt"></i> PAY NOW
-                                    </button>
-                                    <p id="upi-pay-status-msg" style="font-size:0.72rem;margin:8px 0 0;display:none;"></p>
-                                </div>
-
-                                <div style="display:flex;align-items:center;gap:10px;margin:14px 0;">
-                                    <hr style="flex:1;border:none;border-top:1px solid #eef2f5;">
-                                    <span style="font-size:0.72rem;color:#94a3b8;font-weight:700;">OR</span>
-                                    <hr style="flex:1;border:none;border-top:1px solid #eef2f5;">
-                                </div>
-
-                                <div style="border:1px solid #eef2f5;border-radius:12px;padding:14px;background:#fafbfc;text-align:center;">
-                                    <p style="font-size:0.8rem;font-weight:700;color:#1a1a2e;margin-bottom:10px;"><i class="fa-solid fa-qrcode" style="color:#D6334A;"></i> Pay via QR Code</p>
-                                    <img src="medifinderqr.jpeg" alt="MediFinder India UPI QR Code" style="width:100%;max-width:220px;height:auto;border-radius:10px;border:1px solid #eef2f5;margin:0 auto;display:block;">
-                                    <p style="font-size:0.72rem;color:#6c757d;margin:10px 0 0;">UPI ID</p>
-                                    <p style="font-size:0.85rem;font-weight:700;color:#1a1a2e;margin:2px 0 8px;">9593625498@ibl</p>
-                                    <p style="font-size:0.72rem;color:#6c757d;margin-bottom:12px;">Scan this QR code using any UPI app</p>
-                                    <button type="button" id="paid-via-qr-btn" style="width:100%;padding:11px;border-radius:10px;border:1px solid #D6334A;background:#fff8f8;color:#D6334A;font-weight:700;font-size:0.8rem;cursor:pointer;">
-                                        <i class="fa-solid fa-check"></i> I've Completed the Payment
-                                    </button>
-                                </div>
+                        <div id="upi-pay-drawer" class="mf-online-payment-panel" style="display:none;">
+                            <div style="display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #e9edf3;border-radius:14px;background:#fff;">
+                                <i class="fa-solid fa-shield-halved" style="font-size:24px;color:#16865d;"></i>
+                                <div><strong style="display:block;color:#202633;">Secure PayPower Checkout</strong><span style="display:block;color:#667085;font-size:13px;margin-top:4px;">Choose your UPI app or scan the QR code on PayPower's secure checkout page.</span></div>
                             </div>
-
-                            <!-- STEP 2: "have you completed the payment?" confirmation -->
-                            <div id="upi-payment-confirm" style="display:none;border:1px solid #eef2f5;border-radius:12px;padding:16px;background:#fafbfc;text-align:center;">
-                                <p style="font-size:0.9rem;font-weight:700;color:#1a1a2e;margin-bottom:12px;">Have you completed the payment?</p>
-                                <button type="button" id="upi-payment-completed-btn" style="width:100%;padding:12px;border-radius:10px;border:none;background:#1E9E6B;color:#fff;font-weight:700;font-size:0.85rem;cursor:pointer;margin-bottom:8px;">
-                                    <i class="fa-solid fa-check"></i> Payment Completed
-                                </button>
-                                <button type="button" id="upi-payment-goback-btn" style="width:100%;padding:10px;border-radius:10px;border:1px solid #dcdde1;background:#fff;color:#475569;font-weight:600;font-size:0.8rem;cursor:pointer;">
-                                    <i class="fa-solid fa-arrow-left"></i> Go Back
-                                </button>
-                            </div>
+                            <p id="mf-upi-payment-status" role="status" style="margin:12px 0 0;color:#667085;font-size:13px;">PayPower checkout will open securely after you place the order.</p>
                         </div>
                     </label>
 
@@ -2564,7 +2525,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 <script src="push-notifications.js?v=81cb258c" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
     <script src="prod-utils.js?v=20261130-loadingfix"></script>
-    <script src="user.min.js?v=20261130-loadingfix"></script>
+    <script src="user.js?v=paypower-1"></script>
     <script>
     function mfScrollToSection(id) {
         var el = document.getElementById(id);
