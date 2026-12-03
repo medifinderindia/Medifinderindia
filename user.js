@@ -713,7 +713,7 @@ function detectLiveUserGPSCoordinates() {
         // delivery fee against it instead of the fallback coordinates.
         if (document.getElementById('cart-items-container') && typeof refreshDeliveryDistanceAndBill === 'function') {
             refreshDeliveryDistanceAndBill();
-            if (typeof refreshShiprocketRateAndBill === 'function') refreshShiprocketRateAndBill();
+            if (typeof refreshManualDeliveryFeeAndBill === 'function') refreshManualDeliveryFeeAndBill();
         }
         // Same idea for the home page's "20 Min" express badges — they were
         // first computed against the fallback coords, so recheck them now.
@@ -4130,7 +4130,7 @@ function setupCartPageModules() {
             selectedDeliverySpeed = card.dataset.speed;
             selectedDeliverySpeedFee = parseFloat(card.dataset.fee) || 0;
             recalculateBill();
-            refreshShiprocketRateAndBill();
+            refreshManualDeliveryFeeAndBill();
         });
     });
 
@@ -4161,7 +4161,7 @@ function setupCartPageModules() {
             }
 
             recalculateBill();
-            refreshShiprocketRateAndBill();
+            refreshManualDeliveryFeeAndBill();
 
             if (e.target.value === 'ONLINE') {
                 // Read the amount AFTER recalculateBill() so it reflects the
@@ -4304,7 +4304,7 @@ async function loadCartDeliveryAddress() {
 
     renderCartAddressList(allAddresses, addr ? addr.id : null);
     refreshDeliverySpeedAvailability(addr ? addr.pincode : null);
-    refreshShiprocketRateAndBill();
+    refreshManualDeliveryFeeAndBill();
     refreshDeliveryDistanceAndBill();
 }
 
@@ -4391,7 +4391,7 @@ window.selectCartSavedAddress = async function(id) {
         showSavedAddress({ id: a.id, name: a.name, phone: a.phone, house: a.address1, area: a.address2 || '', city: a.city, pincode: a.pincode, landmark: a.landmark || '', tag: a.tag || 'Home', isDefault: !!a.is_default });
         renderCartAddressList(savedAddresses, a.id);
         refreshDeliverySpeedAvailability(a.pincode);
-        refreshShiprocketRateAndBill();
+        refreshManualDeliveryFeeAndBill();
         refreshDeliveryDistanceAndBill();
     }
 };
@@ -4476,7 +4476,7 @@ async function saveDeliveryAddress() {
     const editingIdAtSave = document.getElementById('cart-editing-address-id')?.value || '';
     showSavedAddress(addr);
     recalculateBill();
-    refreshShiprocketRateAndBill();
+    refreshManualDeliveryFeeAndBill();
 
     const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
     (async () => {
@@ -4668,7 +4668,7 @@ function renderCartPage() {
     // shop-to-customer distance comes back (merchant location + live GPS).
     recalculateBill();
     refreshDeliveryDistanceAndBill();
-    refreshShiprocketRateAndBill();
+    refreshManualDeliveryFeeAndBill();
     updateCartNavBadge();
 }
 
@@ -4897,11 +4897,7 @@ async function refreshDeliveryDistanceAndBill() {
 }
 
 // Manual distance-based delivery pricing; courier APIs are not used at checkout.
-let cartShiprocketRate = null;
-let cartShiprocketUnserviceable = false;
-function refreshShiprocketRateAndBill() {
-    cartShiprocketRate = null;
-    cartShiprocketUnserviceable = false;
+function refreshManualDeliveryFeeAndBill() {
     recalculateBill();
     return Promise.resolve();
 }
@@ -5015,7 +5011,6 @@ function generateOrderId() {
 
 async function handlePlaceOrderClick() {
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
-    await refreshDeliveryDistanceAndBill();
     recalculateBill();
     if (selectedPaymentMethod === 'ONLINE') return mfStartGatewayCheckout();
     processFinalOrderPayload();
