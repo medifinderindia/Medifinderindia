@@ -4896,137 +4896,18 @@ async function refreshDeliveryDistanceAndBill() {
     }
 }
 
-let cartShiprocketRate = null;           // cached total Standard-delivery ₹ from Shiprocket, or null when not available/applicable
-let cartShiprocketUnserviceable = false; // true only when Shiprocket explicitly reported no courier for this pincode pair
-
-async function fetchShiprocketRateForMerchant(merchantId, deliveryPincode, weightKg, isCOD) {
-    if (!supabase || !merchantId || !deliveryPincode) return null;
-    try {
-        const { data, error } = await supabase.functions.invoke('shiprocket', {
-            body: {
-                action: 'rate_verified',
-                merchant_id: Number(merchantId),
-                delivery_postcode: String(deliveryPincode),
-                weight: Math.max(0.1, weightKg || 0.5),
-                cod: isCOD ? 1 : 0
-            }
-        });
-        if (error || !data || data.success !== true) return null;
-        if (data.serviceable === false) return { unserviceable: true };
-        const rate = Number(data.rate);
-        return Number.isFinite(rate) && rate > 0 ? { rate } : null;
-    } catch (e) {
-        console.warn('[Shiprocket quote] failed', e);
-        return null;
-    }
-}
-
-// Quote refresh is deduplicated and cached per cart/PIN/payment mode so rapid UI
-// updates do not fan out duplicate Shiprocket requests or leave an older result active.
-let mfShiprocketQuotePromise = null;
-let mfShiprocketQuoteKey = '';
-let mfShiprocketQuoteCache = new Map();
-function mfShiprocketQuoteFingerprint(pin, inventory, mode) {
-    return [pin, mode, ...inventory.map(m => String(m.id)+':'+String(m.merchant_id)+':'+String(m.weight_kg||0))].join('|');
-}
-let mfCourierQuoteRun=0;
-async function refreshShiprocketRateAndBill() {
-    const runId = ++mfCourierQuoteRun;
-    if (selectedDeliverySpeed !== 'manual') {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-        return;
-    }
-    if (!currentCart.length || !supabase) {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = true;
-        recalculateBill();
-        return;
-    }
-    const medicineSubtotal = currentCart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0), 0);
-    if (medicineSubtotal >= FREE_DELIVERY_THRESHOLD) {
-        cartShiprocketRate = 0;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-        return;
-    }
-    const savedAddr = (() => { try { return JSON.parse(localStorage.getItem('medi_delivery_address') || 'null'); } catch(e) { return null; } })();
-    const pin = String(savedAddr?.pincode || document.getElementById('addr-pincode')?.value || '').replace(/\D/g, '');
-    if (!/^\d{6}$/.test(pin)) {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = true;
-        recalculateBill();
-        return;
-    }
+// Manual distance-based delivery pricing; courier APIs are not used at checkout.
+let cartShiprocketRate = null;
+let cartShiprocketUnserviceable = false;
+function refreshShiprocketRateAndBill() {
     cartShiprocketRate = null;
     cartShiprocketUnserviceable = false;
     recalculateBill();
-    // All merchant quotes are requested concurrently; cap the wait at 15 seconds.
-    // Late responses from an expired run are ignored.
-    const quoteTimeoutId = setTimeout(() => {
-        if (runId !== mfCourierQuoteRun) return;
-        mfCourierQuoteRun++;
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = true;
-        recalculateBill();
-        showToast('Shiprocket is taking too long or did not return a verified rate. Please retry or contact support.', 'error');
-    }, 15000);
-    try {
-        const merchantIds = [...new Set(currentCart.map(i => String(i.merchantId || '')).filter(Boolean))];
-        const medicineIds = [...new Set(currentCart.map(i => String(i.id)))];
-        if (!merchantIds.length || !medicineIds.length) throw new Error('Merchant or medicine details missing');
-        const [{ data: merchants, error: merchantError }, { data: weights, error: weightError }] = await Promise.all([
-            supabase.from('merchants').select('id,pincode').in('id', merchantIds),
-            supabase.from('medicines').select('id,weight_kg').in('id', medicineIds)
-        ]);
-        if (runId !== mfCourierQuoteRun) return;
-        if (merchantError || !merchants || merchants.length !== merchantIds.length) throw new Error('Verified merchant pickup details unavailable');
-        if (weightError || !weights || weights.length !== medicineIds.length) throw new Error('Verified product weights unavailable');
-        const weightMap = new Map(weights.map(x => [String(x.id), Number(x.weight_kg)]));
-        const quoteJobs = merchantIds.map(merchantId => {
-            const merchantItems = currentCart.filter(i => String(i.merchantId) === merchantId);
-            const weightKg = merchantItems.reduce((sum, item) => {
-                const unit = weightMap.get(String(item.id));
-                return sum + (Number.isFinite(unit) && unit > 0 ? unit : 0.5) * (Number(item.qty) || 1);
-            }, 0);
-            return fetchShiprocketRateForMerchant(
-                merchantId, pin, weightKg, selectedPaymentMethod === 'COD'
-            );
-        });
-        // Promise.all starts every merchant's Shiprocket request together instead of
-        // waiting for each merchant's API response one by one.
-        const quotes = await Promise.all(quoteJobs);
-        if (runId !== mfCourierQuoteRun) return;
-        if (quotes.length !== merchantIds.length || quotes.some(q => !q || q.unserviceable || !Number.isFinite(q.rate) || q.rate <= 0)) {
-            throw new Error('Shiprocket has not returned a valid serviceable rate for every merchant and PIN');
-        }
-        const totalFee = quotes.reduce((sum, quote) => sum + quote.rate, 0);
-        const multi = merchantIds.length > 1;
-        cartShiprocketRate = multi ? Math.round(totalFee * 0.85 * 100) / 100 : Math.round(totalFee * 100) / 100;
-        cartShiprocketUnserviceable = false;
-        const notice = document.getElementById('mf-multi-merchant-notice');
-        if (notice) {
-            notice.style.display = multi ? 'block' : 'none';
-            notice.innerHTML = multi
-                ? '⚠ <strong>Multi-Merchant Order:</strong> Verified Shiprocket rates are combined across ' + merchantIds.length + ' merchants, with a 15% discount on the total delivery fee.'
-                : '';
-        }
-        recalculateBill();
-    } catch (e) {
-        if (runId === mfCourierQuoteRun) {
-            console.warn('[verified Shiprocket delivery fee]', e);
-            cartShiprocketRate = null;
-            cartShiprocketUnserviceable = true;
-            recalculateBill();
-        }
-    } finally {
-        clearTimeout(quoteTimeoutId);
-    }
+    return Promise.resolve();
 }
 function getStandardDeliveryFee(tierDeliveryFee) {
-    if (selectedDeliverySpeed !== 'manual') return tierDeliveryFee;
-    return Number.isFinite(cartShiprocketRate) && cartShiprocketRate >= 0 ? cartShiprocketRate : null;
+    const fee = Number(tierDeliveryFee);
+    return Number.isFinite(fee) && fee >= 0 ? fee : 0;
 }
 function recalculateBill() {
     let subtotal = currentCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
@@ -5054,11 +4935,11 @@ function recalculateBill() {
     const coinCap = Math.max(0, Math.floor(subtotal - discountAmount));
     const coinDiscount = Math.max(0, Math.min(coinUseApplied, coinWalletBalance, coinCap));
     window.__mfCoinDiscount = coinDiscount;
-    const deliveryQuoteReady = selectedDeliverySpeed !== 'manual' || Number.isFinite(cartShiprocketRate);
-    const deliveryQuotePending = selectedDeliverySpeed === 'manual' && !deliveryQuoteReady && !cartShiprocketUnserviceable;
-    const deliveryAmount = deliveryQuoteReady ? (Number(delivery) || 0) : 0;
+    const deliveryQuoteReady = true;
+    
+    const deliveryAmount = Number(delivery) || 0;
     let grandTotal = Math.max(0, (subtotal - discountAmount - coinDiscount) + shipping + deliveryAmount + dynamicPlatformFee + dynamicProcessingCharge + cod + speedFee);
-    const deliveryQuoteLabel = deliveryQuotePending ? 'Calculating…' : (cartShiprocketUnserviceable && selectedDeliverySpeed === 'manual' ? 'Quote unavailable' : `₹${grandTotal.toFixed(2)}`);
+    const deliveryQuoteLabel = `₹${grandTotal.toFixed(2)}`;
     if (typeof mfCoinRefreshUI === 'function') mfCoinRefreshUI(coinCap, coinDiscount);
 
     const speedRow = document.getElementById('bill-speed-fee-row');
@@ -5096,7 +4977,7 @@ function recalculateBill() {
         const shippingEl = document.getElementById('bill-shipping');
         if (shippingEl) shippingEl.innerText = freeDelivery ? 'FREE' : `₹${shipping.toFixed(2)}`;
         const deliveryEl = document.getElementById('bill-delivery');
-        if (deliveryEl) deliveryEl.innerText = freeDelivery ? 'FREE' : (!deliveryQuoteReady ? (cartShiprocketUnserviceable ? 'Unavailable' : 'Calculating…') : `₹${deliveryAmount.toFixed(2)}`);
+        if (deliveryEl) deliveryEl.innerText = freeDelivery ? 'FREE' : `₹${deliveryAmount.toFixed(2)}`;
         const distEl = document.getElementById('bill-delivery-distance');
         if (distEl) distEl.innerText = (cartDeliveryDistanceKm !== null && cartDeliveryDistanceKm !== undefined) ? ` (~${cartDeliveryDistanceKm.toFixed(1)} km)` : '';
         // Optional "Estimated delivery time: 15 min" line — only populated
@@ -5134,11 +5015,8 @@ function generateOrderId() {
 
 async function handlePlaceOrderClick() {
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
-    await refreshShiprocketRateAndBill();
-    if (selectedDeliverySpeed === 'manual' && !Number.isFinite(cartShiprocketRate)) {
-        showToast('A verified Shiprocket delivery quote is required. Please check the delivery PIN or try again later.', 'error');
-        return;
-    }
+    await refreshDeliveryDistanceAndBill();
+    recalculateBill();
     if (selectedPaymentMethod === 'ONLINE') return mfStartGatewayCheckout();
     processFinalOrderPayload();
 }
@@ -5152,11 +5030,8 @@ async function mfStartGatewayCheckout() {
     }
     const merchantIds=[...new Set(currentCart.map(i=>String(i.merchantId||'')).filter(Boolean))];
     if (merchantIds.length>1) { showToast('Online checkout currently supports items from one merchant only.', 'error'); return; }
-    await refreshShiprocketRateAndBill();
-    if (selectedDeliverySpeed === 'manual' && !Number.isFinite(cartShiprocketRate)) {
-        showToast('Shiprocket could not verify a delivery rate for this PIN. No payment draft was created.', 'error');
-        return;
-    }
+    await refreshDeliveryDistanceAndBill();
+    recalculateBill();
     const priceIds=[...new Set(currentCart.map(i=>String(i.id)))];
     const {data:verifiedPriceRows,error:priceSyncError}=await supabase.from('medicines').select('id,selling_price,unit_price,mrp').in('id',priceIds);
     if(priceSyncError||!verifiedPriceRows||verifiedPriceRows.length!==priceIds.length){showToast('Could not verify medicine prices. Refresh checkout and try again.', 'error');return;}
