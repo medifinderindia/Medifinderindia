@@ -7658,7 +7658,7 @@ html[data-theme="dark"] picture {
 #page-product-detail .pd-sticky-actions{background:rgba(255,255,255,.98)}
 
 
-/* MediFinder India: FamGateway UPI app selector and dynamic QR checkout */
+/* MediFinder India: PayPower hosted UPI checkout */
 .mf-online-payment-panel{margin-top:14px;padding:16px;border:1px solid #e7e9ef;border-radius:16px;background:#fff;box-shadow:0 8px 24px rgba(20,30,50,.06)}
 .mf-upi-section{display:flex;flex-direction:column;gap:10px}
 .mf-upi-section label,.mf-upi-qr-title{font-weight:800;color:#202534;font-size:15px}
