@@ -5053,23 +5053,23 @@ async function mfStartGatewayCheckout() {
         const stickyAmount=document.getElementById('sticky-total-price');if(stickyAmount)stickyAmount.textContent='₹'+verifiedAmount.toFixed(2);
         const drawerAmount=document.getElementById('upi-drawer-amount');if(drawerAmount)drawerAmount.textContent='₹'+verifiedAmount.toFixed(2);
         localStorage.setItem('mf_gateway_pending_draft',draft.draft.id);
-        const {data:checkout,error:cErr}=await supabase.functions.invoke('powerpay-checkout?action=create',{body:{draft_id:draft.draft.id}});
-        if(cErr||!checkout?.payment_url){let detail=checkout?.error||cErr?.message||'PayPower checkout could not be created';try{const ctx=cErr?.context;if(ctx&&typeof ctx.clone==='function'){const payload=await ctx.clone().json();detail=payload?.error||payload?.notice||detail;if(payload?.diagnostic){const d=payload.diagnostic;detail+=' (HTTP '+(d.provider_http_status??'unknown')+(d.provider_message?': '+d.provider_message:'')+')';}}}catch{}if(checkout?.notice)detail=checkout.notice;throw new Error(detail);}
+        const {data:checkout,error:cErr}=await supabase.functions.invoke('famgateway-checkout?action=create',{body:{draft_id:draft.draft.id}});
+        if(cErr||!checkout?.payment_url){let detail=checkout?.error||cErr?.message||'FamGateway checkout could not be created';try{const ctx=cErr?.context;if(ctx&&typeof ctx.clone==='function'){const payload=await ctx.clone().json();detail=payload?.error||payload?.notice||detail;if(payload?.diagnostic){const d=payload.diagnostic;detail+=' (HTTP '+(d.provider_http_status??'unknown')+(d.provider_message?': '+d.provider_message:'')+')';}}}catch{}if(checkout?.notice)detail=checkout.notice;throw new Error(detail);}
         const exactAmount=Number(checkout.amount);
-        if(!Number.isFinite(exactAmount)||exactAmount<=0)throw new Error('PayPower returned an invalid exact payment amount');
+        if(!Number.isFinite(exactAmount)||exactAmount<=0)throw new Error('FamGateway returned an invalid exact payment amount');
         const payUrl=new URL(checkout.payment_url);
-        if(payUrl.protocol!=='https:'||payUrl.hostname!=='paypower.in'||payUrl.pathname!=='/doc/checkout.php')throw new Error('PayPower returned an untrusted checkout link');
+        if(payUrl.protocol!=='https:'||payUrl.hostname!=='famgateway.in'||payUrl.pathname!=='/pay.php')throw new Error('FamGateway returned an untrusted checkout link');
         if(totalEl)totalEl.innerText='₹'+exactAmount.toFixed(2);
-        showToast('Opening secure PayPower checkout · ₹'+exactAmount.toFixed(2),'success');
+        showToast('Opening secure FamGateway checkout · ₹'+exactAmount.toFixed(2),'success');
         window.location.assign(payUrl.toString());
     } catch(e) {
         const draftNotice=savedPaymentDraftId?' Your payment draft is saved. Do not pay again until its status is checked.':'';
-        showToast((e.message||'PayPower checkout could not open.')+draftNotice, 'error');
+        showToast((e.message||'FamGateway checkout could not open.')+draftNotice, 'error');
     } finally { btns.forEach(b=>{b.disabled=false;}); }
 }
 
-// PayPower redirects customers back to this page. The server checks the order
-// directly with PayPower before the database can mark the payment as verified.
+// FamGateway redirects customers back to this page. The server checks the order
+// directly with FamGateway before the database can mark the payment as verified.
 let mfGatewayVerificationPromise=null;
 function mfWaitForCheckoutReturn(){
     if(!document.hidden)return Promise.resolve();
@@ -5089,10 +5089,10 @@ async function mfResumeGatewayPayment(draftIdArg) {
       try {
         let status=null,attempt=0;
         const statusEl=document.getElementById('mf-upi-payment-status');
-        if(statusEl)statusEl.textContent='Returned from PayPower. Verifying payment securely…';
+        if(statusEl)statusEl.textContent='Returned from FamGateway. Verifying payment securely…';
         while(attempt<60){
             await mfWaitForCheckoutReturn();
-            const result=await supabase.functions.invoke('powerpay-checkout?action=status',{body:{draft_id:draftId}});
+            const result=await supabase.functions.invoke('famgateway-checkout?action=status',{body:{draft_id:draftId}});
             if(result.error){
                 if(statusEl)statusEl.textContent='Checking payment securely… Please wait.';
                 await new Promise(resolve=>setTimeout(resolve,3000));attempt++;continue;
@@ -5101,17 +5101,17 @@ async function mfResumeGatewayPayment(draftIdArg) {
             if(status?.status==='finalized')break;
             if(status?.status==='failed'){
                 if(statusEl)statusEl.textContent='Payment was not completed. You can return to checkout and try again.';
-                showToast('PayPower confirmed payment failed or expired. No order was confirmed.','error');
+                showToast('FamGateway confirmed payment failed or expired. No order was confirmed.','error');
                 localStorage.removeItem('mf_gateway_pending_draft');
                 return;
             }
-            if(statusEl)statusEl.textContent='Waiting for PayPower confirmation… Do not pay again.';
+            if(statusEl)statusEl.textContent='Waiting for FamGateway confirmation… Do not pay again.';
             await new Promise(resolve=>setTimeout(resolve,3000));attempt++;
         }
         if(status?.status==='finalized'){
             localStorage.removeItem('mf_gateway_pending_draft');
             window.__mfGatewayCheckout=null;
-            // Clear the cart only after PayPower's server-side status check and
+            // Clear the cart only after FamGateway's server-side status check and
             // the database order-finalization RPC both succeed.
             currentCart=[];
             localStorage.setItem('medi_cart',JSON.stringify(currentCart));
@@ -5122,9 +5122,9 @@ async function mfResumeGatewayPayment(draftIdArg) {
             if(typeof navigateTo==='function')setTimeout(()=>navigateTo('order'),700);
         }else{
             if(statusEl)statusEl.textContent='Payment status is pending. Do not pay again; check My Orders or try again later.';
-            showToast('PayPower has not confirmed payment yet. Do not pay again.','error');
+            showToast('FamGateway has not confirmed payment yet. Do not pay again.','error');
         }
-      }catch(e){console.warn('PayPower return verification:',e);}
+      }catch(e){console.warn('FamGateway return verification:',e);}
       finally{mfGatewayVerificationPromise=null;}
     })();
     return mfGatewayVerificationPromise;
