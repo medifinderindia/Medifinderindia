@@ -4962,8 +4962,8 @@ async function refreshShiprocketRateAndBill() {
     cartShiprocketRate = null;
     cartShiprocketUnserviceable = false;
     recalculateBill();
-    // A quote must never leave checkout in an endless "Calculating…" state.
-    // Invalidate this run after 25s; late network responses are ignored.
+    // All merchant quotes are requested concurrently; cap the wait at 15 seconds.
+    // Late responses from an expired run are ignored.
     const quoteTimeoutId = setTimeout(() => {
         if (runId !== mfCourierQuoteRun) return;
         mfCourierQuoteRun++;
@@ -4971,7 +4971,7 @@ async function refreshShiprocketRateAndBill() {
         cartShiprocketUnserviceable = true;
         recalculateBill();
         showToast('Shiprocket is taking too long or did not return a verified rate. Please retry or contact support.', 'error');
-    }, 25000);
+    }, 15000);
     try {
         const merchantIds = [...new Set(currentCart.map(i => String(i.merchantId || '')).filter(Boolean))];
         const medicineIds = [...new Set(currentCart.map(i => String(i.id)))];
@@ -4984,22 +4984,24 @@ async function refreshShiprocketRateAndBill() {
         if (merchantError || !merchants || merchants.length !== merchantIds.length) throw new Error('Verified merchant pickup details unavailable');
         if (weightError || !weights || weights.length !== medicineIds.length) throw new Error('Verified product weights unavailable');
         const weightMap = new Map(weights.map(x => [String(x.id), Number(x.weight_kg)]));
-        let totalFee = 0;
-        for (const merchantId of merchantIds) {
+        const quoteJobs = merchantIds.map(merchantId => {
             const merchantItems = currentCart.filter(i => String(i.merchantId) === merchantId);
             const weightKg = merchantItems.reduce((sum, item) => {
                 const unit = weightMap.get(String(item.id));
                 return sum + (Number.isFinite(unit) && unit > 0 ? unit : 0.5) * (Number(item.qty) || 1);
             }, 0);
-            const quote = await fetchShiprocketRateForMerchant(
+            return fetchShiprocketRateForMerchant(
                 merchantId, pin, weightKg, selectedPaymentMethod === 'COD'
             );
-            if (runId !== mfCourierQuoteRun) return;
-            if (!quote || quote.unserviceable || !Number.isFinite(quote.rate) || quote.rate <= 0) {
-                throw new Error('Shiprocket has not returned a valid serviceable rate for this merchant and PIN');
-            }
-            totalFee += quote.rate;
+        });
+        // Promise.all starts every merchant's Shiprocket request together instead of
+        // waiting for each merchant's API response one by one.
+        const quotes = await Promise.all(quoteJobs);
+        if (runId !== mfCourierQuoteRun) return;
+        if (quotes.length !== merchantIds.length || quotes.some(q => !q || q.unserviceable || !Number.isFinite(q.rate) || q.rate <= 0)) {
+            throw new Error('Shiprocket has not returned a valid serviceable rate for every merchant and PIN');
         }
+        const totalFee = quotes.reduce((sum, quote) => sum + quote.rate, 0);
         const multi = merchantIds.length > 1;
         cartShiprocketRate = multi ? Math.round(totalFee * 0.85 * 100) / 100 : Math.round(totalFee * 100) / 100;
         cartShiprocketUnserviceable = false;
