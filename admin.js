@@ -2201,7 +2201,7 @@ function promptAdd(title, label, onSave){
   $("#promptSaveBtn").addEventListener("click", ()=>{ const v=$("#promptVal").value.trim(); if(!v){ toast("This field is required","danger"); return; } closeModal(); onSave(v); });
 }
 
-DATA.raw = { merchantKyc:[], riderKyc:[], nurseKyc:[], collectorKyc:[], collectors:[], ambulance:[] };
+DATA.raw = { merchantKyc:[], merchantWarehouses:[], riderKyc:[], nurseKyc:[], collectorKyc:[], collectors:[], ambulance:[] };
 DATA.payouts = { merchant:[], rider:[], nurse:[], collector:[], ambulance:[] };
 
 const isUrl = (v)=> /^https?:\/\//i.test(String(v||""));
@@ -2249,6 +2249,7 @@ function jsonDocs(obj, bucket, prefix){
 async function loadPartnerExtras(){
   const R = DATA.raw;
   R.merchantKyc = await safeSelect("merchant_kyc");
+  R.merchantWarehouses = await safeSelect("merchant_warehouses");
   R.riderKyc = await safeSelect("rider_kyc_application");
   R.nurseKyc = await safeSelect("nurse_kyc");
   R.collectorKyc = await safeSelect("collector_kyc");
@@ -2332,6 +2333,19 @@ function kycAllRowsRaw(){
       details:[["Pharmacy",m.name],["Owner",m.owner],["Phone",m.phone],["Email",m.email],["Address",`${m.address}, ${m.city} ${m.pincode}`],["Shop GPS pin",(m.lat!=null&&m.lng!=null)?`${m.lat}, ${m.lng}  (https://www.google.com/maps?q=${m.lat},${m.lng})`:"Not pinned yet"],["Licence no.",dash(k.license_no||m.licenseId)],["Aadhaar",dash(k.aadhaar_number||(m.idType==="Aadhaar"?m.idNumber:""))],["PAN",dash(k.pan_number||(m.idType==="PAN"?m.idNumber:""))],["Category",dash(m.category)],["About shop",dash(m.about)],["District / State",`${dash(m.district)} · ${dash(m.state)}`],["Brand info",dash(m.brandInfo)],["Account holder",dash(m.bankHolder)],["Licence expiry",dash(m.licenseExpiry)],["ID proof",m.idType?`${m.idType} · ${dash(m.idNumber)}`:"—"],["GSTIN",dash(m.gstin)],["Trade licence no.",dash(m.tradeNo)],["FSSAI no.",dash(m.fssaiNo)],["Pharmacist reg. no.",dash(m.pharmacistNo)],["Other permit no.",dash(m.extraNo)],["Business proof",dash(m.bizType)],["UPI",dash(m.upi)],["Account",`${mask(m.bankNo)} · ${dash(m.ifsc)}`]],
       docs:(()=>{ const seen=new Set(), out2=[]; const add=(d)=>{ if(d && !seen.has(d.ref)){ seen.add(d.ref); out2.push(d); } }; add(doc((k.license_img && k.license_img===m.licenseImg) ? "Drug licence" : (k.license_img && k.license_img===m.fssaiImg) ? "FSSAI certificate" : (k.license_img && k.license_img===m.bizImg) ? "Business proof" : "Drug licence",k.license_img,"license_docs")); add(doc("Aadhaar",k.aadhaar_img,"license_docs")); add(doc("PAN",k.pan_img,"license_docs")); add(doc("Drug licence",m.licenseImg,"license_docs")); add(doc((m.idType||"ID")+" (ID proof)",m.idImg,"license_docs")); add(doc("Business proof",m.bizImg,"license_docs")); add(doc("GST certificate",m.gstImg,"license_docs")); add(doc("Trade licence",m.tradeImg,"license_docs")); add(doc("FSSAI certificate",m.fssaiImg,"license_docs")); add(doc("Pharmacist proof",m.pharmacistImg,"license_docs")); add(doc("Other permit",m.extraImg,"license_docs")); add(doc("Bank document",m.bankImg,"license_docs")); add(doc("Invoice",m.invoiceImg,"license_docs")); add(doc("Signature",m.signature,"avatars")); return out2; })()});
   });
+  const merchantById = {}; DATA.merchants.forEach(m=>{ merchantById[String(m.id)] = m; });
+  R.merchantWarehouses.forEach(w=>{
+    const st = normKyc(w.status); if(!st) return;
+    const m = merchantById[String(w.merchant_id)] || {};
+    out.push({
+      kind:"warehouse", id:w.id, merchantId:w.merchant_id,
+      name:w.warehouse_name || "Warehouse", phone:m.phone || "",
+      info:`${m.name || "Merchant"} · ${dash(w.city)} ${dash(w.pincode)}`,
+      status:st, reason:w.rejection_reason || "", submitted:(w.submitted_at || w.created_at || "").slice(0,10),
+      details:[["Merchant",m.name || "—"],["Owner",m.owner || "—"],["Warehouse",w.warehouse_name],["Address",w.address],["City",w.city],["District",w.district],["State",w.state],["PIN Code",w.pincode],["GPS",(w.latitude!=null && w.longitude!=null) ? `${w.latitude}, ${w.longitude} (https://www.google.com/maps?q=${w.latitude},${w.longitude})` : "Not provided"]],
+      docs:[doc("Warehouse address / ownership proof",w.proof_url,"license_docs")].filter(Boolean)
+    });
+  });
   const rk = {}; R.riderKyc.forEach(k=>{ rk[k.rider_id] = k; });
   DATA.riders.forEach(r=>{
     const k = rk[r.id]; if(!k && r.status!=="active") return;
@@ -2356,7 +2370,7 @@ function kycAllRowsRaw(){
   return out;
 }
 const KYC_STATUS_TABS = [{key:"all",label:"All"},{key:"pending",label:"Pending"},{key:"verified",label:"Verified"},{key:"rejected",label:"Reject"}];
-const KYC_TITLE = {merchant:"Merchant", rider:"Rider", nurse:"Nurse", lab:"Lab / Blood Collector", ambulance:"Ambulance"};
+const KYC_TITLE = {merchant:"Merchant", warehouse:"Warehouse", rider:"Rider", nurse:"Nurse", lab:"Lab / Blood Collector", ambulance:"Ambulance"};
 VIEWS.kyc = () => {
   const st = vs("kyc",{tab:"merchant"}); const sub = vs("kycstatus",{tab:"all"});
   const every = kycAllRows();
@@ -2675,6 +2689,13 @@ Object.assign(Actions, {
     const { kind, id } = el.dataset;
     if(kind==="merchant"){ await Actions["merchant-approve"]({dataset:{id}}); closeModal(); return; }
     if(kind==="rider"){ await Actions["rider-approve"]({dataset:{id}}); closeModal(); return; }
+    if(kind==="warehouse"){
+      const result = await mustUpdate(supabase.from("merchant_warehouses").update({status:"verified",rejection_reason:null,reviewed_at:new Date().toISOString()}).eq("id",id), "Warehouse");
+      if(!result.ok){ toast("Warehouse approve failed: "+result.msg,"danger"); return; }
+      const w = (DATA.raw.merchantWarehouses||[]).find(x=>String(x.id)===String(id));
+      if(w) await supabase.from("merchant_notifications").insert({merchant_id:w.merchant_id,title:"Warehouse verified",message:"Your warehouse has been verified and is ready for approved pickup / dispatch use.",type:"success",category:"kyc"});
+      await logAdminAction("Verified warehouse KYC "+id); closeModal(); toast("Warehouse verified"); refreshLiveData().then(render).catch(()=>{}); return;
+    }
     let q;
     if(kind==="nurse") q = supabase.from("nurse_kyc").update({status:"approved", rejection_reason:null}).eq("user_id", id);
     if(kind==="lab") q = supabase.from("collector_kyc").update({status:"verified", rejection_reason:null, reviewed_at:new Date().toISOString()}).eq("id", id);
@@ -2696,7 +2717,9 @@ Object.assign(Actions, {
     if(kind==="nurse") q = supabase.from("nurse_kyc").update({status:"rejected", rejection_reason:reason}).eq("user_id", id);
     if(kind==="lab") q = supabase.from("collector_kyc").update({status:"rejected", rejection_reason:reason, reviewed_at:new Date().toISOString()}).eq("id", id);
     if(kind==="ambulance") q = supabase.from("ambulance_drivers").update({kyc_status:"rejected", is_verified:false, bank_verified:false, kyc_rejection_reason:reason}).eq("id", id);
+    if(kind==="warehouse") q = supabase.from("merchant_warehouses").update({status:"rejected", rejection_reason:reason, reviewed_at:new Date().toISOString()}).eq("id", id);
     const r = await mustUpdate(q, "KYC"); if(!r.ok){ toast("Reject failed: "+r.msg,"danger"); return; }
+    if(kind==="warehouse"){ const w=(DATA.raw.merchantWarehouses||[]).find(x=>String(x.id)===String(id)); if(w) await supabase.from("merchant_notifications").insert({merchant_id:w.merchant_id,title:"Warehouse KYC rejected",message:reason,type:"error",category:"kyc"}); }
     logAdminAction(`Rejected ${kind} KYC ${id} — ${reason}`); closeModal(); toast("KYC rejected","danger"); refreshLiveData().then(render).catch(()=>{});
   },
 
