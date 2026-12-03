@@ -5169,6 +5169,12 @@ async function mfResumeGatewayPayment(draftIdArg) {
         if(status?.status==='finalized'){
             localStorage.removeItem('mf_gateway_pending_draft');
             window.__mfGatewayCheckout=null;
+            // Clear the cart only after PayPower's server-side status check and
+            // the database order-finalization RPC both succeed.
+            currentCart=[];
+            localStorage.setItem('medi_cart',JSON.stringify(currentCart));
+            if(typeof renderCartPage==='function')renderCartPage();
+            if(typeof updateCartNavBadge==='function')updateCartNavBadge();
             if(statusEl)statusEl.textContent='Payment Successful! Order Confirmed.';
             showToast('Payment successful! Your order is confirmed.','success');
             if(typeof navigateTo==='function')setTimeout(()=>navigateTo('order'),700);
