@@ -5054,9 +5054,9 @@ function recalculateBill() {
     window.__mfCoinDiscount = coinDiscount;
     const deliveryQuoteReady = selectedDeliverySpeed !== 'manual' || Number.isFinite(cartShiprocketRate);
     const deliveryQuotePending = selectedDeliverySpeed === 'manual' && !deliveryQuoteReady && !cartShiprocketUnserviceable;
-    const deliveryQuoteLabel = deliveryQuotePending ? 'Calculating…' : (cartShiprocketUnserviceable && selectedDeliverySpeed === 'manual' ? 'Quote unavailable' : `₹${grandTotal.toFixed(2)}`);
     const deliveryAmount = deliveryQuoteReady ? (Number(delivery) || 0) : 0;
     let grandTotal = Math.max(0, (subtotal - discountAmount - coinDiscount) + shipping + deliveryAmount + dynamicPlatformFee + dynamicProcessingCharge + cod + speedFee);
+    const deliveryQuoteLabel = deliveryQuotePending ? 'Calculating…' : (cartShiprocketUnserviceable && selectedDeliverySpeed === 'manual' ? 'Quote unavailable' : `₹${grandTotal.toFixed(2)}`);
     if (typeof mfCoinRefreshUI === 'function') mfCoinRefreshUI(coinCap, coinDiscount);
 
     const speedRow = document.getElementById('bill-speed-fee-row');
