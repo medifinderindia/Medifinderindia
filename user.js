@@ -4917,9 +4917,7 @@ function recalculateBill() {
     if (subtotal > 0 && !freeDelivery) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         delivery = getStandardDeliveryFee(tier.delivery);
-        // Manual delivery is charged only from a verified Shiprocket quote.
-        // Never substitute the old hard-coded ₹69 fallback.
-        // Online checkout displays these fees and the server recomputes them before gateway checkout.
+        // Manual distance-band fees are used immediately; server recomputes the same table for payment.
         shipping = tier.shipping;
         dynamicPlatformFee = tier.platform;
         dynamicProcessingCharge = tier.processing;
@@ -5025,7 +5023,7 @@ async function mfStartGatewayCheckout() {
     }
     const merchantIds=[...new Set(currentCart.map(i=>String(i.merchantId||'')).filter(Boolean))];
     if (merchantIds.length>1) { showToast('Online checkout currently supports items from one merchant only.', 'error'); return; }
-    await refreshDeliveryDistanceAndBill();
+    refreshDeliveryDistanceAndBill();
     recalculateBill();
     const priceIds=[...new Set(currentCart.map(i=>String(i.id)))];
     const {data:verifiedPriceRows,error:priceSyncError}=await supabase.from('medicines').select('id,selling_price,unit_price,mrp').in('id',priceIds);
