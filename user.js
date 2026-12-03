@@ -5127,6 +5127,13 @@ async function mfStartGatewayCheckout() {
         showToast('FamGateway payment amount: ₹'+exactFamGatewayAmount.toFixed(2),'success');
         const paymentUrl=new URL(checkout.payment_url);
         if(paymentUrl.protocol!=='https:'||paymentUrl.hostname!=='famgateway.in'||paymentUrl.pathname!=='/pay.php') throw new Error('Gateway returned an untrusted FamGateway hosted checkout link');
+        // If this is a recovered existing gateway session, the provider API
+        // may only return its hosted checkout URL (not the original UPI intent/QR).
+        // Fall back to the provider-hosted page rather than showing a dead drawer.
+        if(!checkout.upi_intent||!checkout.qr_url){
+            window.location.assign(paymentUrl.toString());
+            return;
+        }
         // Render FamGateway's dynamic UPI intent and QR inside MediFinder's
         // checkout drawer. The API key stays server-side; only public payment
         // session URLs/intent are returned to this authenticated customer.
