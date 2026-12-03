@@ -68,6 +68,80 @@
     <script src="supabase-constants.js" defer></script>
 <script src="app-env.js?v=b38a28fb"></script>
 <link rel="stylesheet" href="design-system.css?v=4a936fd9">
+<style id="mf-premium-upi-checkout">
+/* MediFinder India — premium UPI checkout drawer */
+#upi-pay-drawer.mf-online-payment-panel{
+  display:none; margin:16px 0 4px; padding:18px; border:1px solid #f2d9df;
+  border-radius:22px; background:linear-gradient(145deg,#fff 0%,#fff8f9 100%);
+  box-shadow:0 12px 30px rgba(127,24,54,.08); color:#1a1a1a;
+}
+#upi-pay-drawer .mf-upi-section{display:grid;gap:11px}
+#upi-pay-drawer .mf-upi-section>label{
+  display:block;margin:0;color:#252b36;font-size:14px;font-weight:700;letter-spacing:.01em
+}
+#upi-pay-drawer #mf-upi-app-select{
+  display:block;width:100%;min-height:54px;padding:0 46px 0 15px;
+  border:1px solid #e4e7ec;border-radius:14px;background-color:#fff;color:#202633;
+  font:600 15px/1.3 inherit;box-shadow:0 2px 8px rgba(16,24,40,.04);
+  outline:none;appearance:auto; -webkit-appearance:menulist;
+}
+#upi-pay-drawer #mf-upi-app-select:focus{
+  border-color:#e10600;box-shadow:0 0 0 4px rgba(225,6,0,.10)
+}
+#upi-pay-drawer .mf-upi-primary-btn,
+#upi-pay-drawer .mf-upi-other-btn,
+#upi-pay-drawer .mf-upi-back-btn{
+  width:100%;min-height:52px;padding:13px 16px;border-radius:14px;
+  font:700 15px/1.25 inherit;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background .18s ease;
+}
+#upi-pay-drawer .mf-upi-primary-btn{
+  border:1px solid #c90016;background:linear-gradient(135deg,#ed1c35,#c90016);
+  color:#fff;box-shadow:0 8px 18px rgba(225,6,0,.20)
+}
+#upi-pay-drawer .mf-upi-primary-btn:disabled{opacity:.48;cursor:not-allowed;box-shadow:none}
+#upi-pay-drawer .mf-upi-primary-btn:not(:disabled):active,
+#upi-pay-drawer .mf-upi-other-btn:active,
+#upi-pay-drawer .mf-upi-back-btn:active{transform:scale(.985)}
+#upi-pay-drawer .mf-upi-other-btn{
+  display:flex;align-items:center;justify-content:center;gap:9px;margin-top:12px;
+  border:1px solid #f0c4cc;background:#fff;color:#bd1025;
+}
+#upi-pay-drawer .mf-upi-qr-panel{
+  margin-top:14px;padding:18px 14px;border:1px solid #eceef2;border-radius:18px;
+  background:#fff;text-align:center;box-shadow:0 6px 18px rgba(16,24,40,.05)
+}
+#upi-pay-drawer .mf-upi-qr-title{margin:0 0 13px;color:#252b36;font-size:15px;font-weight:750}
+#upi-pay-drawer #mf-upi-dynamic-qr{
+  display:block;width:min( min(100%, 260px), 260px);height:auto;aspect-ratio:1;
+  object-fit:contain;margin:0 auto;padding:10px;border:1px solid #e8eaf0;border-radius:14px;background:#fff
+}
+#upi-pay-drawer .mf-upi-qr-amount{
+  margin:12px 0;color:#c8102e;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums
+}
+#upi-pay-drawer .mf-upi-back-btn{margin-top:4px;border:1px solid #e4e7ec;background:#f8f9fb;color:#333}
+#upi-pay-drawer .mf-upi-payment-status{
+  display:flex;align-items:flex-start;gap:9px;margin:14px 0 0;padding:12px 13px;
+  border:1px solid #e8eaf0;border-radius:13px;background:#f8fafc;color:#475467;
+  font-size:13px;line-height:1.5;font-weight:600
+}
+#upi-pay-drawer .mf-upi-payment-status:before{
+  content:"";flex:0 0 9px;width:9px;height:9px;margin-top:5px;border-radius:50%;
+  background:#d99b22;box-shadow:0 0 0 4px rgba(217,155,34,.12)
+}
+#upi-pay-drawer .mf-upi-security-note{
+  display:flex;align-items:flex-start;gap:8px;margin:10px 2px 0;color:#667085;
+  font-size:12px;line-height:1.55;font-weight:500
+}
+#upi-pay-drawer .mf-upi-security-note i{margin-top:2px;color:#159568}
+@media(min-width:600px){
+  #upi-pay-drawer.mf-online-payment-panel{padding:22px;border-radius:24px}
+  #upi-pay-drawer .mf-upi-section{grid-template-columns:minmax(0,1fr);gap:12px}
+  #upi-pay-drawer .mf-upi-primary-btn,#upi-pay-drawer .mf-upi-other-btn{min-height:54px}
+}
+@media(prefers-reduced-motion:reduce){
+  #upi-pay-drawer *{transition:none!important}
+}
+</style>
 </head>
 <body>
     <div id="mf-boot-loader" role="status" aria-label="Loading">
@@ -1030,7 +1104,7 @@
                     <label class="pay-option">
                         <div class="option-header-row">
                             <input type="radio" name="payment_method" value="ONLINE">
-                            <span class="option-title"><i class="fa-solid fa-mobile-screen-button"></i><span><strong>Online Payment</strong><small>Pay securely via FamPay Wallet</small></span></span>
+                            <span class="option-title"><i class="fa-solid fa-mobile-screen-button"></i><span><strong>Online Payment</strong><small>Pay securely via FamGateway</small></span></span>
                         </div>
                     </label>
 
