@@ -7730,3 +7730,7 @@ html[data-theme="dark"] picture {
 #page-cart .mf-cart-next{margin-left:auto;border:0;background:#D6334A;color:#fff;box-shadow:0 3px 10px rgba(214,51,74,.18)}
 #page-cart .mf-cart-step-actions button:active{transform:scale(.98)}
 @media(max-width:380px){#page-cart .mf-cart-step{gap:4px;font-size:10px}#page-cart .mf-cart-step-number{flex-basis:22px;width:22px;height:22px}}
+
+/* Keep the sticky Place Order bar exclusive to checkout step 3. */
+#page-cart .cart-screen[data-checkout-step="1"] ~ .sticky-checkout-bar,
+#page-cart .cart-screen[data-checkout-step="2"] ~ .sticky-checkout-bar{display:none!important}
