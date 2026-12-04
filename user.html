@@ -1000,7 +1000,15 @@
         <input type="file" id="cart-rx-camera-input" accept="image/*" capture="environment" style="display:none;">
         <input type="file" id="cart-rx-file-input" accept="image/*,application/pdf" style="display:none;">
 
-        <div id="cart-items-container">
+        
+        <div class="mf-checkout-progress" id="mf-checkout-progress" aria-label="Checkout progress">
+            <div class="mf-checkout-progress-line"></div>
+            <div class="mf-checkout-step active" data-step="1"><span>1</span><small>Products</small></div>
+            <div class="mf-checkout-step" data-step="2"><span>2</span><small>Address</small></div>
+            <div class="mf-checkout-step" data-step="3"><span>3</span><small>Payment</small></div>
+        </div>
+        <section class="mf-cart-step-panel active" id="mf-cart-step-1" data-cart-step="1">
+            <div id="cart-items-container">
             <div class="cart-empty-state">
                 <div class="cart-empty-icon"><i class="fa-solid fa-basket-shopping"></i></div>
                 <h3>Your cart is empty</h3>
@@ -1008,10 +1016,7 @@
                 <button class="cart-empty-btn" onclick="navigateTo('home')"><i class="fa-solid fa-house"></i> Browse Medicines</button>
             </div>
         </div>
-
-        <div class="checkout-card">
-
-            <div class="verification-box" id="cart-patient-box">
+            <div class="checkout-card"><div class="verification-box" id="cart-patient-box">
                 <div class="checkout-section-heading">
                     <div>
                         <span class="checkout-kicker">ORDERING FOR</span>
@@ -1019,9 +1024,11 @@
                     </div>
                 </div>
                 <div id="cart-patient-chip-row" class="cart-patient-chip-row"></div>
-            </div>
-
-            <div class="verification-box">
+            </div></div>
+            <div class="mf-step-actions"><button type="button" class="mf-step-primary" id="mf-cart-step1-next">Continue to Address <i class="fa-solid fa-arrow-right"></i></button></div>
+        </section>
+        <section class="mf-cart-step-panel" id="mf-cart-step-2" data-cart-step="2" hidden>
+            <div class="checkout-card"><div class="verification-box">
                 <div class="checkout-section-heading">
                         <div>
                             <span class="checkout-kicker">DELIVER TO</span>
@@ -1058,9 +1065,7 @@
                     <p id="addr-status-msg"></p>
                 </div>
                 <button type="button" id="add-now-address-btn" style="display:none;width:100%;margin-top:8px;padding:10px;border-radius:8px;border:1px dashed #D6334A;background:#fff8f8;color:#D6334A;font-weight:600;cursor:pointer;"><i class="fa-solid fa-plus"></i> Add Now</button>
-            </div>
-
-            <div class="verification-box" id="delivery-speed-box">
+            </div><div class="verification-box" id="delivery-speed-box">
                 <div class="checkout-section-heading">
                     <div>
                         <span class="checkout-kicker">DELIVERY SPEED</span>
@@ -1088,9 +1093,15 @@
                     </div>
                 </div>
                 <p id="delivery-speed-hint" class="delivery-speed-hint"></p>
+            </div></div>
+            <div class="mf-step-actions mf-step-actions-split">
+                <button type="button" class="mf-step-secondary" id="mf-cart-step2-back"><i class="fa-solid fa-arrow-left"></i> Back</button>
+                <button type="button" class="mf-step-primary" id="mf-cart-step2-next">Continue to Payment <i class="fa-solid fa-arrow-right"></i></button>
             </div>
-
-            <div class="coupon-box">
+        </section>
+        <section class="mf-cart-step-panel" id="mf-cart-step-3" data-cart-step="3" hidden>
+            <div class="checkout-card">
+                <div class="coupon-box">
                 <h3><i class="fa-solid fa-ticket"></i> Apply Promo Code</h3>
                 <div class="coupon-row">
                     <input type="text" id="coupon-input" placeholder="e.g., MEDI20">
@@ -1109,8 +1120,7 @@
                     <button type="button" id="coin-use-btn">Use</button>
                 </div>
             </div>
-
-            <div class="payment-box">
+                <div class="payment-box">
                 <h3><i class="fa-solid fa-shield-inverse"></i> Select Payment Method</h3>
                 <div class="payment-options">
 
@@ -1167,8 +1177,7 @@
                     <p class="mf-upi-security-note"><i class="fa-solid fa-lock"></i> Never share your UPI PIN or OTP. MediFinder confirms your order only after server verification.</p>
                 </div>
             </div>
-
-            <div class="price-breakdown">
+                <div class="price-breakdown">
                 <h3>Bill Summary <span id="free-delivery-tag" style="display:none;background:#e8f5e9;color:#28a745;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;margin-left:8px;">FREE DELIVERY</span></h3>
                 <div class="price-row"><span>Medicine Subtotal:</span><span id="bill-subtotal">₹0.00</span></div>
                 <div class="price-row text-green"><span>Coupon Discount:</span><span id="bill-discount">-₹0.00</span></div>
@@ -1186,7 +1195,13 @@
             </div>
 
             <button id="place-order-final-btn" class="main-order-btn" style="display:none;"></button>
-        </div>
+                <button id="place-order-final-btn" class="main-order-btn" style="display:none;"></button>
+            </div>
+            <div class="mf-step-actions mf-step-actions-split">
+                <button type="button" class="mf-step-secondary" id="mf-cart-step3-back"><i class="fa-solid fa-arrow-left"></i> Back</button>
+                <span class="mf-step-payment-hint"><i class="fa-solid fa-lock"></i> Secure checkout</span>
+            </div>
+        </section>
     </main>
 
     <div class="sticky-checkout-bar" id="sticky-checkout-bar" style="display:none;">
