@@ -5105,7 +5105,7 @@ async function mfResumeGatewayPayment(draftIdArg) {
     mfGatewayVerificationPromise=(async()=>{
       try {
         let status=null,attempt=0;
-        const statusEl=document.getElementById('mf-upi-payment-status');
+        const statusEl=document.getElementById('mf-native-payment-status')||document.getElementById('mf-upi-payment-status');
         if(statusEl)statusEl.textContent='Returned from FamGateway. Verifying payment securely…';
         while(attempt<120){
             await mfWaitForCheckoutReturn();
@@ -5126,6 +5126,7 @@ async function mfResumeGatewayPayment(draftIdArg) {
             await new Promise(resolve=>setTimeout(resolve,3000));attempt++;
         }
         if(status?.status==='finalized'){
+            const payModal=document.getElementById('mf-native-payment-modal');if(payModal){payModal.style.display='none';payModal.setAttribute('aria-hidden','true');}
             localStorage.removeItem('mf_gateway_pending_draft');
             window.__mfGatewayCheckout=null;
             // Clear the cart only after FamGateway's server-side status check and
