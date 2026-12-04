@@ -173,6 +173,33 @@
 </style>
 </head>
 <body>
+<script id="mf-boot-emergency-watchdog">
+(function () {
+    'use strict';
+    var finished = false;
+    function releaseBootCover() {
+        if (finished) return;
+        finished = true;
+        var loader = document.getElementById('mf-boot-loader');
+        if (!loader) return;
+        loader.classList.add('mf-loader-hidden');
+        window.setTimeout(function () {
+            if (loader.parentNode) loader.parentNode.removeChild(loader);
+        }, 350);
+    }
+    window.addEventListener('load', releaseBootCover, { once: true });
+    window.addEventListener('error', function (event) {
+        if (event && event.target && event.target.tagName === 'SCRIPT') releaseBootCover();
+    }, true);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+            window.setTimeout(releaseBootCover, 3500);
+        }, { once: true });
+    }
+    window.setTimeout(releaseBootCover, 5000);
+})();
+</script>
+
     <div id="mf-boot-loader" role="status" aria-label="Loading">
         <div class="mf-sk-screen" aria-hidden="true">
             <div class="mf-sk mf-sk-search"></div>
