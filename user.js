@@ -4182,34 +4182,22 @@ function setupCartPageModules() {
     if(appPayBtn&&!appPayBtn.dataset.bound){
         appPayBtn.dataset.bound='1';
         appPayBtn.addEventListener('click',()=>{
-            const checkout=window.__mfGatewayCheckout;
-            const app=appSelect?.value;
-            if(!checkout?.upiIntent||!app||!appPackages[app]){showToast('Select a UPI app first.','error');return;}
+            const checkout=window.__mfGatewayCheckout,app=appSelect?.value;
+            if(!checkout?.upiIntent||!app){showToast('Select a UPI app first.','error');return;}
             try{
                 const upi=new URL(checkout.upiIntent);
-                if(upi.protocol!=='upi:'||upi.hostname!=='pay')throw new Error('Invalid UPI payment link');
+                if(upi.protocol!=='upi:'||upi.hostname!=='pay')throw new Error('Invalid UPI link');
+                if(app==='other'){window.location.href=checkout.upiIntent;return;}
+                if(!appPackages[app])throw new Error('Unsupported UPI app');
                 const intentUrl='intent://pay?'+upi.searchParams.toString()+'#Intent;scheme=upi;package='+appPackages[app]+';end';
                 window.location.href=intentUrl;
-            }catch(e){showToast('Could not open the selected UPI app. Use Other Method to scan the QR code.','error');}
+            }catch(e){showToast('Could not open this UPI app. Please scan the QR code instead.','error');}
         });
     }
-    const otherMethodBtn=document.getElementById('mf-upi-other-method');
-    if(otherMethodBtn&&!otherMethodBtn.dataset.bound){
-        otherMethodBtn.dataset.bound='1';
-        otherMethodBtn.addEventListener('click',()=>{
-            const qr=document.getElementById('mf-upi-qr-panel');
-            if(qr)qr.style.display='block';
-            otherMethodBtn.style.display='none';
-        });
-    }
-    const backToAppBtn=document.getElementById('mf-upi-back-to-app');
-    if(backToAppBtn&&!backToAppBtn.dataset.bound){
-        backToAppBtn.dataset.bound='1';
-        backToAppBtn.addEventListener('click',()=>{
-            const qr=document.getElementById('mf-upi-qr-panel');
-            if(qr)qr.style.display='none';
-            if(otherMethodBtn)otherMethodBtn.style.display='block';
-        });
+    const closePayModal=document.getElementById('mf-native-payment-close');
+    if(closePayModal&&!closePayModal.dataset.bound){
+        closePayModal.dataset.bound='1';
+        closePayModal.addEventListener('click',()=>{const modal=document.getElementById('mf-native-payment-modal');if(modal){modal.style.display='none';modal.setAttribute('aria-hidden','true');}});
     }
 
     const placeOrderBtn = document.getElementById('place-order-final-btn');
@@ -4906,6 +4894,8 @@ function getStandardDeliveryFee(tierDeliveryFee) {
     return Number.isFinite(fee) && fee >= 0 ? fee : 0;
 }
 function recalculateBill() {
+    const checkedPaymentMethod=document.querySelector('input[name="payment_method"]:checked');
+    if(checkedPaymentMethod) selectedPaymentMethod=checkedPaymentMethod.value;
     let subtotal = currentCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
     const SHIPPING_THRESHOLD = FREE_DELIVERY_THRESHOLD; // ₹499+ = FREE delivery
     const freeDelivery = subtotal >= SHIPPING_THRESHOLD;
@@ -5018,18 +5008,14 @@ function generateOrderId() {
 }
 
 async function handlePlaceOrderClick() {
-    // Open a checkout tab synchronously inside the user's tap. This keeps the
-    // existing MediFinder SPA alive instead of replacing/reloading it.
-    const checkoutWindow = selectedPaymentMethod === 'ONLINE' ? window.open('about:blank', '_blank') : null;
-    if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) {
-        if (checkoutWindow && !checkoutWindow.closed) checkoutWindow.close();
-        return;
-    }
+    const checkedMethod=document.querySelector('input[name="payment_method"]:checked');
+    if(checkedMethod) selectedPaymentMethod=checkedMethod.value;
+    if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     recalculateBill();
-    if (selectedPaymentMethod === 'ONLINE') return mfStartGatewayCheckout(checkoutWindow);
+    if (selectedPaymentMethod === 'ONLINE') return mfStartGatewayCheckout();
     processFinalOrderPayload();
 }
-async function mfStartGatewayCheckout(checkoutWindow = null) {
+async function mfStartGatewayCheckout() {
     if (!supabase) { showToast('Payment service is unavailable. Please try again.', 'error'); return; }
     if (!currentCart.length) { showToast('Your cart is empty!', 'error'); return; }
     const addr = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
@@ -5039,7 +5025,7 @@ async function mfStartGatewayCheckout(checkoutWindow = null) {
     }
     const merchantIds=[...new Set(currentCart.map(i=>String(i.merchantId||'')).filter(Boolean))];
     if (merchantIds.length>1) { showToast('Online checkout currently supports items from one merchant only.', 'error'); return; }
-    refreshDeliveryDistanceAndBill();
+    await refreshDeliveryDistanceAndBill();
     recalculateBill();
     const priceIds=[...new Set(currentCart.map(i=>String(i.id)))];
     const {data:verifiedPriceRows,error:priceSyncError}=await supabase.from('medicines').select('id,selling_price,unit_price,mrp').in('id',priceIds);
@@ -5070,22 +5056,28 @@ async function mfStartGatewayCheckout(checkoutWindow = null) {
         const drawerAmount=document.getElementById('upi-drawer-amount');if(drawerAmount)drawerAmount.textContent='₹'+verifiedAmount.toFixed(2);
         localStorage.setItem('mf_gateway_pending_draft',draft.draft.id);
         const {data:checkout,error:cErr}=await supabase.functions.invoke('famgateway-checkout?action=create',{body:{draft_id:draft.draft.id}});
-        if(cErr||!checkout?.payment_url){let detail=checkout?.error||cErr?.message||'FamGateway checkout could not be created';try{const ctx=cErr?.context;if(ctx&&typeof ctx.clone==='function'){const payload=await ctx.clone().json();detail=payload?.error||payload?.notice||detail;if(payload?.diagnostic){const d=payload.diagnostic;detail+=' (HTTP '+(d.provider_http_status??'unknown')+(d.provider_message?': '+d.provider_message:'')+')';}}}catch{}if(checkout?.notice)detail=checkout.notice;throw new Error(detail);}
+        if(cErr||!checkout?.payment_url||!checkout?.upi_intent||!checkout?.qr_url){let detail=checkout?.error||cErr?.message||'FamGateway did not return complete UPI checkout details';try{const ctx=cErr?.context;if(ctx&&typeof ctx.clone==='function'){const payload=await ctx.clone().json();detail=payload?.error||payload?.notice||detail;}}catch{}throw new Error(detail);}
         const exactAmount=Number(checkout.amount);
         if(!Number.isFinite(exactAmount)||exactAmount<=0)throw new Error('FamGateway returned an invalid exact payment amount');
-        const payUrl=new URL(checkout.payment_url);
-        if(payUrl.protocol!=='https:'||payUrl.hostname!=='famgateway.in'||payUrl.pathname!=='/pay.php')throw new Error('FamGateway returned an untrusted checkout link');
+        const qrUrl=new URL(checkout.qr_url);
+        const upiUrl=new URL(checkout.upi_intent);
+        if(qrUrl.protocol!=='https:'||qrUrl.hostname!=='famgateway.in'||upiUrl.protocol!=='upi:'||upiUrl.hostname!=='pay')throw new Error('FamGateway returned an invalid UPI payment method');
         if(totalEl)totalEl.innerText='₹'+exactAmount.toFixed(2);
-        showToast('Opening secure FamGateway checkout · ₹'+exactAmount.toFixed(2),'success');
-        if (checkoutWindow && !checkoutWindow.closed) {
-            // Keep this MediFinder tab alive; it resumes secure status polling
-            // when the customer returns from the FamGateway tab.
-            checkoutWindow.location.replace(payUrl.toString());
-            mfResumeGatewayPayment(draft.draft.id);
-        } else {
-            // Popup-blocked browsers retain the existing same-tab fallback.
-            window.location.assign(payUrl.toString());
-        }
+        const stickyAmount=document.getElementById('sticky-total-price');if(stickyAmount)stickyAmount.textContent='₹'+exactAmount.toFixed(2);
+        const drawerAmount=document.getElementById('upi-drawer-amount');if(drawerAmount)drawerAmount.textContent='₹'+exactAmount.toFixed(2);
+        window.__mfGatewayCheckout={upiIntent:checkout.upi_intent,qrUrl:checkout.qr_url,amount:exactAmount,orderId:checkout.order_id,gatewayOrderId:checkout.gateway_order_id,draftId:draft.draft.id};
+        const payModal=document.getElementById('mf-native-payment-modal');
+        const modalAmount=document.getElementById('mf-native-payment-amount');
+        const qrImg=document.getElementById('mf-native-payment-qr');
+        const appSelect=document.getElementById('mf-upi-app-select');
+        const appPayBtn=document.getElementById('mf-upi-app-pay');
+        if(modalAmount)modalAmount.textContent='₹'+exactAmount.toFixed(2);
+        if(qrImg)qrImg.src=checkout.qr_url;
+        if(appSelect)appSelect.value='';
+        if(appPayBtn)appPayBtn.disabled=true;
+        if(payModal){payModal.style.display='flex';payModal.setAttribute('aria-hidden','false');}
+        showToast('Secure payment ready · ₹'+exactAmount.toFixed(2),'success');
+        mfResumeGatewayPayment(draft.draft.id);
     } catch(e) {
         if (checkoutWindow && !checkoutWindow.closed) checkoutWindow.close();
         const draftNotice=savedPaymentDraftId?' Your payment draft is saved. Do not pay again until its status is checked.':'';
