@@ -4045,9 +4045,62 @@ function promptRxUploadOnAdd(name) {
     }
 }
 
+function initCartCheckoutSteps() {
+    const screen = document.querySelector('#page-cart .cart-screen');
+    const heading = screen?.querySelector('.cart-page-heading');
+    const items = document.getElementById('cart-items-container');
+    const patient = document.getElementById('cart-patient-box');
+    const address = document.getElementById('cart-address-list')?.closest('.verification-box');
+    const speed = document.getElementById('delivery-speed-box');
+    const coupon = document.querySelector('#page-cart .coupon-box:not(#coin-box)');
+    const coins = document.getElementById('coin-box');
+    const payment = document.querySelector('#page-cart .payment-box');
+    const bill = document.querySelector('#page-cart .price-breakdown');
+    if (!screen || !heading || !items || !patient || !address || !speed || !payment || !bill) return;
+    if (screen.querySelector('#mf-cart-stepper')) return;
+
+    const steps = [
+        { title: 'Products & Patient', nodes: [items, patient] },
+        { title: 'Delivery Address', nodes: [address, speed] },
+        { title: 'Payment & Bill', nodes: [coupon, coins, payment, bill].filter(Boolean) }
+    ];
+    let active = 0;
+    const originalDisplays = new Map();
+    steps.flatMap(s => s.nodes).forEach(node => originalDisplays.set(node, node.style.display));
+    const nav = document.createElement('section');
+    nav.id = 'mf-cart-stepper';
+    nav.className = 'mf-cart-stepper';
+    nav.innerHTML = '<div class="mf-cart-step-track" aria-label="Checkout progress">' +
+        steps.map((s,i) => '<div class="mf-cart-step" data-step="' + i + '"><span class="mf-cart-step-number">' + (i+1) + '</span><span class="mf-cart-step-title">' + s.title + '</span></div>').join('') +
+        '</div><div class="mf-cart-step-actions"><button type="button" class="mf-cart-back" id="mf-cart-back">Back</button><button type="button" class="mf-cart-next" id="mf-cart-next">Continue</button></div>';
+    heading.insertAdjacentElement('afterend', nav);
+
+    const sticky = document.getElementById('sticky-checkout-bar');
+    const paint = () => {
+        steps.forEach((s,i) => s.nodes.forEach(node => { node.style.display = i === active ? (originalDisplays.get(node) || '') : 'none'; }));
+        nav.querySelectorAll('.mf-cart-step').forEach((el,i) => {
+            el.classList.toggle('is-active', i === active);
+            el.classList.toggle('is-complete', i < active);
+            el.setAttribute('aria-current', i === active ? 'step' : 'false');
+        });
+        const back = document.getElementById('mf-cart-back');
+        const next = document.getElementById('mf-cart-next');
+        if (back) back.style.visibility = active === 0 ? 'hidden' : 'visible';
+        if (next) next.textContent = active === 2 ? 'Payment & Order' : 'Continue';
+        if (sticky) sticky.style.display = active === 2 && currentCart.length ? 'flex' : 'none';
+        screen.dataset.checkoutStep = String(active + 1);
+    };
+    nav.querySelector('#mf-cart-back')?.addEventListener('click', () => { if (active > 0) { active--; paint(); screen.scrollIntoView({behavior:'smooth',block:'start'}); } });
+    nav.querySelector('#mf-cart-next')?.addEventListener('click', () => {
+        if (active < 2) { active++; paint(); screen.scrollIntoView({behavior:'smooth',block:'start'}); }
+        else { document.getElementById('place-order-sticky-btn')?.click(); }
+    });
+    paint();
+}
 function setupCartPageModules() {
     if (!document.getElementById('cart-items-container')) return;
     renderCartPage();
+    initCartCheckoutSteps();
 
     const cartRxCameraInput = document.getElementById('cart-rx-camera-input');
     if (cartRxCameraInput) cartRxCameraInput.addEventListener('change', (e) => {
