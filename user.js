@@ -4598,20 +4598,26 @@ async function handleCouponApplication() {
 
         // Active window — never allow before start_date, never after expiry
         const startField = couponRow.start_date || couponRow.valid_from;
-        const endField = couponRow.end_date || couponRow.expiry_date || couponRow.valid_until;
+        const endField = couponRow.end_date || couponRow.expiry || couponRow.expiry_date || couponRow.valid_until;
         if (startField && new Date(startField) > now) { setMsg('This coupon is not active yet.', false); discountAmount = 0; appliedCouponInfo = null; recalculateBill(); return; }
         if (endField && new Date(endField) < now) { setMsg('This coupon has expired.', false); discountAmount = 0; appliedCouponInfo = null; recalculateBill(); return; }
 
         // Minimum order
-        const minOrder = couponRow.min_order_amount || couponRow.min_order || 0;
+        const minOrder = Number(couponRow.min_order_amount ?? couponRow.min_order ?? 0);
         if (minOrder && subtotal < minOrder) { setMsg(`Minimum order ₹${minOrder} required.`, false); discountAmount = 0; appliedCouponInfo = null; recalculateBill(); return; }
+        const maxUses = Number(couponRow.max_uses ?? couponRow.usage_limit ?? 0);
+        if (maxUses > 0 && Number(couponRow.used_count || 0) >= maxUses) { setMsg('This coupon has reached its usage limit.', false); discountAmount = 0; appliedCouponInfo = null; recalculateBill(); return; }
 
-        // Percentage vs fixed, capped at max discount and never above subtotal
-        if ((couponRow.discount_type || '').toLowerCase() === 'percentage') {
-            discountAmount = Math.min((subtotal * (couponRow.discount_value || couponRow.discount_percent || 0)) / 100, couponRow.max_discount_amount || Infinity, subtotal);
+        // Match the server-side public coupon calculation exactly.
+        const couponValue = Number(couponRow.discount_value ?? couponRow.discount ?? couponRow.discount_amount ?? couponRow.discount_percent ?? 0);
+        const maxCouponDiscount = Number(couponRow.max_discount_amount ?? couponRow.max_discount ?? Infinity);
+        if (!Number.isFinite(couponValue) || couponValue <= 0) { setMsg('This coupon has no valid discount configured.', false); discountAmount = 0; appliedCouponInfo = null; recalculateBill(); return; }
+        if (['percentage', 'percent'].includes((couponRow.discount_type || '').toLowerCase())) {
+            discountAmount = Math.min((subtotal * couponValue) / 100, Number.isFinite(maxCouponDiscount) && maxCouponDiscount > 0 ? maxCouponDiscount : Infinity, subtotal);
         } else {
-            discountAmount = Math.min(couponRow.discount_value || couponRow.discount_amount || 0, subtotal);
+            discountAmount = Math.min(couponValue, subtotal);
         }
+        discountAmount = Math.round(discountAmount * 100) / 100;
 
         appliedCouponInfo = { code: couponCode, source, id: couponRow.id };
         setMsg(`Coupon applied! ₹${discountAmount.toFixed(2)} saved.`, true);
