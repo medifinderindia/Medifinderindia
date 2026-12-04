@@ -5073,6 +5073,7 @@ async function mfStartGatewayCheckout() {
         const appPayBtn=document.getElementById('mf-upi-app-pay');
         if(modalAmount)modalAmount.textContent='₹'+exactAmount.toFixed(2);
         if(qrImg)qrImg.src=checkout.qr_url;
+        const qrAmount=document.getElementById('mf-native-payment-qr-amount');if(qrAmount)qrAmount.textContent='Scan and pay ₹'+exactAmount.toFixed(2);
         if(appSelect)appSelect.value='';
         if(appPayBtn)appPayBtn.disabled=true;
         if(payModal){payModal.style.display='flex';payModal.setAttribute('aria-hidden','false');}
