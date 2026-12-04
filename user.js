@@ -4186,6 +4186,9 @@ function setupCartPageModules() {
     const applyCouponBtn = document.getElementById('apply-coupon-btn');
     if (applyCouponBtn) applyCouponBtn.addEventListener('click', handleCouponApplication);
 
+    const famGatewayBtn = document.getElementById("mf-fg-start-btn");
+    if (famGatewayBtn) famGatewayBtn.addEventListener("click", startFamGatewayCheckout);
+
     const payWithUpiBtn = document.getElementById('pay-with-upi-btn');
     if (payWithUpiBtn) payWithUpiBtn.addEventListener('click', async function (e) {
         if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
@@ -5198,20 +5201,212 @@ function handlePayWithUpiClick() {
     }, 2000);
 }
 
+const MF_FAMGATEWAY_FUNCTION_URL = "https://rnpbglinkpsikeszcjcl.supabase.co/functions/v1/famgateway-checkout";
+
+async function mfFamGatewayRequest(action, payload) {
+    if (!supabase) throw new Error("Secure payment service is unavailable. Please try again.");
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    const session = sessionData?.session;
+    if (sessionError || !session?.access_token) throw new Error("Please sign in again before paying.");
+    const response = await fetch(MF_FAMGATEWAY_FUNCTION_URL + "?action=" + encodeURIComponent(action), {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + session.access_token,
+            "apikey": (typeof SUPABASE_ANON_KEY !== "undefined" ? SUPABASE_ANON_KEY : "")
+        },
+        body: JSON.stringify(payload || {})
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "FamGateway request failed (" + response.status + ").");
+    return result;
+}
+
+function mfCartMoney(id) {
+    const el = document.getElementById(id);
+    return el ? (parseFloat(String(el.textContent || "").replace(/[^0-9.]/g, "")) || 0) : 0;
+}
+
+async function startFamGatewayCheckout() {
+    if (typeof window.mfEnsureLoggedIn === "function" && !(await window.mfEnsureLoggedIn({ type: "checkout", reason: "checkout" }))) return;
+    if (!currentCart.length) { showToast("Your cart is empty.", "error"); return; }
+    const addr = JSON.parse(localStorage.getItem("medi_delivery_address") || "null");
+    if (!addr || !addr.house || !addr.name) { showToast("Please select or save your delivery address first.", "error"); return; }
+    const phone = String(addr.phone || "").replace(/\\D/g, "").slice(-10);
+    if (!/^[0-9]{10}$/.test(phone)) { showToast("Please add a valid 10-digit mobile number to your delivery address.", "error"); return; }
+    const blockedRx = currentCart.find(item => (item.isRx === true || item.isRx === "true") && !item.rxVerified);
+    if (blockedRx) { showToast("Upload and verify the prescription for " + blockedRx.name + " before payment.", "error"); return; }
+    if (currentCart.some(item => item.sponsorDiscountSlotId)) {
+        // Sponsor-funded price overrides are not yet part of the server-side
+        // payment-draft contract; never charge a different amount from the cart.
+        showToast("This sponsored discount needs pharmacy confirmation. Please use Cash on Delivery for this cart.", "error");
+        return;
+    }
+    if (appliedCouponInfo && appliedCouponInfo.source !== "public") {
+        showToast("This personal coupon is not enabled for secure online checkout yet. Please remove it or choose Cash on Delivery.", "error");
+        return;
+    }
+    const subtotal = currentCart.reduce((sum, item) => sum + (Number(item.price) * Number(item.qty)), 0);
+    const discount = Number(discountAmount || 0);
+    const coins = Math.floor(Number(window.__mfCoinDiscount || 0));
+    const shipping = mfCartMoney("bill-shipping");
+    const delivery = mfCartMoney("bill-delivery");
+    const platform = mfCartMoney("bill-platform");
+    const processing = mfCartMoney("bill-order-charge");
+    const speed = mfCartMoney("bill-speed-fee");
+    const total = getCartGrandTotalRupees();
+    const computed = subtotal + shipping + delivery + platform + processing + speed - discount - coins;
+    if (!Number.isFinite(total) || total < 1 || Math.abs(computed - total) >= 0.02) {
+        showToast("Bill total is still calculating. Please wait a moment and try again.", "error");
+        return;
+    }
+    if (selectedDeliverySpeed !== "manual") {
+        const zone = await checkPincodeServiceability(addr.pincode);
+        if (!zone.available) { showToast("Fast delivery is not available for this pincode. Select Standard delivery.", "error"); return; }
+    }
+    const fullAddress = [addr.house, addr.area, addr.city + " - " + addr.pincode, addr.landmark ? "Near " + addr.landmark : ""].filter(Boolean).join(", ");
+    const fees = { shipping, delivery, platform, processing, speed, online_discount: 0, coupon_discount: discount };
+    const checkoutPayload = {
+        payment_method: "ONLINE",
+        customer: { name: String(addr.name).trim(), phone, address: fullAddress },
+        items: currentCart.map(item => ({ id: String(item.id), qty: Number(item.qty) })),
+        subtotal: Number(subtotal.toFixed(2)),
+        fees,
+        total: Number(total.toFixed(2)),
+        coins_to_spend: coins,
+        coupon: appliedCouponInfo ? { id: appliedCouponInfo.id, code: appliedCouponInfo.code } : null,
+        delivery_speed: selectedDeliverySpeed || "manual"
+    };
+    const btn = document.getElementById("mf-fg-start-btn");
+    const oldText = btn ? btn.innerHTML : "";
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating secure checkout…'; }
+    try {
+        const draft = await mfFamGatewayRequest("draft", {
+            order_id: generateOrderId(),
+            amount: Number(total.toFixed(2)),
+            mobile: phone,
+            checkout_payload: checkoutPayload
+        });
+        const checkout = await mfFamGatewayRequest("create", { draft_id: draft.draft_id });
+        if (!checkout.payment_url || !checkout.gateway_order_id) throw new Error("FamGateway did not return a valid hosted checkout.");
+        localStorage.setItem("mf_famgateway_pending", JSON.stringify({ draft_id: draft.draft_id, order_id: draft.order_id, amount: checkout.amount, started_at: Date.now() }));
+        const mode = document.getElementById("mf-fg-payment-mode")?.value || "app";
+        if (mode === "qr") {
+            const panel = document.getElementById("mf-fg-qr-panel");
+            const img = document.getElementById("mf-fg-qr-image");
+            const upi = document.getElementById("mf-fg-open-upi");
+            if (img) img.src = checkout.qr_url;
+            if (upi) upi.href = checkout.upi_intent;
+            if (panel) panel.style.display = "block";
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Payment session created';
+            const status = document.getElementById("mf-fg-payment-status");
+            if (status) status.textContent = "Scan the QR or open a UPI app. Waiting for bank verification…";
+            mfPollFamGatewayDraft(draft.draft_id, draft.order_id, 330000);
+        } else {
+            window.location.assign(checkout.payment_url);
+        }
+    } catch (error) {
+        showToast(error.message || "Could not start FamGateway checkout.", "error");
+        if (btn) { btn.disabled = false; btn.innerHTML = oldText || '<i class="fa-solid fa-lock"></i> Continue to FamGateway'; }
+    }
+}
+
+async function mfPollFamGatewayDraft(draftId, orderId, maxMs) {
+    const started = Date.now();
+    const statusEl = document.getElementById("mf-fg-payment-status");
+    while (Date.now() - started < maxMs) {
+        try {
+            const result = await mfFamGatewayRequest("status", { draft_id: draftId });
+            if (result.status === "finalized") {
+                await mfFinishFamGatewayOrder(orderId, draftId);
+                return;
+            }
+            if (result.status === "failed" || result.status === "expired") {
+                if (statusEl) statusEl.textContent = "Payment session expired or failed. Please start a fresh checkout.";
+                localStorage.removeItem("mf_famgateway_pending");
+                return;
+            }
+            if (statusEl) statusEl.textContent = "Payment not confirmed yet. Checking securely…";
+        } catch (e) {
+            if (statusEl) statusEl.textContent = "Connection interrupted. Retrying secure verification…";
+        }
+        await new Promise(resolve => setTimeout(resolve, 3000));
+    }
+    if (statusEl) statusEl.textContent = "Verification is still pending. Do not pay again; refresh this page to check the same payment.";
+}
+
+async function mfFinishFamGatewayOrder(orderId, draftId) {
+    localStorage.removeItem("mf_famgateway_pending");
+    currentCart = [];
+    localStorage.setItem("medi_cart", "[]");
+    localStorage.removeItem("medi_pending_order_sync");
+    coinUseApplied = 0;
+    window.__mfCoinDiscount = 0;
+    coinWalletLoaded = false;
+    localStorage.removeItem("mf_coin_mode");
+    renderCartPage();
+    updateCartNavBadge();
+    try { if (typeof refreshOrdersFromServer === "function") await refreshOrdersFromServer(); } catch (e) {}
+    const successModal = document.getElementById("success-animation-modal");
+    if (successModal) {
+        const idEl = document.getElementById("success-order-id");
+        const payEl = document.getElementById("success-payment");
+        const otpBox = document.getElementById("success-otp-box");
+        if (idEl) idEl.textContent = orderId;
+        if (payEl) payEl.textContent = "FamGateway UPI — Verified";
+        if (otpBox) otpBox.style.display = "none";
+        successModal.style.display = "flex";
+        setTimeout(() => successModal.classList.add("modal-revealed"), 50);
+    } else {
+        showToast("Payment verified. Your order " + orderId + " is confirmed.", "success");
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("mf_payment_return");
+    url.searchParams.delete("draft_id");
+    history.replaceState({}, "", url.toString());
+    const qrPanel = document.getElementById("mf-fg-qr-panel");
+    if (qrPanel) qrPanel.style.display = "none";
+    try { if (typeof navigateTo === "function") navigateTo("orders"); } catch (e) {}
+}
+
+async function mfResumeFamGatewayReturn() {
+    const url = new URL(window.location.href);
+    const draftId = url.searchParams.get("draft_id");
+    const pending = JSON.parse(localStorage.getItem("mf_famgateway_pending") || "null");
+    const targetDraft = draftId || pending?.draft_id;
+    if (!targetDraft || (!url.searchParams.has("mf_payment_return") && !pending)) return;
+    const orderId = pending?.order_id || "MediFinder India";
+    try {
+        const result = await mfFamGatewayRequest("status", { draft_id: targetDraft });
+        if (result.status === "finalized") {
+            await mfFinishFamGatewayOrder(result.order_id || orderId, targetDraft);
+            return;
+        }
+        if (result.status === "failed" || result.status === "expired") {
+            localStorage.removeItem("mf_famgateway_pending");
+            showToast("FamGateway payment session expired or failed. Please start a new checkout.", "error");
+            return;
+        }
+        showToast("Payment is not confirmed yet. Checking the same FamGateway session securely.", "info");
+        mfPollFamGatewayDraft(targetDraft, orderId, 330000);
+    } catch (e) {
+        showToast("Could not check payment status: " + (e.message || e), "error");
+    }
+}
+
 async function handlePlaceOrderClick() {
     // Public-home flow: a guest can browse and fill a cart, but placing an order
     // needs an account. The cart (localStorage) survives the login round-trip.
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     if (selectedPaymentMethod === 'ONLINE') {
-        const upiDrawer = document.getElementById('upi-pay-drawer');
-        if (upiDrawer) upiDrawer.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        showToast('Please complete your UPI payment above, then tap "Payment Completed".', 'info');
+        await startFamGatewayCheckout();
         return;
     }
     processFinalOrderPayload();
 }
 
 async function processFinalOrderPayload() {
+    if (selectedPaymentMethod === "ONLINE") { showToast("Online orders must use FamGateway secure checkout.", "error"); return; }
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     if (currentCart.length === 0) { showToast("Your cart is empty!", "error"); return; }
     const addr = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
@@ -12739,3 +12934,9 @@ window.addEventListener('resize', function () { try { mfFitSponsoredSlide(); } c
     const boot = () => { initTheme(); initMapMic(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
+// Resume a redirected or same-page FamGateway checkout after authentication is restored.
+window.addEventListener("load", () => {
+    if (new URL(window.location.href).searchParams.has("mf_payment_return") || localStorage.getItem("mf_famgateway_pending")) {
+        setTimeout(() => mfResumeFamGatewayReturn().catch(() => {}), 900);
+    }
+});
