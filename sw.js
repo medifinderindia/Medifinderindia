@@ -121,16 +121,34 @@ async function networkFirstTimeout(request, cacheName, ms, ignoreQuery) {
   const cache = await caches.open(cacheName);
   const u = new URL(request.url);
   const key = ignoreQuery ? (u.origin + u.pathname) : request;
-  const cached = await cache.match(key, ignoreQuery ? { ignoreSearch: true } : undefined);
+  const cacheOptions = ignoreQuery ? { ignoreSearch: true } : undefined;
+  const cached = await cache.match(key, cacheOptions);
 
   const net = fetch(request).then(res => {
     if (res.ok && (ignoreQuery || !u.search)) cache.put(key, res.clone());
     return res;
   });
 
+  // A cache miss must not wait forever for a stalled connection. Previously this
+  // branch awaited fetch() without a timeout, which could leave any portal page
+  // spinning indefinitely on a slow/mobile network.
   if (!cached) {
-    try { return await net; }
-    catch (e) { return (await caches.match('/home.html')) || Response.error(); }
+    try {
+      return await Promise.race([
+        net,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Network timeout')), ms))
+      ]);
+    } catch (e) {
+      const lateCached = await cache.match(key, cacheOptions);
+      if (lateCached) return lateCached;
+      if (request.mode === 'navigate' || request.destination === 'document' || /\\.html$/i.test(u.pathname)) {
+        return new Response(
+          '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MediFinder India</title><body style="margin:0;padding:32px 20px;font-family:Arial,sans-serif;color:#202633;background:#fff;text-align:center"><h2 style="color:#d6334a">Connection is taking too long</h2><p>Please check your internet connection and try again.</p><button onclick="location.reload()" style="padding:12px 22px;border:0;border-radius:10px;background:#d6334a;color:#fff;font-weight:700">Try again</button></body></html>',
+          { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }
+        );
+      }
+      return Response.error();
+    }
   }
   return Promise.race([
     net.catch(() => cached),
