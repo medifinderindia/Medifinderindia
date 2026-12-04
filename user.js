@@ -4049,9 +4049,51 @@ function promptRxUploadOnAdd(name) {
     }
 }
 
+let mfCartCheckoutStep = 1;
+function mfCartSetCheckoutStep(step) {
+    const next = Math.max(1, Math.min(3, Number(step) || 1));
+    mfCartCheckoutStep = next;
+    document.querySelectorAll('[data-cart-step]').forEach(panel => {
+        const active = Number(panel.dataset.cartStep) === next;
+        panel.hidden = !active;
+        panel.classList.toggle('active', active);
+    });
+    document.querySelectorAll('.mf-checkout-step').forEach(node => {
+        const n = Number(node.dataset.step);
+        node.classList.toggle('active', n === next);
+        node.classList.toggle('completed', n < next);
+    });
+    const sticky = document.getElementById('sticky-checkout-bar');
+    if (sticky) sticky.style.display = (next === 3 && currentCart.length) ? 'flex' : 'none';
+    const title = document.querySelector('#page-cart .cart-page-heading .cart-kicker');
+    if (title) title.textContent = ['SHOPPING CART · STEP 1 OF 3','DELIVERY ADDRESS · STEP 2 OF 3','PAYMENT · STEP 3 OF 3'][next-1];
+}
+window.mfCartSetCheckoutStep = mfCartSetCheckoutStep;
+window.mfCartNextCheckoutStep = function(step) {
+    if (step === 2) {
+        if (!currentCart.length) { showToast('Please add a product to your cart first.', 'error'); return; }
+        const missingRx = currentCart.some(item => (item.isRx === true || item.isRx === 'true') && !item.rxVerified);
+        if (missingRx) { showToast('Please upload and verify the prescription for every Rx medicine.', 'error'); return; }
+    }
+    if (step === 3) {
+        const addr = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
+        const valid = addr && addr.house && addr.area && addr.city && /^\\d{6}$/.test(String(addr.pincode || '')) &&
+            /^\\d{10}$/.test(String(addr.phone || '').replace(/\\D/g, '').slice(-10)) && addr.name;
+        if (!valid) { showToast('Please select or save a complete delivery address first.', 'error'); mfCartSetCheckoutStep(2); return; }
+        recalculateBill();
+    }
+    mfCartSetCheckoutStep(step);
+    document.getElementById('page-cart')?.scrollIntoView({behavior:'smooth',block:'start'});
+};
+window.mfCartPreviousCheckoutStep = function(step) { mfCartSetCheckoutStep(step); };
 function setupCartPageModules() {
     if (!document.getElementById('cart-items-container')) return;
     renderCartPage();
+    mfCartSetCheckoutStep(1);
+    document.getElementById('mf-cart-step1-next')?.addEventListener('click', () => window.mfCartNextCheckoutStep(2));
+    document.getElementById('mf-cart-step2-back')?.addEventListener('click', () => window.mfCartPreviousCheckoutStep(1));
+    document.getElementById('mf-cart-step2-next')?.addEventListener('click', () => window.mfCartNextCheckoutStep(3));
+    document.getElementById('mf-cart-step3-back')?.addEventListener('click', () => window.mfCartPreviousCheckoutStep(2));
 
     const cartRxCameraInput = document.getElementById('cart-rx-camera-input');
     if (cartRxCameraInput) cartRxCameraInput.addEventListener('change', (e) => {
