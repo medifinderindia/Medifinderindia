@@ -1,6 +1,6 @@
-const STATIC_CACHE = 'medi-static-v20';
-const DYNAMIC_CACHE = 'medi-dynamic-v20';
-const IMAGE_CACHE = 'medi-images-v20';
+const STATIC_CACHE = 'medi-static-v21';
+const DYNAMIC_CACHE = 'medi-dynamic-v21';
+const IMAGE_CACHE = 'medi-images-v21';
 
 // Each URL is cached on its own (allSettled below), so one missing file never
 // breaks the whole precache. Adjust paths here if a file lives elsewhere.
