@@ -162,6 +162,14 @@
 #mf-native-payment-modal .mf-native-close{width:38px;height:38px;border:0;border-radius:50%;background:#f1f3f6;color:#344054;font-size:18px}
 @media(min-width:600px){#mf-native-payment-modal{align-items:center;padding:18px}#mf-native-payment-modal .mf-native-payment-card{border-radius:24px;max-height:90vh}}
 </style>
+
+<style id="mf-payment-method-order-styles">
+.mf-recommended-tag,.mf-coming-soon-tag{display:inline-flex;align-items:center;margin-left:7px;padding:3px 7px;border-radius:20px;font-size:9px;font-style:normal;font-weight:800;letter-spacing:.03em;vertical-align:middle;white-space:nowrap}
+.mf-recommended-tag{background:#e8f7ee;color:#16834b}
+.mf-coming-soon-tag{background:#fff3d8;color:#9a6700}
+.mf-coming-soon-option{opacity:.76;cursor:not-allowed;pointer-events:none}
+.mf-coming-soon-option .option-title>i{color:#98a2b3}
+</style>
 </head>
 <body>
     <div id="mf-boot-loader" role="status" aria-label="Loading">
@@ -1127,14 +1135,20 @@
                     <label class="pay-option active-option">
                         <div class="option-header-row">
                             <input type="radio" name="payment_method" value="COD" checked>
-                            <span class="option-title"><i class="fa-solid fa-wallet"></i><span><strong>Cash on Delivery</strong><small>Pay when your order arrives</small></span></span>
+                            <span class="option-title"><i class="fa-solid fa-wallet"></i><span><strong>Cash on Delivery <em class="mf-recommended-tag">Recommended</em></strong><small>Pay when your order arrives</small></span></span>
                         </div>
                     </label>
+
+                    <div class="pay-option mf-coming-soon-option" aria-label="Wallet coming soon">
+                        <div class="option-header-row">
+                            <span class="option-title"><i class="fa-solid fa-wallet"></i><span><strong>Wallet <em class="mf-coming-soon-tag">Coming Soon</em></strong><small>Pay using your MediFinder Wallet</small></span></span>
+                        </div>
+                    </div>
 
                     <label class="pay-option">
                         <div class="option-header-row">
                             <input type="radio" name="payment_method" value="ONLINE">
-                            <span class="option-title"><i class="fa-solid fa-mobile-screen-button"></i><span><strong>Online Payment</strong><small>Pay securely via FamGateway</small></span></span>
+                            <span class="option-title"><i class="fa-solid fa-mobile-screen-button"></i><span><strong>UPI App</strong><small>Choose Google Pay, PhonePe, Paytm and more</small></span></span>
                         </div>
                     </label>
 
