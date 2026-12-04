@@ -460,17 +460,20 @@ const languageMatrix = {
 const MF_IMG_PLACEHOLDER = 'favicon.png';
 const MF_SMART_IMG_SELECTORS = '.img-container img, .cart-item-img, #modal-main-img, .order-img-box img, #order-detail-body img, #sponsoredOfferModal img';
 
-function mfHideBootLoader(force) {
+function mfHideBootLoader() {
     const loader = document.getElementById('mf-boot-loader');
-    if (!loader || loader.classList.contains('mf-loader-hidden')) return;
-    // stylesheets are loaded without blocking first paint -> keep the loader up until
-    // they are applied (never longer than the safety timer below), so no unstyled flash.
-    if (force !== true && document.querySelector('link[rel="stylesheet"][media="print"][onload]')) { setTimeout(mfHideBootLoader, 50); return; }
+    if (!loader || loader.dataset.mfFinished === '1') return;
+    loader.dataset.mfFinished = '1';
     loader.classList.add('mf-loader-hidden');
-    setTimeout(() => { if (loader.parentNode) loader.parentNode.removeChild(loader); }, 300);
+    window.setTimeout(() => {
+        if (loader.parentNode) loader.parentNode.removeChild(loader);
+    }, 320);
 }
-window.addEventListener('load', () => mfHideBootLoader());
-setTimeout(() => mfHideBootLoader(true), 3000);
+// Never wait indefinitely for a stylesheet's onload callback: failed CDN/CSS
+// requests must not keep the entire user portal covered by the boot skeleton.
+document.addEventListener('DOMContentLoaded', () => window.setTimeout(mfHideBootLoader, 250), { once: true });
+window.addEventListener('load', mfHideBootLoader, { once: true });
+window.setTimeout(mfHideBootLoader, 2500);
 
 function mfApplySmartImage(img) {
     if (!img || img.dataset.mfSmart === '1') return;
