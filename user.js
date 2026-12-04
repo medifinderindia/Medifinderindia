@@ -4077,8 +4077,8 @@ window.mfCartNextCheckoutStep = function(step) {
     }
     if (step === 3) {
         const addr = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
-        const valid = addr && addr.house && addr.area && addr.city && /^\\d{6}$/.test(String(addr.pincode || '')) &&
-            /^\\d{10}$/.test(String(addr.phone || '').replace(/\\D/g, '').slice(-10)) && addr.name;
+        const valid = addr && addr.house && addr.area && addr.city && /^\d{6}$/.test(String(addr.pincode || '')) &&
+            /^\d{10}$/.test(String(addr.phone || '').replace(/\D/g, '').slice(-10)) && addr.name;
         if (!valid) { showToast('Please select or save a complete delivery address first.', 'error'); mfCartSetCheckoutStep(2); return; }
         recalculateBill();
     }
