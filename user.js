@@ -1140,7 +1140,7 @@ function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFi
                     const freeDelivery = sellingPrice >= 499;
                     const img = prod.image_url || prod.img || 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400';
                     const categoryLabel = prod.category || prod.dosage_form || 'Medicine';
-                    const categoryKey = normalizeCategoryKey(categoryLabel);
+                    const categoryKey = (typeof window.normalizeCategoryKey === 'function') ? window.normalizeCategoryKey(categoryLabel) : 'others';
                     const manufacturer = prod.manufacturer || '';
                     const productName = prod.name || prod.product_name || 'Unnamed';
                     
