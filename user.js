@@ -5024,6 +5024,10 @@ function recalculateBill() {
         document.getElementById('bill-subtotal').innerText = `₹${subtotal.toFixed(2)}`;
         const discEl = document.getElementById('bill-discount');
         if (discEl) discEl.innerText = `-₹${discountAmount.toFixed(2)}`;
+        const coinRow = document.getElementById('bill-coin-row');
+        const coinEl = document.getElementById('bill-coin-discount');
+        if (coinRow) coinRow.style.display = coinDiscount > 0 ? 'flex' : 'none';
+        if (coinEl) coinEl.innerText = `-₹${coinDiscount.toFixed(2)}`;
         const shippingEl = document.getElementById('bill-shipping');
         if (shippingEl) shippingEl.innerText = freeDelivery ? 'FREE' : `₹${shipping.toFixed(2)}`;
         const deliveryEl = document.getElementById('bill-delivery');
