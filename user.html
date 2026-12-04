@@ -1147,7 +1147,16 @@
                         </div>
                     </div>
                     <p id="mf-upi-payment-status" class="mf-upi-payment-status" role="status">Your online payment discount of ₹10 is applied to the total above.</p>
-                    <p class="mf-upi-security-note"><i class="fa-solid fa-lock"></i> Order confirmation happens only after FamGateway verifies the payment and UTR.</p>
+                    
+                    <div class="mf-payment-method-preview" aria-label="Other payment methods">
+                        <div class="mf-payment-preview-title">More payment options</div>
+                        <div class="mf-payment-preview-grid">
+                            <div class="mf-payment-preview-item"><span class="mf-payment-preview-icon"><i class="fa-solid fa-building-columns"></i></span><span><strong>Net Banking</strong><small>Coming soon</small></span><em>Coming soon</em></div>
+                            <div class="mf-payment-preview-item"><span class="mf-payment-preview-icon"><i class="fa-regular fa-credit-card"></i></span><span><strong>Debit / Credit Card</strong><small>Secure card payments</small></span><em>Coming soon</em></div>
+                        </div>
+                    </div>
+                    <div class="mf-payment-help-note"><i class="fa-solid fa-circle-info"></i><span>Choose a UPI app from the dropdown or scan the dynamic QR using any UPI app. Pay only the exact amount displayed on the checkout screen.</span></div>
+<p class="mf-upi-security-note"><i class="fa-solid fa-lock"></i> Order confirmation happens only after FamGateway verifies the payment and UTR.</p>
                 </div>
             </div>
             <div id="mf-native-payment-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="mf-native-payment-title">
@@ -1164,7 +1173,7 @@
                         <option value="phonepe">PhonePe</option>
                         <option value="paytm">Paytm</option>
                         <option value="navi">Navi</option>
-                        <option value="bhim">BHIM</option>
+                        <option value="bhim">BHIM UPI</option>
                         <option value="other">Other UPI Apps</option>
                     </select>
                     <button type="button" id="mf-upi-app-pay" disabled>Continue to Pay</button>
