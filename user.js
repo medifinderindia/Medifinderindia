@@ -5243,11 +5243,32 @@ async function startFamGatewayCheckout() {
     const blockedRx = currentCart.find(item => (item.isRx === true || item.isRx === "true") && !item.rxVerified);
     if (blockedRx) { showToast("Upload and verify the prescription for " + blockedRx.name + " before payment.", "error"); return; }
     if (currentCart.some(item => item.sponsorDiscountSlotId)) {
-        // Sponsor-funded price overrides are not yet part of the server-side
-        // payment-draft contract; never charge a different amount from the cart.
-        showToast("This sponsored discount needs pharmacy confirmation. Please use Cash on Delivery for this cart.", "error");
+        showToast("This sponsored discount needs pharmacy confirmation. Please choose Cash on Delivery.", "error");
         return;
     }
+    if (!supabase) { showToast("Secure checkout is unavailable. Please try again later.", "error"); return; }
+    const ids = [...new Set(currentCart.map(item => String(item.id)))];
+    const { data: dbMeds, error: medError } = await supabase.from("medicines")
+        .select("id,merchant_id,selling_price,unit_price,mrp,stock_qty,status,is_rx,prescription_req").in("id", ids);
+    if (medError || !dbMeds || dbMeds.length !== ids.length) { showToast("One or more medicines could not be verified. Refresh your cart and try again.", "error"); return; }
+    const medMap = new Map(dbMeds.map(m => [String(m.id), m]));
+    const merchantIds = new Set();
+    let dbSubtotal = 0;
+    for (const item of currentCart) {
+        const med = medMap.get(String(item.id));
+        if (!med) { showToast("A cart medicine is no longer available.", "error"); return; }
+        if (!["active","approved"].includes(String(med.status || "").toLowerCase())) { showToast(item.name + " is not available for online checkout.", "error"); return; }
+        if (Number(med.stock_qty || 0) < Number(item.qty)) { showToast("Insufficient stock for " + item.name + ".", "error"); return; }
+        if (med.is_rx === true || ["yes","true","required"].includes(String(med.prescription_req || "").toLowerCase())) { showToast("Prescription medicines need pharmacy review. Please use the prescription order flow or Cash on Delivery.", "error"); return; }
+        const dbPrice = Number(med.selling_price ?? med.unit_price ?? med.mrp);
+        if (!Number.isFinite(dbPrice) || Math.abs(dbPrice - Number(item.price)) >= 0.01) { showToast("The price of " + item.name + " changed. Refresh your cart before paying.", "error"); return; }
+        if (med.merchant_id == null) { showToast("A pharmacy is not assigned to " + item.name + ".", "error"); return; }
+        merchantIds.add(String(med.merchant_id));
+        dbSubtotal += dbPrice * Number(item.qty);
+    }
+    if (merchantIds.size !== 1) { showToast("Online payment currently supports one pharmacy per order. Split this cart or choose Cash on Delivery.", "error"); return; }
+    if (Math.abs(dbSubtotal - currentCart.reduce((sum, item) => sum + Number(item.price) * Number(item.qty), 0)) >= 0.01) { showToast("Cart total changed. Refresh your cart before paying.", "error"); return; }
+    const famItems = [...currentCart.reduce((map, item) => { const key = String(item.id), old = map.get(key); map.set(key, { id: key, qty: (old?.qty || 0) + Number(item.qty) }); return map; }, new Map()).values()];
     if (appliedCouponInfo && appliedCouponInfo.source !== "public") {
         showToast("This personal coupon is not enabled for secure online checkout yet. Please remove it or choose Cash on Delivery.", "error");
         return;
@@ -5275,7 +5296,7 @@ async function startFamGatewayCheckout() {
     const checkoutPayload = {
         payment_method: "ONLINE",
         customer: { name: String(addr.name).trim(), phone, address: fullAddress },
-        items: currentCart.map(item => ({ id: String(item.id), qty: Number(item.qty) })),
+        items: famItems,
         subtotal: Number(subtotal.toFixed(2)),
         fees,
         total: Number(total.toFixed(2)),
