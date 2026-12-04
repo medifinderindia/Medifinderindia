@@ -5008,12 +5008,18 @@ function generateOrderId() {
 }
 
 async function handlePlaceOrderClick() {
-    if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
+    // Open a checkout tab synchronously inside the user's tap. This keeps the
+    // existing MediFinder SPA alive instead of replacing/reloading it.
+    const checkoutWindow = selectedPaymentMethod === 'ONLINE' ? window.open('about:blank', '_blank') : null;
+    if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) {
+        if (checkoutWindow && !checkoutWindow.closed) checkoutWindow.close();
+        return;
+    }
     recalculateBill();
-    if (selectedPaymentMethod === 'ONLINE') return mfStartGatewayCheckout();
+    if (selectedPaymentMethod === 'ONLINE') return mfStartGatewayCheckout(checkoutWindow);
     processFinalOrderPayload();
 }
-async function mfStartGatewayCheckout() {
+async function mfStartGatewayCheckout(checkoutWindow = null) {
     if (!supabase) { showToast('Payment service is unavailable. Please try again.', 'error'); return; }
     if (!currentCart.length) { showToast('Your cart is empty!', 'error'); return; }
     const addr = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
@@ -5061,8 +5067,17 @@ async function mfStartGatewayCheckout() {
         if(payUrl.protocol!=='https:'||payUrl.hostname!=='famgateway.in'||payUrl.pathname!=='/pay.php')throw new Error('FamGateway returned an untrusted checkout link');
         if(totalEl)totalEl.innerText='₹'+exactAmount.toFixed(2);
         showToast('Opening secure FamGateway checkout · ₹'+exactAmount.toFixed(2),'success');
-        window.location.assign(payUrl.toString());
+        if (checkoutWindow && !checkoutWindow.closed) {
+            // Keep this MediFinder tab alive; it resumes secure status polling
+            // when the customer returns from the FamGateway tab.
+            checkoutWindow.location.replace(payUrl.toString());
+            mfResumeGatewayPayment(draft.draft.id);
+        } else {
+            // Popup-blocked browsers retain the existing same-tab fallback.
+            window.location.assign(payUrl.toString());
+        }
     } catch(e) {
+        if (checkoutWindow && !checkoutWindow.closed) checkoutWindow.close();
         const draftNotice=savedPaymentDraftId?' Your payment draft is saved. Do not pay again until its status is checked.':'';
         showToast((e.message||'FamGateway checkout could not open.')+draftNotice, 'error');
     } finally { btns.forEach(b=>{b.disabled=false;}); }
