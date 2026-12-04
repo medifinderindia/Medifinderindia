@@ -545,7 +545,12 @@ document.addEventListener("DOMContentLoaded", () => {
     runInitStep('setupCartPageModules', setupCartPageModules);
     runInitStep('setupOrdersPageModules', setupOrdersPageModules);
     runInitStep('setupProfilePageModules', setupProfilePageModules);
-    runInitStep('setupMapPageModules', () => { if (document.getElementById('map')) setupMapPageModules(); });
+    runInitStep('setupMapPageModules', () => { if (document.getElementById('map') && window.L) setupMapPageModules(); });
+    window.addEventListener('mf:leaflet-ready', () => {
+        if (document.getElementById('map') && !window.__shopsLeafletMap && typeof setupMapPageModules === 'function') {
+            try { setupMapPageModules(); } catch (err) { console.error('[init] delayed map setup failed:', err); }
+        }
+    });
 
     runInitStep('setupGlobalCloseButtonListeners', setupGlobalCloseButtonListeners);
     runInitStep('runBackgroundPillAlarmEngine interval', () => setInterval(runBackgroundPillAlarmEngine, 10000));
