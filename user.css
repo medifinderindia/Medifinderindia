@@ -7715,3 +7715,18 @@ html[data-theme="dark"] picture {
 @media(max-width:420px){.mf-payment-preview-grid{grid-template-columns:1fr}.mf-native-payment-card{padding:16px}}
 
 .mf-native-qr[hidden]{display:none!important}
+
+/* MediFinder India — 3-step cart checkout */
+#page-cart .mf-cart-stepper{margin:12px 0 18px;padding:14px;background:#fff;border:1px solid #f0d9dc;border-radius:14px;box-shadow:0 4px 16px rgba(214,51,74,.07)}
+#page-cart .mf-cart-step-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#page-cart .mf-cart-step{display:flex;align-items:center;gap:7px;min-width:0;color:#8b929d;font-size:11px;font-weight:700}
+#page-cart .mf-cart-step-number{display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border-radius:50%;background:#f1f2f4;color:#687080;font-size:12px}
+#page-cart .mf-cart-step-title{line-height:1.25}
+#page-cart .mf-cart-step.is-active{color:#b71c1c}
+#page-cart .mf-cart-step.is-active .mf-cart-step-number,#page-cart .mf-cart-step.is-complete .mf-cart-step-number{background:#D6334A;color:#fff}
+#page-cart .mf-cart-step-actions{display:flex;justify-content:space-between;gap:10px;margin-top:14px}
+#page-cart .mf-cart-step-actions button{min-height:42px;padding:0 18px;border-radius:10px;font-weight:700;cursor:pointer}
+#page-cart .mf-cart-back{border:1px solid #e5e7eb;background:#fff;color:#4b5563}
+#page-cart .mf-cart-next{margin-left:auto;border:0;background:#D6334A;color:#fff;box-shadow:0 3px 10px rgba(214,51,74,.18)}
+#page-cart .mf-cart-step-actions button:active{transform:scale(.98)}
+@media(max-width:380px){#page-cart .mf-cart-step{gap:4px;font-size:10px}#page-cart .mf-cart-step-number{flex-basis:22px;width:22px;height:22px}}
