@@ -5238,7 +5238,7 @@ async function startFamGatewayCheckout() {
     if (!currentCart.length) { showToast("Your cart is empty.", "error"); return; }
     const addr = JSON.parse(localStorage.getItem("medi_delivery_address") || "null");
     if (!addr || !addr.house || !addr.name) { showToast("Please select or save your delivery address first.", "error"); return; }
-    const phone = String(addr.phone || "").replace(/\\D/g, "").slice(-10);
+    const phone = String(addr.phone || "").replace(/\D/g, "").slice(-10);
     if (!/^[0-9]{10}$/.test(phone)) { showToast("Please add a valid 10-digit mobile number to your delivery address.", "error"); return; }
     const blockedRx = currentCart.find(item => (item.isRx === true || item.isRx === "true") && !item.rxVerified);
     if (blockedRx) { showToast("Upload and verify the prescription for " + blockedRx.name + " before payment.", "error"); return; }
