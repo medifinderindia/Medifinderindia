@@ -4187,7 +4187,13 @@ function setupCartPageModules() {
     if (applyCouponBtn) applyCouponBtn.addEventListener('click', handleCouponApplication);
 
     const famGatewayBtn = document.getElementById("mf-fg-start-btn");
-    if (famGatewayBtn) famGatewayBtn.addEventListener("click", startFamGatewayCheckout);
+    if (famGatewayBtn && famGatewayBtn.dataset.famGatewayBound !== "1") {
+        famGatewayBtn.dataset.famGatewayBound = "1";
+        famGatewayBtn.addEventListener("click", startFamGatewayCheckout);
+    }
+
+    /* legacy manual-UPI listeners are intentionally left inert when their
+       old controls are absent; only FamGateway can create online orders. */
 
     const payWithUpiBtn = document.getElementById('pay-with-upi-btn');
     if (payWithUpiBtn) payWithUpiBtn.addEventListener('click', async function (e) {
@@ -5253,7 +5259,7 @@ async function startFamGatewayCheckout() {
     const delivery = mfCartMoney("bill-delivery");
     const platform = mfCartMoney("bill-platform");
     const processing = mfCartMoney("bill-order-charge");
-    const speed = mfCartMoney("bill-speed-fee");
+    const speed = Number(selectedDeliverySpeedFee || 0);
     const total = getCartGrandTotalRupees();
     const computed = subtotal + shipping + delivery + platform + processing + speed - discount - coins;
     if (!Number.isFinite(total) || total < 1 || Math.abs(computed - total) >= 0.02) {
