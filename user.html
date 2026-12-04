@@ -39,8 +39,9 @@
     <style id="mf-critical">
     /* critical CSS: the skeleton cover paints at once (its shapes live in design-system.css) */
     html,body{margin:0;background:#fff}
-    #mf-boot-loader{position:fixed;inset:0;z-index:999999;background:#fff;display:flex;align-items:center;justify-content:center;transition:opacity .3s ease}
-    #mf-boot-loader.mf-loader-hidden{opacity:0;pointer-events:none}
+    #mf-boot-loader{position:fixed;inset:0;z-index:999999;background:#fff;display:flex;align-items:center;justify-content:center;transition:opacity .3s ease;animation:mf-boot-auto-hide .35s ease 6s forwards}
+    #mf-boot-loader.mf-loader-hidden{opacity:0;visibility:hidden;pointer-events:none}
+    @keyframes mf-boot-auto-hide{to{opacity:0;visibility:hidden;pointer-events:none}}
     </style>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
