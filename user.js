@@ -4229,10 +4229,18 @@ function setupCartPageModules() {
             try{
                 const upi=new URL(checkout.upiIntent);
                 if(upi.protocol!=='upi:'||upi.hostname!=='pay')throw new Error('Invalid UPI link');
-                if(app==='other'){window.location.href=checkout.upiIntent;return;}
+                // Open the UPI app in a separate intent target so the MediFinder
+                // checkout page remains alive underneath; focus/visibility handlers
+                // resume server-side verification when the customer returns.
+                if(app==='other'){
+                    const opened=window.open(checkout.upiIntent,'_blank','noopener');
+                    if(!opened) showToast('Allow pop-ups to open your UPI app, or scan the QR below.','info');
+                    return;
+                }
                 if(!appPackages[app])throw new Error('Unsupported UPI app');
-                const intentUrl='intent://pay?'+upi.searchParams.toString()+'#Intent;scheme=upi;package='+appPackages[app]+';end';
-                window.location.href=intentUrl;
+                const intentUrl='intent://pay?'+upi.searchParams.toString()+'#Intent;scheme=upi;package='+appPackages[app]+';S.browser_fallback_url='+encodeURIComponent(location.origin+'/user.html#cart')+';end';
+                const opened=window.open(intentUrl,'_blank','noopener');
+                if(!opened) showToast('Allow pop-ups to open your UPI app, or scan the QR below.','info');
             }catch(e){showToast('Could not open this UPI app. Please scan the QR code instead.','error');}
         });
     }
@@ -5173,6 +5181,8 @@ async function mfResumeGatewayPayment(draftIdArg) {
         if(status?.status==='finalized'){
             const payModal=document.getElementById('mf-native-payment-modal');if(payModal){payModal.style.display='none';payModal.setAttribute('aria-hidden','true');}
             localStorage.removeItem('mf_gateway_pending_draft');
+            // Remove gateway return parameters without reloading the SPA.
+            try { history.replaceState(history.state, '', location.pathname + (location.hash || '#cart')); } catch (_) {}
             window.__mfGatewayCheckout=null;
             // Clear the cart only after FamGateway's server-side status check and
             // the database order-finalization RPC both succeed.
