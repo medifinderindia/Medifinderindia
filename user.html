@@ -186,6 +186,34 @@
             <div class="mf-sk-nav"><i class="mf-sk mf-sk-dot"></i><i class="mf-sk mf-sk-dot"></i><i class="mf-sk mf-sk-dot"></i><i class="mf-sk mf-sk-dot"></i><i class="mf-sk mf-sk-dot"></i></div>
         </div>
     </div>
+    <script>
+    /* Boot-loader safety: never let the home skeleton cover the app indefinitely. */
+    (function () {
+        var finished = false;
+        function finishBoot() {
+            if (finished) return;
+            finished = true;
+            var loader = document.getElementById('mf-boot-loader');
+            if (!loader) return;
+            loader.classList.add('mf-loader-hidden');
+            window.setTimeout(function () {
+                if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
+            }, 380);
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function () {
+                window.setTimeout(finishBoot, 450);
+            }, { once: true });
+        } else {
+            window.setTimeout(finishBoot, 450);
+        }
+        /* Last-resort fallback for slow or failed scripts/network requests. */
+        window.setTimeout(finishBoot, 5000);
+        window.addEventListener('load', function () {
+            window.setTimeout(finishBoot, 250);
+        }, { once: true });
+    })();
+    </script>
 
     <div id="page-home" class="app-page active" data-page="home">
 
