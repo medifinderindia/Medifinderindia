@@ -4226,6 +4226,8 @@ function setupCartPageModules() {
         appPayBtn.addEventListener('click',()=>{
             const checkout=window.__mfGatewayCheckout,app=appSelect?.value;
             if(!checkout?.upiIntent||!app){showToast('Select a UPI app first.','error');return;}
+            const qrPanel=document.getElementById('mf-native-qr-panel');
+            if(qrPanel){qrPanel.hidden=false;qrPanel.style.display='block';}
             try{
                 const upi=new URL(checkout.upiIntent);
                 if(upi.protocol!=='upi:'||upi.hostname!=='pay')throw new Error('Invalid UPI link');
@@ -5126,6 +5128,8 @@ async function mfStartGatewayCheckout() {
         const appSelect=document.getElementById('mf-upi-app-select');
         const appPayBtn=document.getElementById('mf-upi-app-pay');
         if(modalAmount)modalAmount.textContent='₹'+exactAmount.toFixed(2);
+        const qrPanel=document.getElementById('mf-native-qr-panel');
+        if(qrPanel){qrPanel.hidden=true;qrPanel.style.display='none';}
         if(qrImg)qrImg.src=checkout.qr_url;
         const qrAmount=document.getElementById('mf-native-payment-qr-amount');if(qrAmount)qrAmount.textContent='Scan and pay ₹'+exactAmount.toFixed(2);
         if(appSelect)appSelect.value='';
