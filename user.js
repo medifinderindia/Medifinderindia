@@ -4923,6 +4923,7 @@ function recalculateBill() {
         dynamicProcessingCharge = tier.processing;
     }
     let cod = (selectedPaymentMethod === "COD" && subtotal > 0) ? 10 : 0;
+    let onlineDiscount = (selectedPaymentMethod === "ONLINE" && subtotal > 0) ? 10 : 0;
     let speedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
     discountAmount = Math.min(discountAmount, subtotal);
     // Tablet Coins: 1 coin = Rs 1 off. Never more than the medicine value left after other discounts.
@@ -4932,9 +4933,18 @@ function recalculateBill() {
     const deliveryQuoteReady = true;
     
     const deliveryAmount = Number(delivery) || 0;
-    let grandTotal = Math.max(0, (subtotal - discountAmount - coinDiscount) + shipping + deliveryAmount + dynamicPlatformFee + dynamicProcessingCharge + cod + speedFee);
+    let grandTotal = Math.max(0, (subtotal - discountAmount - coinDiscount) + shipping + deliveryAmount + dynamicPlatformFee + dynamicProcessingCharge + cod + speedFee - onlineDiscount);
     const deliveryQuoteLabel = `₹${grandTotal.toFixed(2)}`;
     if (typeof mfCoinRefreshUI === 'function') mfCoinRefreshUI(coinCap, coinDiscount);
+
+    const codRow = document.getElementById('cod-fee-row');
+    const codValue = document.getElementById('bill-cod');
+    if (codRow) codRow.style.display = cod > 0 ? 'flex' : 'none';
+    if (codValue) codValue.textContent = '₹' + cod.toFixed(2);
+    const onlineDiscountRow = document.getElementById('online-discount-row');
+    const onlineDiscountValue = document.getElementById('bill-online-discount');
+    if (onlineDiscountRow) onlineDiscountRow.style.display = onlineDiscount > 0 ? 'flex' : 'none';
+    if (onlineDiscountValue) onlineDiscountValue.textContent = '-₹' + onlineDiscount.toFixed(2);
 
     const speedRow = document.getElementById('bill-speed-fee-row');
     const speedFeeEl = document.getElementById('bill-speed-fee');
@@ -5050,7 +5060,7 @@ async function mfStartGatewayCheckout(checkoutWindow = null) {
     btns.forEach(b=>{b.disabled=true;});
     let savedPaymentDraftId=null;
     try {
-        const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer,delivery_postcode:deliveryPin,delivery_distance_km:cartDeliveryDistanceKm}}});
+        const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer,payment_method:'ONLINE',delivery_postcode:deliveryPin,delivery_distance_km:cartDeliveryDistanceKm}}});
         if(dErr||!draft?.draft?.id){let detail=draft?.error||dErr?.message||'Could not create payment draft';try{const ctx=dErr?.context;if(ctx&&typeof ctx.json==='function'){const payload=await ctx.clone().json();detail=payload?.error||detail;if(payload?.verified_total!=null)detail+=' Server total: ₹'+payload.verified_total;if(payload?.verified_subtotal!=null)detail+=' Verified subtotal: ₹'+payload.verified_subtotal;}}catch{}throw new Error(detail);}
         savedPaymentDraftId=draft.draft.id;
         const verifiedAmount=Number(draft.draft.amount);
@@ -5133,8 +5143,26 @@ async function mfResumeGatewayPayment(draftIdArg) {
             if(typeof renderCartPage==='function')renderCartPage();
             if(typeof updateCartNavBadge==='function')updateCartNavBadge();
             if(statusEl)statusEl.textContent='Payment Successful! Order Confirmed.';
+            const successModal=document.getElementById('success-animation-modal');
+            if(successModal){
+                const orderIdEl=document.getElementById('success-order-id');
+                const paymentEl=document.getElementById('success-payment');
+                const etaEl=document.getElementById('success-eta');
+                const otpBox=document.getElementById('success-otp-box');
+                if(orderIdEl)orderIdEl.textContent=status.order_id||'Confirmed';
+                if(paymentEl)paymentEl.textContent='Paid via FamGateway';
+                if(etaEl)etaEl.textContent='Order confirmed';
+                if(otpBox)otpBox.style.display='none';
+                successModal.style.display='flex';
+                setTimeout(()=>successModal.classList.add('modal-revealed'),50);
+                if(typeof createConfetti==='function')createConfetti();
+            }
             showToast('Payment successful! Your order is confirmed.','success');
-            if(typeof navigateTo==='function')setTimeout(()=>navigateTo('order'),700);
+            clearTimeout(window.__mfOnlineSuccessNavigateTimer);
+            window.__mfOnlineSuccessNavigateTimer=setTimeout(()=>{
+                if(successModal){successModal.classList.remove('modal-revealed');successModal.style.display='none';}
+                if(typeof navigateTo==='function')navigateTo('order');
+            },2200);
         }else{
             if(statusEl)statusEl.textContent='Payment status is pending. Do not pay again; check My Orders or try again later.';
             showToast('FamGateway has not confirmed payment yet. Do not pay again.','error');
@@ -5241,6 +5269,7 @@ async function processFinalOrderPayload() {
         orderProcessingFee = tier.processing;
     }
     const orderCodFee = (selectedPaymentMethod === "COD" && subtotal > 0) ? 10 : 0;
+    const orderOnlineDiscount = (selectedPaymentMethod === "ONLINE" && subtotal > 0) ? 10 : 0;
     const orderSpeedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
 
     let currentUserId = '';
@@ -5310,6 +5339,7 @@ async function processFinalOrderPayload() {
         platform_fee: orderPlatformFee,
         processing_fee: orderProcessingFee,
         cod_fee: orderCodFee,
+        online_payment_discount: orderOnlineDiscount,
         discount: discountAmount || 0,
         coins_used: window.__mfCoinDiscount || 0,
         coupon_code: appliedCouponInfo?.code || appliedCouponInfo?.coupon_code || null,
