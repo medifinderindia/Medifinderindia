@@ -1252,7 +1252,14 @@ async function loadHomeProductGrid(isInstrumentMode, merchantFilterId) {
             let medQuery = supabase.from('medicines').select('*').eq('status', 'Approved').order('id', { ascending: false }).limit(merchantFilterId ? 300 : 120); // PERF: never pull the whole catalogue in one request
             if (merchantFilterId) medQuery = medQuery.eq('merchant_id', merchantFilterId);
             if (isInstrumentMode) medQuery = medQuery.eq('product_type', 'Instrument');
-            const { data: dbProducts, error: dbError } = await medQuery;
+            let _mfQueryTimer;
+            const _mfQueryTimeout = new Promise(resolve => {
+                _mfQueryTimer = window.setTimeout(() => resolve({
+                    data: null,
+                    error: { message: 'Medicine request timed out after 12 seconds' }
+                }), 12000);
+            });
+            const { data: dbProducts, error: dbError } = await Promise.race([medQuery, _mfQueryTimeout]).finally(() => window.clearTimeout(_mfQueryTimer));
             
             if (!dbError && dbProducts && dbProducts.length > 0) {
                 allProductNames = dbProducts.map(p => p.name || p.product_name);
