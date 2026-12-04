@@ -4322,6 +4322,8 @@ async function loadCartDeliveryAddress() {
     }
 
     if (addr && addr.house && addr.name) {
+        // Persist the active Supabase/default address locally so all checkout steps and payment payloads use the same address.
+        localStorage.setItem('medi_delivery_address', JSON.stringify(addr));
         showSavedAddress(addr);
         if (addNowBtn) addNowBtn.style.display = 'none';
     } else {
