@@ -7713,3 +7713,5 @@ html[data-theme="dark"] picture {
 .mf-native-qr img{display:block;width:190px;height:190px;object-fit:contain;margin:12px auto;border-radius:12px;background:#fff}
 .mf-native-status{padding:11px 13px;border-radius:12px;background:#f1f5ff;color:#40557b;font-size:12px;line-height:1.5}
 @media(max-width:420px){.mf-payment-preview-grid{grid-template-columns:1fr}.mf-native-payment-card{padding:16px}}
+
+.mf-native-qr[hidden]{display:none!important}
