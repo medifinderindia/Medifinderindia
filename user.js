@@ -12685,4 +12685,4 @@ window.addEventListener('resize', function () { try { mfFitSponsoredSlide(); } c
 
     const boot = () => { initTheme(); initMapMic(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-})();})();})();
+})();
