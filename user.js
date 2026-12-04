@@ -5080,8 +5080,11 @@ async function mfStartGatewayCheckout() {
     if (!currentCart.length) { showToast('Your cart is empty!', 'error'); return; }
     const addr = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
     if (!addr || !addr.house) { showToast('Please enter your delivery address first!', 'error'); return; }
-    if (selectedDeliverySpeed !== 'manual' || discountAmount > 0 || (window.__mfCoinDiscount || 0) > 0 || appliedCouponInfo || currentCart.some(i => i.isRx === true || i.isRx === 'true')) {
-        showToast('Online checkout currently supports standard delivery, no discounts/coins/coupons and non-prescription items only. Adjust your cart or use COD.', 'error'); return;
+    if (selectedDeliverySpeed !== 'manual' || currentCart.some(i => i.isRx === true || i.isRx === 'true')) {
+        showToast('Online checkout currently supports standard delivery and non-prescription items only. Please use COD for prescription or express-delivery orders.', 'error'); return;
+    }
+    if (appliedCouponInfo && appliedCouponInfo.source !== 'public') {
+        showToast('This personal coupon is not configured for online payment yet. Please use a public active coupon or COD.', 'error'); return;
     }
     const merchantIds=[...new Set(currentCart.map(i=>String(i.merchantId||'')).filter(Boolean))];
     if (merchantIds.length>1) { showToast('Online checkout currently supports items from one merchant only.', 'error'); return; }
@@ -5106,7 +5109,7 @@ async function mfStartGatewayCheckout() {
     btns.forEach(b=>{b.disabled=true;});
     let savedPaymentDraftId=null;
     try {
-        const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer,payment_method:'ONLINE',delivery_postcode:deliveryPin,delivery_distance_km:cartDeliveryDistanceKm}}});
+        const {data:draft,error:dErr}=await supabase.functions.invoke('upigateway-checkout?action=draft',{body:{mobile,amount:displayedTotal,checkout_payload:{items,subtotal,customer,payment_method:'ONLINE',delivery_postcode:deliveryPin,delivery_distance_km:cartDeliveryDistanceKm,coupon_code:appliedCouponInfo?.source==='public'?appliedCouponInfo.code:null,coin_use:Math.floor(Number(window.__mfCoinDiscount)||0)}}});
         if(dErr||!draft?.draft?.id){let detail=draft?.error||dErr?.message||'Could not create payment draft';try{const ctx=dErr?.context;if(ctx&&typeof ctx.json==='function'){const payload=await ctx.clone().json();detail=payload?.error||detail;if(payload?.verified_total!=null)detail+=' Server total: ₹'+payload.verified_total;if(payload?.verified_subtotal!=null)detail+=' Verified subtotal: ₹'+payload.verified_subtotal;}}catch{}throw new Error(detail);}
         savedPaymentDraftId=draft.draft.id;
         const verifiedAmount=Number(draft.draft.amount);
