@@ -141,6 +141,26 @@
 @media(prefers-reduced-motion:reduce){
   #upi-pay-drawer *{transition:none!important}
 }
+
+/* Full-screen, same-tab MediFinder UPI payment sheet */
+#mf-native-payment-modal{display:none;position:fixed;inset:0;z-index:10050;background:rgba(12,18,28,.62);align-items:flex-end;justify-content:center;padding:0}
+#mf-native-payment-modal .mf-native-payment-card{width:100%;max-width:560px;max-height:94dvh;overflow:auto;background:#fff;border-radius:24px 24px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -12px 50px rgba(0,0,0,.2);color:#182230}
+#mf-native-payment-modal .mf-payment-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+#mf-native-payment-modal .mf-payment-step{font-size:12px;color:#667085;font-weight:700;letter-spacing:.04em}
+#mf-native-payment-modal h2{font-size:22px;margin:4px 0 0;font-weight:800;color:#182230}
+#mf-native-payment-modal .mf-payment-secure{background:#f4f6ff;border-radius:14px;padding:15px 16px;display:flex;align-items:center;justify-content:space-between;color:#4662aa;font-weight:650}
+#mf-native-payment-modal .mf-payment-total{font-size:25px;font-weight:850;color:#315fcb;font-variant-numeric:tabular-nums}
+#mf-native-payment-modal .mf-payment-app-label{display:block;margin:20px 0 8px;font-size:14px;font-weight:750;color:#202938}
+#mf-native-payment-modal #mf-upi-app-select{width:100%;min-height:56px;border:1px solid #e0e4eb;border-radius:14px;padding:0 14px;background:#fff;font-size:15px;font-weight:600;color:#182230}
+#mf-native-payment-modal #mf-upi-app-pay{width:100%;min-height:54px;margin-top:12px;border:0;border-radius:14px;background:#e10600;color:#fff;font-size:16px;font-weight:800}
+#mf-native-payment-modal #mf-upi-app-pay:disabled{opacity:.45}
+#mf-native-payment-modal .mf-native-qr{margin-top:18px;border:1px solid #e6e9ef;border-radius:18px;padding:16px;text-align:center;background:#fbfcfe}
+#mf-native-payment-modal .mf-native-qr img{display:block;width:min(100%,230px);aspect-ratio:1;object-fit:contain;margin:10px auto;border-radius:10px;background:#fff}
+#mf-native-payment-modal .mf-native-qr strong{display:block;font-size:14px;color:#344054}
+#mf-native-payment-modal .mf-native-qr-amount{font-size:20px!important;color:#315fcb!important}
+#mf-native-payment-modal .mf-native-status{margin:16px 0 0;padding:13px;border-radius:12px;background:#f3f6fa;color:#475467;font-size:13px;line-height:1.5;font-weight:650}
+#mf-native-payment-modal .mf-native-close{width:38px;height:38px;border:0;border-radius:50%;background:#f1f3f6;color:#344054;font-size:18px}
+@media(min-width:600px){#mf-native-payment-modal{align-items:center;padding:18px}#mf-native-payment-modal .mf-native-payment-card{border-radius:24px;max-height:90vh}}
 </style>
 </head>
 <body>
@@ -1104,7 +1124,7 @@
                     <label class="pay-option">
                         <div class="option-header-row">
                             <input type="radio" name="payment_method" value="ONLINE">
-                            <span class="option-title"><i class="fa-solid fa-mobile-screen-button"></i><span><strong>Online Payment</strong><small>Pay securely via PayPower</small></span></span>
+                            <span class="option-title"><i class="fa-solid fa-mobile-screen-button"></i><span><strong>Online Payment</strong><small>Pay securely via FamGateway</small></span></span>
                         </div>
                     </label>
 
@@ -1113,11 +1133,38 @@
                     <div class="mf-upi-section">
                         <div style="display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #e9edf3;border-radius:14px;background:#fff;">
                             <i class="fa-solid fa-shield-halved" style="font-size:24px;color:#16865d;"></i>
-                            <div><strong style="display:block;color:#202633;">Secure FamGateway Checkout</strong><span style="display:block;color:#667085;font-size:13px;margin-top:4px;">You will be redirected to FamGateway secure checkout to pay using UPI app or QR code.</span></div>
+                            <div><strong style="display:block;color:#202633;">Secure MediFinder UPI Checkout</strong><span style="display:block;color:#667085;font-size:13px;margin-top:4px;">Choose your UPI app or scan the dynamic QR. Payment is verified securely by FamGateway.</span></div>
                         </div>
                     </div>
-                    <p id="mf-upi-payment-status" class="mf-upi-payment-status" role="status">PayPower checkout will open securely after you place the order.</p>
-                    <p class="mf-upi-security-note"><i class="fa-solid fa-lock"></i> MediFinder India confirms payment only after secure server-to-server verification with PayPower.</p>
+                    <p id="mf-upi-payment-status" class="mf-upi-payment-status" role="status">Your online payment discount of ₹10 is applied to the total above.</p>
+                    <p class="mf-upi-security-note"><i class="fa-solid fa-lock"></i> Order confirmation happens only after FamGateway verifies the payment and UTR.</p>
+                </div>
+            </div>
+            <div id="mf-native-payment-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="mf-native-payment-title">
+                <div class="mf-native-payment-card">
+                    <div class="mf-payment-top">
+                        <div><div class="mf-payment-step">STEP 3 OF 3</div><h2 id="mf-native-payment-title">Payments</h2></div>
+                        <button type="button" id="mf-native-payment-close" class="mf-native-close" aria-label="Close payment screen">×</button>
+                    </div>
+                    <div class="mf-payment-secure"><span>Total Amount</span><strong class="mf-payment-total" id="mf-native-payment-amount">₹0.00</strong></div>
+                    <label class="mf-payment-app-label" for="mf-upi-app-select">Pay using UPI App</label>
+                    <select id="mf-upi-app-select">
+                        <option value="">Select a UPI App</option>
+                        <option value="gpay">Google Pay</option>
+                        <option value="phonepe">PhonePe</option>
+                        <option value="paytm">Paytm</option>
+                        <option value="navi">Navi</option>
+                        <option value="bhim">BHIM</option>
+                        <option value="other">Other UPI Apps</option>
+                    </select>
+                    <button type="button" id="mf-upi-app-pay" disabled>Continue to Pay</button>
+                    <div class="mf-native-qr">
+                        <strong>Or Scan QR with any UPI App</strong>
+                        <img id="mf-native-payment-qr" alt="Dynamic UPI payment QR code" loading="lazy">
+                        <strong class="mf-native-qr-amount" id="mf-native-payment-qr-amount">Pay exact amount shown above</strong>
+                    </div>
+                    <p id="mf-native-payment-status" class="mf-native-status" role="status" aria-live="polite">Waiting for payment. Keep this screen open; MediFinder will verify your payment automatically.</p>
+                    <p class="mf-upi-security-note"><i class="fa-solid fa-lock"></i> Never share your UPI PIN or OTP. MediFinder confirms your order only after server verification.</p>
                 </div>
             </div>
 
