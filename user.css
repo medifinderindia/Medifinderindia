@@ -7674,3 +7674,20 @@ html[data-theme="dark"] picture {
 .mf-upi-payment-status{margin:14px 0 0;color:#4b5563;font-size:13px;font-weight:700;text-align:center}
 .mf-upi-security-note{margin:9px 0 0;color:#687080;font-size:11px;text-align:center}
 .mf-upi-security-note i{color:#15945d;margin-right:4px}
+
+
+/* MediFinder 3-step cart checkout */
+.mf-checkout-progress{position:relative;display:flex;justify-content:space-between;align-items:flex-start;margin:10px 0 20px;padding:0 18px;gap:8px}
+.mf-checkout-progress-line{position:absolute;top:17px;left:17%;right:17%;height:3px;background:#e7eaf0;border-radius:10px}
+.mf-checkout-step{position:relative;z-index:1;display:flex;flex:1;flex-direction:column;align-items:center;gap:6px;color:#8992a1;font-size:12px;font-weight:700}
+.mf-checkout-step span{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#eef0f4;border:2px solid #e1e5eb;color:#687385;font-weight:800}
+.mf-checkout-step.active span,.mf-checkout-step.completed span{background:#e10600;border-color:#e10600;color:#fff;box-shadow:0 3px 10px rgba(225,6,0,.18)}
+.mf-checkout-step.active,.mf-checkout-step.completed{color:#c90000}
+.mf-cart-step-panel[hidden]{display:none!important}
+.mf-step-actions{display:flex;justify-content:flex-end;gap:10px;margin:16px 0 26px}
+.mf-step-actions-split{justify-content:space-between}
+.mf-step-primary,.mf-step-secondary{min-height:46px;padding:0 18px;border-radius:12px;font-size:14px;font-weight:750;cursor:pointer}
+.mf-step-primary{border:0;background:#e10600;color:#fff;box-shadow:0 4px 14px rgba(225,6,0,.16)}
+.mf-step-secondary{border:1px solid #e1e5eb;background:#fff;color:#344054}
+.mf-step-payment-hint{display:flex;align-items:center;gap:6px;color:#667085;font-size:12px;font-weight:650}
+@media(max-width:480px){.mf-step-primary,.mf-step-secondary{padding:0 13px;font-size:13px}.mf-step-actions{margin-bottom:18px}}
