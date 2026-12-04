@@ -4233,14 +4233,16 @@ function setupCartPageModules() {
                 // checkout page remains alive underneath; focus/visibility handlers
                 // resume server-side verification when the customer returns.
                 if(app==='other'){
-                    const opened=window.open(checkout.upiIntent,'_blank','noopener');
-                    if(!opened) showToast('Allow pop-ups to open your UPI app, or scan the QR below.','info');
+                    const opened=window.open(checkout.upiIntent,'_blank');
+                    if(opened) opened.opener=null;
+                    else showToast('Allow pop-ups to open your UPI app, or scan the QR below.','info');
                     return;
                 }
                 if(!appPackages[app])throw new Error('Unsupported UPI app');
                 const intentUrl='intent://pay?'+upi.searchParams.toString()+'#Intent;scheme=upi;package='+appPackages[app]+';S.browser_fallback_url='+encodeURIComponent(location.origin+'/user.html#cart')+';end';
-                const opened=window.open(intentUrl,'_blank','noopener');
-                if(!opened) showToast('Allow pop-ups to open your UPI app, or scan the QR below.','info');
+                const opened=window.open(intentUrl,'_blank');
+                if(opened) opened.opener=null;
+                else showToast('Allow pop-ups to open your UPI app, or scan the QR below.','info');
             }catch(e){showToast('Could not open this UPI app. Please scan the QR code instead.','error');}
         });
     }
