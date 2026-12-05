@@ -4209,6 +4209,30 @@ function setupCartPageModules() {
     const applyCouponBtn = document.getElementById('apply-coupon-btn');
     if (applyCouponBtn) applyCouponBtn.addEventListener('click', handleCouponApplication);
 
+    const upiAppButtons = document.querySelectorAll("[data-mf-upi-app]");
+    upiAppButtons.forEach(appButton => {
+        if (appButton.dataset.bound === "1") return;
+        appButton.dataset.bound = "1";
+        appButton.addEventListener("click", () => {
+            upiAppButtons.forEach(other => { other.classList.remove("is-selected"); other.setAttribute("aria-pressed", "false"); });
+            appButton.classList.add("is-selected");
+            appButton.setAttribute("aria-pressed", "true");
+            const mode = document.getElementById("mf-fg-payment-mode");
+            if (mode) mode.value = appButton.dataset.mfUpiApp || "gpay";
+            const qrChoice = document.getElementById("mf-upi-qr-choice");
+            if (qrChoice) qrChoice.classList.remove("is-selected");
+        });
+    });
+    const qrChoice = document.getElementById("mf-upi-qr-choice");
+    if (qrChoice && qrChoice.dataset.bound !== "1") {
+        qrChoice.dataset.bound = "1";
+        qrChoice.addEventListener("click", () => {
+            const mode = document.getElementById("mf-fg-payment-mode");
+            if (mode) mode.value = "qr";
+            upiAppButtons.forEach(other => { other.classList.remove("is-selected"); other.setAttribute("aria-pressed", "false"); });
+            qrChoice.classList.add("is-selected");
+        });
+    }
     const famGatewayBtn = document.getElementById("mf-fg-start-btn");
     if (famGatewayBtn && famGatewayBtn.dataset.famGatewayBound !== "1") {
         famGatewayBtn.dataset.famGatewayBound = "1";
@@ -5326,6 +5350,7 @@ async function startFamGatewayCheckout() {
     const fees = { shipping, delivery, platform, processing, speed, online_discount: 0, coupon_discount: discount };
     const checkoutPayload = {
         payment_method: "ONLINE",
+        payment_app: document.getElementById("mf-fg-payment-mode")?.value || "gpay",
         customer: { name: String(addr.name).trim(), phone, address: fullAddress },
         items: famItems,
         subtotal: Number(subtotal.toFixed(2)),
@@ -5348,7 +5373,7 @@ async function startFamGatewayCheckout() {
         const checkout = await mfFamGatewayRequest("create", { draft_id: draft.draft_id });
         if (!checkout.payment_url || !checkout.gateway_order_id) throw new Error("FamGateway did not return a valid hosted checkout.");
         localStorage.setItem("mf_famgateway_pending", JSON.stringify({ draft_id: draft.draft_id, order_id: draft.order_id, amount: checkout.amount, started_at: Date.now() }));
-        const mode = document.getElementById("mf-fg-payment-mode")?.value || "app";
+        const mode = document.getElementById("mf-fg-payment-mode")?.value || "gpay";
         if (mode === "qr") {
             const panel = document.getElementById("mf-fg-qr-panel");
             const img = document.getElementById("mf-fg-qr-image");
@@ -5361,7 +5386,19 @@ async function startFamGatewayCheckout() {
             if (status) status.textContent = "Scan the QR or open a UPI app. Waiting for bank verification…";
             mfPollFamGatewayDraft(draft.draft_id, draft.order_id, 330000);
         } else {
-            window.location.assign(checkout.payment_url);
+            const appPackages = { gpay: "com.google.android.apps.nbu.paisa.user", phonepe: "com.phonepe.app", paytm: "net.one97.paytm", bhim: "in.org.npci.upiapp" };
+            const selectedApp = appPackages[mode] ? mode : "gpay";
+            const isAndroid = /Android/i.test(navigator.userAgent || "");
+            if (isAndroid && checkout.upi_intent) {
+                const intent = new URL(checkout.upi_intent);
+                if (intent.protocol !== "upi:") throw new Error("Invalid UPI payment link received from FamGateway.");
+                const appIntent = "intent://pay?" + intent.searchParams.toString() + "#Intent;scheme=upi;package=" + appPackages[selectedApp] + ";S.browser_fallback_url=" + encodeURIComponent(checkout.payment_url) + ";end";
+                window.location.assign(appIntent);
+            } else if (checkout.upi_intent && /iPhone|iPad|iPod/i.test(navigator.userAgent || "")) {
+                window.location.assign(checkout.upi_intent);
+            } else {
+                window.location.assign(checkout.payment_url);
+            }
         }
     } catch (error) {
         showToast(error.message || "Could not start FamGateway checkout.", "error");
