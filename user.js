@@ -1117,11 +1117,24 @@ function mfClearSkeleton(grid) {
     if (grid && grid.querySelector('.skeleton-card')) grid.innerHTML = '';
 }
 // Load failed / no connection: never leave the shimmer running forever and never leave a blank screen.
-function mfShowGridError(grid, msgEl) {
+function mfShowGridError(grid, msgEl, isInstrumentMode, merchantFilterId) {
     mfClearSkeleton(grid);
-    if (grid && !grid.querySelector('.product-card') && msgEl) {
-        msgEl.innerHTML = '<i class="fa-solid fa-wifi" style="font-size:2rem; color:#ccc; margin-bottom:8px; display:block;"></i>Could not load products. Please check your internet connection and try again.';
+    if (grid && !grid.querySelector('.product-card:not(.skeleton-card)') && msgEl) {
+        msgEl.innerHTML = '<i class="fa-solid fa-wifi" style="font-size:2rem; color:#ccc; margin-bottom:8px; display:block;"></i>Products are taking longer than expected. Please try again. <button type="button" id="mf-home-products-retry" style="display:inline-block;margin:12px;padding:10px 18px;border:0;border-radius:10px;background:#D6334A;color:#fff;font-weight:700;cursor:pointer;">Retry products</button>';
         msgEl.style.display = 'block';
+        const retry = document.getElementById('mf-home-products-retry');
+        if (retry) retry.onclick = async function () {
+            retry.disabled = true; retry.textContent = 'Loading products…';
+            try {
+                await loadHomeProductGrid(!!isInstrumentMode, merchantFilterId || null);
+                if (!grid.querySelector('.product-card:not(.skeleton-card)')) {
+                    retry.disabled = false; retry.textContent = 'Retry products';
+                }
+            } catch (err) {
+                console.error('[home-products] retry failed:', err);
+                retry.disabled = false; retry.textContent = 'Retry products';
+            }
+        };
     }
 }
 function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFilterId, isInstrumentMode, noProductsMsg) {
@@ -1291,7 +1304,7 @@ async function loadHomeProductGrid(isInstrumentMode, merchantFilterId) {
                 }
             } else {
                 // Show embedded products when no DB products
-                mfShowGridError(productsGrid, noProductsMsg);
+                mfShowGridError(productsGrid, noProductsMsg, isInstrumentMode, merchantFilterId);
                 embeddedCards.forEach(card => card.style.display = 'block');
                 if (noProductsMsg && productsGrid.querySelector('.product-card')) noProductsMsg.style.display = 'none';
             }
@@ -1572,6 +1585,16 @@ async function setupHomePageModules() {
     }
 
     allProductNames = await loadHomeProductGrid(isInstrumentMode, merchantFilterId);
+
+    // One automatic recovery attempt: transient Supabase/network failures must not
+    // leave the public Home page with an empty product grid after the first request.
+    if (supabase && !productsGrid.querySelector('.product-card:not(.skeleton-card)')) {
+        await new Promise(resolve => setTimeout(resolve, 900));
+        if (!productsGrid.querySelector('.product-card:not(.skeleton-card)')) {
+            console.warn('[home-products] first load returned no cards; retrying once');
+            allProductNames = await loadHomeProductGrid(isInstrumentMode, merchantFilterId);
+        }
+    }
 
     if (supabase) {
         try {
