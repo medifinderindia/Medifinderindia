@@ -4059,6 +4059,7 @@ function initCartCheckoutSteps(){
  window.mfSetCartCheckoutStep=step=>{active=Math.max(0,Math.min(2,Number(step)||0));paint()};
  nav.querySelector('#mf-cart-back').addEventListener('click',()=>{if(active>0){active--;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})}});
  nav.querySelector('#mf-cart-next').addEventListener('click',()=>{if(active===0){const a=JSON.parse(localStorage.getItem('medi_delivery_address')||'null'),phone=String(a?.phone||'').replace(/\D/g,'').slice(-10);if(!a||!a.house||!a.name||!/^[0-9]{10}$/.test(phone)){showToast('Please select or save a complete delivery address with a valid 10-digit mobile number.','error');if(!a||!a.house)document.getElementById('cart-write-address-btn')?.click();else document.getElementById('address-form')?.scrollIntoView({behavior:'smooth',block:'center'});return}}else if(active===1){if(!currentCart.length){showToast('Your cart is empty.','error');return}const rx=currentCart.find(i=>(i.isRx===true||i.isRx==='true')&&!i.rxVerified);if(rx){showToast('Upload and verify the prescription for '+rx.name+' before continuing.','error');return}}else{document.getElementById('place-order-final-btn')?.click();return}active++;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})});
+ const checked=document.querySelector('input[name="payment_method"]:checked');if(checked)selectedPaymentMethod=checked.value;recalculateBill();
  paint();
 }
 
