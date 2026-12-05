@@ -1036,11 +1036,15 @@
                         </div>
                         <div class="upi-pay-drawer mf-upi-drawer" id="upi-pay-drawer" style="display:none;">
                             <div class="mf-upi-amount"><span>Amount payable</span><strong id="upi-drawer-amount">₹0.00</strong></div>
-                            <label class="mf-field-label" for="mf-fg-payment-mode">Select payment option</label>
-                            <select id="mf-fg-payment-mode" class="mf-payment-select">
-                                <option value="app">UPI App — Google Pay / PhonePe / Paytm / BHIM</option>
-                                <option value="qr">Scan UPI QR Code</option>
-                            </select>
+                            <div class="mf-field-label">Choose your UPI app</div>
+                            <div class="mf-upi-app-grid" role="group" aria-label="Select UPI app">
+                                <button type="button" class="mf-upi-app is-selected" data-mf-upi-app="gpay" aria-pressed="true"><img src="https://cdn.simpleicons.org/googlepay/4285F4" alt=""><span>Google Pay</span></button>
+                                <button type="button" class="mf-upi-app" data-mf-upi-app="phonepe" aria-pressed="false"><img src="https://cdn.simpleicons.org/phonepe/5F259F" alt=""><span>PhonePe</span></button>
+                                <button type="button" class="mf-upi-app" data-mf-upi-app="paytm" aria-pressed="false"><img src="https://cdn.simpleicons.org/paytm/00BAF2" alt=""><span>Paytm</span></button>
+                                <button type="button" class="mf-upi-app" data-mf-upi-app="bhim" aria-pressed="false"><span class="mf-bhim-logo">BHIM</span><span>BHIM UPI</span></button>
+                            </div>
+                            <input type="hidden" id="mf-fg-payment-mode" value="gpay">
+                            <button type="button" class="mf-upi-qr-choice" id="mf-upi-qr-choice"><i class="fa-solid fa-qrcode"></i> Pay by QR Code instead</button>
                             <button type="button" id="mf-fg-start-btn" class="mf-secure-pay-btn"><i class="fa-solid fa-lock"></i> Continue to Secure Payment</button>
                             <div id="mf-fg-qr-panel" class="mf-dynamic-qr-panel" style="display:none;">
                                 <strong>Scan this order-specific QR</strong>
