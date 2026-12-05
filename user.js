@@ -5114,6 +5114,14 @@ function recalculateBill() {
         document.getElementById('bill-subtotal').innerText = `₹${subtotal.toFixed(2)}`;
         const discEl = document.getElementById('bill-discount');
         if (discEl) discEl.innerText = `-₹${discountAmount.toFixed(2)}`;
+        const coinsRow = document.getElementById('bill-coins-row');
+        const coinsEl = document.getElementById('bill-coins-discount');
+        if (coinsRow) coinsRow.style.display = coinDiscount > 0 ? 'flex' : 'none';
+        if (coinsEl) coinsEl.innerText = `-₹${coinDiscount.toFixed(2)}`;
+        const codRow = document.getElementById('cod-fee-row');
+        const codEl = document.getElementById('bill-cod');
+        if (codRow) codRow.style.display = cod > 0 ? 'flex' : 'none';
+        if (codEl) codEl.innerText = `₹${cod.toFixed(2)}`;
         const shippingEl = document.getElementById('bill-shipping');
         if (shippingEl) shippingEl.innerText = freeDelivery ? 'FREE' : `₹${shipping.toFixed(2)}`;
         const deliveryEl = document.getElementById('bill-delivery');
