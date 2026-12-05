@@ -1015,66 +1015,65 @@
                 </div>
             </div>
 
-            <div class="payment-box">
-                <h3><i class="fa-solid fa-shield-inverse"></i> Select Payment Method</h3>
-                <div class="payment-options">
-
-                    <label class="pay-option active-option">
+            <section class="mf-payment-panel" aria-labelledby="mf-payment-title">
+                <div class="mf-payment-heading">
+                    <div><span class="mf-step-kicker">PAYMENT</span><h3 id="mf-payment-title">Choose how to pay</h3><p>Secure checkout for every MediFinder order</p></div>
+                    <span class="mf-secure-pill"><i class="fa-solid fa-shield-halved"></i> Secure</span>
+                </div>
+                <div class="payment-options mf-payment-options">
+                    <label class="pay-option active-option mf-pay-card">
                         <div class="option-header-row">
                             <input type="radio" name="payment_method" value="COD" checked>
-                            <span class="option-title"><i class="fa-solid fa-wallet"></i><span><strong>Cash on Delivery <span style="color:#16865b;font-size:.68rem;">RECOMMENDED</span></strong><small>Pay when your order arrives</small></span></span>
+                            <span class="option-title"><i class="fa-solid fa-money-bill-wave mf-pay-icon"></i><span><strong>Cash on Delivery</strong><small>Pay when your order arrives</small></span></span>
+                            <span class="mf-recommended-pill">Recommended</span>
                         </div>
                     </label>
-
-                    <label class="pay-option">
+                    <label class="pay-option mf-pay-card">
                         <div class="option-header-row">
                             <input type="radio" name="payment_method" value="ONLINE">
-                            <span class="option-title"><i class="fa-solid fa-qrcode"></i><span><strong>UPI App / QR via FamGateway</strong><small>Secure hosted payment · automatic verification</small></span></span>
+                            <span class="option-title"><i class="fa-solid fa-mobile-screen-button mf-pay-icon"></i><span><strong>UPI App / QR</strong><small>Google Pay · PhonePe · Paytm · BHIM</small></span></span>
+                            <span class="mf-online-pill">Online</span>
                         </div>
-                        <div class="upi-pay-drawer" id="upi-pay-drawer" style="display:none;padding:4px 0 6px;">
-                            <div style="text-align:center;margin:8px 0 14px;">
-                                <p style="font-size:.72rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-bottom:2px;">Amount to Pay</p>
-                                <p id="upi-drawer-amount" style="font-size:1.4rem;font-weight:800;color:#1a1a2e;">₹0.00</p>
-                            </div>
-                            <label for="mf-fg-payment-mode" style="display:block;font-size:.78rem;font-weight:700;margin:0 0 6px;color:#374151;">Choose payment type</label>
-                            <select id="mf-fg-payment-mode" style="width:100%;padding:12px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;font-size:.9rem;margin-bottom:12px;">
-                                <option value="app">UPI App (Google Pay / PhonePe / Paytm / BHIM)</option>
-                                <option value="qr">QR Code</option>
+                        <div class="upi-pay-drawer mf-upi-drawer" id="upi-pay-drawer" style="display:none;">
+                            <div class="mf-upi-amount"><span>Amount payable</span><strong id="upi-drawer-amount">₹0.00</strong></div>
+                            <label class="mf-field-label" for="mf-fg-payment-mode">Select payment option</label>
+                            <select id="mf-fg-payment-mode" class="mf-payment-select">
+                                <option value="app">UPI App — Google Pay / PhonePe / Paytm / BHIM</option>
+                                <option value="qr">Scan UPI QR Code</option>
                             </select>
-                            <button type="button" id="mf-fg-start-btn" style="width:100%;padding:13px;border-radius:10px;border:0;background:#D6334A;color:#fff;font-weight:800;font-size:.9rem;cursor:pointer;">
-                                <i class="fa-solid fa-lock"></i> Continue to FamGateway
-                            </button>
-                            <div id="mf-fg-qr-panel" style="display:none;margin-top:14px;padding:14px;border:1px solid #e8edf2;border-radius:12px;background:#fafbfc;text-align:center;">
-                                <p style="font-size:.84rem;font-weight:800;margin:0 0 10px;color:#1f2937;">Scan this dynamic payment QR</p>
-                                <img id="mf-fg-qr-image" alt="FamGateway dynamic UPI payment QR" style="display:block;width:210px;max-width:100%;height:auto;margin:0 auto 10px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;">
-                                <a id="mf-fg-open-upi" href="#" style="display:inline-block;padding:10px 14px;border-radius:9px;background:#16865b;color:#fff;text-decoration:none;font-weight:700;font-size:.82rem;">Open UPI App</a>
-                                <p id="mf-fg-payment-status" role="status" style="font-size:.76rem;color:#64748b;margin:10px 0 0;">Waiting for verified payment…</p>
+                            <button type="button" id="mf-fg-start-btn" class="mf-secure-pay-btn"><i class="fa-solid fa-lock"></i> Continue to Secure Payment</button>
+                            <div id="mf-fg-qr-panel" class="mf-dynamic-qr-panel" style="display:none;">
+                                <strong>Scan this order-specific QR</strong>
+                                <img id="mf-fg-qr-image" alt="FamGateway dynamic UPI payment QR">
+                                <a id="mf-fg-open-upi" href="#" rel="noopener">Open UPI App</a>
+                                <p id="mf-fg-payment-status" role="status">Waiting for verified payment…</p>
                             </div>
-                            <p style="font-size:.72rem;line-height:1.5;color:#64748b;margin:10px 2px 0;text-align:center;">Payment is verified directly with FamGateway. Your order is created only after the bank payment is confirmed. No manual UTR entry required.</p>
-                            <div style="margin-top:12px;padding:10px;border-radius:10px;background:#f8fafc;color:#94a3b8;font-size:.78rem;display:grid;gap:7px;">
-                                <span><i class="fa-solid fa-wallet"></i> Wallet — Coming Soon</span>
-                                <span><i class="fa-solid fa-building-columns"></i> Net Banking — Coming Soon</span>
-                                <span><i class="fa-regular fa-credit-card"></i> Debit / Credit Card — Coming Soon</span>
-                            </div>
+                            <p class="mf-payment-note"><i class="fa-solid fa-circle-check"></i> Payment is verified with FamGateway. Your order is confirmed only after bank-side payment verification. No manual UTR entry.</p>
                         </div>
                     </label>
-
                 </div>
-            </div>
+                <div class="mf-coming-soon-grid" aria-label="Payment methods coming soon">
+                    <div><i class="fa-solid fa-wallet"></i><span><b>Wallet</b><small>Coming Soon</small></span></div>
+                    <div><i class="fa-solid fa-building-columns"></i><span><b>Net Banking</b><small>Coming Soon</small></span></div>
+                    <div><i class="fa-regular fa-credit-card"></i><span><b>Debit / Credit Card</b><small>Coming Soon</small></span></div>
+                </div>
+            </section>
 
-            <div class="price-breakdown">
-                <h3>Bill Summary <span id="free-delivery-tag" style="display:none;background:#e8f5e9;color:#28a745;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;margin-left:8px;">FREE DELIVERY</span></h3>
-                <div class="price-row"><span>Medicine Subtotal:</span><span id="bill-subtotal">₹0.00</span></div>
-                <div class="price-row text-green"><span>Coupon Discount:</span><span id="bill-discount">-₹0.00</span></div>
-                <div class="price-row"><span>Shipping Charges:</span><span id="bill-shipping">₹20.00</span></div>
-                <div class="price-row"><span>Delivery Fees<span id="bill-delivery-distance" style="color:var(--text-muted);font-weight:500;"></span>:</span><span id="bill-delivery">₹15.00</span></div>
-                <div class="price-row"><span>Secure Platform Fee:</span><span id="bill-platform">₹5.00</span></div>
-                <div class="price-row"><span>Order Processing Charge:</span><span id="bill-order-charge">₹10.00</span></div>
-                <div class="price-row" id="cod-fee-row"><span>Cash On Delivery Handling Fee:</span><span id="bill-cod">₹10.00</span></div>
-                <div class="price-row" id="bill-speed-fee-row" style="display:none;"><span>Fast Delivery Fee:</span><span id="bill-speed-fee">₹0.00</span></div>
+            <section class="price-breakdown mf-bill-card" aria-label="Bill summary">
+                <div class="mf-bill-heading"><div><span class="mf-step-kicker">ORDER TOTAL</span><h3>Bill Summary <span id="free-delivery-tag" style="display:none;">FREE DELIVERY</span></h3></div><i class="fa-solid fa-receipt"></i></div>
+                <div class="price-row"><span>Medicine Subtotal</span><span id="bill-subtotal">₹0.00</span></div>
+                <div class="price-row text-green"><span>Coupon Discount</span><span id="bill-discount">-₹0.00</span></div>
+                <div class="price-row text-green" id="bill-coins-row" style="display:none;"><span><i class="fa-solid fa-coins"></i> Tablet Coins Discount</span><span id="bill-coins-discount">-₹0.00</span></div>
+                <div class="price-row"><span>Shipping Charges</span><span id="bill-shipping">₹20.00</span></div>
+                <div class="price-row"><span>Delivery Fees<span id="bill-delivery-distance" style="color:var(--text-muted);font-weight:500;"></span></span><span id="bill-delivery">₹15.00</span></div>
+                <div class="price-row"><span>Secure Platform Fee</span><span id="bill-platform">₹5.00</span></div>
+                <div class="price-row"><span>Order Processing Charge</span><span id="bill-order-charge">₹10.00</span></div>
+                <div class="price-row" id="cod-fee-row"><span>Cash on Delivery Handling Fee</span><span id="bill-cod">₹10.00</span></div>
+                <div class="price-row" id="bill-speed-fee-row" style="display:none;"><span>Fast Delivery Fee</span><span id="bill-speed-fee">₹0.00</span></div>
                 <hr class="summary-divider">
-                <div class="price-row total-row"><span>Grand Estimated Total:</span><span id="bill-grand-total">₹0.00</span></div>
-            </div>
+                <div class="price-row total-row"><span>Total Payable</span><span id="bill-grand-total">₹0.00</span></div>
+                <p class="mf-bill-footnote"><i class="fa-solid fa-lock"></i> Final amount is calculated from your cart, delivery and applied discounts.</p>
+            </section>
 
             <button id="place-order-final-btn" class="main-order-btn" style="display:none;"></button>
         </div>
