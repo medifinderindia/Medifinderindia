@@ -7734,3 +7734,55 @@ html[data-theme="dark"] picture {
 /* Keep the sticky Place Order bar exclusive to checkout step 3. */
 #page-cart .cart-screen[data-checkout-step="1"] ~ .sticky-checkout-bar,
 #page-cart .cart-screen[data-checkout-step="2"] ~ .sticky-checkout-bar{display:none!important}
+
+/* MediFinder India payment step refresh */
+.mf-payment-panel,.mf-bill-card{background:#fff;border:1px solid #eceef2;border-radius:18px;padding:16px;margin:14px 0;box-shadow:0 5px 22px rgba(20,25,35,.045)}
+.mf-payment-heading,.mf-bill-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.mf-payment-heading h3,.mf-bill-heading h3{margin:3px 0 2px;font-size:1.05rem;font-weight:800;color:#191d25}
+.mf-payment-heading p{margin:0;color:#77808d;font-size:.76rem}
+.mf-step-kicker{font-size:.62rem;font-weight:800;letter-spacing:.12em;color:#d6334a}
+.mf-secure-pill,.mf-online-pill,.mf-recommended-pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:6px 9px;font-size:.64rem;font-weight:800;white-space:nowrap}
+.mf-secure-pill{background:#eaf8f0;color:#16865b}
+.mf-recommended-pill{background:#eaf8f0;color:#16865b}
+.mf-online-pill{background:#fff0f1;color:#c52b40}
+.mf-payment-options{display:grid;gap:10px}
+.mf-pay-card{display:block;border:1px solid #e6e9ee;border-radius:14px;padding:13px;background:#fff;transition:border-color .18s,box-shadow .18s}
+.mf-pay-card.active-option{border:1.5px solid #d6334a;background:#fffafa;box-shadow:0 0 0 3px rgba(214,51,74,.07)}
+.mf-pay-card .option-header-row{display:flex;align-items:center;gap:10px}
+.mf-pay-card .option-title{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.mf-pay-card .option-title>span{display:grid;gap:3px}
+.mf-pay-card .option-title strong{font-size:.87rem;color:#20242b}
+.mf-pay-card .option-title small{font-size:.69rem;color:#78818d;line-height:1.35}
+.mf-pay-card .option-title .mf-pay-icon{width:35px;height:35px;display:grid;place-items:center;border-radius:11px;background:#fcebed;color:#d6334a;font-size:1.05rem}
+.mf-pay-card input[type=radio]{accent-color:#d6334a;width:17px;height:17px;flex:0 0 auto}
+.mf-upi-drawer{margin:13px 0 0 27px;padding:13px 0 2px!important;border-top:1px solid #f0dadd}
+.mf-upi-amount{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:11px;background:#fff1f2;margin-bottom:12px}
+.mf-upi-amount span{font-size:.72rem;color:#7b5660;font-weight:700}
+.mf-upi-amount strong{font-size:1.2rem;color:#bd263d}
+.mf-field-label{display:block;font-size:.72rem;font-weight:800;color:#454b55;margin:0 0 6px}
+.mf-payment-select{width:100%;min-height:44px;border:1px solid #e0e4ea;border-radius:10px;padding:10px;background:#fff;color:#252a32;font-size:.78rem;margin-bottom:10px}
+.mf-secure-pay-btn{width:100%;min-height:46px;border:0;border-radius:11px;background:#d6334a;color:#fff;font-weight:800;font-size:.83rem;box-shadow:0 5px 12px rgba(214,51,74,.18)}
+.mf-secure-pay-btn:disabled{opacity:.65}
+.mf-dynamic-qr-panel{margin-top:12px;padding:14px;border:1px solid #e7ebf0;border-radius:13px;background:#fafbfc;text-align:center}
+.mf-dynamic-qr-panel img{display:block;width:210px;max-width:100%;height:auto;margin:10px auto;border:1px solid #e5e7eb;border-radius:10px;background:#fff}
+.mf-dynamic-qr-panel a{display:inline-block;padding:10px 14px;border-radius:9px;background:#16865b;color:#fff;text-decoration:none;font-size:.78rem;font-weight:800}
+.mf-dynamic-qr-panel p{font-size:.72rem;color:#64748b;margin:10px 0 0}
+.mf-payment-note{font-size:.68rem;line-height:1.55;color:#687382;margin:12px 0 0}
+.mf-payment-note i{color:#16865b;margin-right:4px}
+.mf-coming-soon-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}
+.mf-coming-soon-grid>div{display:flex;align-items:center;gap:7px;min-width:0;padding:9px 7px;border:1px dashed #e3e6eb;border-radius:11px;background:#fafbfc;color:#9aa1aa}
+.mf-coming-soon-grid>div>i{font-size:.9rem}
+.mf-coming-soon-grid span{display:grid;gap:2px;min-width:0}
+.mf-coming-soon-grid b{font-size:.62rem;color:#626b77;line-height:1.2}
+.mf-coming-soon-grid small{font-size:.56rem;color:#9aa1aa}
+.mf-bill-heading{margin-bottom:9px}
+.mf-bill-heading>i{font-size:1.1rem;color:#d6334a;background:#fff0f1;padding:10px;border-radius:11px}
+.mf-bill-card .price-row{padding:7px 0;font-size:.79rem;color:#535c68}
+.mf-bill-card .price-row>span:last-child{font-weight:700;color:#252a32;font-variant-numeric:tabular-nums}
+.mf-bill-card .price-row.text-green>span:last-child{color:#16865b}
+.mf-bill-card #free-delivery-tag{background:#e8f5e9;color:#16865b;padding:3px 7px;border-radius:5px;font-size:.57rem;font-weight:800;vertical-align:middle}
+.mf-bill-card .total-row{padding-top:12px;margin-top:4px}
+.mf-bill-card .total-row>span:first-child{font-size:.9rem;font-weight:800;color:#20242b}
+.mf-bill-card .total-row>span:last-child{font-size:1.3rem;font-weight:900;color:#d6334a}
+.mf-bill-footnote{font-size:.64rem;line-height:1.45;color:#89919c;margin:9px 0 0}
+@media(max-width:420px){.mf-payment-panel,.mf-bill-card{padding:13px;border-radius:15px}.mf-coming-soon-grid{gap:5px}.mf-coming-soon-grid>div{gap:5px;padding:8px 5px}.mf-coming-soon-grid b{font-size:.57rem}.mf-upi-drawer{margin-left:0}.mf-recommended-pill,.mf-online-pill{font-size:.57rem;padding:5px 7px}}
