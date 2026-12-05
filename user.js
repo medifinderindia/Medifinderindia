@@ -4420,6 +4420,8 @@ window.selectCartSavedAddress = async function(id) {
 };
 
 function showSavedAddress(addr) {
+    // Keep the selected Supabase address as the active checkout address for COD and gateway validation.
+    if (addr && addr.house && addr.name) localStorage.setItem('medi_delivery_address', JSON.stringify(addr));
     const form = document.getElementById('address-form');
     const box = document.getElementById('saved-address-box');
     const display = document.getElementById('saved-address-display');
