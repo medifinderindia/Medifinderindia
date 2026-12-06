@@ -5611,36 +5611,50 @@ async function mfPollFamGatewayDraft(draftId, orderId, maxMs) {
 }
 
 async function mfFinishFamGatewayOrder(orderId, draftId) {
-    localStorage.removeItem("mf_famgateway_pending");
-    mfCompleteCheckoutCart();
-    localStorage.removeItem("medi_pending_order_sync");
-    coinUseApplied = 0;
-    window.__mfCoinDiscount = 0;
-    coinWalletLoaded = false;
-    localStorage.removeItem("mf_coin_mode");
-    renderCartPage();
-    updateCartNavBadge();
-    try { if (typeof refreshOrdersFromServer === "function") await refreshOrdersFromServer(); } catch (e) {}
-    const successModal = document.getElementById("success-animation-modal");
-    if (successModal) {
-        const idEl = document.getElementById("success-order-id");
-        const payEl = document.getElementById("success-payment");
-        const otpBox = document.getElementById("success-otp-box");
-        if (idEl) idEl.textContent = orderId;
-        if (payEl) payEl.textContent = "FamGateway UPI — Verified";
-        if (otpBox) otpBox.style.display = "none";
-        successModal.style.display = "flex";
-        setTimeout(() => successModal.classList.add("modal-revealed"), 50);
-    } else {
-        showToast("Payment verified. Your order " + orderId + " is confirmed.", "success");
+    // The webhook, return-tab message and 3-second status poll may all report
+    // the same success. Only run cart cleanup and success UI once per draft.
+    window.__mfGatewayFinishedDrafts = window.__mfGatewayFinishedDrafts || new Set();
+    if (draftId && window.__mfGatewayFinishedDrafts.has(draftId)) return;
+    if (window.__mfGatewayFinishInProgress) return;
+    window.__mfGatewayFinishInProgress = true;
+    try {
+        if (draftId) window.__mfGatewayFinishedDrafts.add(draftId);
+        localStorage.removeItem("mf_famgateway_pending");
+        mfCompleteCheckoutCart();
+        localStorage.removeItem("medi_pending_order_sync");
+        coinUseApplied = 0;
+        window.__mfCoinDiscount = 0;
+        coinWalletLoaded = false;
+        localStorage.removeItem("mf_coin_mode");
+        renderCartPage();
+        updateCartNavBadge();
+        const url = new URL(window.location.href);
+        url.searchParams.delete("mf_payment_return");
+        url.searchParams.delete("draft_id");
+        history.replaceState({}, "", url.toString());
+        const qrPanel = document.getElementById("mf-fg-qr-panel");
+        if (qrPanel) qrPanel.style.display = "none";
+        if (typeof navigateTo === "function") navigateTo("orders");
+        // Fetch after navigation so the order list is mounted/visible and can
+        // be populated immediately. setupOrdersPageModules performs its own
+        // refresh too; this is a harmless idempotent read.
+        try { if (typeof refreshOrdersFromServer === "function") await refreshOrdersFromServer(); } catch (e) { console.warn("[FamGateway] order list refresh failed", e); }
+        const successModal = document.getElementById("success-animation-modal");
+        if (successModal) {
+            const idEl = document.getElementById("success-order-id");
+            const payEl = document.getElementById("success-payment");
+            const otpBox = document.getElementById("success-otp-box");
+            if (idEl) idEl.textContent = orderId;
+            if (payEl) payEl.textContent = "FamGateway UPI — Verified";
+            if (otpBox) otpBox.style.display = "none";
+            successModal.style.display = "flex";
+            setTimeout(() => successModal.classList.add("modal-revealed"), 50);
+        } else {
+            showToast("Payment verified. Your order " + orderId + " is confirmed.", "success");
+        }
+    } finally {
+        window.__mfGatewayFinishInProgress = false;
     }
-    const url = new URL(window.location.href);
-    url.searchParams.delete("mf_payment_return");
-    url.searchParams.delete("draft_id");
-    history.replaceState({}, "", url.toString());
-    const qrPanel = document.getElementById("mf-fg-qr-panel");
-    if (qrPanel) qrPanel.style.display = "none";
-    try { if (typeof navigateTo === "function") navigateTo("orders"); } catch (e) {}
 }
 
 async function mfResumeFamGatewayReturn() {
@@ -6511,38 +6525,38 @@ function mapPrescriptionOrderToCard(rx) {
 }
 
 async function refreshOrdersFromServer() {
-    const listContainer = document.getElementById('order-list');
-    if (!listContainer) return;
+    // Keep the data cache fresh even when this function is called before the
+    // Orders page is mounted (for example, immediately after gateway success).
     if (supabase) {
         try {
             const { data: { session } } = await supabase.auth.getSession();
             if (session?.user) {
-                const { data: dbOrders } = await supabase.from('orders')
+                const { data: dbOrders, error: ordersError } = await supabase.from('orders')
                     .select('*')
                     .or(`user_id.eq.${session.user.id},customer_phone.eq.${session.user.phone || ''},user_email.eq.${session.user.email || ''}`)
                     .order('created_at', { ascending: false })
                     .limit(20);
-
-                const { data: dbRxOrders } = await supabase.from('prescription_orders')
+                if (ordersError) throw ordersError;
+                const { data: dbRxOrders, error: rxOrdersError } = await supabase.from('prescription_orders')
                     .select('*')
                     .eq('user_id', session.user.id)
                     .order('created_at', { ascending: false })
                     .limit(20);
-
+                if (rxOrdersError) throw rxOrdersError;
                 const allOrders = [
                     ...(dbOrders || []),
                     ...((dbRxOrders || []).map(mapPrescriptionOrderToCard))
                 ];
-                {
-                    const active = allOrders.filter(o => !['delivered', 'cancelled'].includes((o.status || '').toLowerCase()));
-                    const completed = allOrders.filter(o => ['delivered', 'cancelled'].includes((o.status || '').toLowerCase()));
-                    localStorage.setItem('medi_active_orders', JSON.stringify(active));
-                    localStorage.setItem('medi_completed_orders', JSON.stringify(completed));
-                }
+                const active = allOrders.filter(o => !['delivered', 'cancelled'].includes((o.status || '').toLowerCase()));
+                const completed = allOrders.filter(o => ['delivered', 'cancelled'].includes((o.status || '').toLowerCase()));
+                localStorage.setItem('medi_active_orders', JSON.stringify(active));
+                localStorage.setItem('medi_completed_orders', JSON.stringify(completed));
             }
-        } catch (e) {}
+        } catch (e) {
+            console.warn('[Orders] Supabase refresh failed; retaining last cached order list.', e);
+        }
     }
-    renderOrdersUI();
+    if (document.getElementById('order-list')) renderOrdersUI();
 }
 
 let _ordersHelpButtonBound = false;
