@@ -5523,30 +5523,61 @@ async function startFamGatewayCheckout() {
         if (!checkout.payment_url || !checkout.gateway_order_id) throw new Error("FamGateway did not return a valid hosted checkout.");
         localStorage.setItem("mf_famgateway_pending", JSON.stringify({ draft_id: draft.draft_id, order_id: draft.order_id, amount: checkout.amount, started_at: Date.now() }));
         const mode = document.getElementById("mf-fg-payment-mode")?.value || "gpay";
-        if (mode === "qr") {
-            const panel = document.getElementById("mf-fg-qr-panel");
-            const img = document.getElementById("mf-fg-qr-image");
-            const upi = document.getElementById("mf-fg-open-upi");
+        const panel = document.getElementById("mf-fg-qr-panel");
+        const img = document.getElementById("mf-fg-qr-image");
+        const upi = document.getElementById("mf-fg-open-upi");
+        const status = document.getElementById("mf-fg-payment-status");
+        const showHostedFallback = () => {
             if (img) img.src = checkout.qr_url;
-            if (upi) upi.href = checkout.upi_intent;
+            if (upi) {
+                upi.href = checkout.payment_url;
+                upi.target = "_blank";
+                upi.rel = "noopener noreferrer";
+                upi.textContent = "Open secure FamGateway payment page";
+            }
             if (panel) panel.style.display = "block";
-            if (btn) btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Payment session created';
-            const status = document.getElementById("mf-fg-payment-status");
+            if (status) status.textContent = "Your checkout is still active. Open the secure payment page or scan this QR. This page will verify payment automatically.";
+        };
+        if (btn) btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Payment session created';
+        // Start verification BEFORE switching to another app/page. This keeps
+        // the MediFinder checkout alive and checking while the UPI app is open.
+        const paymentWatch = mfPollFamGatewayDraft(draft.draft_id, draft.order_id, 330000);
+        if (mode === "qr") {
+            if (img) img.src = checkout.qr_url;
+            if (upi) {
+                upi.href = checkout.upi_intent;
+                upi.removeAttribute("target");
+                upi.textContent = "Open UPI App";
+            }
+            if (panel) panel.style.display = "block";
             if (status) status.textContent = "Scan the QR or open a UPI app. Waiting for bank verification…";
-            mfPollFamGatewayDraft(draft.draft_id, draft.order_id, 330000);
         } else {
             const appPackages = { gpay: "com.google.android.apps.nbu.paisa.user", phonepe: "com.phonepe.app", paytm: "net.one97.paytm", bhim: "in.org.npci.upiapp" };
             const selectedApp = appPackages[mode] ? mode : "gpay";
-            const isAndroid = /Android/i.test(navigator.userAgent || "");
-            if (isAndroid && checkout.upi_intent) {
+            const ua = navigator.userAgent || "";
+            const isAndroid = /Android/i.test(ua);
+            const isIOS = /iPhone|iPad|iPod/i.test(ua);
+            if ((isAndroid || isIOS) && checkout.upi_intent) {
                 const intent = new URL(checkout.upi_intent);
-                if (intent.protocol !== "upi:") throw new Error("Invalid UPI payment link received from FamGateway.");
-                const appIntent = "intent://pay?" + intent.searchParams.toString() + "#Intent;scheme=upi;package=" + appPackages[selectedApp] + ";S.browser_fallback_url=" + encodeURIComponent(checkout.payment_url) + ";end";
-                window.location.assign(appIntent);
-            } else if (checkout.upi_intent && /iPhone|iPad|iPod/i.test(navigator.userAgent || "")) {
-                window.location.assign(checkout.upi_intent);
+                if (intent.protocol !== "upi:" || intent.hostname !== "pay") throw new Error("Invalid UPI payment link received from FamGateway.");
+                let appWasOpened = false;
+                const markAppOpened = () => { appWasOpened = true; };
+                document.addEventListener("visibilitychange", () => { if (document.hidden) markAppOpened(); }, { once: true });
+                window.addEventListener("blur", markAppOpened, { once: true });
+                if (isAndroid) {
+                    const appIntent = "intent://pay?" + intent.searchParams.toString() + "#Intent;scheme=upi;package=" + appPackages[selectedApp] + ";end";
+                    window.location.href = appIntent;
+                } else {
+                    window.location.href = checkout.upi_intent;
+                }
+                // If no compatible app handled the deep link, keep the user on
+                // this page and expose the hosted checkout as a separate tab.
+                setTimeout(() => {
+                    if (!appWasOpened && !document.hidden) showHostedFallback();
+                }, 1800);
             } else {
-                window.location.assign(checkout.payment_url);
+                const paymentTab = window.open(checkout.payment_url, "_blank", "noopener,noreferrer");
+                if (!paymentTab) showHostedFallback();
             }
         }
     } catch (error) {
