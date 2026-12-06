@@ -54,6 +54,7 @@ Working branch: repair/checkout-cart-payment-20261206
 - Kept `user.js` and `user.min.js` byte-identical, and `user.css` and `user.min.css` byte-identical. Updated HTML cache-busting token.
 
 ## Work still required
+- Cart persistence remains browser-local in `localStorage.medi_cart`; it survives refresh on the same browser but is not yet synchronized to a user-scoped Supabase cart across devices/sessions.
 - Align front-end and backend fee quotes with actual service-zone configuration and delivery capacity; do not invent rates.
 - Route COD through an atomic, idempotent backend operation that preserves coupon, Tablet Coins, patient and delivery-fee data.
 - Preserve patient data in FamGateway drafts and finalized orders.
@@ -66,4 +67,4 @@ Working branch: repair/checkout-cart-payment-20261206
 - Deploy a preview first; production deployment only after the preview and backend checks pass.
 
 ## Test status
-No live payment, COD order, stock mutation or coupon redemption was performed. Additive database migrations were applied and `famgateway-checkout` version 18 is ACTIVE. Vercel preview deployment is being built; production has not been deployed.
+No live payment, COD order, stock mutation or coupon redemption was performed. Additive database migrations were applied and `famgateway-checkout` version 18 is ACTIVE. Vercel preview deployment is READY; production has not been deployed.
