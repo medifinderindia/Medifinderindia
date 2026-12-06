@@ -42,6 +42,16 @@ Working branch: repair/checkout-cart-payment-20261206
 - The FamGateway Edge Function has `verify_jwt=false` at the platform layer but validates the bearer token with `auth.getUser()` for user actions; the webhook action independently validates HMAC over the raw request body.
 - No API key or secret values were read or copied during this audit.
 
+## Changes implemented on the repair branch and Supabase project
+- Added checkout saved-address Edit / Delete / Set as Default controls and Home / Work / Other address labels.
+- Address saving now waits for the Supabase insert/update result before reporting success; it validates an Indian 10-digit mobile number and a six-digit PIN, and shows a loading state.
+- Delivery capability checks now fail closed when the database check fails and require current cart stock verification before Standard / Same Day / 30-minute options are shown as available.
+- Step 1 Continue rechecks the saved address PIN and stock/serviceability before moving to Step 2.
+- FamGateway checkout payload now includes the selected patient; the Edge Function validates that patient belongs to the authenticated user before saving the payment draft.
+- Added nullable `orders.patient_id` and `orders.patient_name` columns plus a database trigger that attaches the authenticated, verified draft patient to the order during online order finalization.
+- Deployed `famgateway-checkout` Edge Function version 18 (ACTIVE); secrets remain server-side and the webhook signature / server-side payment verification flow is retained.
+- Kept `user.js` and `user.min.js` byte-identical, and `user.css` and `user.min.css` byte-identical. Updated HTML cache-busting token.
+
 ## Work still required
 - Align front-end and backend fee quotes with actual service-zone configuration and delivery capacity; do not invent rates.
 - Route COD through an atomic, idempotent backend operation that preserves coupon, Tablet Coins, patient and delivery-fee data.
@@ -50,8 +60,9 @@ Working branch: repair/checkout-cart-payment-20261206
 - Decide whether to add a user-scoped server cart table or explicitly scope browser cart storage per authenticated user.
 - Keep source and minified JS/CSS synchronized and bump cache versions.
 - Add the deployed FamGateway Edge Function source and required SQL migrations to repository version control if they are not already tracked.
+- Route COD through a suitable atomic backend flow that preserves delivery fees, coupons, Tablet Coins and patient ID (the existing COD RPC is atomic for stock/order/items but does not yet support the complete current checkout fee/discount breakdown).
 - Run functional tests for COD, Buy Now, cart, address/patient, coupons/coins, payment pending/success/failure, duplicate submissions and order visibility.
 - Deploy a preview first; production deployment only after the preview and backend checks pass.
 
 ## Test status
-No live payment, order, stock mutation, coupon redemption or production deployment was performed during this audit.
+No live payment, COD order, stock mutation, coupon redemption or production deployment was performed. The additive patient-column migration and Edge Function version 18 deployment were applied to Supabase.
