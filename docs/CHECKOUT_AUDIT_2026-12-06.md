@@ -45,8 +45,9 @@ Working branch: repair/checkout-cart-payment-20261206
 ## Changes implemented on the repair branch and Supabase project
 - Added checkout saved-address Edit / Delete / Set as Default controls and Home / Work / Other address labels.
 - Address saving now waits for the Supabase insert/update result before reporting success; it validates an Indian 10-digit mobile number and a six-digit PIN, and shows a loading state.
-- Delivery capability checks now fail closed when the database check fails and require current cart stock verification before Standard / Same Day / 30-minute options are shown as available.
+- Delivery capability checks now fail closed when the database check fails and require current cart stock verification before Standard / Same Day / 30-minute options are shown as available. Updated the capability RPC to recognize the same `active` / `approved` inventory statuses as the order finalizers.
 - Step 1 Continue rechecks the saved address PIN and stock/serviceability before moving to Step 2.
+- Added a front-end in-flight guard so rapid repeated Place Order taps cannot run the order-creation flow concurrently.
 - FamGateway checkout payload now includes the selected patient; the Edge Function validates that patient belongs to the authenticated user before saving the payment draft.
 - Added nullable `orders.patient_id` and `orders.patient_name` columns plus a database trigger that attaches the authenticated, verified draft patient to the order during online order finalization.
 - Deployed `famgateway-checkout` Edge Function version 18 (ACTIVE); secrets remain server-side and the webhook signature / server-side payment verification flow is retained.
