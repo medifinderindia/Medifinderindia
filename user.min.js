@@ -5554,7 +5554,7 @@ async function handlePlaceOrderClick() {
     processFinalOrderPayload();
 }
 
-async function processFinalOrderPayload() {
+async function processFinalOrderPayloadInternal() {
     if (selectedPaymentMethod === "ONLINE") { showToast("Online orders must use FamGateway secure checkout.", "error"); return; }
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     if (currentCart.length === 0) { showToast("Your cart is empty!", "error"); return; }
@@ -5953,6 +5953,23 @@ async function processFinalOrderPayload() {
         if (placeOrderBtn) { placeOrderBtn.disabled = false; placeOrderBtn.innerHTML = ''; }
         if (stickyPlaceBtn) { stickyPlaceBtn.disabled = false; stickyPlaceBtn.innerHTML = '<i class="fa-solid fa-bag-shopping"></i> Place Order'; }
         if (paymentCompletedBtn) { paymentCompletedBtn.disabled = false; paymentCompletedBtn.innerHTML = origPaymentCompletedBtnHTML || '<i class="fa-solid fa-check"></i> Payment Completed'; }
+    }
+}
+
+
+/* Prevent parallel order creation from rapid taps while auth, stock and payment
+   preflight checks are still running. Backend idempotency remains authoritative. */
+let __mfOrderSubmitInFlight = false;
+async function processFinalOrderPayload() {
+    if (__mfOrderSubmitInFlight) {
+        showToast('Your order is already being processed. Please wait.', 'info');
+        return;
+    }
+    __mfOrderSubmitInFlight = true;
+    try {
+        return await processFinalOrderPayloadInternal();
+    } finally {
+        __mfOrderSubmitInFlight = false;
     }
 }
 
