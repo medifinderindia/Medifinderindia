@@ -14,7 +14,7 @@ let alarmsData = JSON.parse(localStorage.getItem('medi_alarms')) || [];
 let systemNotifications = [];
 let savedAddresses = []; // Flipkart-style multi-address book, loaded from user_addresses table
 function mfRestoreBuyNowCart(){if(!__mfBuyNowCheckout){localStorage.removeItem("mf_buy_now_checkout");return}currentCart=Array.isArray(__mfBuyNowCheckout.originalCart)?__mfBuyNowCheckout.originalCart:[];localStorage.setItem("medi_cart",JSON.stringify(currentCart));localStorage.removeItem("mf_buy_now_checkout");__mfBuyNowCheckout=null;updateCartNavBadge()}
-function mfCompleteCheckoutCart(){if(__mfBuyNowCheckout)mfRestoreBuyNowCart();else{currentCart=[];localStorage.setItem("medi_cart","[]");localStorage.removeItem("mf_buy_now_checkout")}renderCartPage();updateCartNavBadge()}
+function mfCompleteCheckoutCart(){if(__mfBuyNowCheckout)mfRestoreBuyNowCart();else{currentCart=[];localStorage.setItem("medi_cart","[]");localStorage.removeItem("mf_buy_now_checkout");mfSyncCartToServer([])}renderCartPage();updateCartNavBadge()}
 
 
 let currentUserEmail = '';
@@ -4001,6 +4001,86 @@ function updateProductCount() {
     badge.textContent = `${count} items`;
 }
 
+let __mfCartSyncQueue = Promise.resolve();
+
+function mfCartServerSnapshot() {
+    return __mfBuyNowCheckout
+        ? (Array.isArray(__mfBuyNowCheckout.originalCart) ? __mfBuyNowCheckout.originalCart : [])
+        : currentCart;
+}
+
+function mfCartRpcItems(items) {
+    return (Array.isArray(items) ? items : []).map(item => ({
+        medicine_id: Number(item.id),
+        quantity: Math.max(1, Math.min(20, Math.floor(Number(item.qty) || 1))),
+        rx_verified: item.rxVerified === true,
+        prescription_url: item.prescriptionUrl || null
+    })).filter(item => Number.isSafeInteger(item.medicine_id) && item.medicine_id > 0);
+}
+
+async function mfSyncCartToServer(items) {
+    if (!supabase) return false;
+    let uid = currentAuthUserId || '';
+    if (!uid) {
+        try { uid = await getCurrentAuthUserId(); } catch (e) {}
+    }
+    if (!uid) return false;
+    const payload = mfCartRpcItems(Array.isArray(items) ? items : mfCartServerSnapshot());
+    __mfCartSyncQueue = __mfCartSyncQueue.catch(() => false).then(async () => {
+        if (uid !== (currentAuthUserId || uid)) return false;
+        const { error } = await supabase.rpc('sync_customer_cart', { p_items: payload });
+        if (error) {
+            console.warn('[cart] server sync failed; local cart remains available', error);
+            return false;
+        }
+        localStorage.setItem('mf_cart_owner_uid', uid);
+        return true;
+    });
+    return __mfCartSyncQueue;
+}
+
+async function mfHydrateCartFromServer(uid) {
+    if (!supabase || !uid) return;
+    try { await __mfCartSyncQueue; } catch (e) {}
+    const owner = localStorage.getItem('mf_cart_owner_uid') || '';
+    let localItems = mfCartServerSnapshot();
+
+    // Never carry one signed-in user's saved cart into another user's account.
+    if (owner && owner !== uid) {
+        localItems = [];
+        if (__mfBuyNowCheckout) {
+            __mfBuyNowCheckout.originalCart = [];
+            localStorage.setItem('mf_buy_now_checkout', JSON.stringify(__mfBuyNowCheckout));
+        } else {
+            currentCart = [];
+            localStorage.setItem('medi_cart', '[]');
+        }
+    }
+
+    const { data, error } = await supabase.rpc('get_customer_cart');
+    if (error) {
+        console.warn('[cart] could not load account cart; keeping this browser cart', error);
+        return;
+    }
+    const serverItems = Array.isArray(data) ? data : [];
+    if (serverItems.length) {
+        if (__mfBuyNowCheckout) {
+            __mfBuyNowCheckout.originalCart = serverItems;
+            localStorage.setItem('mf_buy_now_checkout', JSON.stringify(__mfBuyNowCheckout));
+        } else {
+            currentCart = serverItems;
+            localStorage.setItem('medi_cart', JSON.stringify(currentCart));
+        }
+    } else if (localItems.length) {
+        await mfSyncCartToServer(localItems);
+    } else {
+        await mfSyncCartToServer([]);
+    }
+    localStorage.setItem('mf_cart_owner_uid', uid);
+    renderCartPage();
+    updateCartNavBadge();
+}
+
 function addToCart(product) {
     const isControlledRx = product.isRx === true || product.isRx === 'true';
     const existing = currentCart.find(item => String(item.id) === String(product.id));
@@ -4024,6 +4104,7 @@ function addToCart(product) {
         });
     }
     localStorage.setItem('medi_cart', JSON.stringify(currentCart));
+    if (!__mfBuyNowCheckout) mfSyncCartToServer(currentCart);
 
     if (isControlledRx) {
         promptRxUploadOnAdd(product.name);
@@ -4884,7 +4965,7 @@ async function handleCartRxUpload(file) {
 window.clearAllCart = function() {
     if (currentCart.length === 0) return;
     showConfirmationModal('Remove all items from cart?', () => {
-        if(__mfBuyNowCheckout){mfRestoreBuyNowCart();showToast('Buy Now checkout cancelled. Your saved cart is unchanged.','info')}else{currentCart=[];localStorage.setItem('medi_cart',JSON.stringify(currentCart));showToast('Cart cleared','info')}
+        if(__mfBuyNowCheckout){mfRestoreBuyNowCart();showToast('Buy Now checkout cancelled. Your saved cart is unchanged.','info')}else{currentCart=[];localStorage.setItem('medi_cart',JSON.stringify(currentCart));mfSyncCartToServer([]);showToast('Cart cleared','info')}
         renderCartPage();
         updateCartNavBadge();
     });
@@ -4896,7 +4977,7 @@ window.changeCartQty = function(id, delta) {
         // Quantity can never drop below 1 through the "-" button — removing
         // the item entirely is what the trash/Delete button is for.
         item.qty = Math.max(1, item.qty + delta);
-        if(__mfBuyNowCheckout){__mfBuyNowCheckout.checkoutItems=currentCart;localStorage.setItem('mf_buy_now_checkout',JSON.stringify(__mfBuyNowCheckout))}else localStorage.setItem('medi_cart',JSON.stringify(currentCart));
+        if(__mfBuyNowCheckout){__mfBuyNowCheckout.checkoutItems=currentCart;localStorage.setItem('mf_buy_now_checkout',JSON.stringify(__mfBuyNowCheckout))}else { localStorage.setItem('medi_cart',JSON.stringify(currentCart)); mfSyncCartToServer(currentCart); }
         renderCartPage();updateCartNavBadge();
     }
 };
@@ -4907,7 +4988,7 @@ window.changeCartQty = function(id, delta) {
 window.incrementCartItem = function(id) { window.changeCartQty(id, 1); };
 window.decrementCartItem = function(id) { window.changeCartQty(id, -1); };
 
-window.removeFromCart=function(id){if(__mfBuyNowCheckout){mfRestoreBuyNowCart();showToast('Buy Now checkout cancelled. Your saved cart is unchanged.','info')}else{currentCart=currentCart.filter(i=>String(i.id)!==String(id));localStorage.setItem('medi_cart',JSON.stringify(currentCart))}renderCartPage();updateCartNavBadge()};
+window.removeFromCart=function(id){if(__mfBuyNowCheckout){mfRestoreBuyNowCart();showToast('Buy Now checkout cancelled. Your saved cart is unchanged.','info')}else{currentCart=currentCart.filter(i=>String(i.id)!==String(id));localStorage.setItem('medi_cart',JSON.stringify(currentCart));mfSyncCartToServer(currentCart)}renderCartPage();updateCartNavBadge()};
 
 function updateCartNavBadge() {
     const cartNavItem = document.querySelector('#bottom-nav .nav-item[data-page="cart"]');
@@ -12962,6 +13043,7 @@ async function nurseDownloadReceipt(b) {
       try { listenToUserOrders(); } catch (e) {}
       try { refreshOrdersFromServer(); } catch (e) {}
       try { if (window.__mfRefreshNotifications) window.__mfRefreshNotifications(); } catch (e) {}
+      try { mfHydrateCartFromServer(uid); } catch (e) { console.warn('[cart] account cart hydration failed', e); }
     }
   }
   supabase.auth.onAuthStateChange(function (event, session) {
