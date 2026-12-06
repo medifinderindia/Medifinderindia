@@ -66,4 +66,4 @@ Working branch: repair/checkout-cart-payment-20261206
 - Deploy a preview first; production deployment only after the preview and backend checks pass.
 
 ## Test status
-No live payment, COD order, stock mutation, coupon redemption or production deployment was performed. The additive patient-column migration and Edge Function version 18 deployment were applied to Supabase.
+No live payment, COD order, stock mutation or coupon redemption was performed. Additive database migrations were applied and `famgateway-checkout` version 18 is ACTIVE. Vercel preview deployment is being built; production has not been deployed.
