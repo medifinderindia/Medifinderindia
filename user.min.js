@@ -5218,9 +5218,11 @@ async function refreshShiprocketRateAndBill() {
 }
 
 function getStandardDeliveryFee(tierDeliveryFee) {
-    if (selectedDeliverySpeed !== 'manual') return tierDeliveryFee;
-    if (typeof cartShiprocketRate === 'number') return cartShiprocketRate;
-    return 15;
+    // The server finalizer validates the published distance/subtotal fee table.
+    // Do not substitute a client-only Shiprocket quote here: it can differ from
+    // the approved checkout fee and leave a verified payment without an order.
+    // Shiprocket remains a fulfilment/rate source, not the customer bill authority.
+    return Number(tierDeliveryFee) || 0;
 }
 
 function recalculateBill() {
