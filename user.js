@@ -5769,6 +5769,8 @@ async function processFinalOrderPayloadInternal() {
     let atomicCodCreated = false;
     if (selectedPaymentMethod === "COD") {
         if (!supabase) {
+            activeOrdersSystem = activeOrdersSystem.filter(o => o.order_id !== orderId);
+            localStorage.setItem("medi_active_orders", JSON.stringify(activeOrdersSystem));
             showToast("Secure order service is unavailable. Please reconnect and try again.", "error");
             return;
         }
