@@ -71,8 +71,8 @@ Deno.serve(async(req:Request)=>{
   try {
     if(req.method==="GET" && action==="return") {
       const draftId=url.searchParams.get("draft_id")||"";
-      if(!/^MFD-[0-9a-f-]{20,}$/i.test(draftId)) return Response.redirect("https://www.medifinderindia.com/user.html?mf_payment_return=invalid",303);
-      return Response.redirect("https://www.medifinderindia.com/user.html?mf_payment_return=1&draft_id="+encodeURIComponent(draftId),303);
+      if(!/^MFD-[0-9a-f-]{20,}$/i.test(draftId)) return Response.redirect("https://www.medifinderindia.com/payment-return.html?status=invalid",303);
+      return Response.redirect("https://www.medifinderindia.com/payment-return.html?draft_id="+encodeURIComponent(draftId),303);
     }
     const supabaseUrl=env("SUPABASE_URL"),serviceKey=env("SUPABASE_SERVICE_ROLE_KEY");
     const admin=createClient(supabaseUrl,serviceKey);
