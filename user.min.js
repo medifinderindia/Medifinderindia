@@ -5636,7 +5636,25 @@ async function processFinalOrderPayloadInternal() {
     const itemsDescription = currentCart.map(i => `${i.name} × ${i.qty}`).join(', ');
     const firstProductImg = currentCart[0]?.img || "https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400";
     const fullAddress = `${addr.house}, ${addr.area}, ${addr.city} - ${addr.pincode}${addr.landmark ? ', Near ' + addr.landmark : ''}`;
-    const codRequestId = selectedPaymentMethod === "COD" ? crypto.randomUUID() : null;
+    const codCheckoutFingerprint = selectedPaymentMethod === "COD" ? JSON.stringify({
+        items: currentCart.map(item => [String(item.id), Number(item.qty)]).sort((a,b) => a[0].localeCompare(b[0])),
+        address: String(addr.id || [addr.house, addr.area, addr.city, addr.pincode].join("|")),
+        patient: String(cartActivePatientId || "self"),
+        coupon: String(appliedCouponInfo?.code || ""),
+        coins: Math.floor(Number(window.__mfCoinDiscount || 0)),
+        speed: String(selectedDeliverySpeed || "manual")
+    }) : "";
+    let codRequestId = null;
+    if (selectedPaymentMethod === "COD") {
+        let pendingCod = null;
+        try { pendingCod = JSON.parse(localStorage.getItem("mf_cod_pending_request") || "null"); } catch (e) {}
+        codRequestId = pendingCod?.fingerprint === codCheckoutFingerprint && pendingCod?.request_id
+            ? String(pendingCod.request_id)
+            : crypto.randomUUID();
+        localStorage.setItem("mf_cod_pending_request", JSON.stringify({
+            fingerprint: codCheckoutFingerprint, request_id: codRequestId, created_at: Date.now()
+        }));
+    }
     const orderId = selectedPaymentMethod === "COD"
         ? "MF-" + codRequestId.replace(/-/g, "").toUpperCase()
         : ((selectedPaymentMethod === 'ONLINE' && pendingOnlineOrderId) ? pendingOnlineOrderId : generateOrderId());
@@ -5791,6 +5809,7 @@ async function processFinalOrderPayloadInternal() {
                 throw new Error(codResult?.message || "The secure COD service did not confirm this order.");
             }
             atomicCodCreated = true;
+            localStorage.removeItem("mf_cod_pending_request");
             if ((window.__mfCoinDiscount || 0) > 0) {
                 coinUseApplied = 0;
                 coinWalletLoaded = false;
