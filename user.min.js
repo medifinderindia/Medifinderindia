@@ -22,6 +22,7 @@ let currentAuthUserId = '';   // Supabase auth UUID, set once session resolves �
 let selectedPaymentMethod = "COD";
 let selectedDeliverySpeed = "manual"; // 'express' (30min, +20), 'sameday' (+10), 'manual' (free, 5-7 days)
 let selectedDeliverySpeedFee = 0;
+let checkoutZoneBaseFee = 0; // authoritative base fee returned by the approved service-zone RPC
 let cartActivePatientId = localStorage.getItem('medi_cart_patient_id') || 'self';
 let pendingOnlineOrderId = null;
 
@@ -4487,12 +4488,14 @@ async function refreshDeliverySpeedAvailability(pincode) {
     if (!standardCard || !expressCard || !sameDayCard) return;
 
     if (!pincode) {
+        checkoutZoneBaseFee = 0;
         [standardCard, expressCard, sameDayCard].forEach(card => card.classList.add('disabled'));
         if (hint) hint.textContent = 'Save a delivery address to check serviceability.';
         return;
     }
 
     const zoneCheck = await checkPincodeServiceability(pincode);
+    checkoutZoneBaseFee = zoneCheck.available ? Number(zoneCheck.delivery_fee || 0) : 0;
     standardCard.classList.toggle('disabled', !zoneCheck.available);
     expressCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.express_30m);
     sameDayCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.sameday);
@@ -4592,6 +4595,7 @@ async function checkPincodeServiceability(pincode) {
             sameday: data.serviceable === true && data.stock_verified === true && data.sameday === true,
             express_30m: data.serviceable === true && data.stock_verified === true && data.express_30m === true,
             stock_verified: data.stock_verified === true,
+            delivery_fee: Number(data.delivery_fee) || 0,
             fresh_online_riders: Number(data.fresh_online_riders) || 0,
             reason: data.reason || ''
         };
@@ -5142,14 +5146,18 @@ function recalculateBill() {
     let dynamicProcessingCharge = 0;
     let shipping = 0;
     let delivery = 0;
-    if (subtotal > 0 && !freeDelivery) {
+    if (subtotal > 0 && selectedPaymentMethod === "COD") {
+        // COD uses the approved service-zone fee returned by Supabase; do not
+        // show client-invented shipping/platform/processing/COD surcharges.
+        delivery = Math.max(0, Number(checkoutZoneBaseFee) || 0);
+    } else if (subtotal > 0 && !freeDelivery) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         delivery = getStandardDeliveryFee(tier.delivery);
         shipping = tier.shipping;
         dynamicPlatformFee = tier.platform;
         dynamicProcessingCharge = tier.processing;
     }
-    let cod = (selectedPaymentMethod === "COD" && subtotal > 0) ? 10 : 0;
+    let cod = 0;
     let speedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
     discountAmount = Math.min(discountAmount, subtotal);
     // Tablet Coins: 1 coin = Rs 1 off. Never more than the medicine value left after other discounts.
@@ -5628,7 +5636,10 @@ async function processFinalOrderPayloadInternal() {
     const itemsDescription = currentCart.map(i => `${i.name} × ${i.qty}`).join(', ');
     const firstProductImg = currentCart[0]?.img || "https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400";
     const fullAddress = `${addr.house}, ${addr.area}, ${addr.city} - ${addr.pincode}${addr.landmark ? ', Near ' + addr.landmark : ''}`;
-    const orderId = (selectedPaymentMethod === 'ONLINE' && pendingOnlineOrderId) ? pendingOnlineOrderId : generateOrderId();
+    const codRequestId = selectedPaymentMethod === "COD" ? crypto.randomUUID() : null;
+    const orderId = selectedPaymentMethod === "COD"
+        ? "MF-" + codRequestId.replace(/-/g, "").toUpperCase()
+        : ((selectedPaymentMethod === 'ONLINE' && pendingOnlineOrderId) ? pendingOnlineOrderId : generateOrderId());
 
     const subtotal = currentCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
     const grandTotal = document.getElementById('bill-grand-total')?.innerText || "₹0.00";
@@ -5639,14 +5650,16 @@ async function processFinalOrderPayloadInternal() {
     const SHIPPING_THRESHOLD_FOR_ORDER = FREE_DELIVERY_THRESHOLD;
     const freeDeliveryForOrder = subtotal >= SHIPPING_THRESHOLD_FOR_ORDER;
     let orderShippingFee = 0, orderDeliveryFee = 0, orderPlatformFee = 0, orderProcessingFee = 0;
-    if (subtotal > 0 && !freeDeliveryForOrder) {
+    if (subtotal > 0 && selectedPaymentMethod === "COD") {
+        orderDeliveryFee = Math.max(0, Number(checkoutZoneBaseFee) || 0);
+    } else if (subtotal > 0 && !freeDeliveryForOrder) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         orderDeliveryFee = getStandardDeliveryFee(tier.delivery);
         orderShippingFee = tier.shipping;
         orderPlatformFee = tier.platform;
         orderProcessingFee = tier.processing;
     }
-    const orderCodFee = (selectedPaymentMethod === "COD" && subtotal > 0) ? 10 : 0;
+    const orderCodFee = 0;
     const orderSpeedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
 
     let currentUserId = '';
@@ -5735,7 +5748,67 @@ async function processFinalOrderPayloadInternal() {
     activeOrdersSystem.push(orderPayload);
     localStorage.setItem('medi_active_orders', JSON.stringify(activeOrdersSystem));
 
-    if (supabase) {
+    let atomicCodCreated = false;
+    if (selectedPaymentMethod === "COD") {
+        if (!supabase) {
+            showToast("Secure order service is unavailable. Please reconnect and try again.", "error");
+            return;
+        }
+        try {
+            const patient = (cartActivePatientId && cartActivePatientId !== "self")
+                ? patientsData.find(p => String(p.id) === String(cartActivePatientId))
+                : null;
+            const itemsForRpc = currentCart.map(item => ({
+                medicine_id: Number(item.id),
+                quantity: Number(item.qty)
+            }));
+            if (!itemsForRpc.length || itemsForRpc.some(item => !Number.isSafeInteger(item.medicine_id) || item.medicine_id <= 0 || !Number.isInteger(item.quantity) || item.quantity < 1)) {
+                throw new Error("Cart contains an invalid product or quantity. Refresh your cart and try again.");
+            }
+            const codCheckout = {
+                request_id: codRequestId,
+                items: itemsForRpc,
+                customer: { name: addr.name, phone: String(addr.phone || "").replace(/\\D/g, "").slice(-10) },
+                address: {
+                    house: addr.house || "", area: addr.area || "", landmark: addr.landmark || "",
+                    city: addr.city || "", state: addr.state || "West Bengal", pincode: String(addr.pincode || "")
+                },
+                patient_id: patient ? String(patient.id) : null,
+                prescription_path: orderPrescriptionUrl || null,
+                user_lat: orderPayload.user_lat ?? null,
+                user_lon: orderPayload.user_lon ?? null,
+                delivery_speed: selectedDeliverySpeed || "manual",
+                speed_fee: Number(selectedDeliverySpeedFee || 0),
+                coupon_id: appliedCouponInfo?.id || null,
+                coupon_code: appliedCouponInfo?.code || null,
+                coupon_source: appliedCouponInfo?.source || null,
+                coupon_discount: Number(discountAmount || 0),
+                coins_to_spend: Math.floor(Number(window.__mfCoinDiscount || 0))
+            };
+            const { data: codResult, error: codError } = await supabase.rpc("create_customer_cod_order_v2", { p_checkout: codCheckout });
+            if (codError) throw codError;
+            if (!codResult?.success || !codResult?.order_id || codResult.order_id !== orderId) {
+                throw new Error(codResult?.message || "The secure COD service did not confirm this order.");
+            }
+            atomicCodCreated = true;
+            if ((window.__mfCoinDiscount || 0) > 0) {
+                coinUseApplied = 0;
+                coinWalletLoaded = false;
+                localStorage.removeItem("mf_coin_mode");
+            }
+            appliedCouponInfo = null;
+            try { refreshOrdersFromServer(); } catch (e) {}
+            pushUserNotification(currentUserId, "order_placed", "Order Placed", `Your order ${orderId} has been placed successfully.`, orderId);
+        } catch (e) {
+            activeOrdersSystem = activeOrdersSystem.filter(o => o.order_id !== orderId);
+            localStorage.setItem("medi_active_orders", JSON.stringify(activeOrdersSystem));
+            console.error("[checkout] atomic COD order failed", e);
+            showToast("Order was not placed: " + (e?.message || "Please review your address, stock, coupon and payment details."), "error");
+            return;
+        }
+    }
+
+    if (supabase && !atomicCodCreated) {
         try {
             let { data: insertedOrder, error } = await supabase.from('orders').insert([orderPayload]).select().single();
             let payloadForRetry = orderPayload;
