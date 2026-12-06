@@ -4012,7 +4012,7 @@ function mfCartServerSnapshot() {
 function mfCartRpcItems(items) {
     return (Array.isArray(items) ? items : []).map(item => ({
         medicine_id: Number(item.id),
-        quantity: Math.max(1, Math.min(20, Math.floor(Number(item.qty) || 1))),
+        quantity: Number(item.qty),
         rx_verified: item.rxVerified === true,
         prescription_url: item.prescriptionUrl || null
     })).filter(item => Number.isSafeInteger(item.medicine_id) && item.medicine_id > 0);
@@ -4025,7 +4025,12 @@ async function mfSyncCartToServer(items) {
         try { uid = await getCurrentAuthUserId(); } catch (e) {}
     }
     if (!uid) return false;
-    const payload = mfCartRpcItems(Array.isArray(items) ? items : mfCartServerSnapshot());
+    const sourceItems = Array.isArray(items) ? items : mfCartServerSnapshot();
+    const payload = mfCartRpcItems(sourceItems);
+    if (payload.length !== sourceItems.length || payload.some(item => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20)) {
+        console.warn('[cart] invalid local cart payload; server cart was not overwritten');
+        return false;
+    }
     __mfCartSyncQueue = __mfCartSyncQueue.catch(() => false).then(async () => {
         if (uid !== (currentAuthUserId || uid)) return false;
         const { error } = await supabase.rpc('sync_customer_cart', { p_items: payload });
