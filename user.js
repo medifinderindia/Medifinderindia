@@ -13313,6 +13313,32 @@ window.addEventListener('resize', function () { try { mfFitSponsoredSlide(); } c
     const boot = () => { initTheme(); initMapMic(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
+// Receive the hosted-checkout return in a separate tab without reloading this checkout.
+try {
+    if ("BroadcastChannel" in window) {
+        const mfGatewayReturnChannel = new BroadcastChannel("mf-famgateway-return");
+        mfGatewayReturnChannel.addEventListener("message", async (event) => {
+            const message = event.data || {};
+            if (message.type !== "payment-return" || !message.draft_id) return;
+            let pending = null;
+            try { pending = JSON.parse(localStorage.getItem("mf_famgateway_pending") || "null"); } catch (e) {}
+            if (!pending || pending.draft_id !== message.draft_id) return;
+            try {
+                const result = await mfFamGatewayRequest("status", { draft_id: message.draft_id });
+                if (result.status === "finalized") await mfFinishFamGatewayOrder(result.order_id || pending.order_id, message.draft_id);
+                else if (result.status === "failed" || result.status === "expired") {
+                    localStorage.removeItem("mf_famgateway_pending");
+                    mfRestoreBuyNowCart();
+                    renderCartPage();
+                    showToast("Payment session expired or failed. Please start a new checkout.", "error");
+                }
+            } catch (e) {
+                // The already-running payment watcher continues retrying safely.
+            }
+        });
+    }
+} catch (e) {}
+
 // Resume a redirected or same-page FamGateway checkout after authentication is restored.
 window.addEventListener("load", () => {
     if (new URL(window.location.href).searchParams.has("mf_payment_return") || localStorage.getItem("mf_famgateway_pending")) {
