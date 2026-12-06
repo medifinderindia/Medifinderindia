@@ -5554,29 +5554,33 @@ async function startFamGatewayCheckout() {
             if (panel) panel.style.display = "block";
             if (status) status.textContent = "Scan the QR or open a UPI app. Waiting for bank verification…";
         } else {
-            const appPackages = { gpay: "com.google.android.apps.nbu.paisa.user", phonepe: "com.phonepe.app", paytm: "net.one97.paytm", bhim: "in.org.npci.upiapp" };
-            const selectedApp = appPackages[mode] ? mode : "gpay";
             const ua = navigator.userAgent || "";
             const isAndroid = /Android/i.test(ua);
             const isIOS = /iPhone|iPad|iPod/i.test(ua);
             if ((isAndroid || isIOS) && checkout.upi_intent) {
+                // Use FamGateway's original NPCI UPI intent without forcing an
+                // Android package. Package-pinned intent:// links can bypass the
+                // system UPI resolver and trigger app-side security/risk blocks.
+                // Android should resolve the standard UPI URI to the available
+                // apps/chooser; the selected app tile remains a preference only.
                 const intent = new URL(checkout.upi_intent);
-                if (intent.protocol !== "upi:" || intent.hostname !== "pay") throw new Error("Invalid UPI payment link received from FamGateway.");
+                if (intent.protocol !== "upi:" || intent.hostname !== "pay" ||
+                    !intent.searchParams.get("pa") || !intent.searchParams.get("am") ||
+                    intent.searchParams.get("cu")?.toUpperCase() !== "INR") {
+                    throw new Error("FamGateway returned an incomplete UPI payment request. Please use secure hosted checkout.");
+                }
                 let appWasOpened = false;
                 const markAppOpened = () => { appWasOpened = true; };
                 document.addEventListener("visibilitychange", () => { if (document.hidden) markAppOpened(); }, { once: true });
                 window.addEventListener("blur", markAppOpened, { once: true });
-                if (isAndroid) {
-                    const appIntent = "intent://pay?" + intent.searchParams.toString() + "#Intent;scheme=upi;package=" + appPackages[selectedApp] + ";end";
-                    window.location.href = appIntent;
-                } else {
-                    window.location.href = checkout.upi_intent;
-                }
-                // If no compatible app handled the deep link, keep the user on
-                // this page and expose the hosted checkout as a separate tab.
+                // Open the gateway-issued UPI URI unchanged; do not rewrite the
+                // payee VPA, payee name, amount, transaction reference or note.
+                window.location.href = checkout.upi_intent;
+                // If no compatible UPI app handles it, show FamGateway hosted
+                // checkout as a separate fallback without refreshing this page.
                 setTimeout(() => {
                     if (!appWasOpened && !document.hidden) showHostedFallback();
-                }, 1800);
+                }, 2200);
             } else {
                 const paymentTab = window.open(checkout.payment_url, "_blank", "noopener,noreferrer");
                 if (!paymentTab) showHostedFallback();
