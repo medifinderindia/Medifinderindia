@@ -7796,3 +7796,14 @@ html[data-theme="dark"] picture {
 .mf-upi-qr-choice{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:40px;margin:0 0 10px;border:1px dashed #d6dce5;border-radius:10px;background:#fafbfc;color:#586273;font-size:.73rem;font-weight:750}
 .mf-upi-qr-choice.is-selected{border-color:#d6334a;background:#fff5f6;color:#b9273d}
 @media(max-width:360px){.mf-upi-app-grid{gap:5px}.mf-upi-app{font-size:.58rem;min-height:72px}.mf-upi-app img{width:26px;height:26px}}
+
+
+/* Checkout saved-address actions */
+.cart-address-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;position:relative;z-index:2}
+.cart-address-actions button{min-height:34px;padding:6px 10px;border:1px solid var(--border,#eee);border-radius:8px;background:#fff;color:var(--text,#1a1a1a);font:600 12px Arial,sans-serif;cursor:pointer}
+.cart-address-actions button.danger{color:#c62828;border-color:#f2c5c5}
+.cart-address-actions button:disabled{opacity:.6;cursor:default;background:#f7f7f7}
+.address-tag-row{display:flex;flex-direction:column;gap:6px}
+.address-tag-row label{font-size:12px;font-weight:600;color:var(--text,#1a1a1a)}
+.address-tag-row select{width:100%;min-height:42px;padding:9px 12px;border:1px solid var(--border,#eee);border-radius:9px;background:#fff;color:var(--text,#1a1a1a);font:inherit}
+@media(max-width:480px){.cart-address-actions button{flex:1 1 auto;min-height:38px}}
