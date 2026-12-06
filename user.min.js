@@ -5618,7 +5618,6 @@ async function mfFinishFamGatewayOrder(orderId, draftId) {
     if (window.__mfGatewayFinishInProgress) return;
     window.__mfGatewayFinishInProgress = true;
     try {
-        if (draftId) window.__mfGatewayFinishedDrafts.add(draftId);
         localStorage.removeItem("mf_famgateway_pending");
         mfCompleteCheckoutCart();
         localStorage.removeItem("medi_pending_order_sync");
@@ -5652,6 +5651,7 @@ async function mfFinishFamGatewayOrder(orderId, draftId) {
         } else {
             showToast("Payment verified. Your order " + orderId + " is confirmed.", "success");
         }
+        if (draftId) window.__mfGatewayFinishedDrafts.add(draftId);
     } finally {
         window.__mfGatewayFinishInProgress = false;
     }
