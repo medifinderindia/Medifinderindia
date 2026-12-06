@@ -5140,7 +5140,7 @@ function getStandardDeliveryFee(tierDeliveryFee) {
 function recalculateBill() {
     let subtotal = currentCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
     const SHIPPING_THRESHOLD = FREE_DELIVERY_THRESHOLD; // ₹499+ = FREE delivery
-    const freeDelivery = subtotal >= SHIPPING_THRESHOLD;
+    const freeDelivery = selectedPaymentMethod !== "COD" && subtotal >= SHIPPING_THRESHOLD;
 
     let dynamicPlatformFee = 0;
     let dynamicProcessingCharge = 0;
@@ -5177,7 +5177,7 @@ function recalculateBill() {
     const freeMsg = document.getElementById('free-delivery-msg');
     const freeText = document.getElementById('free-delivery-text');
     const freeFill = document.getElementById('free-delivery-fill');
-    if (freeWrap && subtotal > 0) {
+    if (freeWrap && subtotal > 0 && selectedPaymentMethod !== "COD") {
         freeWrap.style.display = 'block';
         if (freeDelivery) {
             if (freeMsg) freeMsg.className = 'free-delivery-msg';
