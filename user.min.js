@@ -4588,9 +4588,9 @@ async function checkPincodeServiceability(pincode) {
             return { available: false, sameday: false, express_30m: false, reason: 'Could not verify delivery availability. Please try again.' };
         }
         return {
-            available: data.serviceable === true,
-            sameday: data.sameday === true,
-            express_30m: data.express_30m === true,
+            available: data.serviceable === true && data.stock_verified === true,
+            sameday: data.serviceable === true && data.stock_verified === true && data.sameday === true,
+            express_30m: data.serviceable === true && data.stock_verified === true && data.express_30m === true,
             stock_verified: data.stock_verified === true,
             fresh_online_riders: Number(data.fresh_online_riders) || 0,
             reason: data.reason || ''
@@ -5410,6 +5410,9 @@ async function startFamGatewayCheckout() {
         total: Number(total.toFixed(2)),
         coins_to_spend: coins,
         coupon: appliedCouponInfo ? { id: appliedCouponInfo.id, code: appliedCouponInfo.code } : null,
+        patient: (cartActivePatientId && cartActivePatientId !== "self")
+            ? { id: String(cartActivePatientId), name: String(patientsData.find(p => String(p.id) === String(cartActivePatientId))?.name || "") }
+            : null,
         delivery_speed: selectedDeliverySpeed || "manual"
     };
     const btn = document.getElementById("mf-fg-start-btn");
