@@ -5929,7 +5929,7 @@ async function processFinalOrderPayloadInternal() {
                 prescription_path: orderPrescriptionUrl || null,
                 user_lat: orderPayload.user_lat ?? null,
                 user_lon: orderPayload.user_lon ?? null,
-                distance_km: Number.isFinite(Number(cartDeliveryDistanceKm)) ? Number(cartDeliveryDistanceKm) : null,
+                distance_km: cartDeliveryDistanceKm !== null && cartDeliveryDistanceKm !== undefined && Number.isFinite(Number(cartDeliveryDistanceKm)) ? Number(cartDeliveryDistanceKm) : null,
                 delivery_speed: selectedDeliverySpeed || "manual",
                 speed_fee: Number(selectedDeliverySpeedFee || 0),
                 coupon_id: appliedCouponInfo?.id || null,
