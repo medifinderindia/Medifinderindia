@@ -4248,7 +4248,7 @@ function setupCartPageModules() {
             appButton.classList.add("is-selected");
             appButton.setAttribute("aria-pressed", "true");
             const mode = document.getElementById("mf-fg-payment-mode");
-            if (mode) mode.value = appButton.dataset.mfUpiApp || "gpay";
+            if (mode) mode.value = appButton.dataset.mfUpiApp || "any";
             selectedOnlinePaymentMethod = "UPI";
             const qrChoice = document.getElementById("mf-upi-qr-choice");
             if (qrChoice) qrChoice.classList.remove("is-selected");
@@ -5392,7 +5392,8 @@ function buildUpiDeepLink(amountRupees, orderIdForNote, app) {
     return link;
 }
 
-function handlePayWithUpiClick() {
+async function handlePayWithUpiClick() {
+    if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     const amountRupees = getCartGrandTotalRupees();
     if (amountRupees <= 0) { showToast('Your cart total is ₹0.00 — add items before paying.', 'error'); return; }
     if (!pendingOnlineOrderId) pendingOnlineOrderId = generateOrderId();
