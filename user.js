@@ -13558,12 +13558,11 @@ try {
 
 // Resume a redirected or same-page FamGateway checkout after authentication is restored.
 window.addEventListener("load", () => {
-    if (new URL(window.location.href).searchParams.has("mf_payment_return") || localStorage.getItem("mf_famgateway_pending")) {
-        setTimeout(() => mfResumeFamGatewayReturn().catch(() => {}), 900);
-    }
-    if (new URL(window.location.href).searchParams.has("mf_payment_return") || localStorage.getItem("mf_powerpay_pending")) {
-        setTimeout(() => mfResumePowerPayReturn().catch(() => {}), 1000);
-    }
+    const hasReturn = new URL(window.location.href).searchParams.has("mf_payment_return");
+    const hasPowerPay = !!localStorage.getItem("mf_powerpay_pending");
+    const hasFamGateway = !!localStorage.getItem("mf_famgateway_pending");
+    if (hasPowerPay) setTimeout(() => mfResumePowerPayReturn().catch(() => {}), 900);
+    else if (hasFamGateway || hasReturn) setTimeout(() => mfResumeFamGatewayReturn().catch(() => {}), 900);
 });
 
 (function(){const original=window.navigateTo;if(typeof original!=="function"||original.__mfBuyNowGuard)return;const guarded=function(page,...args){if(page!=="cart"&&__mfBuyNowCheckout&&!localStorage.getItem("mf_famgateway_pending")&&!localStorage.getItem("mf_powerpay_pending"))mfRestoreBuyNowCart();return original.apply(this,[page,...args])};guarded.__mfBuyNowGuard=true;window.navigateTo=guarded})();
