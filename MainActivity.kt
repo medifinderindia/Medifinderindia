@@ -78,6 +78,30 @@ class MainActivity : Activity() {
                 if (scheme == "https" && (uri.host == "medifinderindia.com" || uri.host == "www.medifinderindia.com")) {
                     return false
                 }
+                // Launch manual UPI deep links from the WebView. If a selected
+                // app is missing, fall back to the generic UPI chooser.
+                if (scheme.lowercase() in setOf("upi", "tez", "phonepe", "paytmmp", "bhim")) {
+                    return try {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        true
+                    } catch (_: Exception) {
+                        if (scheme.lowercase() != "upi") {
+                            val genericUpi = Uri.Builder()
+                                .scheme("upi")
+                                .authority("pay")
+                                .encodedQuery(uri.encodedQuery)
+                                .build()
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, genericUpi))
+                            } catch (_: Exception) {
+                                Toast.makeText(this@MainActivity, "No UPI app found. Copy the UPI ID or use FamGateway QR.", Toast.LENGTH_LONG).show()
+                            }
+                        } else {
+                            Toast.makeText(this@MainActivity, "No UPI app found. Copy the UPI ID or use FamGateway QR.", Toast.LENGTH_LONG).show()
+                        }
+                        true
+                    }
+                }
                 if (scheme == "http" || scheme == "https" || scheme == "tel" || scheme == "mailto") {
                     return try {
                         startActivity(Intent(Intent.ACTION_VIEW, uri))
