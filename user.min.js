@@ -4269,7 +4269,7 @@ function setupCartPageModules() {
             const manualStep = document.getElementById("mf-manual-upi-confirm");
             if (manualStep) manualStep.style.display = "none";
             const payButton = document.getElementById("mf-fg-start-btn");
-            if (payButton) payButton.innerHTML = '<i class="fa-solid fa-qrcode"></i> Continue to FamGateway QR';
+            if (payButton) payButton.innerHTML = '<i class="fa-solid fa-qrcode"></i> Open FamGateway Secure Checkout';
         });
     }
     const famGatewayBtn = document.getElementById("mf-fg-start-btn");
@@ -5593,70 +5593,16 @@ async function startFamGatewayCheckout() {
         const checkout = await mfFamGatewayRequest("create", { draft_id: draft.draft_id });
         if (!checkout.payment_url || !checkout.gateway_order_id) throw new Error("FamGateway did not return a valid hosted checkout.");
         localStorage.setItem("mf_famgateway_pending", JSON.stringify({ draft_id: draft.draft_id, order_id: draft.order_id, amount: checkout.amount, started_at: Date.now() }));
-        const mode = document.getElementById("mf-fg-payment-mode")?.value || "gpay";
+        // FamGateway QR mode always uses the provider-hosted checkout.
+        // Its own page renders the dynamic QR and launches installed UPI apps.
+        // Never render the provider QR inside MediFinder's cart.
         const panel = document.getElementById("mf-fg-qr-panel");
-        const img = document.getElementById("mf-fg-qr-image");
-        const upi = document.getElementById("mf-fg-open-upi");
-        const status = document.getElementById("mf-fg-payment-status");
-        const showHostedFallback = () => {
-            if (img) img.src = checkout.qr_url;
-            if (upi) {
-                upi.href = checkout.payment_url;
-                upi.target = "_blank";
-                upi.rel = "noopener noreferrer";
-                upi.textContent = "Open secure FamGateway payment page";
-            }
-            if (panel) panel.style.display = "block";
-            if (status) status.textContent = "Your checkout is still active. Open the secure payment page or scan this QR. This page will verify payment automatically.";
-        };
-        if (btn) btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Payment session created';
-        // Start verification BEFORE switching to another app/page. This keeps
-        // the MediFinder checkout alive and checking while the UPI app is open.
-        const paymentWatch = mfPollFamGatewayDraft(draft.draft_id, draft.order_id, 330000);
-        if (mode === "qr") {
-            const qrHeading = panel ? panel.querySelector("strong") : null;
-            if (qrHeading) qrHeading.textContent = "Scan this order-specific QR";
-            if (img) { img.style.display = ""; img.src = checkout.qr_url; }
-            if (upi) {
-                upi.href = checkout.upi_intent;
-                upi.removeAttribute("target");
-                upi.textContent = "Open UPI App";
-            }
-            if (panel) panel.style.display = "block";
-            if (status) status.textContent = "Scan the QR or open a UPI app. Waiting for bank verification…";
-        } else {
-            const ua = navigator.userAgent || "";
-            const isAndroid = /Android/i.test(ua);
-            const isIOS = /iPhone|iPad|iPod/i.test(ua);
-            if ((isAndroid || isIOS) && checkout.upi_intent) {
-                // Use FamGateway's original NPCI UPI intent without forcing an
-                // Android package. Package-pinned intent:// links can bypass the
-                // system UPI resolver and trigger app-side security/risk blocks.
-                // Android should resolve the standard UPI URI to the available
-                // apps/chooser; the selected app tile remains a preference only.
-                const intent = new URL(checkout.upi_intent);
-                if (intent.protocol !== "upi:" || intent.hostname !== "pay" ||
-                    !intent.searchParams.get("pa") || !intent.searchParams.get("am") ||
-                    intent.searchParams.get("cu")?.toUpperCase() !== "INR") {
-                    throw new Error("FamGateway returned an incomplete UPI payment request. Please use secure hosted checkout.");
-                }
-                let appWasOpened = false;
-                const markAppOpened = () => { appWasOpened = true; };
-                document.addEventListener("visibilitychange", () => { if (document.hidden) markAppOpened(); }, { once: true });
-                window.addEventListener("blur", markAppOpened, { once: true });
-                // Open the gateway-issued UPI URI unchanged; do not rewrite the
-                // payee VPA, payee name, amount, transaction reference or note.
-                window.location.href = checkout.upi_intent;
-                // If no compatible UPI app handles it, show FamGateway hosted
-                // checkout as a separate fallback without refreshing this page.
-                setTimeout(() => {
-                    if (!appWasOpened && !document.hidden) showHostedFallback();
-                }, 2200);
-            } else {
-                const paymentTab = window.open(checkout.payment_url, "_blank", "noopener,noreferrer");
-                if (!paymentTab) showHostedFallback();
-            }
-        }
+        if (panel) panel.style.display = "none";
+        if (btn) btn.innerHTML = '<i class="fa-solid fa-arrow-up-right-from-square"></i> Opening secure FamGateway checkout…';
+        // Keep the draft ID and order ID on this origin. FamGateway redirects
+        // to payment-return.html, which returns to this checkout so the
+        // authenticated status endpoint can verify and finalize the order.
+        window.location.assign(checkout.payment_url);
     } catch (error) {
         showToast(error.message || "Could not start FamGateway checkout.", "error");
         if (btn) { btn.disabled = false; btn.innerHTML = oldText || '<i class="fa-solid fa-lock"></i> Continue to FamGateway'; }
