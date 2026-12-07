@@ -1668,6 +1668,17 @@ console.log("marchent.js v15 loaded");
     </div>`;
   }
 
+  // Prevent a stalled Supabase request from leaving the merchant portal on a blank loading screen.
+  function withTimeout(promise, ms, label) {
+    let timer;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(appError('REQUEST_TIMEOUT', (label || 'Data') + ' request timed out.')), ms);
+      })
+    ]).finally(() => clearTimeout(timer));
+  }
+
   let renderSeq = 0;
   async function render(silent) {
     const [route, param] = parseHash();
@@ -1678,7 +1689,8 @@ console.log("marchent.js v15 loaded");
     if (!silent) outlet.innerHTML = loadingHtml(route);
     const scrollY = window.scrollY;
     if (!state.merchant) {
-      try { state.merchant = await DB.getMerchant(); refreshMerchantChrome(); } catch (e) { /* the page renderer surfaces auth errors */ }
+      try { state.merchant = await withTimeout(DB.getMerchant(), 8000, 'Merchant account'); refreshMerchantChrome(); }
+      catch (e) { console.warn('Merchant chrome load failed', e); /* the page renderer surfaces auth errors */ }
     }
     const renderer = PAGES[route] || PAGES.dashboard;
     try {
@@ -1749,8 +1761,9 @@ console.log("marchent.js v15 loaded");
     // of showing 0 as if it were a confirmed value.
     let payoutFailed = false, weekFailed = false;
     const [orders, products, pendingPayout] = await Promise.all([
-      DB.getOrders(), DB.getProducts(),
-      DB.getPendingPayout().catch(err => { console.error('payout load failed', err); payoutFailed = true; return null; })
+      withTimeout(DB.getOrders(), 9000, 'Orders'),
+      withTimeout(DB.getProducts(), 9000, 'Products'),
+      withTimeout(DB.getPendingPayout(), 7000, 'Payout').catch(err => { console.error('payout load failed', err); payoutFailed = true; return null; })
     ]);
     const m = state.merchant;
     const todayOrders = orders.filter(o => isToday(o.createdAt));
@@ -1761,7 +1774,7 @@ console.log("marchent.js v15 loaded");
     const pending = orders.filter(o => o.status === 'pending');
     const lowStock = products.filter(p => p.status === 'approved' && p.stock <= p.minStock);
     const rxPending = state.badges.rx;
-    const week = await DB.getAnalytics().catch(err => { console.error('analytics load failed', err); weekFailed = true; return null; });
+    const week = await withTimeout(DB.getAnalytics(), 7000, 'Dashboard analytics').catch(err => { console.error('analytics load failed', err); weekFailed = true; return null; });
 
     const recent = orders.slice(0, 5);
     const recentRows = recent.map(o => `
@@ -5431,7 +5444,9 @@ console.log("marchent.js v15 loaded");
     // Show the page-shaped skeleton right away; bootSession (session, merchant, badges) can take
     // a while on slow networks and the outlet would otherwise be blank. render() replaces it.
     document.getElementById('pageOutlet').innerHTML = loadingHtml(parseHash()[0]);
-    try { await bootSession(); } catch (e) { console.warn('Not signed in yet or merchant not found', e && e.message); }
+    // Render the selected page immediately. Badge/realtime setup is secondary and must not
+    // block the dashboard if one of its Supabase requests is slow or unavailable.
+    bootSession().catch(e => console.warn('Merchant session bootstrap incomplete', e && e.message));
     if (!location.hash) location.hash = '#/dashboard';
     else render();
   }
