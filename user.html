@@ -1044,7 +1044,7 @@
                         </div>
                         <div class="upi-pay-drawer mf-upi-drawer" id="upi-pay-drawer" style="display:none;">
                             <div class="mf-upi-amount"><span>Amount payable</span><strong id="upi-drawer-amount">₹0.00</strong></div>
-                            <div class="mf-field-label">Choose a UPI app — pay directly to MediFinder India</div>
+                            <div class="mf-field-label">Choose a UPI app, then pay using MediFinder India’s UPI mobile number</div>
                             <div class="mf-upi-app-grid" role="group" aria-label="Manual UPI app options">
                                 <button type="button" class="mf-upi-app is-selected" data-mf-upi-app="any" aria-pressed="true"><i class="fa-solid fa-mobile-screen-button" style="font-size:28px;color:#d6334a;"></i><span>Any UPI App</span></button>
                                 <button type="button" class="mf-upi-app" data-mf-upi-app="gpay" aria-pressed="false"><img src="https://cdn.simpleicons.org/googlepay/4285F4" alt=""><span>Google Pay</span></button>
@@ -1053,11 +1053,11 @@
                                 <button type="button" class="mf-upi-app" data-mf-upi-app="bhim" aria-pressed="false"><span class="mf-bhim-logo">BHIM</span><span>BHIM UPI</span></button>
                             </div>
                             <div class="mf-manual-upi-account" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;margin:8px 0;border:1px solid #f0dadd;border-radius:12px;background:#fff8f8;">
-                                <div><small style="display:block;color:#687382;font-size:11px;">Pay to UPI ID</small><strong style="font-size:14px;color:#b30000;">9593625498@ptsbi</strong></div>
-                                <button type="button" id="mf-copy-upi-vpa" style="border:1px solid #d6334a;border-radius:9px;background:#fff;color:#b30000;padding:8px 12px;font-weight:800;">Copy UPI ID</button>
+                                <div><small style="display:block;color:#687382;font-size:11px;">Pay using UPI Mobile Number</small><strong style="font-size:18px;color:#b30000;letter-spacing:1px;">9593625498</strong></div>
+                                <button type="button" id="mf-copy-upi-vpa" style="border:1px solid #d6334a;border-radius:9px;background:#fff;color:#b30000;padding:8px 12px;font-weight:800;">Copy Number</button>
                             </div>
                             <input type="hidden" id="mf-fg-payment-mode" value="any">
-                            <button type="button" id="mf-fg-start-btn" class="mf-secure-pay-btn"><i class="fa-solid fa-mobile-screen-button"></i> Open Selected UPI App</button>
+                            <button type="button" id="mf-fg-start-btn" class="mf-secure-pay-btn"><i class="fa-solid fa-mobile-screen-button"></i> Copy Number & Continue</button>
                             <button type="button" class="mf-upi-qr-choice" id="mf-upi-qr-choice"><i class="fa-solid fa-qrcode"></i> Open FamGateway Secure Checkout</button>
                             <div id="mf-manual-upi-confirm" style="display:none;margin-top:12px;padding:12px;border:1px solid #f0dadd;border-radius:12px;background:#fffafa;">
                                 <label for="upi-utr-input" style="display:block;font-size:12px;font-weight:800;margin-bottom:7px;">After payment, enter the 12-digit UTR / UPI reference</label>
@@ -1065,7 +1065,7 @@
                                 <button type="button" id="upi-payment-completed-btn" class="mf-secure-pay-btn" style="margin-top:10px;"><i class="fa-solid fa-check"></i> Continue & Submit Order</button>
                                 <p id="upi-pay-status-msg" role="status" style="font-size:11px;color:#687382;margin:8px 0 0;">Your order will stay Pending until Admin verifies the payment.</p>
                             </div>
-                            <p class="mf-payment-note"><i class="fa-solid fa-circle-check"></i> UPI Apps: manual payment to 9593625498@ptsbi; enter UTR and wait for Admin approval. FamGateway QR: opens the secure FamGateway hosted page; payment is verified automatically.</p>
+                            <p class="mf-payment-note"><i class="fa-solid fa-circle-check"></i> UPI Apps: pay using mobile number 9593625498; enter UTR and wait for Admin approval. FamGateway QR: opens the secure FamGateway hosted page; payment is verified automatically.</p>
                         </div>
                     </div>
                 </div>
