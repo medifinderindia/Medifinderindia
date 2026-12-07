@@ -183,7 +183,9 @@ Deno.serve(async (req: Request) => {
         signal: AbortSignal.timeout(20000)
       }).catch(() => null);
       if (!response) return json({ status: "processing", notice: "PayPower request timed out. Do not pay again; check this payment status." }, 202);
-      const raw = await response.json().catch(() => ({}));
+      const responseText = await response.text();
+      let raw: any = {};
+      try { raw = JSON.parse(responseText); } catch {}
       const data = unwrap(raw);
       const gatewayId = String(data?.order_id || "");
       const checkoutUrl = String(data?.checkout_url || "");
@@ -192,23 +194,45 @@ Deno.serve(async (req: Request) => {
       const baseAmount = money(data?.base_amount ?? claimed.amount);
       const providerAmount = money(data?.amount);
       const status = String(data?.status || raw?.status || "").toUpperCase();
-      if (!response.ok || !["SUCCESS", "CREATED", "PENDING"].includes(status) || !gatewayId ||
+      const providerError = String(data?.error || data?.message || raw?.error || raw?.message || "").replace(/[\\r\\n\\t]+/g, " ").slice(0, 180);
+      if (!response.ok) {
+        console.warn("PayPower API HTTP error", { http_status: response.status, content_type: response.headers.get("content-type"), provider_error: providerError || null });
+        if (response.status >= 400 && response.status < 500) {
+          await admin.from("gateway_payment_drafts").update({ status: "failed" })
+            .eq("id", draftId).eq("user_id", user.id).eq("status", "gateway_opened");
+        }
+        return json({
+          error: response.status === 404
+            ? "PayPower API endpoint returned HTTP 404. PayPower support must confirm the live API URL and enable API access for this merchant."
+            : "PayPower API returned HTTP " + response.status + (providerError ? ": " + providerError : "."),
+          provider_http_status: response.status,
+          status: "failed"
+        }, 502);
+      }
+      if (!["SUCCESS", "CREATED", "PENDING"].includes(status) || !gatewayId ||
           !parsedUrl || parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "paypower.in" ||
           !Number.isFinite(baseAmount) || Math.abs(baseAmount - money(claimed.amount)) >= 0.01 ||
           !Number.isFinite(providerAmount) || providerAmount < baseAmount || providerAmount - baseAmount >= 1) {
-        console.warn("PayPower checkout response rejected", { http_status: response.status, status, order_id_present: !!gatewayId, checkout_host: parsedUrl?.hostname || null });
-        return json({ error: "PayPower did not return a valid checkout session. Do not pay this draft." }, 502);
+        console.warn("PayPower checkout response rejected", {
+          http_status: response.status, status, success: data?.success === true,
+          response_keys: Object.keys(data || {}).slice(0, 20), order_id_present: !!gatewayId,
+          checkout_host: parsedUrl?.hostname || null, provider_error: providerError || null
+        });
+        return json({ error: "PayPower returned an incomplete checkout response. Do not pay this draft; contact PayPower support." }, 502);
       }
+      // The provider requires callback_url on the returned hosted checkout URL.
+      parsedUrl.searchParams.set("callback_url", returnUrl(draftId));
+      const finalCheckoutUrl = parsedUrl.toString();
       const nextPayload = {
         ...(claimed.checkout_payload || {}),
         gateway_provider: "powerpay",
         powerpay: { provider_amount: providerAmount, base_amount: baseAmount, merchant_phone: merchantPhone }
       };
       const { data: saved, error: saveError } = await admin.from("gateway_payment_drafts")
-        .update({ gateway_order_id: gatewayId, gateway_amount: baseAmount, payment_url: checkoutUrl, checkout_payload: nextPayload })
+        .update({ gateway_order_id: gatewayId, gateway_amount: baseAmount, payment_url: finalCheckoutUrl, checkout_payload: nextPayload })
         .eq("id", draftId).eq("user_id", user.id).eq("status", "gateway_opened").select("id").maybeSingle();
       if (saveError || !saved) return json({ error: "PayPower session may exist but could not be saved. Do not pay again; contact support." }, 202);
-      return json({ payment_url: checkoutUrl, gateway_order_id: gatewayId, order_id: claimed.order_id,
+      return json({ payment_url: finalCheckoutUrl, gateway_order_id: gatewayId, order_id: claimed.order_id,
         amount: baseAmount, provider_amount: providerAmount, status: "gateway_opened" });
     }
 
