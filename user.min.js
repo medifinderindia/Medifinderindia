@@ -4306,7 +4306,7 @@ function setupCartPageModules() {
                 await navigator.clipboard.writeText(UPI_PAYEE_VPA);
                 showToast("UPI ID copied.", "success");
             } catch (e) {
-                showToast("Copy failed. Please copy medifinerindia@axl manually.", "error");
+                showToast("Copy failed. Please copy medifinderindia@axl manually.", "error");
             }
         });
     }
@@ -5393,7 +5393,7 @@ function generateSecureSixDigitOTP() {
     return String(100000 + (buf[0] % 900000));
 }
 
-const UPI_PAYEE_VPA = "medifinerindia@axl";
+const UPI_PAYEE_VPA = "medifinderindia@axl";
 const UPI_PAYEE_NAME = "MediFinder India";
 
 function isMobileDeviceForUpi() {
@@ -5451,7 +5451,7 @@ async function handlePayWithUpiClick() {
     const upiLink = buildUpiDeepLink(amountRupees, pendingOnlineOrderId, selectedApp);
     localStorage.setItem("medi_last_upi_attempt", JSON.stringify({ amount: amountRupees.toFixed(2), orderId: pendingOnlineOrderId, app: selectedApp, time: Date.now() }));
     if (!isMobileDeviceForUpi()) {
-        showToast("Open a UPI app on your phone and pay to medifinerindia@axl, or use FamGateway QR.", "info");
+        showToast("Open a UPI app on your phone and pay to medifinderindia@axl, or use FamGateway QR.", "info");
         return;
     }
     // App-specific UPI deep link; no payment gateway is called for this path.
@@ -5882,7 +5882,7 @@ async function handlePlaceOrderClick() {
         const selectedMode = document.getElementById("mf-fg-payment-mode")?.value || "any";
         if (selectedMode === "qr") { await startFamGatewayCheckout(); return; }
         selectedOnlinePaymentMethod = "UPI";
-        if (!mfReadUtr("upi-utr-input")) { showToast("Pay to medifinerindia@axl and enter the 12-digit UTR first.", "error"); return; }
+        if (!mfReadUtr("upi-utr-input")) { showToast("Pay to medifinderindia@axl and enter the 12-digit UTR first.", "error"); return; }
         await processFinalOrderPayload();
         return;
     }
