@@ -36,10 +36,13 @@
           channel.close();
         }catch(e){}
       }
-      if(draftId && window.opener){
-        try{window.opener.postMessage({type:"MF_FAMGATEWAY_RETURN",draft_id:draftId},location.origin);}catch(e){}
+      // Return to this same MediFinder origin with the exact pending draft.
+      // The checkout then performs authenticated server-side payment verification.
+      if(draftId){
+        setTimeout(function(){
+          location.replace("/user.html?mf_payment_return=1&draft_id="+encodeURIComponent(draftId));
+        },650);
       }
-      setTimeout(function(){try{window.close();}catch(e){}},1200);
     })();
   </script>
 </body>
