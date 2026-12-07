@@ -2485,7 +2485,7 @@ VIEWS.payment = () => {
   const tabs = PAYV_TABS.map(t=>({...t, label: t.key==="all" ? "All" : `${t.label} (${cnt(t.key)})`}));
   const kinds = [{key:"all",label:"All types"}, ...Object.entries(PAYV_KIND).map(([k,v])=>({key:k,label:v}))];
   return `
-  <div class="view-head"><h1>Payment</h1><p>Every online (UPI) payment appears here the moment the customer taps “Payment Completed”. Check the UTR in your bank/UPI app, then verify — the order or booking can only be accepted after you verify.</p></div>
+  <div class="view-head"><h1>Payment & Order Approval</h1><p>Check each UTR in your bank/UPI app. For manual UPI medicine orders, “Approve & Send to Merchant” verifies the payment and releases the pending order to its assigned pharmacy. FamGateway QR orders are verified automatically by the gateway.</p></div>
   <div class="stat-grid">
     <div class="stat-card"><div class="lbl">Waiting for verification</div><div class="val">${cnt("pending")}</div></div>
     <div class="stat-card"><div class="lbl">Pending amount</div><div class="val">${money(DATA.payQueue.filter(r=>r.status==="pending").reduce((s,r)=>s+r.amount,0))}</div></div>
@@ -2503,7 +2503,7 @@ VIEWS.payment = () => {
     {key:"at",label:"Submitted",render:r=>esc(fmtTs(r.at))},
     {key:"status",label:"Status",render:r=>badge(r.status==="verified"?"Verified":r.status==="rejected"?"Rejected":"Pending", r.status==="verified"?"green":r.status==="rejected"?"red":"gold")},
     {key:"_a",label:"",sortable:false,render:r=> r.status==="pending"
-      ? `<div class="actions-cell"><button class="btn sm primary" data-act="pay-verify" data-kind="${r.kind}" data-id="${esc(r.rawId)}">Payment received ✓</button><button class="btn sm danger" data-act="pay-reject" data-kind="${r.kind}" data-id="${esc(r.rawId)}">Not received</button></div>`
+      ? `<div class="actions-cell"><button class="btn sm primary" data-act="pay-verify" data-kind="${r.kind}" data-id="${esc(r.rawId)}">${r.kind==="order"?"Approve & Send to Merchant":"Payment received ✓"}</button><button class="btn sm danger" data-act="pay-reject" data-kind="${r.kind}" data-id="${esc(r.rawId)}">Not received</button></div>`
       : `<button class="btn sm" data-act="pay-detail" data-kind="${r.kind}" data-id="${esc(r.rawId)}">Details</button>`},
   ], rows, {emptyText:"No payments in this filter."})}
   </div></div>`;
