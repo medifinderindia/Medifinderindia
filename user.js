@@ -4368,6 +4368,31 @@ function setupCartPageModules() {
             refreshShiprocketRateAndBill();
 
             if (e.target.value === 'ONLINE') {
+                // If the customer returned from a UPI app or switched methods,
+                // reuse the same order reference only while its amount still matches.
+                try {
+                    const attempt = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null");
+                    const fresh = attempt && attempt.orderId && Date.now() - Number(attempt.time || 0) < 1800000;
+                    const sameAmount = fresh && Math.abs(Number(attempt.amount) - getCartGrandTotalRupees()) <= 0.01;
+                    const manualStep = document.getElementById("mf-manual-upi-confirm");
+                    if (sameAmount) {
+                        pendingOnlineOrderId = String(attempt.orderId);
+                        selectedOnlinePaymentMethod = "UPI";
+                        const mode = document.getElementById("mf-fg-payment-mode");
+                        if (mode) mode.value = attempt.app || "any";
+                        if (manualStep) manualStep.style.display = "block";
+                    } else {
+                        pendingOnlineOrderId = null;
+                        selectedOnlinePaymentMethod = null;
+                        localStorage.removeItem("medi_last_upi_attempt");
+                        if (manualStep) manualStep.style.display = "none";
+                        const utr = document.getElementById("upi-utr-input");
+                        if (utr) utr.value = "";
+                    }
+                } catch (restoreError) {}
+            }
+
+            if (e.target.value === 'ONLINE') {
                 // Read the amount AFTER recalculateBill() so it reflects the
                 // total with the COD handling fee removed.
                 const amtEl = document.getElementById('upi-drawer-amount');
