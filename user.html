@@ -1058,20 +1058,14 @@
                             </div>
                             <input type="hidden" id="mf-fg-payment-mode" value="any">
                             <button type="button" id="mf-fg-start-btn" class="mf-secure-pay-btn"><i class="fa-solid fa-mobile-screen-button"></i> Open Selected UPI App</button>
-                            <button type="button" class="mf-upi-qr-choice" id="mf-upi-qr-choice"><i class="fa-solid fa-qrcode"></i> Pay by FamGateway QR instead</button>
+                            <button type="button" class="mf-upi-qr-choice" id="mf-upi-qr-choice"><i class="fa-solid fa-qrcode"></i> Open FamGateway Secure Checkout</button>
                             <div id="mf-manual-upi-confirm" style="display:none;margin-top:12px;padding:12px;border:1px solid #f0dadd;border-radius:12px;background:#fffafa;">
                                 <label for="upi-utr-input" style="display:block;font-size:12px;font-weight:800;margin-bottom:7px;">After payment, enter the 12-digit UTR / UPI reference</label>
                                 <input id="upi-utr-input" type="text" inputmode="numeric" autocomplete="off" maxlength="12" pattern="[0-9]{12}" placeholder="Enter 12-digit UTR" style="width:100%;min-height:46px;padding:0 12px;border:1px solid #d9e0ea;border-radius:10px;font-size:15px;letter-spacing:1px;">
                                 <button type="button" id="upi-payment-completed-btn" class="mf-secure-pay-btn" style="margin-top:10px;"><i class="fa-solid fa-check"></i> Continue & Submit Order</button>
                                 <p id="upi-pay-status-msg" role="status" style="font-size:11px;color:#687382;margin:8px 0 0;">Your order will stay Pending until Admin verifies the payment.</p>
                             </div>
-                            <div id="mf-fg-qr-panel" class="mf-dynamic-qr-panel" style="display:none;">
-                                <strong>Scan this FamGateway order QR</strong>
-                                <img id="mf-fg-qr-image" alt="FamGateway dynamic UPI payment QR">
-                                <a id="mf-fg-open-upi" href="#" rel="noopener">Open UPI App</a>
-                                <p id="mf-fg-payment-status" role="status">Waiting for verified payment…</p>
-                            </div>
-                            <p class="mf-payment-note"><i class="fa-solid fa-circle-check"></i> UPI Apps: manual payment to medifinerindia@axl; enter UTR and wait for Admin approval. QR Code: FamGateway checkout with automatic payment verification.</p>
+                            <p class="mf-payment-note"><i class="fa-solid fa-circle-check"></i> UPI Apps: manual payment to medifinerindia@axl; enter UTR and wait for Admin approval. FamGateway QR: opens the secure FamGateway hosted page; payment is verified automatically.</p>
                         </div>
                     </div>
                 </div>
@@ -2314,7 +2308,7 @@
     </nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=00ded7fb" defer></script>
-    <script src="user.min.js?v=mf-manual-upi-20261207e" defer></script>
+    <script src="user.min.js?v=mf-famgateway-hosted-20261207a" defer></script>
     <script src="ux-final.js?v=346553eb" defer></script>
 <script src="offer.js?v=ee17ca87" defer></script>
 <script src="campaign-page.js?v=78f5e57d" defer></script>
