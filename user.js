@@ -4276,7 +4276,7 @@ function setupCartPageModules() {
     if (famGatewayBtn && famGatewayBtn.dataset.famGatewayBound !== "1") {
         famGatewayBtn.dataset.famGatewayBound = "1";
         famGatewayBtn.addEventListener("click", async () => {
-            const selectedMode = document.getElementById("mf-fg-payment-mode")?.value || "gpay";
+            const selectedMode = document.getElementById("mf-fg-payment-mode")?.value || "any";
             if (selectedMode === "qr") await startFamGatewayCheckout();
             else await handlePayWithUpiClick();
         });
@@ -5386,7 +5386,7 @@ function hideUpiPaymentConfirmStep() {
 
 function buildUpiDeepLink(amountRupees, orderIdForNote, app) {
     const amt = (Math.round((parseFloat(amountRupees) || 0) * 100) / 100).toFixed(2);
-    const schemes = { gpay: "tez://upi/pay?", phonepe: "phonepe://pay?", paytm: "paytmmp://pay?", bhim: "upi://pay?" };
+    const schemes = { any: "upi://pay?", gpay: "tez://upi/pay?", phonepe: "phonepe://pay?", paytm: "paytmmp://pay?", bhim: "bhim://upi/pay?" };
     let link = (schemes[app] || schemes.bhim) + `pa=${encodeURIComponent(UPI_PAYEE_VPA)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&am=${amt}&cu=INR`;
     if (orderIdForNote) link += `&tn=${encodeURIComponent('MediFinder India Order ' + orderIdForNote)}`;
     return link;
@@ -5396,7 +5396,7 @@ function handlePayWithUpiClick() {
     const amountRupees = getCartGrandTotalRupees();
     if (amountRupees <= 0) { showToast('Your cart total is ₹0.00 — add items before paying.', 'error'); return; }
     if (!pendingOnlineOrderId) pendingOnlineOrderId = generateOrderId();
-    const selectedApp = document.getElementById("mf-fg-payment-mode")?.value || "gpay";
+    const selectedApp = document.getElementById("mf-fg-payment-mode")?.value || "any";
     if (selectedApp === "qr") { startFamGatewayCheckout(); return; }
     selectedOnlinePaymentMethod = "UPI";
     const manualStep = document.getElementById("mf-manual-upi-confirm");
@@ -5888,7 +5888,7 @@ async function handlePlaceOrderClick() {
     // needs an account. The cart (localStorage) survives the login round-trip.
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     if (selectedPaymentMethod === 'ONLINE') {
-        const selectedMode = document.getElementById("mf-fg-payment-mode")?.value || "gpay";
+        const selectedMode = document.getElementById("mf-fg-payment-mode")?.value || "any";
         if (selectedMode === "qr") { await startFamGatewayCheckout(); return; }
         selectedOnlinePaymentMethod = "UPI";
         if (!mfReadUtr("upi-utr-input")) { showToast("Pay to medifinerindia@axl and enter the 12-digit UTR first.", "error"); return; }
