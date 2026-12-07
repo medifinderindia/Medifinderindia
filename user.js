@@ -5569,7 +5569,9 @@ async function startFamGatewayCheckout() {
         // the MediFinder checkout alive and checking while the UPI app is open.
         const paymentWatch = mfPollFamGatewayDraft(draft.draft_id, draft.order_id, 330000);
         if (mode === "qr") {
-            if (img) img.src = checkout.qr_url;
+            const qrHeading = panel ? panel.querySelector("strong") : null;
+            if (qrHeading) qrHeading.textContent = "Scan this order-specific QR";
+            if (img) { img.style.display = ""; img.src = checkout.qr_url; }
             if (upi) {
                 upi.href = checkout.upi_intent;
                 upi.removeAttribute("target");
@@ -5817,6 +5819,7 @@ async function mfFinishFamGatewayOrder(orderId, draftId, provider) {
     window.__mfGatewayFinishInProgress = true;
     try {
         localStorage.removeItem("mf_famgateway_pending");
+        localStorage.removeItem("mf_powerpay_pending");
         mfCompleteCheckoutCart();
         localStorage.removeItem("medi_pending_order_sync");
         coinUseApplied = 0;
