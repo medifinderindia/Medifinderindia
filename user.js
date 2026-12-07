@@ -5234,11 +5234,8 @@ function recalculateBill() {
     let dynamicProcessingCharge = 0;
     let shipping = 0;
     let delivery = 0;
-    if (subtotal > 0 && selectedPaymentMethod === "COD") {
-        // COD uses the approved service-zone fee returned by Supabase; do not
-        // show client-invented shipping/platform/processing/COD surcharges.
-        delivery = Math.max(0, Number(checkoutZoneBaseFee) || 0);
-    } else if (subtotal > 0 && !freeDelivery) {
+    if (subtotal > 0 && !freeDelivery) {
+        // COD and online use the same published distance/subtotal fee table.
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         delivery = getStandardDeliveryFee(tier.delivery);
         shipping = tier.shipping;
@@ -5803,11 +5800,9 @@ async function processFinalOrderPayloadInternal() {
     // onto the order itself so the receipt (order-receipt.html) can show
     // exactly what was charged instead of only the final total.
     const SHIPPING_THRESHOLD_FOR_ORDER = FREE_DELIVERY_THRESHOLD;
-    const freeDeliveryForOrder = subtotal >= SHIPPING_THRESHOLD_FOR_ORDER;
+    const freeDeliveryForOrder = selectedPaymentMethod !== "COD" && subtotal >= SHIPPING_THRESHOLD_FOR_ORDER;
     let orderShippingFee = 0, orderDeliveryFee = 0, orderPlatformFee = 0, orderProcessingFee = 0;
-    if (subtotal > 0 && selectedPaymentMethod === "COD") {
-        orderDeliveryFee = Math.max(0, Number(checkoutZoneBaseFee) || 0);
-    } else if (subtotal > 0 && !freeDeliveryForOrder) {
+    if (subtotal > 0 && !freeDeliveryForOrder) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         orderDeliveryFee = getStandardDeliveryFee(tier.delivery);
         orderShippingFee = tier.shipping;
@@ -5934,6 +5929,7 @@ async function processFinalOrderPayloadInternal() {
                 prescription_path: orderPrescriptionUrl || null,
                 user_lat: orderPayload.user_lat ?? null,
                 user_lon: orderPayload.user_lon ?? null,
+                distance_km: Number.isFinite(Number(cartDeliveryDistanceKm)) ? Number(cartDeliveryDistanceKm) : null,
                 delivery_speed: selectedDeliverySpeed || "manual",
                 speed_fee: Number(selectedDeliverySpeedFee || 0),
                 coupon_id: appliedCouponInfo?.id || null,
