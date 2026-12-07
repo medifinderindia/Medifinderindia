@@ -1036,10 +1036,10 @@
                             <span class="mf-recommended-pill">Recommended</span>
                         </div>
                     </label>
-                    <label class="pay-option mf-pay-card">
+                    <div class="pay-option mf-pay-card">
                         <div class="option-header-row">
-                            <input type="radio" name="payment_method" value="ONLINE">
-                            <span class="option-title"><i class="fa-solid fa-mobile-screen-button mf-pay-icon"></i><span><strong>UPI App / QR</strong><small>Google Pay · PhonePe · Paytm · BHIM</small></span></span>
+                            <input id="mf-payment-online-radio" type="radio" name="payment_method" value="ONLINE">
+                            <label for="mf-payment-online-radio" class="option-title"><i class="fa-solid fa-mobile-screen-button mf-pay-icon"></i><span><strong>UPI Apps / FamGateway QR</strong><small>Any UPI App · Google Pay · PhonePe · Paytm · BHIM</small></span></label>
                             <span class="mf-online-pill">Online</span>
                         </div>
                         <div class="upi-pay-drawer mf-upi-drawer" id="upi-pay-drawer" style="display:none;">
@@ -1073,7 +1073,7 @@
                             </div>
                             <p class="mf-payment-note"><i class="fa-solid fa-circle-check"></i> UPI Apps: manual payment to medifinerindia@axl; enter UTR and wait for Admin approval. QR Code: FamGateway checkout with automatic payment verification.</p>
                         </div>
-                    </label>
+                    </div>
                 </div>
                 <div class="mf-coming-soon-grid" aria-label="Payment methods coming soon">
                     <div><i class="fa-solid fa-wallet"></i><span><b>Wallet</b><small>Coming Soon</small></span></div>
@@ -2314,7 +2314,7 @@
     </nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=00ded7fb" defer></script>
-    <script src="user.min.js?v=mf-manual-upi-20261207c" defer></script>
+    <script src="user.min.js?v=mf-manual-upi-20261207d" defer></script>
     <script src="ux-final.js?v=346553eb" defer></script>
 <script src="offer.js?v=ee17ca87" defer></script>
 <script src="campaign-page.js?v=78f5e57d" defer></script>
