@@ -4303,10 +4303,10 @@ function setupCartPageModules() {
         copyUpiButton.dataset.bound = "1";
         copyUpiButton.addEventListener("click", async () => {
             try {
-                await navigator.clipboard.writeText(UPI_PAYEE_VPA);
+                await navigator.clipboard.writeText(UPI_PAYEE_MOBILE);
                 showToast("UPI ID copied.", "success");
             } catch (e) {
-                showToast("Copy failed. Please copy 9593625498@ptsbi manually.", "error");
+                showToast("Copy failed. Please copy 9593625498 manually.", "error");
             }
         });
     }
@@ -5393,7 +5393,7 @@ function generateSecureSixDigitOTP() {
     return String(100000 + (buf[0] % 900000));
 }
 
-const UPI_PAYEE_VPA = "9593625498@ptsbi";
+const UPI_PAYEE_MOBILE = "9593625498";
 const UPI_PAYEE_NAME = "MediFinder India";
 
 function isMobileDeviceForUpi() {
@@ -5427,11 +5427,9 @@ function hideUpiPaymentConfirmStep() {
 }
 
 function buildUpiDeepLink(amountRupees, orderIdForNote, app) {
-    const amt = (Math.round((parseFloat(amountRupees) || 0) * 100) / 100).toFixed(2);
-    const schemes = { any: "upi://pay?", gpay: "tez://upi/pay?", phonepe: "phonepe://pay?", paytm: "paytmmp://pay?", bhim: "bhim://upi/pay?" };
-    let link = (schemes[app] || schemes.bhim) + `pa=${encodeURIComponent(UPI_PAYEE_VPA)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&am=${amt}&cu=INR`;
-    if (orderIdForNote) link += `&tn=${encodeURIComponent('MediFinder India Order ' + orderIdForNote)}`;
-    return link;
+    // UPI Number payments cannot be safely encoded as a generic pa= deep link.
+    // Keep manual mobile-number payment in-app and let the customer enter the number.
+    return null;
 }
 
 async function handlePayWithUpiClick() {
@@ -5448,14 +5446,18 @@ async function handlePayWithUpiClick() {
     if (manualStep) manualStep.style.display = "block";
     const statusMsg = document.getElementById("upi-pay-status-msg");
     if (statusMsg) statusMsg.textContent = "Complete the payment in your UPI app, return here, enter the 12-digit UTR, then submit. Your order stays pending until Admin approval.";
-    const upiLink = buildUpiDeepLink(amountRupees, pendingOnlineOrderId, selectedApp);
     localStorage.setItem("medi_last_upi_attempt", JSON.stringify({ amount: amountRupees.toFixed(2), orderId: pendingOnlineOrderId, app: selectedApp, time: Date.now() }));
-    if (!isMobileDeviceForUpi()) {
-        showToast("Open a UPI app on your phone and pay to 9593625498@ptsbi, or use FamGateway QR.", "info");
-        return;
+    const mobile = UPI_PAYEE_MOBILE;
+    const manualStep = document.getElementById("mf-manual-upi-confirm");
+    if (manualStep) manualStep.style.display = "block";
+    try {
+        await navigator.clipboard.writeText(mobile);
+        showToast("UPI mobile number copied. Open your selected UPI app and choose Pay to Mobile Number.", "success");
+    } catch (e) {
+        showToast("Pay to mobile number: " + mobile + ". Open your selected UPI app and enter it manually.", "info");
     }
-    // App-specific UPI deep link; no payment gateway is called for this path.
-    window.location.href = upiLink;
+    const statusMsg = document.getElementById("upi-pay-status-msg");
+    if (statusMsg) statusMsg.textContent = "Open " + (selectedApp === "any" ? "any UPI app" : selectedApp.toUpperCase()) + ", choose Pay to Mobile Number / UPI Number, enter 9593625498, verify the recipient name, and pay exactly the amount shown. Return here and enter the 12-digit UTR. Your order remains Pending until Admin verifies the payment.";
 }
 
 
@@ -5882,7 +5884,7 @@ async function handlePlaceOrderClick() {
         const selectedMode = document.getElementById("mf-fg-payment-mode")?.value || "any";
         if (selectedMode === "qr") { await startFamGatewayCheckout(); return; }
         selectedOnlinePaymentMethod = "UPI";
-        if (!mfReadUtr("upi-utr-input")) { showToast("Pay to 9593625498@ptsbi and enter the 12-digit UTR first.", "error"); return; }
+        if (!mfReadUtr("upi-utr-input")) { showToast("Pay to 9593625498 and enter the 12-digit UTR first.", "error"); return; }
         await processFinalOrderPayload();
         return;
     }
