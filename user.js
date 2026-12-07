@@ -2110,8 +2110,8 @@ async function broadcastPrescriptionToNearbyPharmacies(prescriptionUrl, selected
 
         const { data: merchants, error } = await supabase
             .from('merchants_public')
-            .select('id, latitude, longitude, shop_name, merchant_name, status')
-            .in('status', ['active', 'approved']);
+            .select('id, latitude, longitude, shop_name, merchant_name, shop_status')
+            .in('shop_status', ['active', 'approved']);
         if (error || !merchants) return null;
 
         let targets = merchants;
@@ -8051,8 +8051,8 @@ async function setupMapPageModules() {
         if (supabase) {
             const { data, error } = await supabase
                 .from('merchants_public')
-                .select('id, merchant_name, shop_name, latitude, longitude, status, license_status, city, address, pincode')
-                .in('status', ['active', 'approved']);
+                .select('id, merchant_name, shop_name, latitude, longitude, shop_status, license_status, city, address, pincode')
+                .in('shop_status', ['active', 'approved']);
             if (!error && data && data.length > 0) {
                 const prepared = [];
                 for (const m of data) {
@@ -8236,7 +8236,7 @@ async function setupMapPageModules() {
             try {
                 const [medRes, shopRes] = await Promise.all([
                     supabase.from('medicines').select('id, name, product_name').eq('status', 'Approved').or(`name.ilike.%${q}%,product_name.ilike.%${q}%`).limit(4),
-                    supabase.from('merchants_public').select('id, shop_name, merchant_name').in('status', ['active', 'approved']).or(`shop_name.ilike.%${q}%,merchant_name.ilike.%${q}%`).limit(4)
+                    supabase.from('merchants_public').select('id, shop_name, merchant_name').in('shop_status', ['active', 'approved']).or(`shop_name.ilike.%${q}%,merchant_name.ilike.%${q}%`).limit(4)
                 ]);
                 const medicines = (medRes.data || []).map(m => m.name || m.product_name).filter(Boolean);
                 const shops = (shopRes.data || []).map(s => ({ id: s.id, name: s.shop_name || s.merchant_name })).filter(s => s.name);
