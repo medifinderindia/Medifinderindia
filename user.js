@@ -24,7 +24,7 @@ let selectedDeliverySpeed = "manual"; // 'express' (30min, +20), 'sameday' (+10)
 let selectedDeliverySpeedFee = 0;
 let checkoutZoneBaseFee = 0; // authoritative base fee returned by the approved service-zone RPC
 let cartActivePatientId = localStorage.getItem('medi_cart_patient_id') || 'self';
-let pendingOnlineOrderId = null;
+let pendingOnlineOrderId = (() => { try { const p = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null"); return p && p.orderId && Date.now() - Number(p.time || 0) < 1800000 ? String(p.orderId) : null; } catch (e) { return null; } })();
 
 // Customer-entered UPI reference (UTR). The database rejects online payments without a
 // valid 12-digit UTR, and the admin panel uses it to verify the money actually arrived.
@@ -4281,6 +4281,23 @@ function setupCartPageModules() {
             else await handlePayWithUpiClick();
         });
     }
+    // Restore the UTR step if Android returned to a reloaded checkout page.
+    try {
+        const previousAttempt = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null");
+        if (previousAttempt && pendingOnlineOrderId && Date.now() - Number(previousAttempt.time || 0) < 1800000) {
+            const mode = document.getElementById("mf-fg-payment-mode");
+            if (mode) mode.value = previousAttempt.app || "any";
+            upiAppButtons.forEach(button => {
+                const selected = button.dataset.mfUpiApp === (previousAttempt.app || "any");
+                button.classList.toggle("is-selected", selected);
+                button.setAttribute("aria-pressed", selected ? "true" : "false");
+            });
+            const manualStep = document.getElementById("mf-manual-upi-confirm");
+            if (manualStep) manualStep.style.display = "block";
+            const status = document.getElementById("upi-pay-status-msg");
+            if (status) status.textContent = "Previous UPI attempt found. If you already paid, enter its 12-digit UTR below. Do not pay again unless the first payment failed.";
+        }
+    } catch (e) {}
     const copyUpiButton = document.getElementById("mf-copy-upi-vpa");
     if (copyUpiButton && copyUpiButton.dataset.bound !== "1") {
         copyUpiButton.dataset.bound = "1";
@@ -5396,7 +5413,9 @@ async function handlePayWithUpiClick() {
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     const amountRupees = getCartGrandTotalRupees();
     if (amountRupees <= 0) { showToast('Your cart total is ₹0.00 — add items before paying.', 'error'); return; }
-    if (!pendingOnlineOrderId) pendingOnlineOrderId = generateOrderId();
+    let previousAttempt = null;
+    try { previousAttempt = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null"); } catch (e) {}
+    if (!pendingOnlineOrderId || (previousAttempt && Number(previousAttempt.amount) > 0 && Math.abs(Number(previousAttempt.amount) - amountRupees) > 0.01)) pendingOnlineOrderId = generateOrderId();
     const selectedApp = document.getElementById("mf-fg-payment-mode")?.value || "any";
     if (selectedApp === "qr") { startFamGatewayCheckout(); return; }
     selectedOnlinePaymentMethod = "UPI";
@@ -6369,6 +6388,7 @@ async function processFinalOrderPayloadInternal() {
         // Reset the reserved online-order state so a fresh cart/checkout
         // later starts clean instead of reusing this order id.
         pendingOnlineOrderId = null;
+        localStorage.removeItem("medi_last_upi_attempt");
         selectedOnlinePaymentMethod = null;
         const upiStatusMsg = document.getElementById('upi-pay-status-msg');
         if (upiStatusMsg) upiStatusMsg.style.display = 'none';
