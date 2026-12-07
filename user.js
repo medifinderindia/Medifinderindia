@@ -5440,24 +5440,19 @@ async function handlePayWithUpiClick() {
     try { previousAttempt = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null"); } catch (e) {}
     if (!pendingOnlineOrderId || (previousAttempt && Number(previousAttempt.amount) > 0 && Math.abs(Number(previousAttempt.amount) - amountRupees) > 0.01)) pendingOnlineOrderId = generateOrderId();
     const selectedApp = document.getElementById("mf-fg-payment-mode")?.value || "any";
-    if (selectedApp === "qr") { startFamGatewayCheckout(); return; }
+    if (selectedApp === "qr") { await startFamGatewayCheckout(); return; }
     selectedOnlinePaymentMethod = "UPI";
-    const manualStep = document.getElementById("mf-manual-upi-confirm");
-    if (manualStep) manualStep.style.display = "block";
-    const statusMsg = document.getElementById("upi-pay-status-msg");
-    if (statusMsg) statusMsg.textContent = "Complete the payment in your UPI app, return here, enter the 12-digit UTR, then submit. Your order stays pending until Admin approval.";
     localStorage.setItem("medi_last_upi_attempt", JSON.stringify({ amount: amountRupees.toFixed(2), orderId: pendingOnlineOrderId, app: selectedApp, time: Date.now() }));
-    const mobile = UPI_PAYEE_MOBILE;
     const manualStep = document.getElementById("mf-manual-upi-confirm");
     if (manualStep) manualStep.style.display = "block";
-    try {
-        await navigator.clipboard.writeText(mobile);
-        showToast("UPI mobile number copied. Open your selected UPI app and choose Pay to Mobile Number.", "success");
-    } catch (e) {
-        showToast("Pay to mobile number: " + mobile + ". Open your selected UPI app and enter it manually.", "info");
-    }
     const statusMsg = document.getElementById("upi-pay-status-msg");
     if (statusMsg) statusMsg.textContent = "Open " + (selectedApp === "any" ? "any UPI app" : selectedApp.toUpperCase()) + ", choose Pay to Mobile Number / UPI Number, enter 9593625498, verify the recipient name, and pay exactly the amount shown. Return here and enter the 12-digit UTR. Your order remains Pending until Admin verifies the payment.";
+    try {
+        await navigator.clipboard.writeText(UPI_PAYEE_MOBILE);
+        showToast("UPI mobile number copied. Open your selected UPI app and choose Pay to Mobile Number.", "success");
+    } catch (e) {
+        showToast("Pay to mobile number: " + UPI_PAYEE_MOBILE + ". Enter it manually in your UPI app.", "info");
+    }
 }
 
 
