@@ -4249,8 +4249,13 @@ function setupCartPageModules() {
             appButton.setAttribute("aria-pressed", "true");
             const mode = document.getElementById("mf-fg-payment-mode");
             if (mode) mode.value = appButton.dataset.mfUpiApp || "gpay";
+            selectedOnlinePaymentMethod = "UPI";
             const qrChoice = document.getElementById("mf-upi-qr-choice");
             if (qrChoice) qrChoice.classList.remove("is-selected");
+            const qrPanel = document.getElementById("mf-fg-qr-panel");
+            if (qrPanel) qrPanel.style.display = "none";
+            const payButton = document.getElementById("mf-fg-start-btn");
+            if (payButton) payButton.innerHTML = '<i class="fa-solid fa-mobile-screen-button"></i> Open ' + (appButton.textContent || "UPI App").trim();
         });
     });
     const qrChoice = document.getElementById("mf-upi-qr-choice");
@@ -4261,19 +4266,33 @@ function setupCartPageModules() {
             if (mode) mode.value = "qr";
             upiAppButtons.forEach(other => { other.classList.remove("is-selected"); other.setAttribute("aria-pressed", "false"); });
             qrChoice.classList.add("is-selected");
+            const manualStep = document.getElementById("mf-manual-upi-confirm");
+            if (manualStep) manualStep.style.display = "none";
+            const payButton = document.getElementById("mf-fg-start-btn");
+            if (payButton) payButton.innerHTML = '<i class="fa-solid fa-qrcode"></i> Continue to FamGateway QR';
         });
     }
     const famGatewayBtn = document.getElementById("mf-fg-start-btn");
     if (famGatewayBtn && famGatewayBtn.dataset.famGatewayBound !== "1") {
         famGatewayBtn.dataset.famGatewayBound = "1";
-        famGatewayBtn.addEventListener("click", () => {
+        famGatewayBtn.addEventListener("click", async () => {
             const selectedMode = document.getElementById("mf-fg-payment-mode")?.value || "gpay";
-            if (selectedMode === "qr") startFamGatewayCheckout(); else startPowerPayCheckout();
+            if (selectedMode === "qr") await startFamGatewayCheckout();
+            else await handlePayWithUpiClick();
         });
     }
-
-    /* legacy manual-UPI listeners are intentionally left inert when their
-       old controls are absent; only FamGateway can create online orders. */
+    const copyUpiButton = document.getElementById("mf-copy-upi-vpa");
+    if (copyUpiButton && copyUpiButton.dataset.bound !== "1") {
+        copyUpiButton.dataset.bound = "1";
+        copyUpiButton.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText(UPI_PAYEE_VPA);
+                showToast("UPI ID copied.", "success");
+            } catch (e) {
+                showToast("Copy failed. Please copy medifinerindia@axl manually.", "error");
+            }
+        });
+    }
 
     const payWithUpiBtn = document.getElementById('pay-with-upi-btn');
     if (payWithUpiBtn) payWithUpiBtn.addEventListener('click', async function (e) {
@@ -5332,7 +5351,7 @@ function generateSecureSixDigitOTP() {
     return String(100000 + (buf[0] % 900000));
 }
 
-const UPI_PAYEE_VPA = "9593625498@ibl";
+const UPI_PAYEE_VPA = "medifinerindia@axl";
 const UPI_PAYEE_NAME = "MediFinder India";
 
 function isMobileDeviceForUpi() {
@@ -5365,52 +5384,33 @@ function hideUpiPaymentConfirmStep() {
     if (confirmStep) confirmStep.style.display = 'none';
 }
 
-function buildUpiDeepLink(amountRupees, orderIdForNote) {
+function buildUpiDeepLink(amountRupees, orderIdForNote, app) {
     const amt = (Math.round((parseFloat(amountRupees) || 0) * 100) / 100).toFixed(2);
-    let link = `upi://pay?pa=${encodeURIComponent(UPI_PAYEE_VPA)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&am=${amt}&cu=INR`;
+    const schemes = { gpay: "tez://upi/pay?", phonepe: "phonepe://pay?", paytm: "paytmmp://pay?", bhim: "upi://pay?" };
+    let link = (schemes[app] || schemes.bhim) + `pa=${encodeURIComponent(UPI_PAYEE_VPA)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&am=${amt}&cu=INR`;
     if (orderIdForNote) link += `&tn=${encodeURIComponent('MediFinder India Order ' + orderIdForNote)}`;
     return link;
 }
 
 function handlePayWithUpiClick() {
-    const statusMsg = document.getElementById('upi-pay-status-msg');
-    const showStatus = (text, color) => {
-        if (!statusMsg) return;
-        statusMsg.style.display = 'block';
-        statusMsg.style.color = color;
-        statusMsg.innerText = text;
-    };
-
     const amountRupees = getCartGrandTotalRupees();
     if (amountRupees <= 0) { showToast('Your cart total is ₹0.00 — add items before paying.', 'error'); return; }
-
     if (!pendingOnlineOrderId) pendingOnlineOrderId = generateOrderId();
-
+    const selectedApp = document.getElementById("mf-fg-payment-mode")?.value || "gpay";
+    if (selectedApp === "qr") { startFamGatewayCheckout(); return; }
+    selectedOnlinePaymentMethod = "UPI";
+    const manualStep = document.getElementById("mf-manual-upi-confirm");
+    if (manualStep) manualStep.style.display = "block";
+    const statusMsg = document.getElementById("upi-pay-status-msg");
+    if (statusMsg) statusMsg.textContent = "Complete the payment in your UPI app, return here, enter the 12-digit UTR, then submit. Your order stays pending until Admin approval.";
+    const upiLink = buildUpiDeepLink(amountRupees, pendingOnlineOrderId, selectedApp);
+    localStorage.setItem("medi_last_upi_attempt", JSON.stringify({ amount: amountRupees.toFixed(2), orderId: pendingOnlineOrderId, app: selectedApp, time: Date.now() }));
     if (!isMobileDeviceForUpi()) {
-        showStatus('UPI app payment is available on mobile devices. Please use the QR Code option below.', '#ff9f43');
+        showToast("Open a UPI app on your phone and pay to medifinerindia@axl, or use FamGateway QR.", "info");
         return;
     }
-
-    const upiLink = buildUpiDeepLink(amountRupees, pendingOnlineOrderId);
-    localStorage.setItem('medi_last_upi_attempt', JSON.stringify({ amount: amountRupees.toFixed(2), orderId: pendingOnlineOrderId, time: Date.now() }));
-
-    let appOpened = false;
-    const markOpened = () => { appOpened = true; };
-    document.addEventListener('visibilitychange', markOpened, { once: true });
-    window.addEventListener('blur', markOpened, { once: true });
-
+    // App-specific UPI deep link; no payment gateway is called for this path.
     window.location.href = upiLink;
-
-    setTimeout(() => {
-        document.removeEventListener('visibilitychange', markOpened);
-        window.removeEventListener('blur', markOpened);
-        if (!appOpened) {
-            showStatus('Unable to open UPI app? Please use the QR Code option below.', '#ff4d4d');
-        } else {
-            selectedOnlinePaymentMethod = 'UPI';
-            showUpiPaymentConfirmStep();
-        }
-    }, 2000);
 }
 
 
@@ -5889,14 +5889,21 @@ async function handlePlaceOrderClick() {
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     if (selectedPaymentMethod === 'ONLINE') {
         const selectedMode = document.getElementById("mf-fg-payment-mode")?.value || "gpay";
-        if (selectedMode === "qr") await startFamGatewayCheckout(); else await startPowerPayCheckout();
+        if (selectedMode === "qr") { await startFamGatewayCheckout(); return; }
+        selectedOnlinePaymentMethod = "UPI";
+        if (!mfReadUtr("upi-utr-input")) { showToast("Pay to medifinerindia@axl and enter the 12-digit UTR first.", "error"); return; }
+        await processFinalOrderPayload();
         return;
     }
     processFinalOrderPayload();
 }
 
 async function processFinalOrderPayloadInternal() {
-    if (selectedPaymentMethod === "ONLINE") { showToast("Online orders must use FamGateway secure checkout.", "error"); return; }
+    if (selectedPaymentMethod === "ONLINE") {
+        selectedOnlinePaymentMethod = "UPI";
+        if (!mfReadUtr("upi-utr-input")) { showToast("Enter the 12-digit UTR from your UPI app before submitting.", "error"); return; }
+    }
+    if (!supabase) { showToast("Secure order service is unavailable. Please reconnect and try again.", "error"); return; }
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     if (currentCart.length === 0) { showToast("Your cart is empty!", "error"); return; }
     const addr = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
@@ -6100,6 +6107,7 @@ async function processFinalOrderPayloadInternal() {
     localStorage.setItem('medi_active_orders', JSON.stringify(activeOrdersSystem));
 
     let atomicCodCreated = false;
+    let onlineOrderSaved = false;
     if (selectedPaymentMethod === "COD") {
         if (!supabase) {
             activeOrdersSystem = activeOrdersSystem.filter(o => o.order_id !== orderId);
@@ -6179,6 +6187,7 @@ async function processFinalOrderPayloadInternal() {
                 retryGuard++;
             }
             if (!error && insertedOrder) {
+                onlineOrderSaved = true;
                 if ((window.__mfCoinDiscount || 0) > 0) {
                     try { await supabase.rpc('use_coins_on_order', { p_coins: window.__mfCoinDiscount, p_order_ref: orderId }); } catch (e) {}
                     coinUseApplied = 0; coinWalletLoaded = false; localStorage.removeItem('mf_coin_mode');
@@ -6289,23 +6298,8 @@ async function processFinalOrderPayloadInternal() {
                         }
                     }
                 }
-                const notifiedMerchants = new Set();
-                for (const item of currentCart) {
-                    const mid = item.merchantId || primaryMerchantId;
-                    if (mid && !notifiedMerchants.has(mid)) {
-                        notifiedMerchants.add(mid);
-                        try {
-                            await supabase.from('merchant_notifications').insert([{
-                                merchant_id: mid,
-                                title: 'New Order Received',
-                                message: `Order ${orderId} from ${addr.name}. Items: ${itemsDescription}. Total: ₹${grandTotal}. Address: ${fullAddress}`,
-                                type: 'info',
-                                category: 'order',
-                                is_read: false
-                            }]);
-                        } catch(e) {}
-                    }
-                }
+                // The database releases merchant visibility/notification only
+                // for COD immediately or manual UPI after Admin verifies the UTR.
             } else if (error) {
                 // Order insert into the 'orders' table failed - surface the real reason
                 // instead of silently pretending it worked, and queue it for auto-retry.
@@ -6352,9 +6346,13 @@ async function processFinalOrderPayloadInternal() {
             showToast(selectedDeliverySpeed === 'manual' ? 'Order placed!' : `Order placed! Delivery Code: ${secureDeliveryOTP}`, "success");
         }
     } else {
-        // Online (UPI/QR) orders never get the "Order Placed!" celebration —
-        // nothing is actually confirmed yet. They get the distinct "Payment
-        // Submitted / verification pending" screen instead.
+        // Do not show a pending-order confirmation if the order row was not saved.
+        if (!onlineOrderSaved) {
+            showToast("Payment reference could not be saved as an order. Keep your UTR and retry or contact MediFinder support.", "error");
+            return;
+        }
+        // Manual UPI order is now persisted as pending payment verification.
+        mfCompleteCheckoutCart();
         const pendingModal = document.getElementById('payment-pending-modal');
         if (pendingModal) {
             const el1 = document.getElementById('payment-pending-order-id');
