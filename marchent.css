@@ -157,7 +157,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .bottom-nav{
   height:var(--bottomnav-h);flex-shrink:0;
   background:var(--white);border-top:1px solid var(--ink-100);
-  display:grid;grid-template-columns:repeat(6,1fr);
+  display:grid;grid-template-columns:repeat(5,1fr);
   position:sticky;bottom:0;z-index:20;
   padding-bottom:env(safe-area-inset-bottom,0);
   transition:transform .15s ease;
