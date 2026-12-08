@@ -605,7 +605,7 @@ console.log("marchent.js v15 loaded");
   const RETURN_STATUS_ALIAS = { requested: 'pending', processing: 'approved', pickup_scheduled: 'approved', picked_up: 'approved', collected: 'approved', received: 'approved', inspection_pending: 'approved', inspection_passed: 'approved', inspected: 'approved', replacement_dispatching: 'approved', replacement_pending_dispatch: 'approved', replacement_dispatched: 'approved', replacement_reconcile_required: 'approved', canceled: 'rejected', cancelled: 'rejected', closed: 'completed' };
   function rowToReturn(r, order, itemRow) {
     const raw = String(r.status || 'pending').toLowerCase();
-    const status = ['pending', 'approved', 'rejected', 'refunded', 'completed'].includes(raw) ? raw : (RETURN_STATUS_ALIAS[raw] || 'pending');
+    const status = ['pending', 'approved', 'rejected', 'refund_pending_transfer', 'refunded', 'completed'].includes(raw) ? raw : (RETURN_STATUS_ALIAS[raw] || 'pending');
     let amount = num(r.refund_amount);
     const original = itemRow ? (num(itemRow.total_price) || num(itemRow.unit_price) * (num(r.quantity) || 1)) : 0;
     const originalAmount = original || (order ? order.total : 0);
@@ -4153,8 +4153,8 @@ console.log("marchent.js v15 loaded");
       ${c.orders.slice(0, 15).map(o => `<div class="review-row" data-route="orders" data-param="${o.id}" style="cursor:pointer"><span>${esc(o.code)}<div class="cell-muted" style="font-size:11.5px">${fmtDate(o.createdAt)}</div></span><span>${money(o.total)} ${statusPill(o.status)}</span></div>`).join('')}`);
   }
 
-  const RETURN_TABS = [['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['refunded', 'Refunded'], ['completed', 'Completed']];
-  const RET_PILL = { pending: ['pill-amber', 'Pending'], approved: ['pill-teal', 'Approved'], rejected: ['pill-red', 'Rejected'], refunded: ['pill-green', 'Refunded'], completed: ['pill-green', 'Completed'] };
+  const RETURN_TABS = [['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['refund_pending_transfer', 'Refund transfer pending'], ['refunded', 'Refunded'], ['completed', 'Completed']];
+  const RET_PILL = { pending: ['pill-amber', 'Pending'], approved: ['pill-teal', 'Approved'], rejected: ['pill-red', 'Rejected'], refund_pending_transfer: ['pill-amber', 'Refund transfer pending'], refunded: ['pill-green', 'Refunded'], completed: ['pill-green', 'Completed'] };
   const retPill = (s) => { const [c, l] = RET_PILL[s] || ['pill-gray', s]; return `<span class="pill ${c}"><span class="pill-dot"></span>${l}</span>`; };
   let returnsCache = [];
 
@@ -4197,7 +4197,7 @@ console.log("marchent.js v15 loaded");
     steps.push({ t: 'Approved', d: r.status !== 'pending' ? r.updatedAt : null, done: r.status !== 'pending' });
     steps.push({ t: 'Pickup scheduled', d: r.pickupDate, done: !!r.pickupDate });
     steps.push({ t: 'Item received', d: r.receivedDate, done: !!r.receivedDate });
-    steps.push({ t: r.requestType === 'exchange' ? 'Replacement dispatched' : 'Refund recorded', d: r.refundedAt || (r.replacementAwb ? r.updatedAt : null), done: r.requestType === 'exchange' ? !!r.replacementAwb : r.status === 'refunded' || r.status === 'completed' });
+    steps.push({ t: r.requestType === 'exchange' ? 'Replacement dispatched' : (r.status === 'refund_pending_transfer' ? 'Refund approved · transfer pending' : 'Refund transferred'), d: r.refundedAt || (r.replacementAwb ? r.updatedAt : null), done: r.requestType === 'exchange' ? !!r.replacementAwb : r.status === 'refund_pending_transfer' || r.status === 'refunded' || r.status === 'completed' });
     steps.push({ t: 'Completed', d: null, done: r.status === 'completed' });
     return steps;
   }
@@ -4304,10 +4304,10 @@ console.log("marchent.js v15 loaded");
         if (!ok) return;
         const rbtn = submitBtn(e, refundForm); BtnState.start(rbtn, 'Processing…');
         try {
-          await DB.updateReturn(r.id, { status: 'refunded', refund_status: 'recorded_pending_transfer', refund_amount: amt, refund_actual_amount: amt, restocking_fee: fee, refund_method: refundForm.rmethod.value, refund_processed_at: new Date().toISOString() });
-          await note('Refund processed', `Your refund of ${money(amt)} for ${r.product} (order ${r.orderCode}) has been processed via ${refundForm.rmethod.value}.`);
-          await BtnState.ok(rbtn, 'Refund Processed');
-          done('Refund processed');
+          await DB.updateReturn(r.id, { status: 'refund_pending_transfer', refund_status: 'approved_pending_transfer', refund_amount: amt, refund_actual_amount: amt, restocking_fee: fee, refund_method: refundForm.rmethod.value, refund_processed_at: null });
+          await note('Refund approved', `Your refund of ${money(amt)} for ${r.product} (order ${r.orderCode}) has been approved. The transfer is pending and will be confirmed after payment processing.`);
+          await BtnState.ok(rbtn, 'Refund Recorded');
+          done('Refund approved — transfer pending');
         } catch (err) { BtnState.fail(rbtn, 'Failed — Retry'); fail(err); }
       });
     }
