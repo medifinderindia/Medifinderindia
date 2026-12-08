@@ -1767,12 +1767,14 @@ console.log("marchent.js v15 loaded");
     // Orders and products are required: if either fails the router shows the full error page
     // with Retry. Payout and analytics are secondary: if they fail we say so in place instead
     // of showing 0 as if it were a confirmed value.
-    let payoutFailed = false, weekFailed = false;
-    const [orders, products, pendingPayout] = await Promise.all([
-      withTimeout(DB.getOrders(), 9000, 'Orders'),
-      withTimeout(DB.getProducts(), 9000, 'Products'),
+    let payoutFailed = false, weekFailed = false, ordersFailed = false, productsFailed = false;
+    const [ordersResult, productsResult, pendingPayout] = await Promise.all([
+      withTimeout(DB.getOrders(), 9000, 'Orders').then(data => ({ data, failed: false })).catch(err => { console.error('orders load failed', err); ordersFailed = true; return { data: [], failed: true }; }),
+      withTimeout(DB.getProducts(), 9000, 'Products').then(data => ({ data, failed: false })).catch(err => { console.error('products load failed', err); productsFailed = true; return { data: [], failed: true }; }),
       withTimeout(DB.getPendingPayout(), 7000, 'Payout').catch(err => { console.error('payout load failed', err); payoutFailed = true; return null; })
     ]);
+    const orders = ordersResult.data;
+    const products = productsResult.data;
     const m = state.merchant;
     const todayOrders = orders.filter(o => isToday(o.createdAt));
     const yOrders = orders.filter(o => isToday(o.createdAt, 1));
@@ -1820,9 +1822,9 @@ console.log("marchent.js v15 loaded");
     </div>
 
     <div class="stat-grid">
-      <div class="card stat-card"><div class="stat-label">Today's orders</div><div class="stat-value">${todayOrders.length}</div>${delta(todayOrders.length, yOrders.length)}</div>
-      <div class="card stat-card"><div class="stat-label">New orders</div><div class="stat-value">${pending.length}</div><div class="stat-delta">${pending.length ? 'Needs action' : 'All caught up'}</div></div>
-      <div class="card stat-card accent"><div class="stat-label">Today's sales</div><div class="stat-value">${money(sum(todayOrders))}</div>${delta(sum(todayOrders), sum(yOrders))}</div>
+      <div class="card stat-card"><div class="stat-label">Today's orders</div><div class="stat-value">${ordersFailed ? '—' : todayOrders.length}</div>${ordersFailed ? '<div class="stat-delta down">Could not load orders</div>' : delta(todayOrders.length, yOrders.length)}</div>
+      <div class="card stat-card"><div class="stat-label">New orders</div><div class="stat-value">${ordersFailed ? '—' : pending.length}</div><div class="stat-delta">${ordersFailed ? 'Could not load orders' : (pending.length ? 'Needs action' : 'All caught up')}</div></div>
+      <div class="card stat-card accent"><div class="stat-label">Today's sales</div><div class="stat-value">${ordersFailed ? '—' : money(sum(todayOrders))}</div>${ordersFailed ? '<div class="stat-delta down">Could not load sales</div>' : delta(sum(todayOrders), sum(yOrders))}</div>
       <div class="card stat-card"><div class="stat-label">Pending payout</div><div class="stat-value">${payoutFailed ? '—' : money(pendingPayout)}</div><div class="stat-delta${payoutFailed ? ' down' : ''}">${payoutFailed ? "Couldn't load" : 'Settled to your bank'}</div></div>
     </div>
 
@@ -1830,7 +1832,7 @@ console.log("marchent.js v15 loaded");
       <div>
         <div class="card panel">
           <div class="panel-head"><h3>Recent orders</h3><button class="link" data-route="orders">View all</button></div>
-          ${recent.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>When</th></tr></thead><tbody>${recentRows}</tbody></table></div>
+          ${ordersFailed ? inlineError('Recent orders could not be loaded. Check your connection or merchant access, then retry.') : recent.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>When</th></tr></thead><tbody>${recentRows}</tbody></table></div>
           <div class="item-cards">${recentCards}</div>` : emptyBlock('orders', 'No orders yet', 'New orders from customers will appear here.')}
         </div>
         <div class="card panel">
@@ -1849,7 +1851,7 @@ console.log("marchent.js v15 loaded");
         </div>
         <div class="card panel">
           <div class="panel-head"><h3>Low stock alerts</h3><button class="link" data-route="inventory">Manage</button></div>
-          ${lowStock.length ? lowStock.slice(0, 6).map(p => `
+          ${productsFailed ? inlineError('Inventory and stock alerts could not be loaded. Retry to check product access.') : lowStock.length ? lowStock.slice(0, 6).map(p => `
             <div class="notif-item" style="padding:10px 0;border-bottom:1px solid var(--ink-50)">
               <div class="notif-icon">${icon('box')}</div>
               <div class="notif-body"><div class="notif-title">${esc(p.name)}</div><div class="notif-msg">${p.stock} unit${p.stock === 1 ? '' : 's'} left · min ${p.minStock}</div></div>
