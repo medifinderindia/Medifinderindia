@@ -203,6 +203,9 @@ async function loadMerchantsFromDB(){
   if(!supabase) return;
   const { data, error } = await supabase.from('merchants').select('*').order('created_at', { ascending:false });
   if(error){ toast("Could not load merchants: "+error.message, "danger"); return; }
+  const { data: profileRows } = await supabase.from('profiles').select('id,phone');
+  const profilePhoneById = {};
+  (profileRows || []).forEach(p=>{ if(p.id && p.phone) profilePhoneById[String(p.id)] = p.phone; });
   const stats = {};
   DATA.orders.forEach(o=>{
     if(o._merchantId == null) return;
@@ -216,7 +219,7 @@ async function loadMerchantsFromDB(){
       id: m.id,
       name: m.shop_name || m.merchant_name || "Unnamed shop",
       owner: m.owner_name || "—",
-      phone: m.phone || "—",
+      phone: m.phone || profilePhoneById[String(m.auth_user_id||"")] || profilePhoneById[String(m.user_id||"")] || "—",
       email: m.email || "—",
       address: m.address || m.resolved_address || "—",
       city: m.city || "—",
@@ -243,6 +246,7 @@ async function loadMerchantsFromDB(){
       bankNo: m.bank_no || "", ifsc: m.ifsc_code || "", upi: m.upi_id || "", bankImg: m.bank_image || "",
       category: m.business_category || "", submittedAt: m.kyc_submitted_at || "",
       district: m.district || "", state: m.state || "", about: m.about_shop || "", brandInfo: m.brand_info || "", bankHolder: m.bank_account_holder || "", signature: m.signature_url || "", invoiceImg: m.invoice_img || "",
+      openingTime: m.opening_time || "", closingTime: m.closing_time || "", weeklyHours: m.weekly_hours || {},
     };
   });
 }
@@ -2395,13 +2399,24 @@ function kycAllRowsRaw(){
   const mk = {}; R.merchantKyc.forEach(k=>{ mk[k.merchant_id] = k; });
   DATA.merchants.forEach(m=>{
     const k = mk[m.id] || {};
+    const missing = [];
+    if(!m.phone || m.phone==="—") missing.push("Phone number");
+    if(!m.bizImg) missing.push("Business proof document");
+    if(!m.idNumber || !m.idImg) missing.push("Identity number / document");
+    if(!m.bankNo || !m.ifsc || !m.bankImg) missing.push("Bank account / IFSC / proof");
+    if(!m.signature) missing.push("Mandatory receipt signature");
+    const categoryText = String(m.category||"").toLowerCase();
+    if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.licenseId || !m.licenseImg)) missing.push("Drug licence number / document");
+    if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.pharmacistNo || !m.pharmacistImg)) missing.push("Pharmacist registration / proof");
     let st = null;
-    if(m.license==="verified") st = "verified";
-    else if(m.license==="rejected" || m.kycStatusRaw==="rejected") st = "rejected";
+    if(m.license==="rejected" || m.kycStatusRaw==="rejected") st = "rejected";
+    else if(missing.length) st = "pending";
+    else if(m.license==="verified" || m.kycStatusRaw==="verified" || m.kycStatusRaw==="approved") st = "verified";
     else if(m.kycStatusRaw==="pending_review" || k.status==="pending") st = "pending";
     if(!st) return;
-    out.push({kind:"merchant", id:m.id, name:m.name, phone:m.phone, info:`${m.owner} · ${m.city} ${m.pincode}`, status:st, reason:m.kycReason||k.rejection_reason||"", submitted:(k.created_at||m.submittedAt||"").slice(0,10),
-      details:[["Pharmacy",m.name],["Owner",m.owner],["Phone",m.phone],["Email",m.email],["Address",`${m.address}, ${m.city} ${m.pincode}`],["Shop GPS pin",(m.lat!=null&&m.lng!=null)?`${m.lat}, ${m.lng}  (https://www.google.com/maps?q=${m.lat},${m.lng})`:"Not pinned yet"],["Licence no.",dash(k.license_no||m.licenseId)],["Aadhaar",dash(k.aadhaar_number||(m.idType==="Aadhaar"?m.idNumber:""))],["PAN",dash(k.pan_number||(m.idType==="PAN"?m.idNumber:""))],["Category",dash(m.category)],["About shop",dash(m.about)],["District / State",`${dash(m.district)} · ${dash(m.state)}`],["Brand info",dash(m.brandInfo)],["Account holder",dash(m.bankHolder)],["Licence expiry",dash(m.licenseExpiry)],["ID proof",m.idType?`${m.idType} · ${dash(m.idNumber)}`:"—"],["GSTIN",dash(m.gstin)],["Trade licence no.",dash(m.tradeNo)],["FSSAI no.",dash(m.fssaiNo)],["Pharmacist reg. no.",dash(m.pharmacistNo)],["Other permit no.",dash(m.extraNo)],["Business proof",dash(m.bizType)],["UPI",dash(m.upi)],["Account",`${mask(m.bankNo)} · ${dash(m.ifsc)}`]],
+    const reviewReason = missing.length ? "Pending — missing: "+missing.join(", ") : (m.kycReason||k.rejection_reason||"");
+    out.push({kind:"merchant", id:m.id, name:m.name, phone:m.phone, info:`${m.owner} · ${m.city} ${m.pincode}`, status:st, reason:reviewReason, submitted:(k.created_at||m.submittedAt||"").slice(0,10),
+      details:[["Pharmacy",m.name],["Owner",m.owner],["Phone",m.phone],["Email",m.email],["Address",`${m.address}, ${m.city} ${m.pincode}`],["Shop GPS pin",(m.lat!=null&&m.lng!=null)?`${m.lat}, ${m.lng}  (https://www.google.com/maps?q=${m.lat},${m.lng})`:"Not pinned yet"],["Licence no.",dash(k.license_no||m.licenseId)],["Aadhaar",dash(k.aadhaar_number||(m.idType==="Aadhaar"?m.idNumber:""))],["PAN",dash(k.pan_number||(m.idType==="PAN"?m.idNumber:""))],["Category",dash(m.category)],["About shop",dash(m.about)],["District / State",`${dash(m.district)} · ${dash(m.state)}`],["Brand info",dash(m.brandInfo)],["Account holder",dash(m.bankHolder)],["Licence expiry",dash(m.licenseExpiry)],["ID proof",m.idType?`${m.idType} · ${dash(m.idNumber)}`:"—"],["GSTIN",dash(m.gstin)],["Trade licence no.",dash(m.tradeNo)],["FSSAI no.",dash(m.fssaiNo)],["Pharmacist reg. no.",dash(m.pharmacistNo)],["Other permit no.",dash(m.extraNo)],["Business proof",dash(m.bizType)],["UPI",dash(m.upi)],["Account",dash(m.bankNo)],["IFSC",dash(m.ifsc)],["Opening time",dash(m.openingTime)],["Closing time",dash(m.closingTime)],["Receipt signature",m.signature?"Uploaded":"Missing"]],
       docs:(()=>{ const seen=new Set(), out2=[]; const add=(d)=>{ if(d && !seen.has(d.ref)){ seen.add(d.ref); out2.push(d); } }; add(doc((k.license_img && k.license_img===m.licenseImg) ? "Drug licence" : (k.license_img && k.license_img===m.fssaiImg) ? "FSSAI certificate" : (k.license_img && k.license_img===m.bizImg) ? "Business proof" : "Drug licence",k.license_img,"license_docs")); add(doc("Aadhaar",k.aadhaar_img,"license_docs")); add(doc("PAN",k.pan_img,"license_docs")); add(doc("Drug licence",m.licenseImg,"license_docs")); add(doc((m.idType||"ID")+" (ID proof)",m.idImg,"license_docs")); add(doc("Business proof",m.bizImg,"license_docs")); add(doc("GST certificate",m.gstImg,"license_docs")); add(doc("Trade licence",m.tradeImg,"license_docs")); add(doc("FSSAI certificate",m.fssaiImg,"license_docs")); add(doc("Pharmacist proof",m.pharmacistImg,"license_docs")); add(doc("Other permit",m.extraImg,"license_docs")); add(doc("Bank document",m.bankImg,"license_docs")); add(doc("Invoice",m.invoiceImg,"license_docs")); add(doc("Signature",m.signature,"avatars")); return out2; })()});
   });
   const merchantById = {}; DATA.merchants.forEach(m=>{ merchantById[String(m.id)] = m; });
