@@ -4746,8 +4746,8 @@ console.log("marchent.js v15 loaded");
     let kycCard = '';
     if (m.kyc.status === 'pending_review') {
       kycCard = `<div class="card kyc-card">
-        <div class="kyc-progress-head"><h3>KYC Verification</h3><span class="kyc-progress-pct">100%</span></div>
-        <div class="progress-track"><div class="progress-fill" style="width:100%"></div></div>
+        <div class="kyc-progress-head"><h3>KYC Verification</h3><span class="kyc-progress-pct">${pct}%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
         <p style="font-size:12.5px;color:var(--ink-500);margin-top:8px">Submitted on ${fmtDate(m.kyc.submittedOn)}. Our team is reviewing your documents — this usually takes 1–2 business days.</p>
         <button class="btn btn-outline" data-route="profile-kyc-review">View submitted information</button>
       </div>`;
@@ -4801,7 +4801,7 @@ console.log("marchent.js v15 loaded");
 
     <div class="nav-section-label">BUSINESS</div>
     <div class="profile-list">${businessRows}
-      <div class="profile-row card" data-profile-action="hours">${icon('clock')}<span class="profile-row-label">Opening / Closing Hours</span><span class="cell-muted" style="font-size:12.5px">Edit</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
+      <div class="profile-row card" data-profile-action="hours">${icon('clock')}<span class="profile-row-label">Opening / Closing Hours</span><span class="cell-muted" style="font-size:12.5px">${esc(String(m.openingTime || '09:00').slice(0,5))} – ${esc(String(m.closingTime || '21:00').slice(0,5))}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
     </div>
 
     <div class="nav-section-label">SUPPORT</div>
