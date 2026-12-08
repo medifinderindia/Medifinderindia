@@ -377,6 +377,8 @@ async function loadMerchantPayoutsFromDB(){
 }
 async function loadMerchantSettlementsFromDB(){
   if(!supabase) return;
+  const { error: refreshError } = await supabase.rpc('refresh_merchant_settlements');
+  if(refreshError) console.warn('[admin] settlement refresh:', refreshError.message);
   const { data, error } = await supabase.from('merchant_payouts').select('*').order('created_at',{ascending:false}).limit(500);
   if(error){ toast("Could not load merchant settlements: "+error.message,"danger"); return; }
   const names = {}; DATA.merchants.forEach(m=>{ names[String(m.id)] = m.name; });
@@ -1433,7 +1435,8 @@ VIEWS.finance = () => {
       {key:"merchantAmount",label:"Merchant 98%",render:r=>money(r.merchantAmount)},
       {key:"deliveryRevenue",label:"Delivery",render:r=>money(r.deliveryRevenue)},
       {key:"additionalRevenue",label:"Other fees",render:r=>money(r.additionalRevenue)},
-      {key:"status",label:"Settlement",render:r=>statusBadge(r.status)}
+      {key:"status",label:"Settlement",render:r=>statusBadge(r.status)},
+      {key:"holdUntil",label:"Available after",render:r=>r.holdUntil?fmtDateTime(r.holdUntil):"—"}
     ], DATA.merchantSettlements);
   } else if(state.tab==="rider-payouts"){
     table = renderTable("finance",[
@@ -1465,7 +1468,7 @@ VIEWS.finance = () => {
   <div class="view-head"><h1>Finance & Payments</h1><p>GMV, platform earnings, payouts, refunds and settlement in one place.</p></div>
   <div class="stat-grid">
     <div class="stat-card"><div class="lbl">Total GMV</div><div class="val">${money(gmv)}</div></div>
-    <div class="stat-card"><div class="lbl">Platform Earnings</div><div class="val">${money(platformFee)}</div></div>
+    <div class="stat-card"><div class="lbl">Company Revenue (2% + fees)</div><div class="val">${money(platformFee)}</div></div>
     <div class="stat-card"><div class="lbl">COD Collected</div><div class="val">${money(DATA.orders.filter(o=>o.payment==="COD").reduce((s,o)=>s+o.total,0))}</div></div>
     <div class="stat-card"><div class="lbl">Pending Refunds</div><div class="val">${DATA.refunds.filter(r=>r.status==="pending").length}</div></div>
   </div>
