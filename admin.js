@@ -348,18 +348,32 @@ function loadTransactionsFromDB(){
 
 async function loadMerchantPayoutsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('merchant_payouts').select('*').order('created_at', { ascending:false }).limit(200);
-  if(error){ toast("Could not load merchant payouts: "+error.message, "danger"); return; }
+  const { data, error } = await supabase.from('merchant_payout_requests').select('*').order('requested_at', { ascending:false }).limit(200);
+  if(error){ toast("Could not load merchant payout requests: "+error.message, "danger"); return; }
   const merchantNames = {};
   DATA.merchants.forEach(m=>{ merchantNames[String(m.id)] = m.name; });
   DATA.merchantPayouts = (data || []).map(p=>({
     id: p.id,
-    merchant: merchantNames[String(p.merchant_id ?? p.shop_id)] || ("Shop #"+(p.merchant_id ?? p.shop_id)),
-    period: (p.created_at||"").slice(0,10),
+    merchant: merchantNames[String(p.merchant_id)] || ("Shop #"+p.merchant_id),
+    period: (p.requested_at||p.created_at||"").slice(0,10),
     amount: Number(p.amount||0),
-    status: normPayStatus(p.status),
-    requestedAt: (p.created_at||"").slice(0,16).replace("T"," "),
-    paidAt: (p.paid_at||"").slice(0,16).replace("T"," "),
+    status: String(p.status||"Requested").toLowerCase(),
+    requestedAt: (p.requested_at||"").slice(0,16).replace("T"," "),
+    paidAt: (p.processed_at||"").slice(0,16).replace("T"," "),
+    txnRef: p.txn_ref || ""
+  }));
+}
+async function loadMerchantSettlementsFromDB(){
+  if(!supabase) return;
+  const { data, error } = await supabase.from('merchant_payouts').select('*').order('created_at',{ascending:false}).limit(500);
+  if(error){ toast("Could not load merchant settlements: "+error.message,"danger"); return; }
+  const names = {}; DATA.merchants.forEach(m=>{ names[String(m.id)] = m.name; });
+  DATA.merchantSettlements = (data||[]).map(p=>({
+    id:p.id, order:p.order_id, merchant:names[String(p.merchant_id)]||("Shop #"+p.merchant_id),
+    productSubtotal:Number(p.product_subtotal||0), commission:Number(p.commission_amount||0),
+    merchantAmount:Number(p.merchant_amount??p.amount??0), deliveryRevenue:Number(p.company_delivery_revenue||0),
+    additionalRevenue:Number(p.company_additional_revenue||0), status:String(p.status||"On Hold"),
+    holdUntil:p.hold_until||null, createdAt:p.created_at||null
   }));
 }
 
@@ -840,7 +854,10 @@ const DATA = {
     // Derived live from real orders (no separate payment-gateway log table exists) by loadTransactionsFromDB() — see bottom of file.
   ],
   merchantPayouts: [
-    // Loaded live from Supabase (public.merchant_payouts) by loadMerchantPayoutsFromDB() — see bottom of file.
+    // Loaded live from public.merchant_payout_requests.
+  ],
+  merchantSettlements: [
+    // Per-order merchant/company settlement ledger from public.merchant_payouts.
   ],
   riderPayouts: [
     // Loaded live from Supabase (public.admin_payout_requests) by loadRiderPayoutsFromDB() — see bottom of file.
@@ -916,7 +933,9 @@ const STATE = {
   viewState: {}, // per-view: {tab, search, sortKey, sortDir}
   settings: {
     platformName: "MediFinder India",
-    commission: 12,
+    commission: 2,
+    returnWindowHours: 24,
+    payoutProcessingDays: 3,
     codFee: 10,
     processingFee: 2,
     tax: 5,
@@ -1374,11 +1393,11 @@ VIEWS.prescriptions = () => {
 };
 
 /* ---- Finance ---- */
-const FIN_TABS=[{key:"transactions",label:"Transaction"},{key:"refunds",label:"Refund"},{key:"ledger",label:"Settlement Ledger"}];
+const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
 VIEWS.finance = () => {
   const state = vs("finance",{tab:"transactions"});
   const gmv = DATA.orders.reduce((s,o)=>s+o.total,0);
-  const platformFee = Math.round(gmv*0.12);
+  const platformFee = DATA.merchantSettlements.reduce((s,p)=>s+p.commission+p.deliveryRevenue+p.additionalRevenue,0);
   let table;
   if(state.tab==="transactions"){
     table = renderTable("finance",[
@@ -1388,10 +1407,21 @@ VIEWS.finance = () => {
     ], DATA.transactions);
   } else if(state.tab==="merchant-payouts"){
     table = renderTable("finance",[
-      {key:"id",label:"Payout ID"},{key:"merchant",label:"Merchant"},{key:"period",label:"Period"},
+      {key:"id",label:"Request ID",render:r=>String(r.id).slice(0,8)},{key:"merchant",label:"Merchant"},{key:"period",label:"Requested"},
       {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},
-      {key:"_actions",label:"",sortable:false,render:r=>r.status!=="paid"?`<button class="btn sm primary" data-act="payout-mark" data-kind="merchant" data-id="${r.id}">Mark paid</button>`:""},
+      {key:"txnRef",label:"Transfer Ref"},
+      {key:"_actions",label:"",sortable:false,render:r=>r.status==="requested"?`<button class="btn sm primary" data-act="payout-mark" data-kind="merchant" data-id="${r.id}">Mark paid</button>`:""},
     ], DATA.merchantPayouts);
+  } else if(state.tab==="settlements"){
+    table = renderTable("finance",[
+      {key:"order",label:"Order"},{key:"merchant",label:"Merchant"},
+      {key:"productSubtotal",label:"Product total",render:r=>money(r.productSubtotal)},
+      {key:"commission",label:"2% commission",render:r=>money(r.commission)},
+      {key:"merchantAmount",label:"Merchant 98%",render:r=>money(r.merchantAmount)},
+      {key:"deliveryRevenue",label:"Delivery",render:r=>money(r.deliveryRevenue)},
+      {key:"additionalRevenue",label:"Other fees",render:r=>money(r.additionalRevenue)},
+      {key:"status",label:"Settlement",render:r=>statusBadge(r.status)}
+    ], DATA.merchantSettlements);
   } else if(state.tab==="rider-payouts"){
     table = renderTable("finance",[
       {key:"id",label:"Payout ID"},{key:"rider",label:"Rider"},{key:"period",label:"Period"},
@@ -1408,7 +1438,8 @@ VIEWS.finance = () => {
   } else {
     const ledgerRows = [
       ...DATA.transactions.map(t=>({date:t.date, ref:t.id, kind:t.type, party:t.order, amount:t.amount, status:t.status})),
-      ...DATA.merchantPayouts.map(p=>({date:p.period, ref:p.id, kind:"Merchant Payout", party:p.merchant, amount:-p.amount, status:p.status})),
+      ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Merchant Settlement", party:p.merchant, amount:-p.merchantAmount, status:p.status})),
+      ...DATA.merchantPayouts.map(p=>({date:p.period, ref:p.id, kind:"Merchant Payout Request", party:p.merchant, amount:-p.amount, status:p.status})),
       ...DATA.riderPayouts.map(p=>({date:p.period, ref:p.id, kind:"Rider Payout", party:p.rider, amount:-p.amount, status:p.status})),
       ...DATA.refunds.map(r=>({date:"—", ref:r.id, kind:"Refund", party:r.customer, amount:-r.amount, status:r.status})),
     ];
@@ -1771,6 +1802,11 @@ VIEWS.settings = () => { const s = STATE.settings; return `
       <div class="field"><label>Processing fee (%)</label><input id="setProcessing" type="number" value="${s.processingFee}"></div>
     </div>
     <div class="field"><label>Tax / VAT (%)</label><input id="setTax" type="number" value="${s.tax}" style="max-width:160px"></div>
+    <div class="field-row">
+      <div class="field"><label>Return Window / Settlement Hold (hours)</label><input id="setReturnHours" type="number" min="1" max="720" value="${s.returnWindowHours||24}"></div>
+      <div class="field"><label>Merchant Payout Processing (working days)</label><input id="setPayoutDays" type="number" min="1" max="10" value="${s.payoutProcessingDays||3}"></div>
+    </div>
+    <p class="hint">Merchant settlement is 98% of product value. Company commission is 2%; delivery and additional order charges are company receipts.</p>
   </div></div>
   <div class="card"><div class="card-head"><h3>Policies</h3></div><div class="card-body">
     <div class="field"><label>Cancellation policy</label><textarea id="setCancel">${esc(s.cancellationPolicy)}</textarea></div>
@@ -1967,11 +2003,16 @@ const Actions = {
     const isMerchant = el.dataset.kind==="merchant";
     const arr = isMerchant ? DATA.merchantPayouts : DATA.riderPayouts;
     const p=arr.find(x=>x.id===el.dataset.id); if(!p) return;
-    const { error } = isMerchant
-      ? await supabase.from('merchant_payouts').update({ status:'Paid', paid_at:new Date().toISOString() }).eq('id', p.id)
-      : await supabase.from('admin_payout_requests').update({ request_status:'completed', processed_at:new Date().toISOString() }).eq('id', p.id);
-    if(error){ toast("Failed: "+error.message,"danger"); return; }
-    p.status="paid"; render(); toast("Marked as paid");
+    if(isMerchant){
+      const { error } = await supabase.rpc('admin_mark_merchant_payout_paid',{p_request_id:p.id,p_txn_ref:null,p_admin_note:null});
+      if(error){ toast("Failed: "+error.message,"danger"); return; }
+      await loadMerchantPayoutsFromDB(); await loadMerchantSettlementsFromDB();
+    } else {
+      const { error } = await supabase.from('admin_payout_requests').update({ request_status:'completed', processed_at:new Date().toISOString() }).eq('id', p.id);
+      if(error){ toast("Failed: "+error.message,"danger"); return; }
+      p.status="paid";
+    }
+    render(); toast("Marked as paid");
   },
   "refund-process": async (el)=>{ const r=DATA.refunds.find(x=>x.id===el.dataset.id); if(!r) return;
     const { error } = await supabase.from('cancelled_orders').update({ status:'Refunded', refund_amount:r.amount, refunded_at:new Date().toISOString() }).eq('id', r.id);
@@ -3193,7 +3234,7 @@ refreshLiveData = function(){
     ]);
     await Promise.all([ S(loadUsersFromDB), S(loadMerchantsFromDB), S(()=>loadTransactionsFromDB()), S(loadMe) ]);
     computeWeeklyOrdersFromDB(); deriveActivityFeed(); render(); // first useful paint
-    await Promise.all([ S(loadPrescriptionsFromDB), S(loadMerchantPayoutsFromDB), S(loadProductsFromDB), S(loadTicketsFromDB), S(loadCouponsFromDB), S(loadPaymentQueue) ]);
+    await Promise.all([ S(loadPrescriptionsFromDB), S(loadMerchantPayoutsFromDB), S(loadMerchantSettlementsFromDB), S(loadProductsFromDB), S(loadTicketsFromDB), S(loadCouponsFromDB), S(loadPaymentQueue) ]);
     await Promise.all([ S(loadReviewsFromDB), S(loadAdsFromDB), S(loadPartnerExtras), S(computeSystemHealthLive) ]);
     _lastSyncAt = new Date().toISOString();
     render();
@@ -3370,7 +3411,7 @@ VIEWS.settings = () => `
   </div></div>` + _settingsBase();
 Actions["settings-save"] = async ()=>{
   const s = STATE.settings;
-  const next = { platformName:$("#setName").value, commission:+$("#setCommission").value, codFee:+$("#setCod").value, processingFee:+$("#setProcessing").value, tax:+$("#setTax").value, cancellationPolicy:$("#setCancel").value, refundPolicy:$("#setRefund").value };
+  const next = { platformName:$("#setName").value, commission:2, returnWindowHours:Math.max(1,Math.min(720,+$("#setReturnHours").value||24)), payoutProcessingDays:Math.max(1,Math.min(10,+$("#setPayoutDays").value||3)), codFee:+$("#setCod").value, processingFee:+$("#setProcessing").value, tax:+$("#setTax").value, cancellationPolicy:$("#setCancel").value, refundPolicy:$("#setRefund").value };
   const err = await savePlatformControl("settings", next);
   if(err){ toast("Could not save: "+err.message+SQL_HINT,"danger"); return; }
   Object.assign(s, next); await logAdminAction("Updated platform settings"); render(); toast("Settings saved");
