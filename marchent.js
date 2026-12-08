@@ -1282,35 +1282,52 @@ console.log("marchent.js v15 loaded");
     /* ---- payments / analytics ---- */
     getPayments: async () => {
       const mid = await requireMerchantId();
-      const orders = await DB.getOrders();
-      const [{ data: payouts, error: pErr }, returns] = await Promise.all([
-        sb.from('merchant_payouts').select('*').eq('shop_id', String(mid)).order('created_at', { ascending: false }).limit(60),
+      const { error: refreshError } = await sb.rpc('refresh_merchant_settlements');
+      if (refreshError) console.warn('[merchant] settlement refresh:', refreshError.message);
+      const [{ data: settlements, error: sErr }, { data: requests, error: rErr }, returns] = await Promise.all([
+        sb.from('merchant_payouts').select('*').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(300),
+        sb.from('merchant_payout_requests').select('*').eq('merchant_id', mid).order('requested_at', { ascending: false }).limit(60),
         DB.getReturns().catch(() => [])
       ]);
-      if (pErr) throw pErr;
-      const delivered = orders.filter(o => o.status === 'delivered');
-      const isPaid = (s) => /paid|settled|complete/i.test(String(s || ''));
-      const onlinePayouts = (payouts || []).filter(p => !/cod|cash/i.test(String(p.payment_mode || '')));   // COD cash never goes through admin
-      const payoutByOrder = {}; onlinePayouts.forEach(p => { payoutByOrder[String(p.order_id)] = p; });
-      const txns = delivered.map(o => ({ id: 'TXN-' + shortId(o.id), orderId: o.code, date: o.deliveredAt || o.createdAt, amount: o.total, type: o.paymentMode === 'Online' ? 'Online order' : 'COD order',
-          status: o.paymentMode !== 'Online' ? 'COD · cash collected' : (payoutByOrder[String(o.id)] && isPaid(payoutByOrder[String(o.id)].status) ? 'Online · Paid by admin' : 'Online · Pending with admin') }))
-        .concat(returns.filter(r => r.status === 'refunded' || r.status === 'completed').map(r => ({ id: 'RFD-' + shortId(r.id), orderId: r.orderCode, date: r.refundedAt || r.updatedAt, amount: -r.amount, type: 'Refund', status: 'Processed' })))
-        .sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 40);
+      if (sErr) throw sErr;
+      if (rErr) throw rErr;
+      const rows = settlements || [];
+      const sum = (test, field) => rows.filter(test).reduce((total, p) => total + num(p[field] ?? p.amount), 0);
+      const paid = p => /paid|settled|complete/i.test(String(p.status || ''));
+      const held = p => /on hold|return hold/i.test(String(p.status || ''));
+      const txns = rows.map(p => ({
+        id: 'SET-' + shortId(p.id), orderId: p.order_id || '—',
+        date: p.settled_at || p.created_at,
+        amount: num(p.merchant_amount ?? p.amount),
+        type: /cod|cash/i.test(String(p.payment_mode || '')) ? 'COD order settlement' : 'Online order settlement',
+        status: p.status === 'On Hold' ? 'On Hold · 24h return window' :
+          p.status === 'Return Hold' ? 'Return / refund under review' :
+          p.status === 'Available' ? 'Available for payout' :
+          p.status === 'Requested' ? 'Payout requested' :
+          p.status === 'Paid' ? 'Paid' : String(p.status || 'Pending')
+      })).concat((returns || []).filter(r => r.status === 'refunded' || r.status === 'completed')
+        .map(r => ({ id: 'RFD-' + shortId(r.id), orderId: r.orderCode || r.order_id, date: r.refundedAt || r.updatedAt || r.updated_at, amount: -num(r.amount ?? r.refund_amount), type: 'Refund', status: 'Processed' })))
+        .sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0,60);
       return {
-        totalSales: delivered.reduce((s, o) => s + o.total, 0),
-        completedOrders: delivered.length,
-        pendingAmount: onlinePayouts.filter(p => !isPaid(p.status)).reduce((s, p) => s + num(p.amount), 0),
-        paidAmount: onlinePayouts.filter(p => isPaid(p.status)).reduce((s, p) => s + num(p.amount), 0),
-        platformFees: delivered.reduce((s, o) => s + o.platformFee, 0),
-        payoutHistory: onlinePayouts.map(p => ({ id: 'PO-' + shortId(p.id), date: p.paid_at || p.settled_at || p.created_at, amount: num(p.amount), status: isPaid(p.status) ? 'Paid' : (p.status || 'Pending'), paid: isPaid(p.status) })),
+        totalSales: sum(() => true, 'product_subtotal'),
+        completedOrders: new Set(rows.map(p => p.order_id)).size,
+        availableAmount: sum(p => p.status === 'Available', 'merchant_amount'),
+        holdAmount: sum(held, 'merchant_amount'),
+        pendingAmount: sum(p => p.status === 'Requested', 'merchant_amount'),
+        paidAmount: sum(paid, 'merchant_amount'),
+        platformFees: sum(() => true, 'commission_amount'),
+        payoutHistory: (requests || []).map(p => ({
+          id: 'PO-' + shortId(p.id), date: p.processed_at || p.requested_at,
+          amount: num(p.amount), status: p.status || 'Requested', paid: paid(p)
+        })),
         transactions: txns
       };
     },
     getPendingPayout: async () => {
       const mid = await requireMerchantId();
-      const { data, error } = await sb.from('merchant_payouts').select('amount,status,payment_mode').eq('shop_id', String(mid));
+      const { data, error } = await sb.from('merchant_payouts').select('amount,status').eq('merchant_id', mid);
       if (error) throw error;
-      return (data || []).filter(p => !/cod|cash/i.test(String(p.payment_mode || '')) && !/paid|settled|complete/i.test(String(p.status || ''))).reduce((s, p) => s + num(p.amount), 0);
+      return (data || []).filter(p => p.status === 'Requested').reduce((s, p) => s + num(p.amount), 0);
     },
     getAnalytics: async () => {
       const mid = await requireMerchantId();
@@ -4394,10 +4411,15 @@ console.log("marchent.js v15 loaded");
     return `
     <div class="page-head"><div><h1>Payments</h1><p class="page-sub">Earnings and payout history</p></div></div>
     <div class="stat-grid">
-      <div class="card stat-card"><div class="stat-label">Total sales</div><div class="stat-value">${money(p.totalSales)}</div></div>
-      <div class="card stat-card"><div class="stat-label">Completed orders</div><div class="stat-value">${p.completedOrders}</div></div>
-      <div class="card stat-card"><div class="stat-label">Pending payout</div><div class="stat-value">${money(p.pendingAmount)}</div></div>
-      <div class="card stat-card"><div class="stat-label">Platform fees</div><div class="stat-value">${money(p.platformFees)}</div></div>
+      <div class="card stat-card"><div class="stat-label">Product sales</div><div class="stat-value">${money(p.totalSales)}</div></div>
+      <div class="card stat-card"><div class="stat-label">Available balance</div><div class="stat-value">${money(p.availableAmount)}</div></div>
+      <div class="card stat-card"><div class="stat-label">On hold (return window)</div><div class="stat-value">${money(p.holdAmount)}</div></div>
+      <div class="card stat-card"><div class="stat-label">Payout requested</div><div class="stat-value">${money(p.pendingAmount)}</div></div>
+      <div class="card stat-card"><div class="stat-label">Company commission (2%)</div><div class="stat-value">${money(p.platformFees)}</div></div>
+    </div>
+    <div class="card panel">
+      <div class="panel-head"><h3>Payout request</h3><button class="btn btn-primary btn-sm" id="requestMerchantPayout" ${p.availableAmount <= 0 ? 'disabled' : ''}>Request payout · ${money(p.availableAmount)}</button></div>
+      <p class="page-sub" style="padding:0 16px 12px">Delivered order earnings stay on hold until the 24-hour return window ends. After requesting, MediFinder India processes payout within up to 3 working days.</p>
     </div>
     <div class="card panel">
       <div class="panel-head"><h3>Payout history</h3></div>
@@ -4409,6 +4431,23 @@ console.log("marchent.js v15 loaded");
       ${p.transactions.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Txn ID</th><th>Order</th><th>Date</th><th>Type</th><th>Amount</th><th>Status</th></tr></thead><tbody>${txnRows}</tbody></table></div>
       <div class="item-cards">${p.transactions.map(x => `<div class="item-card"><div class="item-card-body"><div class="item-card-title">${esc(x.type)}</div><div class="item-card-sub">${esc(x.orderId)} · ${fmtDate(x.date)}</div><div class="item-card-sub">${esc(x.status)}</div></div><span class="cell-mono">${x.amount < 0 ? '-' : ''}${money(Math.abs(x.amount))}</span></div>`).join('')}</div>` : emptyBlock('wallet', 'No transactions yet', 'Delivered orders and refunds are listed here.')}
     </div>`;
+  };
+
+  AFTER.payments = () => {
+    const btn = document.getElementById('requestMerchantPayout');
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      btn.disabled = true; btn.textContent = 'Submitting…';
+      const { data, error } = await sb.rpc('request_merchant_payout');
+      if (error) {
+        toast(error.message || 'Could not submit payout request.', 'error');
+        btn.disabled = false; btn.textContent = 'Request payout';
+        return;
+      }
+      toast('Payout request submitted successfully.');
+      await render();
+    });
   };
 
   PAGES.analytics = async () => {
