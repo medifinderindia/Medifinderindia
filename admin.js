@@ -1166,7 +1166,7 @@ const QUICK_ACTIONS = [
 
 /* ---- Orders ---- */
 const ORDER_TABS = [{key:"all",label:"All Orders"},{key:"pending",label:"Pending"},{key:"active",label:"Active"},{key:"delivered",label:"Delivered"},{key:"cancelled",label:"Cancelled"}];
-const ACTIVE_STATUSES = ["accepted","broadcasted","shipped","picked_up"];
+const ACTIVE_STATUSES = ["accepted","dispatching","broadcasted","shipped","picked_up"];
 function ordersForTab(tab){
   if(tab==="all") return DATA.orders;
   if(tab==="pending") return DATA.orders.filter(o=>o.status==="pending");
