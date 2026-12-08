@@ -2080,9 +2080,9 @@ console.log("marchent.js v15 loaded");
     openSheet('Dispatch order', `
       <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · choose who will deliver it.</p>
       <form id="dispatchForm">
-        <label class="radio-card"><input type="radio" name="partner" value="medifinder" checked>
+        <label class="radio-card"><input type="radio" name="partner" value="medifinder">
           <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
-        <label class="radio-card"><input type="radio" name="partner" value="courier">
+        <label class="radio-card"><input type="radio" name="partner" value="courier" checked>
           <span class="radio-card-body"><b>Automatic Courier Booking</b><small>Medifinder compares NimbusPost and Shiprocket, tries the lower available rate first, then automatically tries the other provider if needed. AWB and tracking are saved automatically.</small></span></label>
         <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="dispatchGo">Dispatch order</button></div>
       </form>`, {
