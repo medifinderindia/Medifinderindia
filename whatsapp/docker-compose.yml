@@ -1,0 +1,119 @@
+name: medifinder-whatsapp
+
+services:
+  openwa:
+    image: openwa/wa-automate
+    container_name: medifinder-openwa
+    profiles: ["openwa"]
+    init: true
+    restart: unless-stopped
+    command:
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --api-key
+      - ${OPEN_WA_API_KEY:?Set OPEN_WA_API_KEY in whatsapp/.env}
+      - --session-id
+      - medifinder
+    environment:
+      WA_PORT: "8080"
+      WA_SESSION_ID: medifinder
+      WA_USER_DATA_DIR: /sessions/medifinder
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - openwa_sessions:/sessions
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - whatsapp-internal
+
+  evolution:
+    image: ${EVOLUTION_IMAGE:-evoapicloud/evolution-api:latest}
+    container_name: medifinder-evolution
+    profiles: ["evolution"]
+    restart: unless-stopped
+    depends_on:
+      evolution-postgres:
+        condition: service_healthy
+      evolution-redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      SERVER_TYPE: http
+      SERVER_PORT: "8080"
+      SERVER_URL: ${EVOLUTION_SERVER_URL:-http://localhost:8082}
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?Set EVOLUTION_API_KEY in whatsapp/.env}
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in whatsapp/.env}@evolution-postgres:5432/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: medifinder_evolution
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
+      DATABASE_SAVE_MESSAGE_UPDATE: "true"
+      DATABASE_SAVE_DATA_CONTACTS: "true"
+      DATABASE_SAVE_DATA_CHATS: "true"
+      DATABASE_SAVE_DATA_LABELS: "true"
+      DATABASE_SAVE_DATA_HISTORIC: "true"
+      CACHE_REDIS_ENABLED: "true"
+      CACHE_REDIS_URI: redis://evolution-redis:6379/6
+      CACHE_REDIS_PREFIX_KEY: medifinder_evolution
+      CACHE_REDIS_SAVE_INSTANCES: "false"
+      DEL_INSTANCE: "false"
+      LOG_LEVEL: ERROR,WARN,INFO
+      CORS_ORIGIN: ${EVOLUTION_CORS_ORIGIN:-https://www.medifinderindia.com}
+    ports:
+      - "127.0.0.1:8082:8080"
+    volumes:
+      - evolution_instances:/evolution/instances
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - whatsapp-internal
+
+  evolution-postgres:
+    image: postgres:15-alpine
+    container_name: medifinder-evolution-postgres
+    profiles: ["evolution"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: evolution
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in whatsapp/.env}
+    volumes:
+      - evolution_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evolution -d evolution"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - whatsapp-internal
+
+  evolution-redis:
+    image: redis:7-alpine
+    container_name: medifinder-evolution-redis
+    profiles: ["evolution"]
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - evolution_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - whatsapp-internal
+
+volumes:
+  openwa_sessions:
+  evolution_instances:
+  evolution_postgres_data:
+  evolution_redis_data:
+
+networks:
+  whatsapp-internal:
+    driver: bridge
