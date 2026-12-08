@@ -1683,6 +1683,8 @@ console.log("marchent.js v15 loaded");
   async function render(silent) {
     const [route, param] = parseHash();
     const seq = ++renderSeq;
+    // Keep merchant navigation available even while Supabase page data is loading.
+    renderShellNav();
     setActiveNav(route, param);
     document.body.classList.toggle('wizard-mode', route === 'add-product');
     const outlet = document.getElementById('pageOutlet');
@@ -5436,6 +5438,9 @@ console.log("marchent.js v15 loaded");
 
   async function init() {
     bindGlobalUI();
+    // Populate desktop, mobile and drawer navigation immediately; do not wait for
+    // dashboard Orders/Products requests to finish.
+    renderShellNav();
     initKeyboardAwareFooter();
     window.addEventListener('hashchange', () => { closeSheet(); closeLightbox(); render(); });   // SPA navigation: re-render on every route change
     if (sb) sb.auth.onAuthStateChange((evt) => {
