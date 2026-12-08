@@ -1435,8 +1435,8 @@ console.log("marchent.js v15 loaded");
     return c.types.filter(t => t !== 'medicine' || c.drugReq || (c.drug && String((m.license || {}).number || '').trim()));
   }
   function kycPercent(merchant) {
-    const parts = [sectionComplete('store', merchant), sectionComplete('address', merchant.address), docsComplete(merchant), sectionComplete('identity', merchant.identity), sectionComplete('bank', merchant.bank)];
-    return parts.filter(Boolean).length * 20;
+    const parts = [sectionComplete('store', merchant), sectionComplete('address', merchant.address), !!(merchant.warehouse && ['warehouseName','address','city','state','pincode'].every(k => String(merchant.warehouse[k] || '').trim())), docsComplete(merchant), sectionComplete('identity', merchant.identity), sectionComplete('bank', merchant.bank)];
+    return Math.round(parts.filter(Boolean).length / parts.length * 100);
   }
 
   const state = {
@@ -5213,7 +5213,7 @@ console.log("marchent.js v15 loaded");
   function wireWizardButtons() {
     const redraw = () => {
       document.getElementById('wizardBody').innerHTML = renderWizardStepBody(state.wizard.step, state.wizard.draft); wireWizardButtons(); window.scrollTo(0, 0);
-      // keep the red step bar + "n / 6" in sync with the current step
+      // Keep the step progress in sync with the seven-step KYC wizard
       const st = state.wizard.step, dots = document.querySelector('.wizard-head .wizard-steps'), lbl = document.querySelector('.wizard-head .wizard-step-label');
       if (dots) dots.innerHTML = WIZARD_STEPS.map((x, i) => `<div class="wizard-step-dot${i < st ? ' done' : i === st ? ' current' : ''}"></div>`).join('');
       if (lbl) lbl.textContent = `${st + 1} / ${WIZARD_STEPS.length}`;
@@ -5229,6 +5229,22 @@ console.log("marchent.js v15 loaded");
       BtnState.start(nb, 'Saving…'); await BtnState.ok(nb, 'Saved', 350);
       state.wizard.step += 1; redraw();
     });
+    const sameShop = document.querySelector('#wizardForm [name="sameAsShop"]');
+    const warehouseFields = [
+      ['warehouseAddress', 'fullAddress'], ['warehouseCity', 'city'],
+      ['warehouseDistrict', 'district'], ['warehouseState', 'state'], ['warehousePincode', 'pincode']
+    ];
+    const syncWarehouseAddress = () => {
+      const useShop = !!(sameShop && sameShop.checked);
+      warehouseFields.forEach(([field, source]) => {
+        const el = document.querySelector('#wizardForm [name="' + field + '"]');
+        if (!el) return;
+        el.disabled = useShop;
+        if (useShop) el.value = (state.wizard.draft.address || {})[source] || '';
+      });
+    };
+    sameShop?.addEventListener('change', syncWarehouseAddress);
+    syncWarehouseAddress();
     initShopPinMap();
     document.getElementById('detectGps')?.addEventListener('click', (e) => {
       const gbtn = e.currentTarget;
