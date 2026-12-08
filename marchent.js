@@ -602,7 +602,7 @@ console.log("marchent.js v15 loaded");
     return list;
   }
 
-  const RETURN_STATUS_ALIAS = { requested: 'pending', processing: 'approved', pickup_scheduled: 'approved', picked_up: 'approved', collected: 'approved', received: 'approved', inspection_pending: 'approved', inspection_passed: 'approved', inspected: 'approved', canceled: 'rejected', cancelled: 'rejected', closed: 'completed' };
+  const RETURN_STATUS_ALIAS = { requested: 'pending', processing: 'approved', pickup_scheduled: 'approved', picked_up: 'approved', collected: 'approved', received: 'approved', inspection_pending: 'approved', inspection_passed: 'approved', inspected: 'approved', replacement_dispatching: 'approved', replacement_pending_dispatch: 'approved', replacement_dispatched: 'approved', replacement_reconcile_required: 'approved', canceled: 'rejected', cancelled: 'rejected', closed: 'completed' };
   function rowToReturn(r, order, itemRow) {
     const raw = String(r.status || 'pending').toLowerCase();
     const status = ['pending', 'approved', 'rejected', 'refunded', 'completed'].includes(raw) ? raw : (RETURN_STATUS_ALIAS[raw] || 'pending');
@@ -4197,7 +4197,7 @@ console.log("marchent.js v15 loaded");
     steps.push({ t: 'Approved', d: r.status !== 'pending' ? r.updatedAt : null, done: r.status !== 'pending' });
     steps.push({ t: 'Pickup scheduled', d: r.pickupDate, done: !!r.pickupDate });
     steps.push({ t: 'Item received', d: r.receivedDate, done: !!r.receivedDate });
-    steps.push({ t: 'Refund processed', d: r.refundedAt, done: r.status === 'refunded' || r.status === 'completed' });
+    steps.push({ t: r.requestType === 'exchange' ? 'Replacement dispatched' : 'Refund recorded', d: r.refundedAt || (r.replacementAwb ? r.updatedAt : null), done: r.requestType === 'exchange' ? !!r.replacementAwb : r.status === 'refunded' || r.status === 'completed' });
     steps.push({ t: 'Completed', d: null, done: r.status === 'completed' });
     return steps;
   }
