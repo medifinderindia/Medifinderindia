@@ -289,7 +289,13 @@ console.log("marchent.js v15 loaded");
       },
       status, admin_approved
     };
-    row.weight_kg = (p.shipWeight === '' || p.shipWeight == null) ? null : (p.shipWeightUnit === 'gm' ? Number(p.shipWeight) / 1000 : Number(p.shipWeight));
+    // Courier weight is always calculated from net product weight + outer packaging.
+    // Convert each entered unit independently; do not assume ml equals grams.
+    const netKg = Number(p.netWeight) * (p.netWeightUnit === 'gm' ? 0.001 : 1);
+    const packagingKg = Number(p.packagingWeight) * (p.packagingWeightUnit === 'gm' ? 0.001 : 1);
+    row.weight_kg = (Number.isFinite(netKg) && netKg > 0 && Number.isFinite(packagingKg) && packagingKg >= 0)
+      ? Number((netKg + packagingKg).toFixed(6))
+      : ((p.shipWeight === '' || p.shipWeight == null) ? null : (p.shipWeightUnit === 'gm' ? Number(p.shipWeight) / 1000 : Number(p.shipWeight)));
     if (isMed) Object.assign(row, {
       dosage_form: p.dosageForm || '', strength: p.strength || '', pack_size: p.packSize || null, composition: p.composition || '',
       prescription_req: p.rxRequired ? 'Yes' : 'No', is_rx: !!p.rxRequired,
@@ -3131,7 +3137,11 @@ console.log("marchent.js v15 loaded");
       const m = missingRequired(d, k);
       if (m.length) out.push({ label: `${stepMeta(k, d.type).title}: ${m.slice(0, 2).join(', ')}${m.length > 2 ? ` +${m.length - 2} more` : ''}`, ok: false, step: k });
     });
-    out.push({ label: 'Price', ok: priceOk, step: 'price' });\n    out.push({ label: 'Courier weight (gm/kg)', ok: Number(d.shipWeight) > 0 && ['gm','kg'].includes(d.shipWeightUnit), step: 'price' });
+    out.push({ label: 'Price', ok: priceOk, step: 'price' });\n    const netWeightOk = Number(d.netWeight) > 0 && ['gm','kg'].includes(d.netWeightUnit);
+    const packagingWeightOk = Number(d.packagingWeight) >= 0 && d.packagingWeight !== '' && ['gm','kg'].includes(d.packagingWeightUnit);
+    out.push({ label: 'Product net weight', ok: netWeightOk, step: 'price' });
+    out.push({ label: 'Packaging weight', ok: packagingWeightOk, step: 'price' });
+    out.push({ label: 'Courier weight (net + packaging)', ok: netWeightOk && packagingWeightOk, step: 'price' });
     const bs = d.batches || [];
     out.push({ label: 'Stock (quantity in every batch)', ok: bs.length > 0 && bs.every(b => b.qty !== '' && b.qty != null && Number(b.qty) >= 0), step: 'batch' });
     if (expiryRequired(d)) out.push({ label: 'Expiry date on every batch', ok: bs.length > 0 && bs.every(b => !!b.expiry), step: 'batch' });
