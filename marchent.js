@@ -4417,6 +4417,7 @@ console.log("marchent.js v15 loaded");
       <div class="card stat-card"><div class="stat-label">Available balance</div><div class="stat-value">${money(p.availableAmount)}</div></div>
       <div class="card stat-card"><div class="stat-label">On hold (return window)</div><div class="stat-value">${money(p.holdAmount)}</div></div>
       <div class="card stat-card"><div class="stat-label">Payout requested</div><div class="stat-value">${money(p.pendingAmount)}</div></div>
+      <div class="card stat-card"><div class="stat-label">Paid to you</div><div class="stat-value">${money(p.paidAmount)}</div></div>
       <div class="card stat-card"><div class="stat-label">Company commission (2%)</div><div class="stat-value">${money(p.platformFees)}</div></div>
     </div>
     <div class="card panel">
