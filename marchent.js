@@ -4441,7 +4441,7 @@ console.log("marchent.js v15 loaded");
       btn.disabled = true; btn.textContent = 'Submitting…';
       const { data, error } = await sb.rpc('request_merchant_payout');
       if (error) {
-        toast(error.message || 'Could not submit payout request.', 'error');
+        toast(error.message || 'Could not submit payout request.');
         btn.disabled = false; btn.textContent = 'Request payout';
         return;
       }
