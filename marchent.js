@@ -752,7 +752,7 @@ console.log("marchent.js v15 loaded");
       const tradeImg = docs.trade || (dd.trade && dd.trade.doc) || '';
       const fssaiImg = cat.fssai ? (docs.fssai || (dd.fssai && dd.fssai.doc) || '') : '';
       const patch = {
-        shop_name: d.shopName, merchant_name: d.shopName, owner_name: d.ownerName, phone: cur.phone || '', business_category: d.category, about_shop: d.about || '',
+        shop_name: d.shopName, merchant_name: d.shopName, owner_name: d.ownerName, phone: String(d.phone || cur.phone || '').trim(), business_category: d.category, about_shop: d.about || '',
         address: d.address.fullAddress, resolved_address: d.address.fullAddress, city: d.address.city, district: d.address.district,
         state: d.address.state, pincode: d.address.pincode,
         license_id: hasLic ? d.license.number.trim() : '', license_img: licenseImg, license_expiry: hasLic ? (d.license.expiry || null) : null,
@@ -1434,7 +1434,7 @@ console.log("marchent.js v15 loaded");
 
   /* KYC field requirements — used for the completion percentage (20% per section) */
   const KYC_REQUIRED = {
-    store: ['shopName', 'ownerName', 'category', 'about'],
+    store: ['shopName', 'ownerName', 'phone', 'category', 'about'],
     address: ['fullAddress', 'city', 'district', 'state', 'pincode', 'gps'],
     identity: ['idType', 'idNumber', 'doc'],
     bank: ['accountNumber', 'ifsc', 'doc']
@@ -1489,7 +1489,7 @@ console.log("marchent.js v15 loaded");
   function stepComplete(key, d) {
     if (key === 'store') return sectionComplete('store', d);
     if (key === 'license') return docsComplete(d);
-    if (key === 'warehouse') { const w = d.warehouse || {}; return ['warehouseName','address','city','state','pincode'].every(k => String(w[k] || '').trim()) && /^[0-9]{6}$/.test(String(w.pincode || '')); }
+    if (key === 'warehouse') { const w = d.warehouse || {}; return ['warehouseName','address','city','state','pincode'].every(k => String(w[k] || '').trim()) && /^[0-9]{6}$/.test(String(w.pincode || '')) && !!(w.proof || state.wizard.files.warehouse); }
     if (key === 'identity') return sectionComplete('identity', d.identity) && !!(d.signature || state.wizard.files.signature);
     return sectionComplete(key, d[key]);
   }
@@ -5061,7 +5061,7 @@ console.log("marchent.js v15 loaded");
   function ensureWizardDraft(m) {
     if (!state.wizard.draft) {
       state.wizard.draft = {
-        shopName: m.shopName || '', ownerName: m.ownerName || '', category: m.category || '', about: m.about || '',
+        shopName: m.shopName || '', ownerName: m.ownerName || '', phone: m.phone || '', category: m.category || '', about: m.about || '',
         address: { ...m.address }, warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false, ...(m.warehouse || {}) }, license: { ...m.license }, docs: JSON.parse(JSON.stringify(m.docs || { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} })), identity: { ...m.identity }, bank: { ...m.bank }, signature: m.signature || ''
       };
       state.wizard.files = {};
@@ -5103,6 +5103,7 @@ console.log("marchent.js v15 loaded");
         <label class="field"><span>Shop name*</span><input type="text" name="shopName" value="${esc(d.shopName)}" required></label>
         <label class="field"><span>Owner name*</span><input type="text" name="ownerName" value="${esc(d.ownerName)}" required></label>
       </div>
+      <label class="field"><span>Phone number*</span><input type="tel" name="phone" value="${esc(d.phone || '')}" required inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10-digit mobile number"></label>
       <label class="field"><span>Business category*</span>
         <select name="category" required><option value="">Select…</option>${BUSINESS_CATEGORIES.map(c => c.label).concat(d.category && !BUSINESS_CATEGORIES.some(c => c.label === d.category) ? [d.category] : []).map(c => `<option${d.category === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
         <span class="field-hint">The documents you upload next depend on this category.</span>
@@ -5123,7 +5124,7 @@ console.log("marchent.js v15 loaded");
           <label class="field"><span>Pickup PIN code*</span><input type="text" name="warehousePincode" value="${esc(w.pincode)}" required pattern="[0-9]{6}" inputmode="numeric" maxlength="6"></label>
         </div>
         <p class="field-hint">Pickup location is saved separately from the shop address. GPS coordinates can be added later when a verified warehouse map flow is available.</p>
-        <label class="field"><span>Warehouse proof (optional)</span><input type="file" name="warehouseProof" accept="image/*,.pdf">${fileHint('', 'warehouse')}</label>`;
+        <label class="field"><span>Warehouse proof*</span><input type="file" name="warehouseProof" accept="image/*,.pdf"${w.proof || state.wizard.files.warehouse ? '' : ' required'}>${fileHint(w.proof, 'warehouse')}</label>`;
     }
     else if (s.key === 'address') inner = `
       <label class="field"><span>Full address*</span><input type="text" name="fullAddress" value="${esc(d.address.fullAddress)}" required></label>
@@ -5206,12 +5207,13 @@ console.log("marchent.js v15 loaded");
     else if (s.key === 'review') inner = renderWizardReview(d);
 
     const isLast = step === WIZARD_STEPS.length - 1;
+    const wizardReady = WIZARD_STEPS.every(stepDef => stepDef.key === 'review' || stepComplete(stepDef.key, d));
     return `
       <h2>${s.title}</h2><p class="wizard-desc">${s.desc}</p>
       <form id="wizardForm">${inner}</form>
       <div class="wizard-actions">
         <button class="btn btn-ghost" id="wizardBack" ${step === 0 ? 'disabled' : ''}>${icon('chevronL')}<span>Back</span></button>
-        ${isLast ? `<button class="btn btn-primary" id="wizardSubmit">Submit for verification</button>` : `<button class="btn btn-primary" id="wizardNext">Continue</button>`}
+        ${isLast ? `<button class="btn btn-primary" id="wizardSubmit" ${wizardReady ? '' : 'disabled title="Complete all required fields and upload all required documents first"'}>${wizardReady ? 'Submit for verification' : 'Complete required fields first'}</button>` : `<button class="btn btn-primary" id="wizardNext">Continue</button>`}
       </div>`;
   }
 
@@ -5280,6 +5282,7 @@ console.log("marchent.js v15 loaded");
       };
       const proof = fd.get('warehouseProof');
       if (proof && proof.size) state.wizard.files.warehouse = proof;
+      d.warehouse.proof = state.wizard.files.warehouse ? 'pending-upload' : (d.warehouse.proof || '');
       if (!/^[0-9]{6}$/.test(d.warehouse.pincode)) { showToast('Enter a valid 6-digit pickup PIN code', 'error'); return false; }
     }
     else if (s === 'license') {
@@ -5471,7 +5474,7 @@ console.log("marchent.js v15 loaded");
     const form = document.getElementById('wizardForm'); if (!form || form.reportValidity === undefined) return;
     try {
       const fd = new FormData(form), d = state.wizard.draft, s = WIZARD_STEPS[state.wizard.step].key;
-      if (s === 'store') { d.shopName = fd.get('shopName') || ''; d.ownerName = fd.get('ownerName') || ''; d.category = fd.get('category') || ''; d.about = fd.get('about') || ''; }
+      if (s === 'store') { d.shopName = fd.get('shopName') || ''; d.ownerName = fd.get('ownerName') || ''; d.phone = String(fd.get('phone') || '').trim(); d.category = fd.get('category') || ''; d.about = fd.get('about') || ''; }
       else if (s === 'address') d.address = { ...d.address, fullAddress: fd.get('fullAddress') || '', city: fd.get('city') || '', district: fd.get('district') || '', state: fd.get('state') || '', pincode: fd.get('pincode') || '', gps: fd.get('gps') || '' };
       else if (s === 'warehouse') {
         const same = fd.get('sameAsShop') === 'on';
