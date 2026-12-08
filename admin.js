@@ -3544,14 +3544,17 @@ async function updateMedicine(id, fields){
 }
 function applyReturnToLocal(p, f){ p.returnable = f.is_returnable; p.returnDays = f.return_window_days; p.exchangeable = f.is_exchangeable; p.exchangeDays = f.exchange_window_days; }
 Actions["product-approve"] = (el)=>{ const p = DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
-  openModal(`Approve — ${p.name}`, `<div class="hint">Decide the return / exchange rule <b>before</b> this product goes live. It is shown to customers inside MediFinder India.</div>${returnFields(p)}`,
+  openModal(`Approve — ${p.name}`, `<div class="hint">Set the final customer Selling Price. After approval, the merchant cannot change this price. Also decide the return / exchange rule before the product goes live.</div>
+    <div class="field"><label>Final Selling Price (₹)</label><input id="apPrice" type="number" min="0.01" step="0.01" value="${Number(p.price||0)}" required></div>${returnFields(p)}`,
     `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="product-approve-confirm" data-id="${p.id}">Approve &amp; go live</button>`);
 };
 Actions["product-approve-confirm"] = async (el)=>{ const p = DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
+  const rawPrice = $("#apPrice").value, finalPrice = Number(rawPrice);
+  if(rawPrice==="" || !(finalPrice>0)){ toast("Enter a valid final selling price","danger"); return; }
   const f = readReturnFields(); if(!f) return;
-  const { error, partial } = await updateMedicine(p.id, { status:"Approved", admin_approved:true, is_visible:true, ...f });
+  const { error, partial } = await updateMedicine(p.id, { selling_price:finalPrice, unit_price:finalPrice, status:"Approved", admin_approved:true, is_visible:true, ...f });
   if(error){ toast("Failed: "+error.message,"danger"); return; }
-  p.approval = "approved"; p.visible = true; if(!partial) applyReturnToLocal(p, f);
+  p.price = finalPrice; p.approval = "approved"; p.visible = true; if(!partial) applyReturnToLocal(p, f);
   await logAdminAction(`Approved medicine ${p.name}`); closeModal(); render();
   toast(partial ? "Approved, but return/exchange was not saved"+SQL_HINT : "Medicine approved & live", partial?"danger":"default");
 };
@@ -3566,7 +3569,7 @@ Actions["product-edit"] = (el)=>{ const p = DATA.products.find(x=>x.id===Number(
 Actions["product-edit-save"] = async (el)=>{ const p = DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
   const raw = $("#epPrice").value; const price = Number(raw);
   if(raw==="" || !(price>=0)){ toast("Enter a valid price","danger"); return; }
-  const f = readReturnFields(); if(!f) return; const fields = { selling_price:price, is_visible:!$("#epPaused").checked, ...f };
+  const f = readReturnFields(); if(!f) return; const fields = { selling_price:price, unit_price:price, is_visible:!$("#epPaused").checked, ...f };
   if(price > (p._mrp||0)) fields.mrp = price;
   const { error, partial } = await updateMedicine(p.id, fields);
   if(error){ toast("Failed: "+error.message,"danger"); return; }
