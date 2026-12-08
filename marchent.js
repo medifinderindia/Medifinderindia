@@ -685,7 +685,7 @@ console.log("marchent.js v15 loaded");
       const mid = await requireMerchantId();
       const cur = await loadMerchantRow(true);
       const docs = {};
-      for (const kind of ['license', 'business', 'gst', 'trade', 'fssai', 'pharmacist', 'invoice', 'extra', 'identity', 'bank']) {
+      for (const kind of ['license', 'business', 'gst', 'trade', 'fssai', 'pharmacist', 'invoice', 'extra', 'identity', 'bank', 'warehouse']) {
         if (files && files[kind]) docs[kind] = await uploadKycDoc(kind, files[kind]);
       }
       const gps = String(d.address.gps || '').split(',').map(x => parseFloat(x));
@@ -715,9 +715,26 @@ console.log("marchent.js v15 loaded");
       };
       if (gps.length === 2 && gps.every(Number.isFinite)) { patch.latitude = gps[0]; patch.longitude = gps[1]; }
       if (String(cur.license_status || '').toLowerCase() !== 'verified') patch.license_status = 'pending';
+      const w = d.warehouse || {};
+      const warehouseRow = {
+        merchant_id: mid, warehouse_name: w.warehouseName, address: w.address, city: w.city,
+        district: w.district || null, state: w.state, pincode: w.pincode,
+        latitude: w.latitude === '' ? null : Number(w.latitude), longitude: w.longitude === '' ? null : Number(w.longitude),
+        proof_url: docs.warehouse || null, status: 'pending', rejection_reason: null, reviewed_at: null, reviewed_by: null
+      };
       if (String(cur.bank_status || '').toLowerCase() !== 'verified') patch.bank_status = 'pending';
       const { error } = await sb.from('merchants').update(patch).eq('id', mid);
       if (error) throw error;
+      // Save pickup location to the existing merchant_warehouses table; RLS scopes it to this merchant.
+      const { data: existingWarehouse, error: warehouseReadError } = await sb.from('merchant_warehouses').select('id').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(1);
+      if (warehouseReadError) throw warehouseReadError;
+      if (existingWarehouse && existingWarehouse.length) {
+        const { error: warehouseUpdateError } = await sb.from('merchant_warehouses').update(warehouseRow).eq('id', existingWarehouse[0].id).eq('merchant_id', mid);
+        if (warehouseUpdateError) throw warehouseUpdateError;
+      } else {
+        const { error: warehouseInsertError } = await sb.from('merchant_warehouses').insert(warehouseRow);
+        if (warehouseInsertError) throw warehouseInsertError;
+      }
       // keep the admin review queue (merchant_kyc) in step
       try {
         // admin queue row: the Drug Licence when the category needs one, otherwise the main business document
@@ -1402,6 +1419,7 @@ console.log("marchent.js v15 loaded");
   function stepComplete(key, d) {
     if (key === 'store') return sectionComplete('store', d);
     if (key === 'license') return docsComplete(d);
+    if (key === 'warehouse') { const w = d.warehouse || {}; return ['warehouseName','address','city','state','pincode'].every(k => String(w[k] || '').trim()) && /^[0-9]{6}$/.test(String(w.pincode || '')); }
     return sectionComplete(key, d[key]);
   }
   /* Prescription medicines: only with a verified Drug Licence (same rule as the database) */
@@ -4860,19 +4878,20 @@ console.log("marchent.js v15 loaded");
   };
 
   const WIZARD_STEPS = [
-    { key: 'store', title: 'Store Information', desc: 'Tell customers who you are.' },
-    { key: 'address', title: 'Shop Address', desc: 'Where customers can find and reach you.' },
-    { key: 'license', title: 'Documents', desc: 'Documents needed for your business category.' },
-    { key: 'identity', title: 'Identity', desc: 'A valid government ID for verification.' },
-    { key: 'bank', title: 'Bank & Payment', desc: 'Where your payouts will be sent.' },
-    { key: 'review', title: 'Review & Submit', desc: 'Check everything before submitting.' }
+    { key: 'store', title: 'Business Details', desc: 'Tell us about your business and shop owner.' },
+    { key: 'address', title: 'Shop Address', desc: 'Your registered shop address and map location.' },
+    { key: 'warehouse', title: 'Warehouse & Shipping', desc: 'Where courier partners should collect parcels.' },
+    { key: 'identity', title: 'Identity Verification', desc: 'Verify the business owner with an accepted ID.' },
+    { key: 'license', title: 'Business Documents', desc: 'Upload licences and category-specific business proof.' },
+    { key: 'bank', title: 'Bank Settlement', desc: 'Where verified payouts will be settled.' },
+    { key: 'review', title: 'Review & Submit', desc: 'Check all seven steps before submission.' }
   ];
 
   function ensureWizardDraft(m) {
     if (!state.wizard.draft) {
       state.wizard.draft = {
         shopName: m.shopName || '', ownerName: m.ownerName || '', category: m.category || '', about: m.about || '',
-        address: { ...m.address }, license: { ...m.license }, docs: JSON.parse(JSON.stringify(m.docs || { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} })), identity: { ...m.identity }, bank: { ...m.bank }, signature: m.signature || ''
+        address: { ...m.address }, warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false }, license: { ...m.license }, docs: JSON.parse(JSON.stringify(m.docs || { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} })), identity: { ...m.identity }, bank: { ...m.bank }, signature: m.signature || ''
       };
       state.wizard.files = {};
       const idx = WIZARD_STEPS.findIndex(s => s.key !== 'review' && !stepComplete(s.key, state.wizard.draft));
@@ -4914,6 +4933,23 @@ console.log("marchent.js v15 loaded");
         <span class="field-hint">The documents you upload next depend on this category.</span>
       </label>
       <label class="field"><span>About shop*</span><textarea name="about" rows="2" required minlength="10">${esc(d.about)}</textarea></label>`;
+    else if (s.key === 'warehouse') {
+      const w = d.warehouse || (d.warehouse = { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false });
+      inner = `
+        <label class="field checkbox-field"><input type="checkbox" name="sameAsShop"${w.sameAsShop ? ' checked' : ''}><span>Warehouse address is same as shop address</span></label>
+        <label class="field"><span>Warehouse / pickup point name*</span><input type="text" name="warehouseName" value="${esc(w.warehouseName)}" required placeholder="Main pickup warehouse"></label>
+        <label class="field"><span>Pickup address*</span><input type="text" name="warehouseAddress" value="${esc(w.address)}" required></label>
+        <div class="form-row two">
+          <label class="field"><span>City*</span><input type="text" name="warehouseCity" value="${esc(w.city)}" required></label>
+          <label class="field"><span>District</span><input type="text" name="warehouseDistrict" value="${esc(w.district)}"></label>
+        </div>
+        <div class="form-row two">
+          <label class="field"><span>State*</span><input type="text" name="warehouseState" value="${esc(w.state)}" required></label>
+          <label class="field"><span>Pickup PIN code*</span><input type="text" name="warehousePincode" value="${esc(w.pincode)}" required pattern="[0-9]{6}" inputmode="numeric" maxlength="6"></label>
+        </div>
+        <p class="field-hint">Pickup location is saved separately from the shop address. GPS coordinates can be added later when a verified warehouse map flow is available.</p>
+        <label class="field"><span>Warehouse proof (optional)</span><input type="file" name="warehouseProof" accept="image/*,.pdf">${fileHint('', 'warehouse')}</label>`;
+    }
     else if (s.key === 'address') inner = `
       <label class="field"><span>Full address*</span><input type="text" name="fullAddress" value="${esc(d.address.fullAddress)}" required></label>
       <div class="form-row two">
@@ -5016,6 +5052,11 @@ console.log("marchent.js v15 loaded");
         <div class="review-row"><span>Address</span><span>${esc(d.address.fullAddress)}, ${esc(d.address.city)}</span></div>
         <div class="review-row"><span>State / Pincode</span><span>${esc(d.address.state)} - ${esc(d.address.pincode)}</span></div>
       </div>
+      <div class="review-block"><h4>Warehouse &amp; Shipping</h4>
+        <div class="review-row"><span>Pickup point</span><span>${esc((d.warehouse || {}).warehouseName || '')}</span></div>
+        <div class="review-row"><span>Pickup address</span><span>${esc((d.warehouse || {}).address || '')}, ${esc((d.warehouse || {}).city || '')}</span></div>
+        <div class="review-row"><span>State / PIN</span><span>${esc((d.warehouse || {}).state || '')} - ${esc((d.warehouse || {}).pincode || '')}</span></div>
+      </div>
       <div class="review-block"><h4>Documents</h4>
         <div class="review-row"><span>Business proof</span><span>${esc((d.docs.business || {}).type || '')}</span></div>${docRow('Proof document', 'business', (d.docs.business || {}).doc)}
         ${catInfo(d.category).drug && d.license.number ? `<div class="review-row"><span>Drug licence no.</span><span>${esc(d.license.number)}</span></div>${docRow('Drug licence document', 'license', d.license.doc)}` : ''}
@@ -5051,6 +5092,21 @@ console.log("marchent.js v15 loaded");
     const file = fd.get('doc') && fd.get('doc').size ? fd.get('doc') : null;
     if (s === 'store') { d.shopName = fd.get('shopName').trim(); d.ownerName = fd.get('ownerName').trim(); d.category = fd.get('category'); d.about = fd.get('about'); }
     else if (s === 'address') { d.address = { ...d.address, fullAddress: fd.get('fullAddress').trim(), city: fd.get('city').trim(), district: fd.get('district').trim(), state: fd.get('state').trim(), pincode: fd.get('pincode').trim(), gps: fd.get('gps').trim() }; }
+    else if (s === 'warehouse') {
+      const same = fd.get('sameAsShop') === 'on';
+      d.warehouse = {
+        ...(d.warehouse || {}), sameAsShop: same,
+        warehouseName: (fd.get('warehouseName') || '').trim(),
+        address: same ? d.address.fullAddress : (fd.get('warehouseAddress') || '').trim(),
+        city: same ? d.address.city : (fd.get('warehouseCity') || '').trim(),
+        district: same ? d.address.district : (fd.get('warehouseDistrict') || '').trim(),
+        state: same ? d.address.state : (fd.get('warehouseState') || '').trim(),
+        pincode: same ? d.address.pincode : (fd.get('warehousePincode') || '').trim()
+      };
+      const proof = fd.get('warehouseProof');
+      if (proof && proof.size) state.wizard.files.warehouse = proof;
+      if (!/^[0-9]{6}$/.test(d.warehouse.pincode)) { showToast('Enter a valid 6-digit pickup PIN code', 'error'); return false; }
+    }
     else if (s === 'license') {
       const c = catInfo(d.category);
       const f = (n) => { const x = fd.get(n); return x && x.size ? x : null; };
@@ -5218,6 +5274,10 @@ console.log("marchent.js v15 loaded");
       const fd = new FormData(form), d = state.wizard.draft, s = WIZARD_STEPS[state.wizard.step].key;
       if (s === 'store') { d.shopName = fd.get('shopName') || ''; d.ownerName = fd.get('ownerName') || ''; d.category = fd.get('category') || ''; d.about = fd.get('about') || ''; }
       else if (s === 'address') d.address = { ...d.address, fullAddress: fd.get('fullAddress') || '', city: fd.get('city') || '', district: fd.get('district') || '', state: fd.get('state') || '', pincode: fd.get('pincode') || '', gps: fd.get('gps') || '' };
+      else if (s === 'warehouse') {
+        const same = fd.get('sameAsShop') === 'on';
+        d.warehouse = { ...(d.warehouse || {}), sameAsShop: same, warehouseName: fd.get('warehouseName') || '', address: same ? d.address.fullAddress : (fd.get('warehouseAddress') || ''), city: same ? d.address.city : (fd.get('warehouseCity') || ''), district: same ? d.address.district : (fd.get('warehouseDistrict') || ''), state: same ? d.address.state : (fd.get('warehouseState') || ''), pincode: same ? d.address.pincode : (fd.get('warehousePincode') || '') };
+      }
       else if (s === 'license') {
         if (fd.get('number') !== null) d.license = { ...d.license, number: fd.get('number') || '', expiry: fd.get('expiry') || '' };
         d.docs = d.docs || { business: {}, gst: {}, trade: {}, fssai: {} };
