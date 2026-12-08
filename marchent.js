@@ -247,7 +247,12 @@ console.log("marchent.js v15 loaded");
       modelNumber: r.model_number || '', color: r.item_color || '', deviceType: r.device_type || '', display: r.display_spec || '',
       battery: r.battery_info || '', range: r.measurement_range || '', warranty: r.warranty_period || 'No Warranty',
       care: type === 'instrument' ? (r.storage_condition || '') : '',
-      gst: r.gst_rate != null ? Number(r.gst_rate) : '', hsn: r.hsn_code || '', weight: r.weight_kg != null ? Number(r.weight_kg) : '', shipWeight: r.weight_kg != null ? Number(r.weight_kg) : '', shipWeightUnit: 'kg', sideEffects: r.side_effects || '',
+      gst: r.gst_rate != null ? Number(r.gst_rate) : '', hsn: r.hsn_code || '', weight: r.weight_kg != null ? Number(r.weight_kg) : '',
+      netWeight: (ed.shipping_weight && ed.shipping_weight.net_value != null) ? Number(ed.shipping_weight.net_value) : (r.weight_kg != null ? Number(r.weight_kg) : ''),
+      netWeightUnit: (ed.shipping_weight && ed.shipping_weight.net_unit) || 'kg',
+      packagingWeight: (ed.shipping_weight && ed.shipping_weight.packaging_value != null) ? Number(ed.shipping_weight.packaging_value) : 0,
+      packagingWeightUnit: (ed.shipping_weight && ed.shipping_weight.packaging_unit) || 'gm',
+      shipWeight: r.weight_kg != null ? Number(r.weight_kg) : '', shipWeightUnit: 'kg', sideEffects: r.side_effects || '',
       returnable: !!r.is_returnable, returnDays: r.return_window_days != null ? r.return_window_days : '',
       exchangeable: !!r.is_exchangeable, exchangeDays: r.exchange_window_days != null ? r.exchange_window_days : '',
       createdAt: r.created_at
@@ -279,7 +284,8 @@ console.log("marchent.js v15 loaded");
         x,
         batches: bs.map(({ cost, ...b }) => b),            // purchase prices are NOT stored here (customer-readable table)
         docs: (p.docs || []).map(d => ({ url: (d && d.url) || '', name: (d && d.name) || '' })),
-        combo: { enabled: !!p.isCombo, items: (p.combo || []).slice(0, 2).map(it => ({ type: (it && it.type) || '', category: (it && it.category) || '', x: (it && it.x) || {} })) }
+        combo: { enabled: !!p.isCombo, items: (p.combo || []).slice(0, 2).map(it => ({ type: (it && it.type) || '', category: (it && it.category) || '', x: (it && it.x) || {} })) },
+        shipping_weight: { net_value:Number(p.netWeight)||0, net_unit:p.netWeightUnit||'gm', packaging_value:Number(p.packagingWeight)||0, packaging_unit:p.packagingWeightUnit||'gm' }
       },
       status, admin_approved
     };
@@ -1429,6 +1435,7 @@ console.log("marchent.js v15 loaded");
   function stepComplete(key, d) {
     if (key === 'store') return sectionComplete('store', d);
     if (key === 'license') return docsComplete(d);
+    if (key === 'warehouse') { const w=d&&d.warehouse||{}; return ['name','address','city','state','pincode','proofUrl'].every(k=>String(w[k]||'').trim()!=='') && /^[0-9]{6}$/.test(String(w.pincode||'')); }
     return sectionComplete(key, d[key]);
   }
   /* Prescription medicines: only with a verified Drug Licence (same rule as the database) */
@@ -2796,7 +2803,7 @@ console.log("marchent.js v15 loaded");
       mrp: '', price: '', stock: '', minStock: 5,
       composition: '', rxRequired: false, batchNo: '', mfd: '', expiry: '', lotNo: '', storage: '',
       warranty: 'No Warranty', care: '',
-      gst: '', hsn: '', weight: '', shipWeight: '', shipWeightUnit: 'kg', sideEffects: '',
+      gst: '', hsn: '', weight: '', netWeight: '', netWeightUnit: 'gm', packagingWeight: '0', packagingWeightUnit: 'gm', shipWeight: '', shipWeightUnit: 'kg', sideEffects: '',
       returnable: false, returnDays: '', exchangeable: false, exchangeDays: '',
       isCombo: false, combo: [blankComboItem(), blankComboItem()],
       active: true, status: 'draft'
@@ -3084,7 +3091,10 @@ console.log("marchent.js v15 loaded");
       case 'basic': return noteHtml + renderFields(d, formFields(d, 'basic'));
       case 'details': return noteHtml + renderFields(d, formFields(d, 'details'));
       case 'batch': return noteHtml + batchHtml(d) + '<div style="margin-top:14px"></div>' + renderFields(d, formFields(d, 'batchExtra'));
-      case 'price': return `<div class=\"form-row two\">${pField('shipWeight', 'Courier shipping weight*', d.shipWeight, { type: 'number', req: true, hint: 'Parcel weight', attrs: 'min=\"0.001\" step=\"0.001\" inputmode=\"decimal\"' })}${pSelect('shipWeightUnit', 'Weight unit*', ['gm', 'kg'], d.shipWeightUnit || 'kg', true)}</div><p class=\"field-hint\" style=\"margin-bottom:12px\">Enter the actual packed product weight. Gram values are automatically converted to kg for courier booking.</p>` + priceHtml(d);
+      case 'price': return `
+        <div class="form-row two">${pField('netWeight','Product net weight*',d.netWeight,{type:'number',req:true,hint:'Without outer packaging',attrs:'min="0.001" step="0.001" inputmode="decimal"'})}${pSelect('netWeightUnit','Net weight unit',['gm','kg'],d.netWeightUnit||'gm',true)}</div>
+        <div class="form-row two">${pField('packagingWeight','Packaging weight*',d.packagingWeight,{type:'number',req:true,hint:'Box / wrap / outer packaging',attrs:'min="0" step="0.001" inputmode="decimal"'})}${pSelect('packagingWeightUnit','Packaging unit',['gm','kg'],d.packagingWeightUnit||'gm',true)}</div>
+        <div class="rejection-note" style="margin:8px 0 14px"><b>Courier weight:</b> Net product weight + packaging weight. The combined value is converted to kg and saved for courier rate calculation.</div>` + priceHtml(d);
       case 'combo': return comboStepHtml(d);
       case 'compliance': return noteHtml + renderFields(d, formFields(d, 'compliance'));
       case 'images': return imagesHtml(d);
@@ -3264,7 +3274,8 @@ console.log("marchent.js v15 loaded");
       const bad = d.batches.find(b => b.mfd && b.expiry && b.expiry <= b.mfd);
       if (bad) { showToast('Expiry must be after the manufacturing date', 'error'); return false; }
     }
-    if (key === 'price' && (!(Number(d.shipWeight) > 0) || !['gm','kg'].includes(d.shipWeightUnit))) { showToast('Enter a valid courier shipping weight and select gm or kg', 'error'); return false; }\n    if (key === 'price' && Number(d.price) > Number(d.mrp)) { showToast('Selling price can’t be higher than MRP', 'error'); return false; }
+    if (key === 'price' && (!(Number(d.netWeight)>0) || Number(d.packagingWeight)<0 || !['gm','kg'].includes(d.netWeightUnit) || !['gm','kg'].includes(d.packagingWeightUnit))) { showToast('Enter valid net product and packaging weights in grams or kg','error'); return false; }
+    if (key === 'price') { const n=Number(d.netWeight)*(d.netWeightUnit==='gm'?0.001:1), p=Number(d.packagingWeight||0)*(d.packagingWeightUnit==='gm'?0.001:1); d.shipWeight=Number((n+p).toFixed(3)); d.shipWeightUnit='kg'; }\n    if (key === 'price' && Number(d.price) > Number(d.mrp)) { showToast('Selling price can’t be higher than MRP', 'error'); return false; }
     if (key === 'price' && d.returnable && !(Number(d.returnDays) >= 1)) { showToast('Enter the return window in days', 'error'); return false; }
     if (key === 'price' && d.exchangeable && !(Number(d.exchangeDays) >= 1)) { showToast('Enter the replacement window in days', 'error'); return false; }
     if (key === 'combo' && d.isCombo) {
@@ -5013,17 +5024,19 @@ console.log("marchent.js v15 loaded");
   const WIZARD_STEPS = [
     { key: 'store', title: 'Store Information', desc: 'Tell customers who you are.' },
     { key: 'address', title: 'Shop Address', desc: 'Where customers can find and reach you.' },
+    { key: 'warehouse', title: 'Warehouse & Shipping', desc: 'Where courier partners will collect your parcels.' },
     { key: 'license', title: 'Documents', desc: 'Documents needed for your business category.' },
     { key: 'identity', title: 'Identity', desc: 'A valid government ID for verification.' },
     { key: 'bank', title: 'Bank & Payment', desc: 'Where your payouts will be sent.' },
     { key: 'review', title: 'Review & Submit', desc: 'Check everything before submitting.' }
   ];
 
-  function ensureWizardDraft(m) {
+  function ensureWizardDraft(m, warehouses) {
     if (!state.wizard.draft) {
       state.wizard.draft = {
         shopName: m.shopName || '', ownerName: m.ownerName || '', category: m.category || '', about: m.about || '',
-        address: { ...m.address }, license: { ...m.license }, docs: JSON.parse(JSON.stringify(m.docs || { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} })), identity: { ...m.identity }, bank: { ...m.bank }, signature: m.signature || ''
+        address: { ...m.address }, warehouse: (() => { const w=(warehouses||[])[0]||{}; return {id:w.id||null,name:w.warehouse_name||'',address:w.address||'',city:w.city||'',district:w.district||'',state:w.state||'',pincode:w.pincode||'',gps:w.latitude!=null&&w.longitude!=null?w.latitude+', '+w.longitude:'',proofUrl:w.proof_url||''}; })(),
+        license: { ...m.license }, docs: JSON.parse(JSON.stringify(m.docs || { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} })), identity: { ...m.identity }, bank: { ...m.bank }, signature: m.signature || ''
       };
       state.wizard.files = {};
       const idx = WIZARD_STEPS.findIndex(s => s.key !== 'review' && !stepComplete(s.key, state.wizard.draft));
@@ -5034,7 +5047,8 @@ console.log("marchent.js v15 loaded");
   PAGES['kyc-wizard'] = async () => {
     const m = await DB.getMerchant();
     if (m.kyc.status === 'pending_review') return emptyBlock('lock', 'Under review', 'Your details are locked while our team reviews them.', `<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>`);
-    ensureWizardDraft(m);
+    let warehouses=[]; try { warehouses=await DB.getWarehouses(); } catch(e) { console.warn('Warehouse prefill unavailable',e); }
+    ensureWizardDraft(m, warehouses);
     return renderWizardShell();
   };
 
@@ -5086,6 +5100,18 @@ console.log("marchent.js v15 loaded");
         <div class="pin-coord" id="pinCoordText">Tap on the map or use GPS to drop the pin</div>
         <a class="link-a" id="pinOpenGmaps" href="#" target="_blank" rel="noopener" style="display:none;font-size:13px">Open this pin in Google Maps</a>
       </div>`;
+    else if (s.key === 'warehouse') {
+      const w=d.warehouse||(d.warehouse={});
+      inner = `<div class="rejection-note" style="margin-bottom:12px"><b>Courier pickup location</b><br>Enter the address where courier partners collect packed orders. Choose same as shop if applicable.</div>
+      <label class="field"><span>Warehouse / pickup name*</span><input name="whName" required maxlength="100" value="${esc(w.name||'')}" placeholder="Main Pharmacy Dispatch"></label>
+      <label class="field"><span>Full warehouse address*</span><input name="whAddress" required maxlength="250" value="${esc(w.address||'')}"></label>
+      <div class="form-row two"><label class="field"><span>City*</span><input name="whCity" required value="${esc(w.city||'')}"></label><label class="field"><span>District</span><input name="whDistrict" value="${esc(w.district||'')}"></label></div>
+      <div class="form-row two"><label class="field"><span>State*</span><input name="whState" required value="${esc(w.state||'')}"></label><label class="field"><span>PIN Code*</span><input name="whPincode" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" value="${esc(w.pincode||'')}"></label></div>
+      <label class="field"><span>Warehouse GPS <span class="field-hint">(optional)</span></span><input name="whGps" value="${esc(w.gps||'')}" placeholder="Latitude, longitude"></label>
+      <label class="field"><span>Warehouse address / ownership proof*</span><input name="whProof" type="file" accept="image/*,.pdf"${w.proofUrl||state.wizard.files.warehouse?'':' required'}></label>
+      <span class="field-hint">${state.wizard.files.warehouse?'Selected: '+esc(state.wizard.files.warehouse.name):w.proofUrl?'Proof already uploaded.':'JPG, PNG or PDF · Maximum 8 MB'}</span>
+      <label class="field checkbox-field"><input type="checkbox" name="whSameAsShop"${w.sameAsShop?' checked':''}><span>Warehouse address is the same as my shop address</span></label>`;
+    }
     else if (s.key === 'license') {
       const c = catInfo(d.category), dc = d.docs || (d.docs = { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} });
       const up = (label, name, kind, doc, req) => `<label class="field"><span>${label}${req ? '*' : ' <span class="field-hint">(optional)</span>'}</span><input type="file" name="${name}" accept="image/*,.pdf"${req && !(doc || state.wizard.files[kind]) ? ' required' : ''}>${fileHint(doc, kind)}</label>`;
@@ -5167,6 +5193,12 @@ console.log("marchent.js v15 loaded");
         <div class="review-row"><span>Address</span><span>${esc(d.address.fullAddress)}, ${esc(d.address.city)}</span></div>
         <div class="review-row"><span>State / Pincode</span><span>${esc(d.address.state)} - ${esc(d.address.pincode)}</span></div>
       </div>
+      <div class="review-block"><h4>Warehouse &amp; Shipping Pickup</h4>
+        <div class="review-row"><span>Warehouse</span><span>${esc((d.warehouse||{}).name||'')}</span></div>
+        <div class="review-row"><span>Pickup address</span><span>${esc((d.warehouse||{}).address||'')}, ${esc((d.warehouse||{}).city||'')}</span></div>
+        <div class="review-row"><span>State / PIN</span><span>${esc((d.warehouse||{}).state||'')} - ${esc((d.warehouse||{}).pincode||'')}</span></div>
+        ${docRow('Warehouse proof','warehouse',(d.warehouse||{}).proofUrl)}
+      </div>
       <div class="review-block"><h4>Documents</h4>
         <div class="review-row"><span>Business proof</span><span>${esc((d.docs.business || {}).type || '')}</span></div>${docRow('Proof document', 'business', (d.docs.business || {}).doc)}
         ${catInfo(d.category).drug && d.license.number ? `<div class="review-row"><span>Drug licence no.</span><span>${esc(d.license.number)}</span></div>${docRow('Drug licence document', 'license', d.license.doc)}` : ''}
@@ -5202,6 +5234,14 @@ console.log("marchent.js v15 loaded");
     const file = fd.get('doc') && fd.get('doc').size ? fd.get('doc') : null;
     if (s === 'store') { d.shopName = fd.get('shopName').trim(); d.ownerName = fd.get('ownerName').trim(); d.category = fd.get('category'); d.about = fd.get('about'); }
     else if (s === 'address') { d.address = { ...d.address, fullAddress: fd.get('fullAddress').trim(), city: fd.get('city').trim(), district: fd.get('district').trim(), state: fd.get('state').trim(), pincode: fd.get('pincode').trim(), gps: fd.get('gps').trim() }; }
+    else if (s === 'warehouse') {
+      const w=d.warehouse||(d.warehouse={}), f=fd.get('whProof');
+      Object.assign(w,{name:String(fd.get('whName')||'').trim(),address:String(fd.get('whAddress')||'').trim(),city:String(fd.get('whCity')||'').trim(),district:String(fd.get('whDistrict')||'').trim(),state:String(fd.get('whState')||'').trim(),pincode:String(fd.get('whPincode')||'').trim(),gps:String(fd.get('whGps')||'').trim(),sameAsShop:!!fd.get('whSameAsShop')});
+      if(w.sameAsShop) Object.assign(w,{address:d.address.fullAddress,city:d.address.city,district:d.address.district,state:d.address.state,pincode:d.address.pincode,gps:d.address.gps});
+      if(f&&f.size){if(f.size>8*1024*1024||(!/^image\\//i.test(f.type)&&f.type!=='application/pdf')){showToast('Choose an image or PDF under 8 MB','error');return false;}state.wizard.files.warehouse=f;w.proofUrl=w.proofUrl||'pending-upload';}
+      if(!w.name||!w.address||!w.city||!w.state||!/^[0-9]{6}$/.test(w.pincode)||!w.proofUrl){showToast('Complete warehouse details and upload proof','error');return false;}
+      if(w.gps&&!parseGpsInput(w.gps)){showToast('Enter warehouse GPS as latitude, longitude','error');return false;}
+    }
     else if (s === 'license') {
       const c = catInfo(d.category);
       const f = (n) => { const x = fd.get(n); return x && x.size ? x : null; };
@@ -5354,6 +5394,8 @@ console.log("marchent.js v15 loaded");
       if (missing !== -1) { showToast(`Complete "${WIZARD_STEPS[missing].title}" first`, 'error'); state.wizard.step = missing; redraw(); return; }
       BtnState.start(btn, 'Submitting…');
       try {
+        const w=d.warehouse||{}, gps=parseGpsInput(w.gps);
+        await DB.saveWarehouse({name:w.name,address:w.address,city:w.city,district:w.district,state:w.state,pincode:w.pincode,latitude:gps?gps[0]:null,longitude:gps?gps[1]:null,proofUrl:w.proofUrl==='pending-upload'?'':(w.proofUrl||'')},state.wizard.files.warehouse||null,w.id||null);
         state.merchant = await DB.submitKyc(d, state.wizard.files);
         await BtnState.ok(btn, 'Submitted Successfully');
         state.wizard.draft = null; state.wizard.step = 0; state.wizard.files = {};
@@ -5369,6 +5411,7 @@ console.log("marchent.js v15 loaded");
       const fd = new FormData(form), d = state.wizard.draft, s = WIZARD_STEPS[state.wizard.step].key;
       if (s === 'store') { d.shopName = fd.get('shopName') || ''; d.ownerName = fd.get('ownerName') || ''; d.category = fd.get('category') || ''; d.about = fd.get('about') || ''; }
       else if (s === 'address') d.address = { ...d.address, fullAddress: fd.get('fullAddress') || '', city: fd.get('city') || '', district: fd.get('district') || '', state: fd.get('state') || '', pincode: fd.get('pincode') || '', gps: fd.get('gps') || '' };
+      else if (s === 'warehouse') { const w=d.warehouse||(d.warehouse={}),f=fd.get('whProof'); Object.assign(w,{name:fd.get('whName')||'',address:fd.get('whAddress')||'',city:fd.get('whCity')||'',district:fd.get('whDistrict')||'',state:fd.get('whState')||'',pincode:fd.get('whPincode')||'',gps:fd.get('whGps')||'',sameAsShop:!!fd.get('whSameAsShop')}); if(w.sameAsShop)Object.assign(w,{address:d.address.fullAddress,city:d.address.city,district:d.address.district,state:d.address.state,pincode:d.address.pincode,gps:d.address.gps}); if(f&&f.size){state.wizard.files.warehouse=f;w.proofUrl=w.proofUrl||'pending-upload';} }
       else if (s === 'license') {
         if (fd.get('number') !== null) d.license = { ...d.license, number: fd.get('number') || '', expiry: fd.get('expiry') || '' };
         d.docs = d.docs || { business: {}, gst: {}, trade: {}, fssai: {} };
