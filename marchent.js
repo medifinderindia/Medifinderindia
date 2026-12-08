@@ -402,7 +402,8 @@ console.log("marchent.js v15 loaded");
     const cat = catInfo(r.business_category || '');
     const missing = !r.signature_url || String(r.signature_status || 'not_submitted').toLowerCase() !== 'verified' ||
       !r.phone || !r.business_proof_img || !r.id_proof_number || !r.id_proof_img || !r.bank_no || !r.ifsc_code || !r.bank_image ||
-      (cat.drug && (!r.license_id || !r.license_img)) ||
+      String(r.bank_status || '').toLowerCase() !== 'verified' ||
+      (cat.drug && (!r.license_id || !r.license_img || String(r.license_status || '').toLowerCase() !== 'verified')) ||
       (cat.pharmacist && (!r.pharmacist_reg_no || !r.pharmacist_img)) ||
       (cat.fssai && (!r.fssai_no || !r.fssai_img));
     if (status !== 'rejected' && missing) {
