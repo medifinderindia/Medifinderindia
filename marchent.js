@@ -247,12 +247,7 @@ console.log("marchent.js v15 loaded");
       modelNumber: r.model_number || '', color: r.item_color || '', deviceType: r.device_type || '', display: r.display_spec || '',
       battery: r.battery_info || '', range: r.measurement_range || '', warranty: r.warranty_period || 'No Warranty',
       care: type === 'instrument' ? (r.storage_condition || '') : '',
-      gst: r.gst_rate != null ? Number(r.gst_rate) : '', hsn: r.hsn_code || '', weight: r.weight_kg != null ? Number(r.weight_kg) : '',
-      netWeight: (ed.shipping_weight && ed.shipping_weight.net_value != null) ? Number(ed.shipping_weight.net_value) : (r.weight_kg != null ? Number(r.weight_kg) : ''),
-      netWeightUnit: (ed.shipping_weight && ed.shipping_weight.net_unit) || 'kg',
-      packagingWeight: (ed.shipping_weight && ed.shipping_weight.packaging_value != null) ? Number(ed.shipping_weight.packaging_value) : 0,
-      packagingWeightUnit: (ed.shipping_weight && ed.shipping_weight.packaging_unit) || 'gm',
-      shipWeight: r.weight_kg != null ? Number(r.weight_kg) : '', shipWeightUnit: 'kg', sideEffects: r.side_effects || '',
+      gst: r.gst_rate != null ? Number(r.gst_rate) : '', hsn: r.hsn_code || '', weight: r.weight_kg != null ? Number(r.weight_kg) : '', sideEffects: r.side_effects || '',
       returnable: !!r.is_returnable, returnDays: r.return_window_days != null ? r.return_window_days : '',
       exchangeable: !!r.is_exchangeable, exchangeDays: r.exchange_window_days != null ? r.exchange_window_days : '',
       createdAt: r.created_at
@@ -284,18 +279,11 @@ console.log("marchent.js v15 loaded");
         x,
         batches: bs.map(({ cost, ...b }) => b),            // purchase prices are NOT stored here (customer-readable table)
         docs: (p.docs || []).map(d => ({ url: (d && d.url) || '', name: (d && d.name) || '' })),
-        combo: { enabled: !!p.isCombo, items: (p.combo || []).slice(0, 2).map(it => ({ type: (it && it.type) || '', category: (it && it.category) || '', x: (it && it.x) || {} })) },
-        shipping_weight: { net_value:Number(p.netWeight)||0, net_unit:p.netWeightUnit||'gm', packaging_value:Number(p.packagingWeight)||0, packaging_unit:p.packagingWeightUnit||'gm' }
+        combo: { enabled: !!p.isCombo, items: (p.combo || []).slice(0, 2).map(it => ({ type: (it && it.type) || '', category: (it && it.category) || '', x: (it && it.x) || {} })) }
       },
       status, admin_approved
     };
-    // Courier weight is always calculated from net product weight + outer packaging.
-    // Convert each entered unit independently; do not assume ml equals grams.
-    const netKg = Number(p.netWeight) * (p.netWeightUnit === 'gm' ? 0.001 : 1);
-    const packagingKg = Number(p.packagingWeight) * (p.packagingWeightUnit === 'gm' ? 0.001 : 1);
-    row.weight_kg = (Number.isFinite(netKg) && netKg > 0 && Number.isFinite(packagingKg) && packagingKg >= 0)
-      ? Number((netKg + packagingKg).toFixed(6))
-      : ((p.shipWeight === '' || p.shipWeight == null) ? null : (p.shipWeightUnit === 'gm' ? Number(p.shipWeight) / 1000 : Number(p.shipWeight)));
+    if (!isMed) row.weight_kg = (p.weight === '' || p.weight == null) ? null : Number(p.weight);
     if (isMed) Object.assign(row, {
       dosage_form: p.dosageForm || '', strength: p.strength || '', pack_size: p.packSize || null, composition: p.composition || '',
       prescription_req: p.rxRequired ? 'Yes' : 'No', is_rx: !!p.rxRequired,
@@ -417,16 +405,9 @@ console.log("marchent.js v15 loaded");
       ownerName: r.owner_name || '',
       category: r.business_category || '',
       about: r.about_shop || '',
-      openingTime: r.opening_time || '',
-      closingTime: r.closing_time || '',
-      manualShopStatus: r.manual_shop_status || 'auto',
-      weeklyHours: r.weekly_hours || {},
       signature: r.signature_url || '',
-      signatureStatus: r.signature_status || (r.signature_url ? 'pending_review' : 'not_submitted'),
-      signatureChangeReason: r.signature_change_reason || '',
       // own profile photo first; if none, fall back to the shop photo uploaded in KYC (Shop photo with signboard)
       photo: r.avatar_url || r.merchant_avatar || ((r.business_proof_type === 'Shop photo with signboard' && r.business_proof_img && !/\.pdf(\?|#|$)/i.test(r.business_proof_img)) ? r.business_proof_img : ''),
-      shopBanner: r.shop_banner_url || '',
       phone: r.phone || '',
       email: r.email || email || '',
       address: {
@@ -655,19 +636,6 @@ console.log("marchent.js v15 loaded");
       }
       return true;
     },
-    getWarehouses: async () => {
-      const mid = await requireMerchantId();
-      const { data, error } = await sb.from('merchant_warehouses').select('*').eq('merchant_id', mid).order('created_at', { ascending: false });
-      if (error) throw error; return data || [];
-    },
-    saveWarehouse: async (d, file, existingId) => {
-      const mid = await requireMerchantId(); let proofUrl = String(d.proofUrl || '');
-      if (file) proofUrl = await uploadKycDoc('warehouse', file);
-      if (!proofUrl) throw new Error('Upload warehouse ownership / address proof');
-      const payload = { merchant_id:mid, warehouse_name:String(d.name||'').trim(), address:String(d.address||'').trim(), city:String(d.city||'').trim(), district:String(d.district||'').trim(), state:String(d.state||'').trim(), pincode:String(d.pincode||'').trim(), latitude:d.latitude==null?null:Number(d.latitude), longitude:d.longitude==null?null:Number(d.longitude), proof_url:proofUrl, status:'pending', rejection_reason:null, reviewed_at:null, reviewed_by:null, submitted_at:new Date().toISOString() };
-      const result = existingId ? await sb.from('merchant_warehouses').update(payload).eq('id',existingId).eq('merchant_id',mid).select('*').single() : await sb.from('merchant_warehouses').insert(payload).select('*').single();
-      if (result.error) throw result.error; return result.data;
-    },
     getMerchant: async () => {
       const r = await loadMerchantRow(true);
       let verifiedOn = null;
@@ -696,19 +664,8 @@ console.log("marchent.js v15 loaded");
       const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
       return DB.updateMerchant({ avatar_url: url });
     },
-    uploadShopBanner: async (file) => {
-      if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) throw new Error('Choose a PNG, JPG or WebP image');
-      if (file.size > 5 * 1024 * 1024) throw new Error('Banner must be under 5 MB');
-      const mid = await requireMerchantId();
-      const ext = file.type.includes('png') ? 'png' : file.type.includes('webp') ? 'webp' : 'jpg';
-      const path = `merchant-${mid}/shop-banner-${Date.now()}.${ext}`;
-      const { error } = await sb.storage.from('avatars').upload(path, file, { contentType: file.type, upsert: false });
-      if (error) throw error;
-      const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
-      return DB.updateMerchant({ shop_banner_url: url });
-    },
     /* Optional signature image printed on order receipts. Public bucket (receipts are public); PNG/JPG/WebP, max 2 MB. */
-    uploadSignature: async (file, changeReason) => {
+    uploadSignature: async (file) => {
       if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) throw new Error('Please choose a PNG, JPG or WebP image');
       if (file.size > 2 * 1024 * 1024) throw new Error('Signature image must be under 2 MB');
       const mid = await requireMerchantId();
@@ -717,9 +674,9 @@ console.log("marchent.js v15 loaded");
       const { error } = await sb.storage.from('avatars').upload(path, file, { contentType: file.type, upsert: false });
       if (error) throw error;
       const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
-      return DB.updateMerchant({ signature_url: url, signature_status: 'pending_review', signature_change_reason: String(changeReason || '').trim(), signature_reviewed_at: null });
+      return DB.updateMerchant({ signature_url: url });
     },
-    removeSignature: async () => DB.updateMerchant({ signature_url: null, signature_status: 'not_submitted', signature_change_reason: null, signature_reviewed_at: null }),
+    removeSignature: async () => DB.updateMerchant({ signature_url: null }),
     changePassword: async (password) => {
       const { error } = await sb.auth.updateUser({ password });
       if (error) throw error;
@@ -728,9 +685,9 @@ console.log("marchent.js v15 loaded");
       const mid = await requireMerchantId();
       const cur = await loadMerchantRow(true);
       const docs = {};
-      const uploadKinds = ['license', 'business', 'gst', 'trade', 'fssai', 'pharmacist', 'invoice', 'extra', 'identity', 'bank'];
-      const uploaded = await Promise.all(uploadKinds.filter(kind => files && files[kind]).map(async kind => [kind, await uploadKycDoc(kind, files[kind])]));
-      uploaded.forEach(([kind, url]) => { docs[kind] = url; });
+      for (const kind of ['license', 'business', 'gst', 'trade', 'fssai', 'pharmacist', 'invoice', 'extra', 'identity', 'bank']) {
+        if (files && files[kind]) docs[kind] = await uploadKycDoc(kind, files[kind]);
+      }
       const gps = String(d.address.gps || '').split(',').map(x => parseFloat(x));
       const cat = catInfo(d.category), dd = d.docs || {};
       const hasLic = cat.drug && String(d.license.number || '').trim() !== '';
@@ -753,11 +710,12 @@ console.log("marchent.js v15 loaded");
         fssai_no: cat.fssai ? ((dd.fssai && dd.fssai.number) || null) : null, fssai_expiry: cat.fssai ? ((dd.fssai && dd.fssai.expiry) || null) : null, fssai_img: fssaiImg,
         id_proof_type: d.identity.idType, id_proof_number: d.identity.idNumber, id_proof_img: docs.identity || d.identity.doc || '',
         bank_no: d.bank.accountNumber, ifsc_code: String(d.bank.ifsc || '').toUpperCase(), upi_id: d.bank.upi || '', bank_image: docs.bank || d.bank.doc || '',
-        bank_account_holder: d.ownerName
+        bank_account_holder: d.ownerName,
+        kyc_status: 'pending_review', kyc_submitted_at: new Date().toISOString(), kyc_rejection_reason: ''
       };
       if (gps.length === 2 && gps.every(Number.isFinite)) { patch.latitude = gps[0]; patch.longitude = gps[1]; }
-      // Verification/status columns are admin-controlled by database triggers.
-      // Submit only merchant-editable KYC details; the merchant_kyc queue below records the review request.
+      if (String(cur.license_status || '').toLowerCase() !== 'verified') patch.license_status = 'pending';
+      if (String(cur.bank_status || '').toLowerCase() !== 'verified') patch.bank_status = 'pending';
       const { error } = await sb.from('merchants').update(patch).eq('id', mid);
       if (error) throw error;
       // keep the admin review queue (merchant_kyc) in step
@@ -980,7 +938,10 @@ console.log("marchent.js v15 loaded");
       }));
       const { error: e2 } = await sb.from('order_items').insert(itemRows);
       if (e2) console.warn('order_items insert failed', e2);
-      // Stock is deducted atomically by the database when this order is shipped.
+      for (const l of lines) {           // reserve stock for the medicines the pharmacy added
+        const { error: e3 } = await sb.rpc('decrement_stock', { med_id: l.id, qty: l.qty });
+        if (e3) console.warn('stock update failed for', l.name, e3);
+      }
       productsCache = null; invalidateOrders();
       await notifyMerchant('Prescription Order Created', `Order ${code} created for ${rx.customer} — ₹${subtotal.toFixed(2)}.`, 'order', order.id);
       await notifyCustomer(rx, { title: 'Prescription accepted', message: `${m.shop_name || 'A pharmacy'} accepted your prescription. Order ${code} total ₹${subtotal.toFixed(2)}.`, orderCode: code, type: 'prescription' });
@@ -1441,7 +1402,6 @@ console.log("marchent.js v15 loaded");
   function stepComplete(key, d) {
     if (key === 'store') return sectionComplete('store', d);
     if (key === 'license') return docsComplete(d);
-    if (key === 'warehouse') { const w=d&&d.warehouse||{}; return ['name','address','city','state','pincode','proofUrl'].every(k=>String(w[k]||'').trim()!=='') && /^[0-9]{6}$/.test(String(w.pincode||'')); }
     return sectionComplete(key, d[key]);
   }
   /* Prescription medicines: only with a verified Drug Licence (same rule as the database) */
@@ -1456,18 +1416,9 @@ console.log("marchent.js v15 loaded");
     const c = catInfo(m.category);
     return c.types.filter(t => t !== 'medicine' || c.drugReq || (c.drug && String((m.license || {}).number || '').trim()));
   }
-  function kycPercent(merchant, warehouses) {
-    const wh = Array.isArray(warehouses) ? warehouses : [];
-    const warehouseComplete = wh.some(w => !!(w && w.warehouse_name && w.address && w.city && w.state && /^[0-9]{6}$/.test(String(w.pincode || '')) && w.proof_url));
-    const parts = [
-      sectionComplete('store', merchant),
-      sectionComplete('address', merchant.address),
-      warehouseComplete,
-      docsComplete(merchant),
-      sectionComplete('identity', merchant.identity),
-      sectionComplete('bank', merchant.bank)
-    ];
-    return Math.round(parts.filter(Boolean).length / parts.length * 100);
+  function kycPercent(merchant) {
+    const parts = [sectionComplete('store', merchant), sectionComplete('address', merchant.address), docsComplete(merchant), sectionComplete('identity', merchant.identity), sectionComplete('bank', merchant.bank)];
+    return parts.filter(Boolean).length * 20;
   }
 
   const state = {
@@ -1499,10 +1450,11 @@ console.log("marchent.js v15 loaded");
     { route: 'payments', label: 'Payments', icon: 'wallet' },
     { route: 'analytics', label: 'Analytics', icon: 'chart' },
     { route: 'notifications', label: 'Notifications', icon: 'bell', badge: 'notif' },
+    { route: 'faq', label: 'FAQ', icon: 'help' },
     { route: 'support', label: 'Support', icon: 'help' },
     { route: 'settings', label: 'Settings', icon: 'settings' }
   ];
-  const BOTTOM_MAIN = ['dashboard', 'orders', 'inventory', 'prescription'];
+  const BOTTOM_MAIN = ['dashboard', 'orders', 'inventory', 'prescription', 'faq'];
   const DRAWER_ROUTES = ['categories', 'promotions', 'customers', 'returns', 'delivery', 'payments', 'analytics', 'notifications', 'support', 'settings'];
   const BOTTOM_ICON_OVERRIDE = { dashboard: 'home' };
   const ROUTE_TITLE = Object.fromEntries(NAV_FULL.map(n => [n.route, n.label]));
@@ -1511,19 +1463,14 @@ console.log("marchent.js v15 loaded");
   function badgeCount(key) { return state.badges[key] || 0; }
 
   function renderShellNav() {
-    // Render each navigation region independently: a missing optional shell node
-    // must never prevent the mobile bottom navigation from being populated.
-    const sidebarNav = document.getElementById('sidebarNav');
-    const bottomNav = document.getElementById('bottomNav');
-    const drawerNav = document.getElementById('drawerNav');
     // Desktop sidebar
-    if (sidebarNav) sidebarNav.innerHTML = NAV_FULL.map(item => {
+    document.getElementById('sidebarNav').innerHTML = NAV_FULL.map(item => {
       const count = item.badge ? badgeCount(item.badge) : 0;
       return `<button class="nav-item" data-route="${item.route}">${icon(item.icon)}<span>${item.label}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
     }).join('');
 
     // Mobile bottom nav
-    if (bottomNav) bottomNav.innerHTML = BOTTOM_MAIN.map(route => {
+    document.getElementById('bottomNav').innerHTML = BOTTOM_MAIN.map(route => {
       const item = NAV_FULL.find(n => n.route === route);
       const count = item.badge ? badgeCount(item.badge) : 0;
       return `<button class="bnav-item" data-route="${route}">${icon(BOTTOM_ICON_OVERRIDE[route] || item.icon)}<span>${item.label === 'Prescription' ? 'RX' : item.label}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
@@ -1537,17 +1484,16 @@ console.log("marchent.js v15 loaded");
       <span class="drawer-profile-info"><b>${esc(m && m.shopName ? m.shopName : 'My profile')}</b><small>${kycMeta ? `${kycMeta.dot} ${kycMeta.label}` : 'View profile'}</small></span>
       <span class="profile-row-chevron">${icon('chevronR')}</span>
     </button>`;
-    if (drawerNav) drawerNav.innerHTML = profileCard + DRAWER_ROUTES.map(route => {
+    document.getElementById('drawerNav').innerHTML = profileCard + DRAWER_ROUTES.map(route => {
       const item = NAV_FULL.find(n => n.route === route);
       const count = item.badge ? badgeCount(item.badge) : 0;
       return `<button class="nav-item" data-route="${item.route}">${icon(item.icon)}<span>${item.label}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
     }).join('');
 
     const rxCount = badgeCount('rx'), notifCount = badgeCount('notif');
-    const rb = document.getElementById('rxBadge');
-    if (rb) rb.hidden = rxCount === 0;
+    document.getElementById('rxBadge').hidden = rxCount === 0;
     const nb = document.getElementById('notifBadge');
-    if (nb) { nb.hidden = notifCount === 0; nb.textContent = notifCount > 99 ? '99+' : notifCount; }
+    nb.hidden = notifCount === 0; nb.textContent = notifCount > 99 ? '99+' : notifCount;
     setActiveNav(parseHash()[0], parseHash()[1]);
   }
 
@@ -1696,31 +1642,17 @@ console.log("marchent.js v15 loaded");
     </div>`;
   }
 
-  // Prevent a stalled Supabase request from leaving the merchant portal on a blank loading screen.
-  function withTimeout(promise, ms, label) {
-    let timer;
-    return Promise.race([
-      Promise.resolve(promise),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(appError('REQUEST_TIMEOUT', (label || 'Data') + ' request timed out.')), ms);
-      })
-    ]).finally(() => clearTimeout(timer));
-  }
-
   let renderSeq = 0;
   async function render(silent) {
     const [route, param] = parseHash();
     const seq = ++renderSeq;
-    // Keep merchant navigation available even while Supabase page data is loading.
-    renderShellNav();
     setActiveNav(route, param);
     document.body.classList.toggle('wizard-mode', route === 'add-product');
     const outlet = document.getElementById('pageOutlet');
     if (!silent) outlet.innerHTML = loadingHtml(route);
     const scrollY = window.scrollY;
     if (!state.merchant) {
-      try { state.merchant = await withTimeout(DB.getMerchant(), 8000, 'Merchant account'); refreshMerchantChrome(); }
-      catch (e) { console.warn('Merchant chrome load failed', e); /* the page renderer surfaces auth errors */ }
+      try { state.merchant = await DB.getMerchant(); refreshMerchantChrome(); } catch (e) { /* the page renderer surfaces auth errors */ }
     }
     const renderer = PAGES[route] || PAGES.dashboard;
     try {
@@ -1789,14 +1721,11 @@ console.log("marchent.js v15 loaded");
     // Orders and products are required: if either fails the router shows the full error page
     // with Retry. Payout and analytics are secondary: if they fail we say so in place instead
     // of showing 0 as if it were a confirmed value.
-    let payoutFailed = false, weekFailed = false, ordersFailed = false, productsFailed = false;
-    const [ordersResult, productsResult, pendingPayout] = await Promise.all([
-      withTimeout(DB.getOrders(), 9000, 'Orders').then(data => ({ data, failed: false })).catch(err => { console.error('orders load failed', err); ordersFailed = true; return { data: [], failed: true }; }),
-      withTimeout(DB.getProducts(), 9000, 'Products').then(data => ({ data, failed: false })).catch(err => { console.error('products load failed', err); productsFailed = true; return { data: [], failed: true }; }),
-      withTimeout(DB.getPendingPayout(), 7000, 'Payout').catch(err => { console.error('payout load failed', err); payoutFailed = true; return null; })
+    let payoutFailed = false, weekFailed = false;
+    const [orders, products, pendingPayout] = await Promise.all([
+      DB.getOrders(), DB.getProducts(),
+      DB.getPendingPayout().catch(err => { console.error('payout load failed', err); payoutFailed = true; return null; })
     ]);
-    const orders = ordersResult.data;
-    const products = productsResult.data;
     const m = state.merchant;
     const todayOrders = orders.filter(o => isToday(o.createdAt));
     const yOrders = orders.filter(o => isToday(o.createdAt, 1));
@@ -1806,7 +1735,7 @@ console.log("marchent.js v15 loaded");
     const pending = orders.filter(o => o.status === 'pending');
     const lowStock = products.filter(p => p.status === 'approved' && p.stock <= p.minStock);
     const rxPending = state.badges.rx;
-    const week = await withTimeout(DB.getAnalytics(), 7000, 'Dashboard analytics').catch(err => { console.error('analytics load failed', err); weekFailed = true; return null; });
+    const week = await DB.getAnalytics().catch(err => { console.error('analytics load failed', err); weekFailed = true; return null; });
 
     const recent = orders.slice(0, 5);
     const recentRows = recent.map(o => `
@@ -1844,9 +1773,9 @@ console.log("marchent.js v15 loaded");
     </div>
 
     <div class="stat-grid">
-      <div class="card stat-card"><div class="stat-label">Today's orders</div><div class="stat-value">${ordersFailed ? '—' : todayOrders.length}</div>${ordersFailed ? '<div class="stat-delta down">Could not load orders</div>' : delta(todayOrders.length, yOrders.length)}</div>
-      <div class="card stat-card"><div class="stat-label">New orders</div><div class="stat-value">${ordersFailed ? '—' : pending.length}</div><div class="stat-delta">${ordersFailed ? 'Could not load orders' : (pending.length ? 'Needs action' : 'All caught up')}</div></div>
-      <div class="card stat-card accent"><div class="stat-label">Today's sales</div><div class="stat-value">${ordersFailed ? '—' : money(sum(todayOrders))}</div>${ordersFailed ? '<div class="stat-delta down">Could not load sales</div>' : delta(sum(todayOrders), sum(yOrders))}</div>
+      <div class="card stat-card"><div class="stat-label">Today's orders</div><div class="stat-value">${todayOrders.length}</div>${delta(todayOrders.length, yOrders.length)}</div>
+      <div class="card stat-card"><div class="stat-label">New orders</div><div class="stat-value">${pending.length}</div><div class="stat-delta">${pending.length ? 'Needs action' : 'All caught up'}</div></div>
+      <div class="card stat-card accent"><div class="stat-label">Today's sales</div><div class="stat-value">${money(sum(todayOrders))}</div>${delta(sum(todayOrders), sum(yOrders))}</div>
       <div class="card stat-card"><div class="stat-label">Pending payout</div><div class="stat-value">${payoutFailed ? '—' : money(pendingPayout)}</div><div class="stat-delta${payoutFailed ? ' down' : ''}">${payoutFailed ? "Couldn't load" : 'Settled to your bank'}</div></div>
     </div>
 
@@ -1854,7 +1783,7 @@ console.log("marchent.js v15 loaded");
       <div>
         <div class="card panel">
           <div class="panel-head"><h3>Recent orders</h3><button class="link" data-route="orders">View all</button></div>
-          ${ordersFailed ? inlineError('Recent orders could not be loaded. Check your connection or merchant access, then retry.') : recent.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>When</th></tr></thead><tbody>${recentRows}</tbody></table></div>
+          ${recent.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>When</th></tr></thead><tbody>${recentRows}</tbody></table></div>
           <div class="item-cards">${recentCards}</div>` : emptyBlock('orders', 'No orders yet', 'New orders from customers will appear here.')}
         </div>
         <div class="card panel">
@@ -1873,7 +1802,7 @@ console.log("marchent.js v15 loaded");
         </div>
         <div class="card panel">
           <div class="panel-head"><h3>Low stock alerts</h3><button class="link" data-route="inventory">Manage</button></div>
-          ${productsFailed ? inlineError('Inventory and stock alerts could not be loaded. Retry to check product access.') : lowStock.length ? lowStock.slice(0, 6).map(p => `
+          ${lowStock.length ? lowStock.slice(0, 6).map(p => `
             <div class="notif-item" style="padding:10px 0;border-bottom:1px solid var(--ink-50)">
               <div class="notif-icon">${icon('box')}</div>
               <div class="notif-body"><div class="notif-title">${esc(p.name)}</div><div class="notif-msg">${p.stock} unit${p.stock === 1 ? '' : 's'} left · min ${p.minStock}</div></div>
@@ -2100,24 +2029,19 @@ console.log("marchent.js v15 loaded");
   }
 
   function openCancelSheet(order, onDone) {
-    const reasons = ['Out of stock', 'Prescription invalid / unclear', 'Shop is closed', 'Cannot deliver to this address', 'Product damaged / quality issue', 'Delivery service unavailable', 'Payment verification issue', 'Other — write your reason'];
+    const reasons = ['Out of stock', 'Prescription invalid / unclear', 'Shop is closed', 'Cannot deliver to this address', 'Other'];
     openSheet('Reject order', `
       <form id="cancelForm">
-        <label class="field"><span>Reason *</span><select name="reason" required>${reasons.map((r,i) => `<option value="${i}">${r}</option>`).join('')}</select></label>
-        <label class="field" id="cancelOtherWrap" hidden><span>Write your reason *</span><textarea name="other" rows="3" maxlength="500" placeholder="Explain why this order is being rejected"></textarea></label>
-        <label class="field"><span>Additional note to customer <span class="field-hint">(optional)</span></span><textarea name="note" rows="2" maxlength="200"></textarea></label>
+        <label class="field"><span>Reason</span><select name="reason">${reasons.map(r => `<option>${r}</option>`).join('')}</select></label>
+        <label class="field"><span>Note to customer <span class="field-hint">(optional)</span></span><textarea name="note" rows="2" maxlength="200"></textarea></label>
         <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Back</button><button class="btn btn-danger" id="cancelGo">Reject order</button></div>
       </form>`, {
       onOpen: (sh) => {
         const form = sh.el.querySelector('#cancelForm');
-        const otherWrap = form.querySelector('#cancelOtherWrap');
-        form.reason.addEventListener('change', () => { otherWrap.hidden = form.reason.value !== '7'; form.other.required = form.reason.value === '7'; });
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
-          const reason = form.reason.value === '7' ? form.other.value.trim() : reasons[Number(form.reason.value)];
-          if (!reason || (form.reason.value === '7' && reason.length < 5)) { showToast('Please enter a clear rejection reason', 'error'); return; }
           const btn = form.querySelector('#cancelGo'); BtnState.start(btn, 'Rejecting…');
-          try { await DB.cancelOrder(order, reason, form.note.value.trim()); await BtnState.ok(btn, 'Order Rejected'); sh.close(); showToast('Order rejected'); onDone(); }
+          try { await DB.cancelOrder(order, form.reason.value, form.note.value.trim()); await BtnState.ok(btn, 'Order Rejected'); sh.close(); showToast('Order rejected'); onDone(); }
           catch (err) { console.error(err); BtnState.fail(btn, 'Failed — Retry'); showToast('Could not update this order', 'error'); }
         });
       }
@@ -2622,8 +2546,6 @@ console.log("marchent.js v15 loaded");
         fT('strength', 'Strength', { top: true, ph: 'e.g. 500 mg' }),
         fS('dosageForm', 'Dosage form', ['Tablet', 'Capsule', 'Syrup', 'Cream', 'Drops', 'Other'], { top: true }),
         fT('packSize', 'Pack size', { top: true, ph: 'e.g. 10 tablets / 100 ml · Combo: 3 pcs' }),
-        fS('weightUnit', 'Weight unit', ['gm', 'kg'], { top: true }),
-        fN('weight', 'Shipping weight', { top: true, hint: 'Product/parcel weight', step: '0.001' }),
         fT('manufacturer', 'Manufacturer name', { req: true }),
         fT('marketer', 'Marketer name'),
         fS('category', 'Category', null, { top: true, req: true }),
@@ -2818,7 +2740,7 @@ console.log("marchent.js v15 loaded");
       mrp: '', price: '', stock: '', minStock: 5,
       composition: '', rxRequired: false, batchNo: '', mfd: '', expiry: '', lotNo: '', storage: '',
       warranty: 'No Warranty', care: '',
-      gst: '', hsn: '', weight: '', netWeight: '', netWeightUnit: 'gm', packagingWeight: '0', packagingWeightUnit: 'gm', shipWeight: '', shipWeightUnit: 'kg', sideEffects: '',
+      gst: '', hsn: '', weight: '', sideEffects: '',
       returnable: false, returnDays: '', exchangeable: false, exchangeDays: '',
       isCombo: false, combo: [blankComboItem(), blankComboItem()],
       active: true, status: 'draft'
@@ -3106,10 +3028,7 @@ console.log("marchent.js v15 loaded");
       case 'basic': return noteHtml + renderFields(d, formFields(d, 'basic'));
       case 'details': return noteHtml + renderFields(d, formFields(d, 'details'));
       case 'batch': return noteHtml + batchHtml(d) + '<div style="margin-top:14px"></div>' + renderFields(d, formFields(d, 'batchExtra'));
-      case 'price': return `
-        <div class="form-row two">${pField('netWeight','Product net weight*',d.netWeight,{type:'number',req:true,hint:'Without outer packaging',attrs:'min="0.001" step="0.001" inputmode="decimal"'})}${pSelect('netWeightUnit','Net weight unit',['gm','kg'],d.netWeightUnit||'gm',true)}</div>
-        <div class="form-row two">${pField('packagingWeight','Packaging weight*',d.packagingWeight,{type:'number',req:true,hint:'Box / wrap / outer packaging',attrs:'min="0" step="0.001" inputmode="decimal"'})}${pSelect('packagingWeightUnit','Packaging unit',['gm','kg'],d.packagingWeightUnit||'gm',true)}</div>
-        <div class="rejection-note" style="margin:8px 0 14px"><b>Courier weight:</b> Net product weight + packaging weight. The combined value is converted to kg and saved for courier rate calculation.</div>` + priceHtml(d);
+      case 'price': return priceHtml(d);
       case 'combo': return comboStepHtml(d);
       case 'compliance': return noteHtml + renderFields(d, formFields(d, 'compliance'));
       case 'images': return imagesHtml(d);
@@ -3137,11 +3056,7 @@ console.log("marchent.js v15 loaded");
       const m = missingRequired(d, k);
       if (m.length) out.push({ label: `${stepMeta(k, d.type).title}: ${m.slice(0, 2).join(', ')}${m.length > 2 ? ` +${m.length - 2} more` : ''}`, ok: false, step: k });
     });
-    out.push({ label: 'Price', ok: priceOk, step: 'price' });\n    const netWeightOk = Number(d.netWeight) > 0 && ['gm','kg'].includes(d.netWeightUnit);
-    const packagingWeightOk = Number(d.packagingWeight) >= 0 && d.packagingWeight !== '' && ['gm','kg'].includes(d.packagingWeightUnit);
-    out.push({ label: 'Product net weight', ok: netWeightOk, step: 'price' });
-    out.push({ label: 'Packaging weight', ok: packagingWeightOk, step: 'price' });
-    out.push({ label: 'Courier weight (net + packaging)', ok: netWeightOk && packagingWeightOk, step: 'price' });
+    out.push({ label: 'Price', ok: priceOk, step: 'price' });
     const bs = d.batches || [];
     out.push({ label: 'Stock (quantity in every batch)', ok: bs.length > 0 && bs.every(b => b.qty !== '' && b.qty != null && Number(b.qty) >= 0), step: 'batch' });
     if (expiryRequired(d)) out.push({ label: 'Expiry date on every batch', ok: bs.length > 0 && bs.every(b => !!b.expiry), step: 'batch' });
@@ -3293,8 +3208,7 @@ console.log("marchent.js v15 loaded");
       const bad = d.batches.find(b => b.mfd && b.expiry && b.expiry <= b.mfd);
       if (bad) { showToast('Expiry must be after the manufacturing date', 'error'); return false; }
     }
-    if (key === 'price' && (!(Number(d.netWeight)>0) || Number(d.packagingWeight)<0 || !['gm','kg'].includes(d.netWeightUnit) || !['gm','kg'].includes(d.packagingWeightUnit))) { showToast('Enter valid net product and packaging weights in grams or kg','error'); return false; }
-    if (key === 'price') { const n=Number(d.netWeight)*(d.netWeightUnit==='gm'?0.001:1), p=Number(d.packagingWeight||0)*(d.packagingWeightUnit==='gm'?0.001:1); d.shipWeight=Number((n+p).toFixed(3)); d.shipWeightUnit='kg'; }\n    if (key === 'price' && Number(d.price) > Number(d.mrp)) { showToast('Selling price can’t be higher than MRP', 'error'); return false; }
+    if (key === 'price' && Number(d.price) > Number(d.mrp)) { showToast('Selling price can’t be higher than MRP', 'error'); return false; }
     if (key === 'price' && d.returnable && !(Number(d.returnDays) >= 1)) { showToast('Enter the return window in days', 'error'); return false; }
     if (key === 'price' && d.exchangeable && !(Number(d.exchangeDays) >= 1)) { showToast('Enter the replacement window in days', 'error'); return false; }
     if (key === 'combo' && d.isCombo) {
@@ -4523,8 +4437,6 @@ console.log("marchent.js v15 loaded");
 
   PAGES.settings = async () => {
     const s = await DB.getSettings();
-    const savedLang = MF_LANG_OPTIONS.find(x => x[1] === s.language)?.[0];
-    if (savedLang && window.MFGetLanguage?.() !== savedLang) window.MFSetLanguage?.(savedLang);
     return `
     <div class="page-head"><h1>Settings</h1></div>
     <div class="card panel">
@@ -4558,8 +4470,7 @@ console.log("marchent.js v15 loaded");
     </div>`;
   };
   const themeOptsHtml = () => `<div class="theme-seg" role="group" aria-label="Theme"><button type="button" data-theme-opt="light">Light</button><button type="button" data-theme-opt="dark">Dark</button></div>`;
-  const MF_LANG_OPTIONS = [['en','English'],['bn','Bengali'],['hi','Hindi'],['sat','Santali'],['rjb','Rajbanshi'],['or','Odia'],['te','Telugu'],['mr','Marathi'],['ta','Tamil'],['gu','Gujarati'],['kn','Kannada'],['ml','Malayalam'],['pa','Punjabi'],['ur','Urdu']];
-  const languageSelect = (cur) => { const code = MF_LANG_OPTIONS.find(x => x[1] === cur)?.[0] || cur || 'en'; return `<select id="langSelect" class="filter-chip" style="height:36px">${MF_LANG_OPTIONS.map(([c,l]) => `<option value="${c}"${code === c ? ' selected' : ''}>${l}</option>`).join('')}</select>`; };
+  const languageSelect = (cur) => `<select id="langSelect" class="filter-chip" style="height:36px">${['English', 'Bengali', 'Hindi'].map(l => `<option${cur === l ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   function settingsSwitch(key, label, val) {
     return `<div class="settings-row"><div class="settings-row-label">${label}</div><button class="switch${val ? ' on' : ''}" data-setting="${key}" aria-label="${label}"></button></div>`;
   }
@@ -4655,7 +4566,7 @@ console.log("marchent.js v15 loaded");
       try { await DB.saveSettings({ [key]: next }); btn.classList.toggle('on', next); showToast('Preference saved'); }
       catch (err) { console.error(err); showToast('Could not save', 'error'); }
     }));
-    document.getElementById('langSelect')?.addEventListener('change', async (e) => { const selected = MF_LANG_OPTIONS.find(x => x[0] === e.target.value); if (!selected) return; try { await DB.saveSettings({ language: selected[1] }); window.MFSetLanguage?.(selected[0]); showToast('Language updated'); } catch (err) { showToast(err.message || 'Could not save language', 'error'); } });
+    document.getElementById('langSelect')?.addEventListener('change', async (e) => { await DB.saveSettings({ language: e.target.value }); showToast('Language updated'); });
     document.getElementById('logoutBtn')?.addEventListener('click', confirmLogout);
     document.getElementById('changePwBtn')?.addEventListener('click', openPasswordSheet);
     document.getElementById('deleteAccBtn')?.addEventListener('click', openDeleteAccountSheet);
@@ -4671,18 +4582,11 @@ console.log("marchent.js v15 loaded");
   };
   const PHOTO_PH = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#eef0f3"/></svg>');
 
-  function renderWarehouseKyc(rows) {
-    const list=Array.isArray(rows)?rows:[], meta={pending:['Pending','pill-amber'],verified:['Verified','pill-green'],rejected:['Rejected','pill-red']};
-    const summary=!list.length?['Required','pill-red']:list.some(w=>w.status==='pending')?meta.pending:list.some(w=>w.status==='rejected')?meta.rejected:meta.verified;
-    const cards=list.map(w=>{const sm=meta[w.status]||meta.pending;return '<div style="border:1px solid var(--ink-200);border-radius:12px;padding:12px;margin:9px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b>'+esc(w.warehouse_name)+'</b><span class="pill '+sm[1]+'">'+sm[0]+'</span></div><div style="font-size:12px;color:var(--ink-500);margin-top:5px">'+esc([w.address,w.city,w.pincode].filter(Boolean).join(', '))+'</div>'+(w.status==='rejected'?'<div class="rejection-note" style="margin-top:8px"><b>Reason:</b> '+esc(w.rejection_reason||'Please correct and resubmit the warehouse details.')+'</div><button type="button" class="btn btn-outline btn-sm" data-warehouse-edit="'+esc(w.id)+'" style="margin-top:9px">Correct &amp; resubmit</button>':'')+(w.status==='pending'?'<div class="field-hint" style="margin-top:7px">Submitted '+fmtDate(w.submitted_at)+' · Waiting for admin review</div>':'')+(w.status==='verified'?'<div class="field-hint" style="margin-top:7px">Verified warehouse</div>':'')+'</div>';}).join('');
-    return '<div class="nav-section-label">WAREHOUSE KYC</div><div class="card kyc-card" style="padding:16px;margin-bottom:16px"><div class="kyc-progress-head"><h3>Warehouse Verification</h3><span class="pill '+summary[1]+'">'+summary[0]+'</span></div><p style="font-size:12.5px;color:var(--ink-500);margin:7px 0 12px">Add your pickup / dispatch warehouse here. New details stay Pending until MediFinder India Admin verifies them.</p>'+(cards||'<div style="padding:10px 0;color:var(--ink-500);font-size:13px">Warehouse details not submitted yet. Status: Required.</div>')+'<button type="button" class="btn btn-primary" data-warehouse-add style="width:100%;margin-top:8px">+ Add Warehouse</button></div>';
-  }
   PAGES.profile = async () => {
     const m = await DB.getMerchant();
     state.merchant = m; refreshMerchantChrome();
-    const warehouses = await DB.getWarehouses();
     likeInfo = await DB.getLikeCounts();
-    const pct = kycPercent(m, warehouses);
+    const pct = kycPercent(m);
     const meta = KYC_STATUS_META[m.kyc.status] || KYC_STATUS_META.not_started;
     const locked = m.kyc.status !== 'verified';
 
@@ -4733,15 +4637,12 @@ console.log("marchent.js v15 loaded");
     </div>
 
     ${kycCard}
-    ${renderWarehouseKyc(warehouses)}
 
     <div class="nav-section-label">ACCOUNT</div>
     <div class="profile-list">
       <div class="profile-row card" data-profile-action="personal">${icon('user')}<span class="profile-row-label">Personal Information</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="contact">${icon('phone')}<span class="profile-row-label">Contact Information</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
-      <div class="profile-row card" data-profile-action="shop-hours">${icon('clock')}<span class="profile-row-label">Shop Hours &amp; Availability</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
-      <div class="profile-row card" data-profile-action="shop-banner">${icon('image')}<span class="profile-row-label">Shop Banner Photo</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
-      <div class="profile-row card" data-profile-action="signature">${icon('edit')}<span class="profile-row-label">Receipt Signature</span><span class="pill ${m.signatureStatus === 'verified' ? 'pill-green' : m.signatureStatus === 'rejected' ? 'pill-red' : m.signature ? 'pill-amber' : 'pill-gray'}">${m.signatureStatus === 'verified' ? 'Verified' : m.signatureStatus === 'rejected' ? 'Rejected' : m.signature ? 'Pending verification' : 'Not uploaded'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
+      <div class="profile-row card" data-profile-action="signature">${icon('edit')}<span class="profile-row-label">Receipt Signature</span><span class="cell-muted" style="font-size:12.5px">${m.signature ? 'Added' : 'Optional'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="language">${icon('globe')}<span class="profile-row-label">Language</span><span class="cell-muted" style="font-size:12.5px">${esc(loadSettings().language)}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
     </div>
 
@@ -4751,7 +4652,6 @@ console.log("marchent.js v15 loaded");
     <div class="nav-section-label">SUPPORT</div>
     <div class="profile-list">
       <div class="profile-row card" data-profile-action="notifications">${icon('bell')}<span class="profile-row-label">Notifications</span>${unread ? `<span class="nav-badge inline">${unread}</span>` : ''}<span class="profile-row-chevron">${icon('chevronR')}</span></div>
-      <div class="profile-row card" data-profile-action="faq">${icon('help')}<span class="profile-row-label">FAQs</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="support">${icon('help')}<span class="profile-row-label">Help &amp; Support</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <a class="profile-row card" href="${esc(TERMS_URL)}">${icon('doc2')}<span class="profile-row-label">Terms &amp; Conditions</span><span class="profile-row-chevron">${icon('chevronR')}</span></a>
       <a class="profile-row card" href="${esc(PRIVACY_URL)}">${icon('lock')}<span class="profile-row-label">Privacy Policy</span><span class="profile-row-chevron">${icon('chevronR')}</span></a>
@@ -4762,7 +4662,7 @@ console.log("marchent.js v15 loaded");
 
   function openPersonalSheet() {
     const m = state.merchant;
-    openSheet('Personal information', `<form id="persForm" class="personal-information-form">
+    openSheet('Personal information', `<form id="persForm">
       <label class="field"><span>Owner name</span><input type="text" name="owner" required maxlength="80" value="${esc(m.ownerName)}"></label>
       <label class="field"><span>About your shop</span><textarea name="about" rows="3" maxlength="300">${esc(m.about)}</textarea></label>
       <p class="cell-muted" style="font-size:12px;margin-bottom:8px">Shop name, address and documents are part of KYC and can’t be edited here.</p>
@@ -4775,89 +4675,6 @@ console.log("marchent.js v15 loaded");
       })
     });
   }
-  function openShopBannerSheet() {
-    const m = state.merchant || {};
-    openSheet('Shop banner photo', `<div class="mf-banner-manager">
-      <div style="background:linear-gradient(135deg,#fff1f3,#fff 70%);border:1px solid #ffe0e5;border-radius:16px;padding:14px;margin-bottom:14px">
-        <strong style="display:block;color:#a9253c;font-size:15px">Make your pharmacy stand out</strong>
-        <span style="display:block;color:#687385;font-size:12px;margin-top:5px">Use a clear shop-front photo or branded pharmacy banner. Recommended landscape image.</span>
-      </div>
-      <div style="position:relative;border-radius:15px;overflow:hidden;background:#f1f3f6;min-height:130px;margin-bottom:13px">
-        ${m.shopBanner ? `<img src="${esc(m.shopBanner)}" alt="Current shop banner" style="display:block;width:100%;height:155px;object-fit:cover" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div style="display:none;height:155px;align-items:center;justify-content:center;color:#778293;font-size:13px">Banner preview unavailable</div>` : '<div style="height:155px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#7b8492;gap:8px"><span style="font-size:30px">▧</span><strong>No banner uploaded yet</strong></div>'}
-      </div>
-      <input id="shopBannerInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-      <button type="button" class="btn btn-primary" id="shopBannerChoose" style="width:100%;display:flex;justify-content:center;align-items:center;gap:8px;padding:13px;border-radius:12px">Choose banner image</button>
-      <p style="font-size:11px;color:#8490a0;text-align:center;margin:9px 0 0">JPG, PNG or WebP · Maximum 5 MB</p>
-    </div>`, { onOpen: sh => {
-      const input = sh.el.querySelector('#shopBannerInput');
-      sh.el.querySelector('#shopBannerChoose').addEventListener('click', () => input.click());
-      input.addEventListener('change', async e => {
-        const file = e.target.files && e.target.files[0]; if (!file) return;
-        const btn = sh.el.querySelector('#shopBannerChoose');
-        if (!/^image\/(png|jpe?g|webp)$/i.test(file.type) || file.size > 5*1024*1024) { showToast('Choose JPG, PNG or WebP under 5 MB', 'error'); input.value=''; return; }
-        btn.disabled = true; btn.textContent = 'Uploading…'; btn.style.opacity = '.65';
-        try { state.merchant = await DB.uploadShopBanner(file); sh.close(); showToast('Shop banner updated'); render(true); }
-        catch (err) { console.error(err); btn.disabled=false; btn.textContent='Try upload again'; btn.style.opacity='1'; showToast(err.message || 'Could not upload banner', 'error'); }
-      });
-    }});
-  }
-
-  function openShopHoursSheet() {
-    const m = state.merchant || {};
-    const days = [['mon','Monday'],['tue','Tuesday'],['wed','Wednesday'],['thu','Thursday'],['fri','Friday'],['sat','Saturday'],['sun','Sunday']];
-    const saved = m.weeklyHours || {};
-    const rows = days.map(([key,label]) => {
-      const h = saved[key] || {open:m.openingTime || '',close:m.closingTime || '',closed:false};
-      return `<div class="mf-hours-day" data-day="${key}" style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:center;padding:11px 0;border-bottom:1px solid #edf0f4">
-        <strong style="font-size:13px;color:#263247">${label}</strong>
-        <input class="mf-day-open" type="time" value="${esc(String(h.open || '').slice(0,5))}" aria-label="${label} opening time" style="min-width:0;width:100%;padding:9px;border:1px solid #dfe4ea;border-radius:10px">
-        <input class="mf-day-close" type="time" value="${esc(String(h.close || '').slice(0,5))}" aria-label="${label} closing time" style="min-width:0;width:100%;padding:9px;border:1px solid #dfe4ea;border-radius:10px">
-        <label style="font-size:11px;display:flex;align-items:center;gap:4px;white-space:nowrap"><input class="mf-day-closed" type="checkbox" ${h.closed ? 'checked' : ''}> Off</label>
-      </div>`;
-    }).join('');
-    openSheet('Shop hours & availability', `<form id="shopHoursForm">
-      <div style="background:linear-gradient(135deg,#fff4f5,#fff);border:1px solid #ffe0e4;border-radius:14px;padding:13px;margin-bottom:14px">
-        <strong style="font-size:14px;color:#b82d45">Weekly shop schedule</strong>
-        <p style="font-size:12px;color:#687385;margin:5px 0 0">Set different opening and closing times for each day. All times use India Standard Time (IST).</p>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;color:#778293;font-size:10px;font-weight:700;padding:0 0 5px"><span>DAY</span><span>OPENS</span><span>CLOSES</span><span>OFF</span></div>
-      ${rows}
-      <label class="field" style="margin-top:16px"><span>Availability override</span><select name="mode" style="width:100%;padding:12px;border:1px solid #dfe4ea;border-radius:12px;background:#fff">
-        <option value="auto" ${(m.manualShopStatus || 'auto') === 'auto' ? 'selected' : ''}>Automatic — follow weekly schedule</option>
-        <option value="open" ${m.manualShopStatus === 'open' ? 'selected' : ''}>Manually Open — override schedule</option>
-        <option value="closed" ${m.manualShopStatus === 'closed' ? 'selected' : ''}>Manually Closed — override schedule</option>
-      </select></label>
-      <div style="display:flex;gap:10px;margin-top:16px"><button type="button" class="btn btn-ghost" data-sheet-close style="flex:1">Cancel</button><button class="btn btn-primary" style="flex:1">Save weekly hours</button></div>
-    </form>`, {
-      onOpen: sh => sh.el.querySelector('#shopHoursForm').addEventListener('submit', async e => {
-        e.preventDefault();
-        const form = e.target, weekly = {};
-        let invalid = false;
-        form.querySelectorAll('.mf-hours-day').forEach(row => {
-          const open = row.querySelector('.mf-day-open').value;
-          const close = row.querySelector('.mf-day-close').value;
-          const closed = row.querySelector('.mf-day-closed').checked;
-          if (!closed && ((open && !close) || (!open && close))) invalid = true;
-          weekly[row.dataset.day] = {open:open || '',close:close || '',closed};
-        });
-        if (invalid) { showToast('For each working day, enter both opening and closing times', 'error'); return; }
-        const btn = submitBtn(e, form); BtnState.start(btn);
-        try {
-          // Keep legacy single-day columns in sync for storefronts and older integrations.
-          const firstWorkingDay = Object.values(weekly).find(day => day && !day.closed && day.open && day.close);
-          const hoursPatch = {
-            weekly_hours: weekly,
-            manual_shop_status: form.mode.value,
-            opening_time: firstWorkingDay ? firstWorkingDay.open : null,
-            closing_time: firstWorkingDay ? firstWorkingDay.close : null
-          };
-          state.merchant = await DB.updateMerchant(hoursPatch);
-          await BtnState.ok(btn); sh.close(); showToast('Weekly shop hours saved'); render(true);
-        } catch (err) { console.error(err); BtnState.fail(btn); showToast('Could not save shop hours', 'error'); }
-      })
-    });
-  }
-
   function openContactSheet() {
     const m = state.merchant;
     openSheet('Contact information', `<form id="contForm">
@@ -4872,52 +4689,46 @@ console.log("marchent.js v15 loaded");
       })
     });
   }
-
   function openSignatureSheet() {
     const m = state.merchant;
-    const hasSignature = !!m.signature;
-    const status = m.signatureStatus || (hasSignature ? 'pending_review' : 'not_submitted');
-    const statusLabel = status === 'verified' ? 'Verified' : status === 'rejected' ? 'Rejected — upload a corrected signature' : hasSignature ? 'Pending admin verification' : 'Not uploaded';
-    const statusClass = status === 'verified' ? 'pill-green' : status === 'rejected' ? 'pill-red' : hasSignature ? 'pill-amber' : 'pill-gray';
-    const preview = hasSignature ? '<img id="sigPreview" src="' + esc(m.signature) + '" alt="Current receipt signature" style="max-width:100%;max-height:140px;object-fit:contain">' : '<span class="cell-muted" id="sigEmpty" style="font-size:13px;line-height:90px">No signature uploaded yet</span>';
-    const reasonField = hasSignature ? '<label class="field"><span>Reason for changing signature <b style="color:var(--red-600)">*</b></span><textarea name="reason" rows="3" maxlength="500" required placeholder="Explain why you need to change your signature"></textarea></label>' : '';
-    openSheet('Receipt signature', '<form id="sigForm" class="signature-form"><div class="signature-status-row"><span class="pill ' + statusClass + '">' + statusLabel + '</span></div><p class="cell-muted" style="font-size:13px;margin:0 0 12px">Upload a clear signature on white paper. PNG, JPG or WebP, maximum 2 MB. Your signature is printed on customer receipts.</p><div id="sigPreviewBox" style="border:1px dashed #cfd5dd;border-radius:12px;padding:12px;background:#fff;text-align:center;margin-bottom:12px;min-height:100px">' + preview + '</div>' + reasonField + '<label class="field"><span>' + (hasSignature ? 'Upload new signature' : 'Signature image') + '</span><input type="file" name="sig" accept="image/png,image/jpeg,image/webp" required></label><div class="modal-actions signature-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="sigSave">' + (hasSignature ? 'Submit change request' : 'Upload signature') + '</button></div></form>', {
+    openSheet('Receipt signature', `<form id="sigForm">
+      <p class="cell-muted" style="font-size:13px;margin:0 0 10px">Optional. Your signature is printed on the order receipts you issue. Sign on white paper and upload a clear PNG, JPG or WebP photo (max 2 MB).</p>
+      <div id="sigPreviewBox" style="border:1px dashed #cfd5dd;border-radius:12px;padding:12px;background:#fff;text-align:center;margin-bottom:12px;min-height:80px">
+        ${m.signature ? `<img id="sigPreview" src="${esc(m.signature)}" alt="Your signature" style="max-width:100%;max-height:120px;object-fit:contain">` : `<span class="cell-muted" id="sigEmpty" style="font-size:13px;line-height:80px">No signature added</span>`}
+      </div>
+      <label class="field"><span>${m.signature ? 'Replace signature' : 'Signature image'}</span><input type="file" name="sig" accept="image/png,image/jpeg,image/webp"></label>
+      <div class="modal-actions">
+        ${m.signature ? '<button type="button" class="btn btn-ghost" id="sigRemove">Remove</button>' : '<button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button>'}
+        <button class="btn btn-primary" id="sigSave">Save</button>
+      </div></form>`, {
       onOpen: (sh) => {
         const form = sh.el.querySelector('#sigForm');
         form.sig.addEventListener('change', () => {
           const f = form.sig.files && form.sig.files[0]; if (!f) return;
           const box = sh.el.querySelector('#sigPreviewBox');
           box.innerHTML = ''; const im = document.createElement('img'); im.alt = 'Signature preview';
-          im.style.cssText = 'max-width:100%;max-height:140px;object-fit:contain'; im.src = URL.createObjectURL(f); box.appendChild(im);
+          im.style.cssText = 'max-width:100%;max-height:120px;object-fit:contain'; im.src = URL.createObjectURL(f); box.appendChild(im);
+        });
+        sh.el.querySelector('#sigRemove')?.addEventListener('click', async () => {
+          const ok = await confirmDialog('Remove signature?', 'New receipts will be issued without a signature.'); if (!ok) return;
+          try { state.merchant = await DB.removeSignature(); sh.close(); showToast('Signature removed'); render(true); }
+          catch (err) { console.error(err); showToast('Could not remove the signature', 'error'); }
         });
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const f = form.sig.files && form.sig.files[0];
           if (!f) { showToast('Choose a signature image first', 'error'); return; }
-          const reason = hasSignature ? String(form.reason.value || '').trim() : '';
-          if (hasSignature && reason.length < 8) { showToast('Please provide a clear reason (at least 8 characters)', 'error'); form.reason.focus(); return; }
-          const btn = sh.el.querySelector('#sigSave'); BtnState.start(btn, 'Uploading…');
-          try {
-            state.merchant = await DB.uploadSignature(f, reason);
-            await BtnState.ok(btn, 'Submitted for review'); sh.close();
-            showToast('Signature change submitted for verification'); render(true);
-          } catch (err) { console.error(err); BtnState.fail(btn); showToast(err.message || 'Could not upload the signature', 'error'); }
+          const btn = sh.el.querySelector('#sigSave'); BtnState.start(btn);
+          try { state.merchant = await DB.uploadSignature(f); await BtnState.ok(btn); sh.close(); showToast('Signature saved'); render(true); }
+          catch (err) { console.error(err); BtnState.fail(btn); showToast(err.message || 'Could not save the signature', 'error'); }
         });
       }
     });
   }
-  function openWarehouseSheet(existing) {
-    const w=existing||{}, gps=(w.latitude!=null&&w.longitude!=null)?w.latitude+', '+w.longitude:'';
-    const html='<form id="warehouseKycForm"><p class="cell-muted" style="font-size:12.5px;margin:0 0 12px">Warehouse verification is separate from shop verification. After submission, status becomes Pending until Admin approval.</p>'+(w.status==='rejected'?'<div class="rejection-note" style="margin-bottom:12px"><b>Rejected:</b> '+esc(w.rejection_reason||'Please correct the details and submit again.')+'</div>':'')+'<label class="field"><span>Warehouse name*</span><input name="name" required maxlength="100" value="'+esc(w.warehouse_name||'')+'" placeholder="Main Dispatch Warehouse"></label><label class="field"><span>Full address*</span><input name="address" required maxlength="250" value="'+esc(w.address||'')+'"></label><div class="form-row two"><label class="field"><span>City*</span><input name="city" required value="'+esc(w.city||'')+'"></label><label class="field"><span>District</span><input name="district" value="'+esc(w.district||'')+'"></label></div><div class="form-row two"><label class="field"><span>State*</span><input name="state" required value="'+esc(w.state||'')+'"></label><label class="field"><span>PIN Code*</span><input name="pincode" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" value="'+esc(w.pincode||'')+'"></label></div><label class="field"><span>Warehouse GPS location <span class="field-hint">(recommended)</span></span><div style="display:flex;gap:8px"><input name="gps" value="'+esc(gps)+'" placeholder="Latitude, longitude" style="flex:1;min-width:0"><button type="button" class="btn btn-outline" id="warehouseGps">Use GPS</button></div></label><label class="field"><span>Warehouse address / ownership proof*</span><input name="proof" type="file" accept="image/*,.pdf" '+(w.proof_url?'':'required')+'></label><p class="field-hint">JPG, PNG or PDF · Maximum 8 MB</p><div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button type="submit" class="btn btn-primary" id="warehouseSubmit">Submit for verification</button></div></form>';
-    openSheet(existing?'Update warehouse details':'Add warehouse',html,{onOpen:sh=>{const form=sh.el.querySelector('#warehouseKycForm');
-      sh.el.querySelector('#warehouseGps')?.addEventListener('click',e=>{const btn=e.currentTarget;if(!navigator.geolocation)return showToast('GPS is not available on this device','error');BtnState.start(btn,'Locating…');navigator.geolocation.getCurrentPosition(p=>{form.gps.value=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6);BtnState.ok(btn,'Location Set',700);},()=>{BtnState.fail(btn,'Retry');showToast('Could not get warehouse GPS','error');},{enableHighAccuracy:true,timeout:10000});});
-      form.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(form),file=fd.get('proof');if(file&&file.size>8*1024*1024)return showToast('Proof document must be under 8 MB','error');if(file&&file.size&&!(/^image\\//i.test(file.type)||file.type==='application/pdf'))return showToast('Choose an image or PDF document','error');const raw=String(fd.get('gps')||'').trim(),coords=raw.split(',').map(v=>Number(v.trim())),hasGps=coords.length===2&&coords.every(Number.isFinite)&&Math.abs(coords[0])<=90&&Math.abs(coords[1])<=180;if(raw&&!hasGps)return showToast('Enter GPS as latitude, longitude','error');const btn=sh.el.querySelector('#warehouseSubmit');BtnState.start(btn,'Uploading…');try{await DB.saveWarehouse({name:fd.get('name'),address:fd.get('address'),city:fd.get('city'),district:fd.get('district'),state:fd.get('state'),pincode:fd.get('pincode'),latitude:hasGps?coords[0]:null,longitude:hasGps?coords[1]:null,proofUrl:w.proof_url||''},file&&file.size?file:null,w.id||null);BtnState.ok(btn,'Submitted — Pending');sh.close();showToast('Warehouse submitted. Status: Pending verification.');render(true);}catch(err){console.error(err);BtnState.fail(btn,'Submit Failed — Retry');showToast(err.message||'Could not submit warehouse','error');}});
-    }});
-  }
   function openLanguageSheet() {
     const cur = loadSettings().language;
-    openSheet('Language', `<div>${MF_LANG_OPTIONS.map(([code,label]) => `<label class="radio-card"><input type="radio" name="lang" value="${code}"${(MF_LANG_OPTIONS.find(x => x[1] === cur)?.[0] || 'en') === code ? ' checked' : ''}><span class="radio-card-body"><b>${label}</b></span></label>`).join('')}</div>`, {
-      onOpen: (sh) => sh.el.addEventListener('change', async (e) => { const selected = MF_LANG_OPTIONS.find(x => x[0] === e.target.value); if (!selected) return; await DB.saveSettings({ language: selected[1] }); window.MFSetLanguage?.(selected[0]); sh.close(); showToast('Language updated'); render(true); })
+    openSheet('Language', `<div>${['English', 'Bengali', 'Hindi'].map(l => `<label class="radio-card"><input type="radio" name="lang" value="${l}"${l === cur ? ' checked' : ''}><span class="radio-card-body"><b>${l}</b></span></label>`).join('')}</div>`, {
+      onOpen: (sh) => sh.el.addEventListener('change', async (e) => { await DB.saveSettings({ language: e.target.value }); sh.close(); showToast('Language updated'); render(true); })
     });
   }
   AFTER.profile = () => {
@@ -4925,13 +4736,10 @@ console.log("marchent.js v15 loaded");
       const a = el.dataset.profileAction;
       if (a === 'personal') openPersonalSheet();
       else if (a === 'contact') openContactSheet();
-      else if (a === 'shop-hours') openShopHoursSheet();
-      else if (a === 'shop-banner') openShopBannerSheet();
       else if (a === 'language') openLanguageSheet();
       else if (a === 'signature') openSignatureSheet();
       else if (a === 'notifications') openNotificationsSheet();
       else if (a === 'support') openSupportSheet();
-      else if (a === 'faq') navigate('faq');
       else if (a === 'logout') confirmLogout();
       else if (a === 'delete-account') openDeleteAccountSheet();
     }));
@@ -4940,8 +4748,6 @@ console.log("marchent.js v15 loaded");
       try { state.merchant = await DB.uploadAvatar(f); refreshMerchantChrome(); showToast('Photo updated'); render(true); }
       catch (err) { console.error(err); showToast(err.message || 'Could not upload the photo', 'error'); }
     });
-    document.querySelectorAll('[data-warehouse-add]').forEach(el=>el.addEventListener('click',()=>openWarehouseSheet(null)));
-    document.querySelectorAll('[data-warehouse-edit]').forEach(el=>el.addEventListener('click',async()=>{try{const rows=await DB.getWarehouses(),item=rows.find(x=>String(x.id)===String(el.dataset.warehouseEdit));if(item&&item.status==='rejected')openWarehouseSheet(item);}catch(err){showToast(err.message||'Could not load warehouse details','error');}}));
   };
 
   const KYC_SECTION_LABEL = { store: 'Store Information', address: 'Business Address', license: 'Documents', identity: 'Identity', bank: 'Bank & Payment' };
@@ -5051,19 +4857,17 @@ console.log("marchent.js v15 loaded");
   const WIZARD_STEPS = [
     { key: 'store', title: 'Store Information', desc: 'Tell customers who you are.' },
     { key: 'address', title: 'Shop Address', desc: 'Where customers can find and reach you.' },
-    { key: 'warehouse', title: 'Warehouse & Shipping', desc: 'Where courier partners will collect your parcels.' },
     { key: 'license', title: 'Documents', desc: 'Documents needed for your business category.' },
     { key: 'identity', title: 'Identity', desc: 'A valid government ID for verification.' },
     { key: 'bank', title: 'Bank & Payment', desc: 'Where your payouts will be sent.' },
     { key: 'review', title: 'Review & Submit', desc: 'Check everything before submitting.' }
   ];
 
-  function ensureWizardDraft(m, warehouses) {
+  function ensureWizardDraft(m) {
     if (!state.wizard.draft) {
       state.wizard.draft = {
         shopName: m.shopName || '', ownerName: m.ownerName || '', category: m.category || '', about: m.about || '',
-        address: { ...m.address }, warehouse: (() => { const w=(warehouses||[])[0]||{}; return {id:w.id||null,name:w.warehouse_name||'',address:w.address||'',city:w.city||'',district:w.district||'',state:w.state||'',pincode:w.pincode||'',gps:w.latitude!=null&&w.longitude!=null?w.latitude+', '+w.longitude:'',proofUrl:w.proof_url||''}; })(),
-        license: { ...m.license }, docs: JSON.parse(JSON.stringify(m.docs || { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} })), identity: { ...m.identity }, bank: { ...m.bank }, signature: m.signature || ''
+        address: { ...m.address }, license: { ...m.license }, docs: JSON.parse(JSON.stringify(m.docs || { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} })), identity: { ...m.identity }, bank: { ...m.bank }, signature: m.signature || ''
       };
       state.wizard.files = {};
       const idx = WIZARD_STEPS.findIndex(s => s.key !== 'review' && !stepComplete(s.key, state.wizard.draft));
@@ -5074,8 +4878,7 @@ console.log("marchent.js v15 loaded");
   PAGES['kyc-wizard'] = async () => {
     const m = await DB.getMerchant();
     if (m.kyc.status === 'pending_review') return emptyBlock('lock', 'Under review', 'Your details are locked while our team reviews them.', `<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>`);
-    let warehouses=[]; try { warehouses=await DB.getWarehouses(); } catch(e) { console.warn('Warehouse prefill unavailable',e); }
-    ensureWizardDraft(m, warehouses);
+    ensureWizardDraft(m);
     return renderWizardShell();
   };
 
@@ -5127,18 +4930,6 @@ console.log("marchent.js v15 loaded");
         <div class="pin-coord" id="pinCoordText">Tap on the map or use GPS to drop the pin</div>
         <a class="link-a" id="pinOpenGmaps" href="#" target="_blank" rel="noopener" style="display:none;font-size:13px">Open this pin in Google Maps</a>
       </div>`;
-    else if (s.key === 'warehouse') {
-      const w=d.warehouse||(d.warehouse={});
-      inner = `<div class="rejection-note" style="margin-bottom:12px"><b>Courier pickup location</b><br>Enter the address where courier partners collect packed orders. Choose same as shop if applicable.</div>
-      <label class="field"><span>Warehouse / pickup name*</span><input name="whName" required maxlength="100" value="${esc(w.name||'')}" placeholder="Main Pharmacy Dispatch"></label>
-      <label class="field"><span>Full warehouse address*</span><input name="whAddress" required maxlength="250" value="${esc(w.address||'')}"></label>
-      <div class="form-row two"><label class="field"><span>City*</span><input name="whCity" required value="${esc(w.city||'')}"></label><label class="field"><span>District</span><input name="whDistrict" value="${esc(w.district||'')}"></label></div>
-      <div class="form-row two"><label class="field"><span>State*</span><input name="whState" required value="${esc(w.state||'')}"></label><label class="field"><span>PIN Code*</span><input name="whPincode" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" value="${esc(w.pincode||'')}"></label></div>
-      <label class="field"><span>Warehouse GPS <span class="field-hint">(optional)</span></span><input name="whGps" value="${esc(w.gps||'')}" placeholder="Latitude, longitude"></label>
-      <label class="field"><span>Warehouse address / ownership proof*</span><input name="whProof" type="file" accept="image/*,.pdf"${w.proofUrl||state.wizard.files.warehouse?'':' required'}></label>
-      <span class="field-hint">${state.wizard.files.warehouse?'Selected: '+esc(state.wizard.files.warehouse.name):w.proofUrl?'Proof already uploaded.':'JPG, PNG or PDF · Maximum 8 MB'}</span>
-      <label class="field checkbox-field"><input type="checkbox" name="whSameAsShop"${w.sameAsShop?' checked':''}><span>Warehouse address is the same as my shop address</span></label>`;
-    }
     else if (s.key === 'license') {
       const c = catInfo(d.category), dc = d.docs || (d.docs = { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} });
       const up = (label, name, kind, doc, req) => `<label class="field"><span>${label}${req ? '*' : ' <span class="field-hint">(optional)</span>'}</span><input type="file" name="${name}" accept="image/*,.pdf"${req && !(doc || state.wizard.files[kind]) ? ' required' : ''}>${fileHint(doc, kind)}</label>`;
@@ -5220,12 +5011,6 @@ console.log("marchent.js v15 loaded");
         <div class="review-row"><span>Address</span><span>${esc(d.address.fullAddress)}, ${esc(d.address.city)}</span></div>
         <div class="review-row"><span>State / Pincode</span><span>${esc(d.address.state)} - ${esc(d.address.pincode)}</span></div>
       </div>
-      <div class="review-block"><h4>Warehouse &amp; Shipping Pickup</h4>
-        <div class="review-row"><span>Warehouse</span><span>${esc((d.warehouse||{}).name||'')}</span></div>
-        <div class="review-row"><span>Pickup address</span><span>${esc((d.warehouse||{}).address||'')}, ${esc((d.warehouse||{}).city||'')}</span></div>
-        <div class="review-row"><span>State / PIN</span><span>${esc((d.warehouse||{}).state||'')} - ${esc((d.warehouse||{}).pincode||'')}</span></div>
-        ${docRow('Warehouse proof','warehouse',(d.warehouse||{}).proofUrl)}
-      </div>
       <div class="review-block"><h4>Documents</h4>
         <div class="review-row"><span>Business proof</span><span>${esc((d.docs.business || {}).type || '')}</span></div>${docRow('Proof document', 'business', (d.docs.business || {}).doc)}
         ${catInfo(d.category).drug && d.license.number ? `<div class="review-row"><span>Drug licence no.</span><span>${esc(d.license.number)}</span></div>${docRow('Drug licence document', 'license', d.license.doc)}` : ''}
@@ -5261,14 +5046,6 @@ console.log("marchent.js v15 loaded");
     const file = fd.get('doc') && fd.get('doc').size ? fd.get('doc') : null;
     if (s === 'store') { d.shopName = fd.get('shopName').trim(); d.ownerName = fd.get('ownerName').trim(); d.category = fd.get('category'); d.about = fd.get('about'); }
     else if (s === 'address') { d.address = { ...d.address, fullAddress: fd.get('fullAddress').trim(), city: fd.get('city').trim(), district: fd.get('district').trim(), state: fd.get('state').trim(), pincode: fd.get('pincode').trim(), gps: fd.get('gps').trim() }; }
-    else if (s === 'warehouse') {
-      const w=d.warehouse||(d.warehouse={}), f=fd.get('whProof');
-      Object.assign(w,{name:String(fd.get('whName')||'').trim(),address:String(fd.get('whAddress')||'').trim(),city:String(fd.get('whCity')||'').trim(),district:String(fd.get('whDistrict')||'').trim(),state:String(fd.get('whState')||'').trim(),pincode:String(fd.get('whPincode')||'').trim(),gps:String(fd.get('whGps')||'').trim(),sameAsShop:!!fd.get('whSameAsShop')});
-      if(w.sameAsShop) Object.assign(w,{address:d.address.fullAddress,city:d.address.city,district:d.address.district,state:d.address.state,pincode:d.address.pincode,gps:d.address.gps});
-      if(f&&f.size){if(f.size>8*1024*1024||(!/^image\\//i.test(f.type)&&f.type!=='application/pdf')){showToast('Choose an image or PDF under 8 MB','error');return false;}state.wizard.files.warehouse=f;w.proofUrl=w.proofUrl||'pending-upload';}
-      if(!w.name||!w.address||!w.city||!w.state||!/^[0-9]{6}$/.test(w.pincode)||!w.proofUrl){showToast('Complete warehouse details and upload proof','error');return false;}
-      if(w.gps&&!parseGpsInput(w.gps)){showToast('Enter warehouse GPS as latitude, longitude','error');return false;}
-    }
     else if (s === 'license') {
       const c = catInfo(d.category);
       const f = (n) => { const x = fd.get(n); return x && x.size ? x : null; };
@@ -5421,8 +5198,6 @@ console.log("marchent.js v15 loaded");
       if (missing !== -1) { showToast(`Complete "${WIZARD_STEPS[missing].title}" first`, 'error'); state.wizard.step = missing; redraw(); return; }
       BtnState.start(btn, 'Submitting…');
       try {
-        const w=d.warehouse||{}, gps=parseGpsInput(w.gps);
-        await DB.saveWarehouse({name:w.name,address:w.address,city:w.city,district:w.district,state:w.state,pincode:w.pincode,latitude:gps?gps[0]:null,longitude:gps?gps[1]:null,proofUrl:w.proofUrl==='pending-upload'?'':(w.proofUrl||'')},state.wizard.files.warehouse||null,w.id||null);
         state.merchant = await DB.submitKyc(d, state.wizard.files);
         await BtnState.ok(btn, 'Submitted Successfully');
         state.wizard.draft = null; state.wizard.step = 0; state.wizard.files = {};
@@ -5438,7 +5213,6 @@ console.log("marchent.js v15 loaded");
       const fd = new FormData(form), d = state.wizard.draft, s = WIZARD_STEPS[state.wizard.step].key;
       if (s === 'store') { d.shopName = fd.get('shopName') || ''; d.ownerName = fd.get('ownerName') || ''; d.category = fd.get('category') || ''; d.about = fd.get('about') || ''; }
       else if (s === 'address') d.address = { ...d.address, fullAddress: fd.get('fullAddress') || '', city: fd.get('city') || '', district: fd.get('district') || '', state: fd.get('state') || '', pincode: fd.get('pincode') || '', gps: fd.get('gps') || '' };
-      else if (s === 'warehouse') { const w=d.warehouse||(d.warehouse={}),f=fd.get('whProof'); Object.assign(w,{name:fd.get('whName')||'',address:fd.get('whAddress')||'',city:fd.get('whCity')||'',district:fd.get('whDistrict')||'',state:fd.get('whState')||'',pincode:fd.get('whPincode')||'',gps:fd.get('whGps')||'',sameAsShop:!!fd.get('whSameAsShop')}); if(w.sameAsShop)Object.assign(w,{address:d.address.fullAddress,city:d.address.city,district:d.address.district,state:d.address.state,pincode:d.address.pincode,gps:d.address.gps}); if(f&&f.size){state.wizard.files.warehouse=f;w.proofUrl=w.proofUrl||'pending-upload';} }
       else if (s === 'license') {
         if (fd.get('number') !== null) d.license = { ...d.license, number: fd.get('number') || '', expiry: fd.get('expiry') || '' };
         d.docs = d.docs || { business: {}, gst: {}, trade: {}, fssai: {} };
@@ -5516,9 +5290,6 @@ console.log("marchent.js v15 loaded");
 
   async function init() {
     bindGlobalUI();
-    // Populate desktop, mobile and drawer navigation immediately; do not wait for
-    // dashboard Orders/Products requests to finish.
-    renderShellNav();
     initKeyboardAwareFooter();
     window.addEventListener('hashchange', () => { closeSheet(); closeLightbox(); render(); });   // SPA navigation: re-render on every route change
     if (sb) sb.auth.onAuthStateChange((evt) => {
@@ -5527,9 +5298,7 @@ console.log("marchent.js v15 loaded");
     // Show the page-shaped skeleton right away; bootSession (session, merchant, badges) can take
     // a while on slow networks and the outlet would otherwise be blank. render() replaces it.
     document.getElementById('pageOutlet').innerHTML = loadingHtml(parseHash()[0]);
-    // Render the selected page immediately. Badge/realtime setup is secondary and must not
-    // block the dashboard if one of its Supabase requests is slow or unavailable.
-    bootSession().catch(e => console.warn('Merchant session bootstrap incomplete', e && e.message));
+    try { await bootSession(); } catch (e) { console.warn('Not signed in yet or merchant not found', e && e.message); }
     if (!location.hash) location.hash = '#/dashboard';
     else render();
   }
