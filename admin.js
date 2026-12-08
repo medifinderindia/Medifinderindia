@@ -1795,7 +1795,7 @@ VIEWS.settings = () => { const s = STATE.settings; return `
   <div class="card"><div class="card-head"><h3>General</h3></div><div class="card-body">
     <div class="field-row">
       <div class="field"><label>Platform name</label><input id="setName" value="${esc(s.platformName)}"></div>
-      <div class="field"><label>Platform commission (%)</label><input id="setCommission" type="number" value="${s.commission}"></div>
+      <div class="field"><label>Platform commission (%)</label><input id="setCommission" type="number" value="2" readonly><small class="hint">Fixed company commission: 2% of product selling price.</small></div>
     </div>
     <div class="field-row">
       <div class="field"><label>COD fee (₹)</label><input id="setCod" type="number" value="${s.codFee}"></div>
