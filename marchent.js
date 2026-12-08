@@ -283,7 +283,14 @@ console.log("marchent.js v15 loaded");
       },
       status, admin_approved
     };
-    if (!isMed) row.weight_kg = (p.weight === '' || p.weight == null) ? null : Number(p.weight);
+    const netWeight = Number(x.netWeight || 0);
+    const packWeight = Number(x.packagingWeight || 0);
+    const toKg = (value, unit) => unit === 'g' ? value / 1000 : value;
+    const hasShippingWeight = String(x.netWeight || '').trim() !== '' || String(x.packagingWeight || '').trim() !== '';
+    const courierWeightKg = hasShippingWeight
+      ? toKg(netWeight, x.netWeightUnit || 'kg') + toKg(packWeight, x.packagingWeightUnit || 'kg')
+      : (p.weight === '' || p.weight == null ? null : Number(p.weight));
+    row.weight_kg = courierWeightKg == null ? null : Math.round(courierWeightKg * 1000000) / 1000000;
     if (isMed) Object.assign(row, {
       dosage_form: p.dosageForm || '', strength: p.strength || '', pack_size: p.packSize || null, composition: p.composition || '',
       prescription_req: p.rxRequired ? 'Yes' : 'No', is_rx: !!p.rxRequired,
@@ -3049,7 +3056,7 @@ console.log("marchent.js v15 loaded");
             <span class="type-card-ico">${icon(PRODUCT_TYPE_CARDS[t].ico)}</span><b>${PRODUCT_TYPE_CARDS[t].title}</b><span>${PRODUCT_TYPE_CARDS[t].sub}</span>
           </button>`).join('')}</div>`;
       case 'basic': return noteHtml + renderFields(d, formFields(d, 'basic'));
-      case 'details': return noteHtml + renderFields(d, formFields(d, 'details'));
+      case 'details': return noteHtml + renderFields(d, formFields(d, 'details')) + shippingWeightHtml(d);
       case 'batch': return noteHtml + batchHtml(d) + '<div style="margin-top:14px"></div>' + renderFields(d, formFields(d, 'batchExtra'));
       case 'price': return priceHtml(d);
       case 'combo': return comboStepHtml(d);
@@ -3059,6 +3066,27 @@ console.log("marchent.js v15 loaded");
     }
     return '';
   }
+  function shippingWeightHtml(d) {
+    const x = d.x || {};
+    const num = (v) => v == null ? '' : String(v);
+    const kg = (v, unit) => v === '' ? 0 : (Number(v) || 0) * (unit === 'g' ? 0.001 : 1);
+    const total = kg(num(x.netWeight), x.netWeightUnit || 'kg') + kg(num(x.packagingWeight), x.packagingWeightUnit || 'kg');
+    return `
+      <div class="review-block" style="margin-top:16px">
+        <h4>Shipping weight</h4>
+        <p class="cell-muted" style="font-size:12px;margin:0 0 10px">Enter actual mass only. Do not convert mL to grams; for liquid products, use the labelled net mass if available.</p>
+        <div class="form-row two">
+          <label class="field"><span>Net product weight</span><input type="number" name="x.netWeight" min="0" step="0.001" inputmode="decimal" value="${esc(num(x.netWeight))}" placeholder="e.g. 100"></label>
+          <label class="field"><span>Unit</span><select name="x.netWeightUnit"><option value="g"${(x.netWeightUnit || 'g') === 'g' ? ' selected' : ''}>Gram (g)</option><option value="kg"${x.netWeightUnit === 'kg' ? ' selected' : ''}>Kilogram (kg)</option></select></label>
+        </div>
+        <div class="form-row two">
+          <label class="field"><span>Packaging weight</span><input type="number" name="x.packagingWeight" min="0" step="0.001" inputmode="decimal" value="${esc(num(x.packagingWeight))}" placeholder="e.g. 20"></label>
+          <label class="field"><span>Packaging unit</span><select name="x.packagingWeightUnit"><option value="g"${(x.packagingWeightUnit || 'g') === 'g' ? ' selected' : ''}>Gram (g)</option><option value="kg"${x.packagingWeightUnit === 'kg' ? ' selected' : ''}>Kilogram (kg)</option></select></label>
+        </div>
+        <div class="calc-box"><span>Courier weight (automatic)</span><b id="shippingWeightTotal">${total ? total.toFixed(3) + ' kg' : 'Enter weight above'}</b></div>
+      </div>`;
+  }
+
   function discountLabel(mrp, price) {
     if (mrp === '' || price === '' || isNaN(Number(mrp)) || isNaN(Number(price))) return `<span>Discount</span><b>—</b>`;
     if (Number(price) > Number(mrp)) return `<span>Discount</span><b class="bad">Selling price is above MRP</b>`;
@@ -3313,10 +3341,23 @@ console.log("marchent.js v15 loaded");
     });
     document.getElementById('pwDraft')?.addEventListener('click', () => submitProduct('draft'));
     document.getElementById('pwSubmit')?.addEventListener('click', (e) => submitProduct(e.currentTarget.dataset.mode));
+    const updateShippingWeight = () => {
+      const get = (name) => form && form.querySelector('[name="' + name + '"]');
+      const n = get('x.netWeight'), nu = get('x.netWeightUnit'), p = get('x.packagingWeight'), pu = get('x.packagingWeightUnit');
+      const out = document.getElementById('shippingWeightTotal');
+      if (!out || !n || !p) return;
+      const net = Math.max(0, Number(n.value) || 0) * (nu && nu.value === 'g' ? 0.001 : 1);
+      const pack = Math.max(0, Number(p.value) || 0) * (pu && pu.value === 'g' ? 0.001 : 1);
+      const total = net + pack;
+      out.textContent = total > 0 ? total.toFixed(3) + ' kg' : 'Enter weight above';
+    };
     form?.addEventListener('input', () => {
       P.dirty = true;
       if (form.elements.mrp && form.elements.price) document.getElementById('pwDiscount').innerHTML = discountLabel(form.elements.mrp.value, form.elements.price.value);
+      updateShippingWeight();
     });
+    form?.addEventListener('change', updateShippingWeight);
+    updateShippingWeight();
     document.getElementById('pwActive')?.addEventListener('change', (e) => { P.draft.active = e.target.checked; P.dirty = true; });
 
     // product type cards
