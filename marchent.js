@@ -741,7 +741,7 @@ console.log("marchent.js v15 loaded");
         merchant_id: mid, warehouse_name: w.warehouseName, address: w.address, city: w.city,
         district: w.district || null, state: w.state, pincode: w.pincode,
         latitude: w.latitude === '' ? null : Number(w.latitude), longitude: w.longitude === '' ? null : Number(w.longitude),
-        proof_url: docs.warehouse || null, status: 'pending', rejection_reason: null, reviewed_at: null, reviewed_by: null
+        proof_url: docs.warehouse || w.proof || null, status: 'pending', rejection_reason: null, submitted_at: new Date().toISOString(), reviewed_at: null, reviewed_by: null
       };
       if (String(cur.bank_status || '').toLowerCase() !== 'verified') patch.bank_status = 'pending';
       const { error } = await sb.from('merchants').update(patch).eq('id', mid);
