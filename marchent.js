@@ -2083,7 +2083,7 @@ console.log("marchent.js v15 loaded");
         <label class="radio-card"><input type="radio" name="partner" value="medifinder">
           <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
         <label class="radio-card"><input type="radio" name="partner" value="courier" checked>
-          <span class="radio-card-body"><b>Automatic Courier Booking</b><small>Medifinder compares NimbusPost and Shiprocket, tries the lower available rate first, then automatically tries the other provider if needed. AWB and tracking are saved automatically.</small></span></label>
+          <span class="radio-card-body"><b>Automatic Courier Booking</b><small>Choose Auto for the lowest available price, or prefer NimbusPost / Shiprocket. If your preferred courier is unavailable or booking fails, the other provider is tried automatically. AWB and tracking are saved automatically.</small></span></label>
         <label class="field"><span>Courier preference</span><select name="courierPreference"><option value="auto">Automatic — lowest available price</option><option value="nimbuspost">Prefer NimbusPost</option><option value="shiprocket">Prefer Shiprocket</option></select><small class="cell-muted">If your preferred courier is unavailable or booking fails, the other available courier will be tried automatically.</small></label>
         <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="dispatchGo">Dispatch order</button></div>
       </form>`, {
