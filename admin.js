@@ -386,7 +386,8 @@ async function loadMerchantSettlementsFromDB(){
     id:p.id, order:p.order_id, merchant:names[String(p.merchant_id)]||("Shop #"+p.merchant_id),
     productSubtotal:Number(p.product_subtotal||0), commission:Number(p.commission_amount||0),
     merchantAmount:Number(p.merchant_amount??p.amount??0), deliveryRevenue:Number(p.company_delivery_revenue||0),
-    additionalRevenue:Number(p.company_additional_revenue||0), status:String(p.status||"On Hold"),
+    additionalRevenue:Number(p.company_additional_revenue||0), courierExpense:Number(p.company_courier_expense||0),
+    status:String(p.status||"On Hold"),
     holdUntil:p.hold_until||null, createdAt:p.created_at||null
   }));
 }
@@ -1412,6 +1413,8 @@ VIEWS.finance = () => {
   const state = vs("finance",{tab:"transactions"});
   const gmv = DATA.orders.reduce((s,o)=>s+o.total,0);
   const platformFee = DATA.merchantSettlements.reduce((s,p)=>s+p.commission+p.deliveryRevenue+p.additionalRevenue,0);
+  const courierExpense = DATA.merchantSettlements.reduce((s,p)=>s+p.courierExpense,0);
+  const companyNet = platformFee - courierExpense;
   let table;
   if(state.tab==="transactions"){
     table = renderTable("finance",[
@@ -1435,6 +1438,7 @@ VIEWS.finance = () => {
       {key:"merchantAmount",label:"Merchant 98%",render:r=>money(r.merchantAmount)},
       {key:"deliveryRevenue",label:"Delivery",render:r=>money(r.deliveryRevenue)},
       {key:"additionalRevenue",label:"Other fees",render:r=>money(r.additionalRevenue)},
+      {key:"courierExpense",label:"Courier cost (expense)",render:r=>money(r.courierExpense)},
       {key:"status",label:"Settlement",render:r=>statusBadge(r.status)},
       {key:"holdUntil",label:"Available after",render:r=>r.holdUntil?fmtDateTime(r.holdUntil):"—"}
     ], DATA.merchantSettlements);
@@ -1454,6 +1458,8 @@ VIEWS.finance = () => {
   } else {
     const ledgerRows = [
       ...DATA.transactions.map(t=>({date:t.date, ref:t.id, kind:t.type, party:t.order, amount:t.amount, status:t.status})),
+      ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Company Commission & Fees", party:"MediFinder India", amount:p.commission+p.deliveryRevenue+p.additionalRevenue, status:p.status})),
+      ...DATA.merchantSettlements.filter(p=>p.courierExpense>0).map(p=>({date:p.createdAt, ref:p.order, kind:"Courier Expense", party:p.merchant, amount:-p.courierExpense, status:p.status})),
       ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Merchant Settlement", party:p.merchant, amount:-p.merchantAmount, status:p.status})),
       ...DATA.merchantPayouts.map(p=>({date:p.period, ref:p.id, kind:"Merchant Payout Request", party:p.merchant, amount:-p.amount, status:p.status})),
       ...DATA.riderPayouts.map(p=>({date:p.period, ref:p.id, kind:"Rider Payout", party:p.rider, amount:-p.amount, status:p.status})),
@@ -1469,6 +1475,8 @@ VIEWS.finance = () => {
   <div class="stat-grid">
     <div class="stat-card"><div class="lbl">Total GMV</div><div class="val">${money(gmv)}</div></div>
     <div class="stat-card"><div class="lbl">Company Revenue (2% + fees)</div><div class="val">${money(platformFee)}</div></div>
+    <div class="stat-card"><div class="lbl">Courier Costs (expense)</div><div class="val">${money(courierExpense)}</div></div>
+    <div class="stat-card"><div class="lbl">Company Net</div><div class="val">${money(companyNet)}</div></div>
     <div class="stat-card"><div class="lbl">COD Collected</div><div class="val">${money(DATA.orders.filter(o=>o.payment==="COD").reduce((s,o)=>s+o.total,0))}</div></div>
     <div class="stat-card"><div class="lbl">Pending Refunds</div><div class="val">${DATA.refunds.filter(r=>r.status==="pending").length}</div></div>
   </div>
