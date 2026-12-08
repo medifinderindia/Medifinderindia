@@ -384,7 +384,9 @@ async function loadMerchantSettlementsFromDB(){
   const names = {}; DATA.merchants.forEach(m=>{ names[String(m.id)] = m.name; });
   DATA.merchantSettlements = (data||[]).map(p=>({
     id:p.id, order:p.order_id, merchant:names[String(p.merchant_id)]||("Shop #"+p.merchant_id),
-    productSubtotal:Number(p.product_subtotal||0), commission:Number(p.commission_amount||0),
+    productSubtotal:Number(p.product_subtotal||0), refundedProductAmount:Number(p.refunded_product_amount||0),
+    netProductSubtotal:Math.max(0,Number(p.product_subtotal||0)-Number(p.refunded_product_amount||0)),
+    commission:Number(p.commission_amount||0),
     merchantAmount:Number(p.merchant_amount??p.amount??0), deliveryRevenue:Number(p.company_delivery_revenue||0),
     additionalRevenue:Number(p.company_additional_revenue||0), courierExpense:Number(p.company_courier_expense||0),
     status:String(p.status||"On Hold"),
@@ -1434,6 +1436,8 @@ VIEWS.finance = () => {
     table = renderTable("finance",[
       {key:"order",label:"Order"},{key:"merchant",label:"Merchant"},
       {key:"productSubtotal",label:"Product total",render:r=>money(r.productSubtotal)},
+      {key:"refundedProductAmount",label:"Refunded",render:r=>money(r.refundedProductAmount)},
+      {key:"netProductSubtotal",label:"Net product",render:r=>money(r.netProductSubtotal)},
       {key:"commission",label:"2% commission",render:r=>money(r.commission)},
       {key:"merchantAmount",label:"Merchant 98%",render:r=>money(r.merchantAmount)},
       {key:"deliveryRevenue",label:"Delivery",render:r=>money(r.deliveryRevenue)},
