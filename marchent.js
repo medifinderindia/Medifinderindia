@@ -400,8 +400,8 @@ console.log("marchent.js v15 loaded");
     else if (raw === 'verified' || raw === 'approved') status = 'verified';
     else if (raw === 'in_progress') status = 'in_progress';
     const cat = catInfo(r.business_category || '');
-    const missing = !r.signature_url || !r.phone || !r.business_proof_img ||
-      !r.id_proof_number || !r.id_proof_img || !r.bank_no || !r.ifsc_code || !r.bank_image ||
+    const missing = !r.signature_url || String(r.signature_status || 'not_submitted').toLowerCase() !== 'verified' ||
+      !r.phone || !r.business_proof_img || !r.id_proof_number || !r.id_proof_img || !r.bank_no || !r.ifsc_code || !r.bank_image ||
       (cat.drug && (!r.license_id || !r.license_img)) ||
       (cat.pharmacist && (!r.pharmacist_reg_no || !r.pharmacist_img)) ||
       (cat.fssai && (!r.fssai_no || !r.fssai_img));
@@ -700,7 +700,7 @@ console.log("marchent.js v15 loaded");
       return DB.updateMerchant({ avatar_url: url });
     },
     /* Optional signature image printed on order receipts. Public bucket (receipts are public); PNG/JPG/WebP, max 2 MB. */
-    uploadSignature: async (file) => {
+    uploadSignature: async (file, reason) => {
       if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) throw new Error('Please choose a PNG, JPG or WebP image');
       if (file.size > 2 * 1024 * 1024) throw new Error('Signature image must be under 2 MB');
       const mid = await requireMerchantId();
@@ -710,7 +710,8 @@ console.log("marchent.js v15 loaded");
       if (error) throw error;
       const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
       const cur = await loadMerchantRow(true);
-      const patch = { signature_url: url };
+      const patch = { signature_url: url, signature_status: 'pending_review' };
+      if (reason) patch.signature_change_reason = reason;
       if (!cur.signature_url && (['verified','approved'].includes(String(cur.kyc_status || '').toLowerCase()) ||
           String(cur.license_status || '').toLowerCase() === 'verified')) {
         patch.kyc_status = 'pending_review';
@@ -763,7 +764,7 @@ console.log("marchent.js v15 loaded");
         fssai_no: cat.fssai ? ((dd.fssai && dd.fssai.number) || null) : null, fssai_expiry: cat.fssai ? ((dd.fssai && dd.fssai.expiry) || null) : null, fssai_img: fssaiImg,
         id_proof_type: d.identity.idType, id_proof_number: d.identity.idNumber, id_proof_img: docs.identity || d.identity.doc || '',
         bank_no: d.bank.accountNumber, ifsc_code: String(d.bank.ifsc || '').toUpperCase(), upi_id: d.bank.upi || '', bank_image: docs.bank || d.bank.doc || '',
-        bank_account_holder: d.ownerName, signature_url: signatureUrl,
+        bank_account_holder: d.ownerName, signature_url: signatureUrl, signature_status: 'pending_review',
         kyc_status: 'pending_review', kyc_submitted_at: new Date().toISOString(), kyc_rejection_reason: ''
       };
       if (gps.length === 2 && gps.every(Number.isFinite)) { patch.latitude = gps[0]; patch.longitude = gps[1]; }
@@ -4794,12 +4795,13 @@ console.log("marchent.js v15 loaded");
       <div class="profile-row card" data-profile-action="personal">${icon('user')}<span class="profile-row-label">Personal Information</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="contact">${icon('phone')}<span class="profile-row-label">Contact Information</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="signature">${icon('edit')}<span class="profile-row-label">Receipt Signature</span><span class="cell-muted" style="font-size:12.5px">${m.signature ? 'Added' : 'Required'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
-      <div class="profile-row card" data-profile-action="hours">${icon('clock')}<span class="profile-row-label">Opening / Closing Hours</span><span class="cell-muted" style="font-size:12.5px">Edit</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="language">${icon('globe')}<span class="profile-row-label">Language</span><span class="cell-muted" style="font-size:12.5px">${esc(loadSettings().language)}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
     </div>
 
     <div class="nav-section-label">BUSINESS</div>
-    <div class="profile-list">${businessRows}</div>
+    <div class="profile-list">${businessRows}
+      <div class="profile-row card" data-profile-action="hours">${icon('clock')}<span class="profile-row-label">Opening / Closing Hours</span><span class="cell-muted" style="font-size:12.5px">Edit</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
+    </div>
 
     <div class="nav-section-label">SUPPORT</div>
     <div class="profile-list">
@@ -4844,13 +4846,14 @@ console.log("marchent.js v15 loaded");
   function openSignatureSheet() {
     const m = state.merchant;
     openSheet('Receipt signature', `<form id="sigForm">
-      <p class="cell-muted" style="font-size:13px;margin:0 0 10px">${m.signature ? 'Your signature is used on order receipts. Replace it only when necessary.' : 'Required for merchant verification. Sign on white paper and upload a clear PNG, JPG or WebP photo (max 2 MB).'}</p>
+      <p class="cell-muted" style="font-size:13px;margin:0 0 10px">${m.signature ? 'Your signature is used on order receipts. A replacement requires a reason and admin review.' : 'Required for merchant verification. Sign on white paper and upload a clear PNG, JPG or WebP photo (max 2 MB).'}</p>
       <div id="sigPreviewBox" style="border:1px dashed #cfd5dd;border-radius:12px;padding:12px;background:#fff;text-align:center;margin-bottom:12px;min-height:80px">
         ${m.signature ? `<img id="sigPreview" src="${esc(m.signature)}" alt="Your signature" style="max-width:100%;max-height:120px;object-fit:contain">` : `<span class="cell-muted" id="sigEmpty" style="font-size:13px;line-height:80px">No signature added</span>`}
       </div>
-      <label class="field"><span>${m.signature ? 'Replace signature' : 'Signature image'}</span><input type="file" name="sig" accept="image/png,image/jpeg,image/webp"${m.signature ? '' : ' required'}></label>
+      ${m.signature ? '<label class="field"><span>Reason for change *</span><textarea name="reason" required minlength="5" maxlength="300" placeholder="Explain why the signature is being changed"></textarea></label>' : ''}
+      <label class="field"><span>${m.signature ? 'Replace signature' : 'Signature image *'}</span><input type="file" name="sig" accept="image/png,image/jpeg,image/webp"${m.signature ? '' : ' required'}></label>
       <div class="modal-actions">
-        ${m.signature ? '<button type="button" class="btn btn-ghost" id="sigRemove">Remove</button>' : '<button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button>'}
+        <button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button>
         <button class="btn btn-primary" id="sigSave">Save</button>
       </div></form>`, {
       onOpen: (sh) => {
@@ -4861,17 +4864,14 @@ console.log("marchent.js v15 loaded");
           box.innerHTML = ''; const im = document.createElement('img'); im.alt = 'Signature preview';
           im.style.cssText = 'max-width:100%;max-height:120px;object-fit:contain'; im.src = URL.createObjectURL(f); box.appendChild(im);
         });
-        sh.el.querySelector('#sigRemove')?.addEventListener('click', async () => {
-          const ok = await confirmDialog('Remove signature?', 'New receipts will be issued without a signature.'); if (!ok) return;
-          try { state.merchant = await DB.removeSignature(); sh.close(); showToast('Signature removed'); render(true); }
-          catch (err) { console.error(err); showToast('Could not remove the signature', 'error'); }
-        });
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const f = form.sig.files && form.sig.files[0];
           if (!f) { showToast('Choose a signature image first', 'error'); return; }
+          const reason = form.reason ? form.reason.value.trim() : '';
+          if (m.signature && reason.length < 5) { showToast('Please enter a reason for changing the signature', 'error'); return; }
           const btn = sh.el.querySelector('#sigSave'); BtnState.start(btn);
-          try { state.merchant = await DB.uploadSignature(f); await BtnState.ok(btn); sh.close(); showToast('Signature saved'); render(true); }
+          try { state.merchant = await DB.uploadSignature(f, reason); await BtnState.ok(btn); sh.close(); showToast('Signature saved'); render(true); }
           catch (err) { console.error(err); BtnState.fail(btn); showToast(err.message || 'Could not save the signature', 'error'); }
         });
       }
