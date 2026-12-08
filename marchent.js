@@ -4958,6 +4958,10 @@ console.log("marchent.js v15 loaded");
 
   PAGES['kyc-wizard'] = async () => {
     const m = await DB.getMerchant();
+    if (m.kyc.status === 'verified') {
+      state.wizard.draft = null; state.wizard.files = {}; state.wizard.step = 0;
+      return emptyBlock('shield-check', 'Merchant already verified', 'Ma Medical Hall is already verified. You do not need to submit KYC again. For changes to verified business or identity details, contact MediFinder Support so the admin team can review them safely.', `<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>`);
+    }
     if (m.kyc.status === 'pending_review') return emptyBlock('lock', 'Under review', 'Your details are locked while our team reviews them.', `<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>`);
     ensureWizardDraft(m);
     return renderWizardShell();
@@ -5327,7 +5331,14 @@ console.log("marchent.js v15 loaded");
       } catch (e2) { BtnState.fail(fbtn, 'Failed — Retry'); showToast('Could not search the address right now', 'error'); }
     });
     document.getElementById('wizardSubmit')?.addEventListener('click', async (e) => {
-      const d = state.wizard.draft, btn = e.currentTarget;
+      const btn = e.currentTarget;
+      const latestMerchant = await DB.getMerchant();
+      if (latestMerchant.kyc.status === 'verified') {
+        state.merchant = latestMerchant; state.wizard.draft = null; state.wizard.files = {};
+        showToast('This merchant is already verified. Contact Support for verification changes.', 'error');
+        navigate('profile'); return;
+      }
+      const d = state.wizard.draft;
       const missing = WIZARD_STEPS.findIndex(s => s.key !== 'review' && !stepComplete(s.key, d));
       if (missing !== -1) { showToast(`Complete "${WIZARD_STEPS[missing].title}" first`, 'error'); state.wizard.step = missing; redraw(); return; }
       BtnState.start(btn, 'Submitting…');
