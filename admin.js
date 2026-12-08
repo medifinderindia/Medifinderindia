@@ -1196,6 +1196,7 @@ VIEWS.orders = () => {
       {key:"date",label:"Placed"},
       {key:"_actions",label:"",sortable:false,render:r=>`<div class="actions-cell">
           <button class="btn sm" data-act="order-view" data-id="${r.id}">View</button>
+          ${r.status==="accepted" && !r._raw?.courier_tracking ? `<button class="btn sm primary" data-act="order-dispatch" data-id="${r.id}">Dispatch</button>` : ''}
           ${['pending','accepted'].includes(r.status) ? `<button class="btn sm danger" data-act="order-reject" data-id="${r.id}">Reject</button>` : ''}
         </div>`},
     ], rows, {emptyText:"No orders in this filter."})}
@@ -1988,6 +1989,32 @@ const Actions = {
     if(customerUserId) await supabase.from("notifications").insert({user_id:customerUserId,type:"order_rejected",title:"Order rejected by MediFinder India",message:"Your order "+o.id+" was rejected. Reason: "+reason});
     await logAdminAction("Rejected order "+o.id+" — "+reason);
     closeModal(); await refreshLiveData(); render(); toast("Order rejected and customer/merchant records updated","danger");
+  },
+  "order-dispatch": (el)=>{ 
+    const o=DATA.orders.find(x=>x.id===el.dataset.id); if(!o) return;
+    if(o.status!=="accepted"){toast("Only accepted orders can be dispatched.","danger");return;}
+    openModal(`Dispatch order ${o.id}`, `
+      <div class="field"><div class="hint">Customer</div><div class="cell-strong">${esc(o.customer)}</div></div>
+      <div class="field"><label for="adminCourierProvider">Select courier company *</label>
+        <select id="adminCourierProvider" class="input"><option value="shiprocket">Shiprocket</option><option value="nimbuspost">NimbusPost</option></select>
+      </div>
+      <div class="hint" style="margin-top:8px">Dispatch is allowed only after the merchant's uploaded signature is verified. A successful booking automatically saves the AWB / Tracking ID.</div>`,
+      `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="order-dispatch-confirm" data-id="${o.id}">Create courier shipment</button>`);
+  },
+  "order-dispatch-confirm": async (el)=>{
+    const o=DATA.orders.find(x=>x.id===el.dataset.id); if(!o) return;
+    const provider=$("#adminCourierProvider")?.value;
+    if(!["shiprocket","nimbuspost"].includes(provider)){toast("Select a courier company.","danger");return;}
+    if(!(await askConfirm("Create courier shipment?", `This will create a live ${provider==="shiprocket"?"Shiprocket":"NimbusPost"} shipment for order ${o.id} and assign an AWB.`, {ok:"Create shipment"}))) return;
+    const btn=el; btn.disabled=true; btn.textContent="Creating…";
+    const {data,error}=await supabase.functions.invoke("courier",{body:{action:"admin_dispatch",order_id:o.id,provider}});
+    if(error || !data?.success){
+      toast("Dispatch failed: "+(data?.error||error?.message||"Unknown error"),"danger");
+      btn.disabled=false; btn.textContent="Create courier shipment"; return;
+    }
+    await logAdminAction(`Dispatched ${o.id} via ${data.provider} — AWB ${data.awb_code}`);
+    closeModal(); await refreshLiveData(); render();
+    toast(`Shipment created via ${data.provider}. AWB: ${data.awb_code}`);
   },
   "order-view": (el)=>{ const o=DATA.orders.find(x=>x.id===el.dataset.id);
     const timeline = ["pending","accepted","shipped","picked_up","delivered"];
