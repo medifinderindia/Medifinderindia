@@ -4244,6 +4244,10 @@ console.log("marchent.js v15 loaded");
         
         
         
+        ${r.receivedDate && !['resellable','damaged','defective','opened','not_resellable'].includes(r.inspectionStatus) ? `<div class="card panel"><div class="panel-head"><h3>Physical inspection</h3></div><p class="cell-muted" style="font-size:12px">Inspect the returned item after physically receiving it. Only a resellable item is added back to stock.</p><form id="returnInspectForm"><label class="field"><span>Product condition</span><select name="condition" required><option value="">Select condition</option><option value="resellable">Good / Resellable</option><option value="damaged">Damaged</option><option value="defective">Defective</option><option value="opened">Opened / seal broken</option><option value="not_resellable">Not suitable for resale</option></select></label><label class="field"><span>Inspection notes</span><textarea name="notes" rows="3" maxlength="1000" placeholder="Describe the physical condition and evidence"></textarea></label><button class="btn btn-primary">Save inspection</button></form></div>` : ''}
+        ${r.inspectionStatus === 'resellable' ? `<div class="card panel"><div class="panel-head"><h3>Inspection complete</h3></div><div class="review-row"><span>Condition</span><span>Good / Resellable</span></div><div class="review-row"><span>Stock</span><span>${r.stockRestockedAt ? '✓ Added back to stock' : 'Not yet restocked'}</span></div></div>` : ''}
+        ${r.inspectionStatus && ['damaged','defective','opened','not_resellable'].includes(r.inspectionStatus) ? `<div class="card panel"><div class="panel-head"><h3>Inspection result</h3></div><div class="review-row"><span>Condition</span><span>${esc(r.inspectionStatus)}</span></div><p class="cell-muted">This item has not been returned to sellable stock.</p></div>` : ''}
+        ${r.requestType === 'exchange' && r.inspectionStatus === 'resellable' ? `<div class="card panel"><div class="panel-head"><h3>Exchange replacement</h3></div>${r.replacementAwb ? `<div class="review-row"><span>Courier</span><span>NimbusPost</span></div><div class="review-row"><span>Replacement AWB</span><span class="cell-mono">${esc(r.replacementAwb)}</span></div>` : `<p class="cell-muted">The returned item passed inspection. Dispatch the replacement from this Merchant warehouse.</p><button class="btn btn-primary" data-ret-act="exchange-dispatch">Dispatch replacement via NimbusPost</button>`}</div>` : ''}
         <div class="card panel"><div class="panel-head"><h3>Refund</h3></div>
           <div class="review-row"><span>Original amount</span><span>${money(r.originalAmount)}</span></div>
           ${r.requestType !== 'exchange' && ['approved','inspected'].includes(r.status) ? `
@@ -4346,6 +4350,13 @@ console.log("marchent.js v15 loaded");
               try { await DB.updateReturn(r.id, { return_pickup_date: when.toISOString(), pickup_slot: f.tslot.value, pickup_address: f.addr.value.trim() }); await note('Pickup scheduled', `Pickup for your return (order ${r.orderCode}) is scheduled on ${fmtDate(when)}, ${f.tslot.value}.`); await BtnState.ok(pbtn, 'Pickup Scheduled'); sh.close(); done('Pickup scheduled'); } catch (err) { BtnState.fail(pbtn, 'Failed — Retry'); fail(err); }
             })
           });
+        }
+        else if (act === 'exchange-dispatch') {
+          BtnState.start(b, 'Booking replacement…');
+          const { data, error } = await sb.functions.invoke('courier', { body: { action: 'exchange_dispatch', return_id: r.id } });
+          if (error || !data || data.success === false) throw new Error((data && data.error) || (error && error.message) || 'Replacement shipment could not be booked');
+          await note('Replacement dispatched', 'Your exchange replacement for ' + r.product + ' has been dispatched via ' + data.courier_name + '. AWB: ' + data.awb_code);
+          await BtnState.ok(b, 'Replacement Booked', 500); done('Replacement dispatched · AWB ' + data.awb_code);
         }
         else if (act === 'received') { BtnState.start(b); await DB.updateReturn(r.id, { return_received_date: new Date().toISOString(), inspection_status: 'pending_inspection', status: 'inspection_pending' }); await BtnState.ok(b, 'Marked Received', 500); done('Item received — inspect its condition next'); }
         else if (act === 'complete') { BtnState.start(b); await DB.updateReturn(r.id, { status: 'completed' }); await note('Return completed', `Your return for order ${r.orderCode} is complete.`); await BtnState.ok(b, 'Completed', 500); done('Return completed'); }
