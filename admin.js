@@ -1260,7 +1260,7 @@ VIEWS.merchants = () => {
       {key:"license",label:"Licence",render:r=>statusBadge(r.license)},
       {key:"status",label:"Status",render:r=>statusBadge(r.status)},
       {key:"_actions",label:"",sortable:false,render:r=>`<div class="actions-cell">
-          ${r.status==="pending" ? `<button class="btn sm primary" data-act="merchant-approve" data-id="${r.id}">Approve</button><button class="btn sm danger" data-act="merchant-reject" data-id="${r.id}">Reject</button>` :
+          ${r.status==="pending" ? `<button class="btn sm primary" data-act="merchant-approve" data-id="${r.id}">${String(r.license||"").toLowerCase()==="verified" ? "Re-Approve" : "Approve"}</button><button class="btn sm danger" data-act="merchant-reject" data-id="${r.id}">Reject</button>` :
             r.status==="suspended" ? `<button class="btn sm primary" data-act="merchant-activate" data-id="${r.id}">Activate</button>` :
             `<button class="btn sm danger" data-act="merchant-suspend" data-id="${r.id}">Suspend</button>`}
           <button class="btn sm" data-act="merchant-notify" data-id="${r.id}">Notify</button>
@@ -2415,7 +2415,7 @@ function kycAllRowsRaw(){
     else if(m.kycStatusRaw==="pending_review" || k.status==="pending") st = "pending";
     if(!st) return;
     const reviewReason = missing.length ? "Pending — missing: "+missing.join(", ") : (m.kycReason||k.rejection_reason||"");
-    out.push({kind:"merchant", id:m.id, name:m.name, phone:m.phone, info:`${m.owner} · ${m.city} ${m.pincode}`, status:st, reason:reviewReason, submitted:(k.created_at||m.submittedAt||"").slice(0,10),
+    out.push({kind:"merchant", id:m.id, name:m.name, phone:m.phone, info:`${m.owner} · ${m.city} ${m.pincode}`, status:st, wasPreviouslyApproved: String(m.license||"").toLowerCase()==="verified" || String(m.kycStatusRaw||"").toLowerCase()==="approved" || String(m.kycStatusRaw||"").toLowerCase()==="verified" || String(m.status||"").toLowerCase()==="active", reason:reviewReason, submitted:(k.created_at||m.submittedAt||"").slice(0,10),
       details:[["Pharmacy",m.name],["Owner",m.owner],["Phone",m.phone],["Email",m.email],["Address",`${m.address}, ${m.city} ${m.pincode}`],["Shop GPS pin",(m.lat!=null&&m.lng!=null)?`${m.lat}, ${m.lng}  (https://www.google.com/maps?q=${m.lat},${m.lng})`:"Not pinned yet"],["Licence no.",dash(k.license_no||m.licenseId)],["Aadhaar",dash(k.aadhaar_number||(m.idType==="Aadhaar"?m.idNumber:""))],["PAN",dash(k.pan_number||(m.idType==="PAN"?m.idNumber:""))],["Category",dash(m.category)],["About shop",dash(m.about)],["District / State",`${dash(m.district)} · ${dash(m.state)}`],["Brand info",dash(m.brandInfo)],["Account holder",dash(m.bankHolder)],["Licence expiry",dash(m.licenseExpiry)],["ID proof",m.idType?`${m.idType} · ${dash(m.idNumber)}`:"—"],["GSTIN",dash(m.gstin)],["Trade licence no.",dash(m.tradeNo)],["FSSAI no.",dash(m.fssaiNo)],["Pharmacist reg. no.",dash(m.pharmacistNo)],["Other permit no.",dash(m.extraNo)],["Business proof",dash(m.bizType)],["UPI",dash(m.upi)],["Account",dash(m.bankNo)],["IFSC",dash(m.ifsc)],["Bank verification",dash(m.bankStatus)],["Opening time",dash(m.openingTime)],["Closing time",dash(m.closingTime)],["Receipt signature",m.signature?"Uploaded":"Missing"],["Signature review",dash(m.signatureStatus)]],
       docs:(()=>{ const seen=new Set(), out2=[]; const add=(d)=>{ if(d && !seen.has(d.ref)){ seen.add(d.ref); out2.push(d); } }; add(doc((k.license_img && k.license_img===m.licenseImg) ? "Drug licence" : (k.license_img && k.license_img===m.fssaiImg) ? "FSSAI certificate" : (k.license_img && k.license_img===m.bizImg) ? "Business proof" : "Drug licence",k.license_img,"license_docs")); add(doc("Aadhaar",k.aadhaar_img,"license_docs")); add(doc("PAN",k.pan_img,"license_docs")); add(doc("Drug licence",m.licenseImg,"license_docs")); add(doc((m.idType||"ID")+" (ID proof)",m.idImg,"license_docs")); add(doc("Business proof",m.bizImg,"license_docs")); add(doc("GST certificate",m.gstImg,"license_docs")); add(doc("Trade licence",m.tradeImg,"license_docs")); add(doc("FSSAI certificate",m.fssaiImg,"license_docs")); add(doc("Pharmacist proof",m.pharmacistImg,"license_docs")); add(doc("Other permit",m.extraImg,"license_docs")); add(doc("Bank document",m.bankImg,"license_docs")); add(doc("Invoice",m.invoiceImg,"license_docs")); add(doc("Signature",m.signature,"avatars")); return out2; })()});
   });
@@ -2768,7 +2768,7 @@ Object.assign(Actions, {
       ${detailRow("Submitted", esc(r.submitted||"—"))}${detailRow("Current status", statusBadge(r.status))}${r.reason ? detailRow("Reject reason", esc(r.reason)) : ""}`,
       `<button class="btn" data-close-modal>Close</button>` + (r.status==="pending" ? `
         <button class="btn danger" data-act="kyc-reject" data-kind="${r.kind}" data-id="${esc(r.id)}">Reject</button>
-        <button class="btn primary" data-act="kyc-approve" data-kind="${r.kind}" data-id="${esc(r.id)}">Approve</button>` : ""));
+        <button class="btn primary" data-act="kyc-approve" data-kind="${r.kind}" data-id="${esc(r.id)}">${r.kind==="merchant" && r.wasPreviouslyApproved ? "Re-Approve" : "Approve"}</button>` : ""));
     hydrateKycDocs(); // show the uploaded document images inline (pending AND verified/rejected)
   },
   "kyc-approve": async (el)=>{
