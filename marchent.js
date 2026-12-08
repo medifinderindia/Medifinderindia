@@ -862,10 +862,10 @@ console.log("marchent.js v15 loaded");
       await notifyMerchant('Order Shipped', `Order ${order.code} dispatched via ${who}.`, 'order', order.id);
       await notifyCustomer(order, { title: 'Order on the way', message: `Your order ${order.code} has been handed over to ${who}.`, orderCode: order.code });
     },
-    autoDispatch: async (order) => {
+    autoDispatch: async (order, preferredProvider) => {
       if (!COURIER_AUTO) return { ok: false, manual: true };
       try {
-        const { data, error } = await sb.functions.invoke('courier', { body: { action: 'dispatch', order_id: order.code } });
+        const { data, error } = await sb.functions.invoke('courier', { body: { action: 'dispatch', order_id: order.code, provider_preference: preferredProvider || 'auto' } });
         let body = data;
         if (!body && error && error.context && typeof error.context.json === 'function') { try { body = await error.context.json(); } catch (_e) { /* generic */ } }
         if (error || !body || body.success === false || !body.awb_code) {
@@ -2084,6 +2084,7 @@ console.log("marchent.js v15 loaded");
           <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
         <label class="radio-card"><input type="radio" name="partner" value="courier" checked>
           <span class="radio-card-body"><b>Automatic Courier Booking</b><small>Medifinder compares NimbusPost and Shiprocket, tries the lower available rate first, then automatically tries the other provider if needed. AWB and tracking are saved automatically.</small></span></label>
+        <label class="field"><span>Courier preference</span><select name="courierPreference"><option value="auto">Automatic — lowest available price</option><option value="nimbuspost">Prefer NimbusPost</option><option value="shiprocket">Prefer Shiprocket</option></select><small class="cell-muted">If your preferred courier is unavailable or booking fails, the other available courier will be tried automatically.</small></label>
         <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="dispatchGo">Dispatch order</button></div>
       </form>`, {
       onOpen: (sh) => {
@@ -2098,7 +2099,7 @@ console.log("marchent.js v15 loaded");
               await BtnState.ok(btn, 'Dispatched');
               sh.close(); showToast('Order sent to MediFinder India riders'); onDone(); return;
             }
-            const result = await DB.autoDispatch(order);
+            const result = await DB.autoDispatch(order, form.courierPreference.value);
             if (!result || !result.ok || result.mode !== 'courier' || !result.awb) {
               const reason = result?.error?.message || result?.error || 'Neither courier provider could complete the booking.';
               throw new Error(typeof reason === 'string' ? reason : JSON.stringify(reason));
