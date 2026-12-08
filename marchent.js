@@ -651,7 +651,21 @@ console.log("marchent.js v15 loaded");
         if (data && data[0]) verifiedOn = data[0].verified_at;
       } catch (e) { /* optional */ }
       const { data: s } = await sb.auth.getSession();
-      return rowToMerchant(r, verifiedOn, s && s.session ? s.session.user.email : '');
+      const merchant = rowToMerchant(r, verifiedOn, s && s.session ? s.session.user.email : '');
+      try {
+        const { data: wh, error: whError } = await sb.from('merchant_warehouses')
+          .select('warehouse_name,address,city,district,state,pincode,latitude,longitude,proof_url,status')
+          .eq('merchant_id', r.id).order('created_at', { ascending: false }).limit(1);
+        if (whError) throw whError;
+        const w = wh && wh[0];
+        if (w) merchant.warehouse = {
+          warehouseName: w.warehouse_name || '', address: w.address || '', city: w.city || '',
+          district: w.district || '', state: w.state || '', pincode: w.pincode || '',
+          latitude: w.latitude == null ? '' : String(w.latitude), longitude: w.longitude == null ? '' : String(w.longitude),
+          proof: w.proof_url || '', status: w.status || 'pending'
+        };
+      } catch (e) { console.warn('Warehouse details could not be loaded', e); }
+      return merchant;
     },
     updateMerchant: async (patch) => {
       const mid = await requireMerchantId();
@@ -4932,7 +4946,7 @@ console.log("marchent.js v15 loaded");
     if (!state.wizard.draft) {
       state.wizard.draft = {
         shopName: m.shopName || '', ownerName: m.ownerName || '', category: m.category || '', about: m.about || '',
-        address: { ...m.address }, warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false }, license: { ...m.license }, docs: JSON.parse(JSON.stringify(m.docs || { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} })), identity: { ...m.identity }, bank: { ...m.bank }, signature: m.signature || ''
+        address: { ...m.address }, warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false, ...(m.warehouse || {}) }, license: { ...m.license }, docs: JSON.parse(JSON.stringify(m.docs || { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} })), identity: { ...m.identity }, bank: { ...m.bank }, signature: m.signature || ''
       };
       state.wizard.files = {};
       const idx = WIZARD_STEPS.findIndex(s => s.key !== 'review' && !stepComplete(s.key, state.wizard.draft));
