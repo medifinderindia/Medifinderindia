@@ -863,10 +863,6 @@ console.log("marchent.js v15 loaded");
       await notifyCustomer(order, { title: 'Order on the way', message: `Your order ${order.code} has been handed over to ${who}.`, orderCode: order.code });
     },
     autoDispatch: async (order) => {
-      if (order.deliverySpeed && order.deliverySpeed !== 'manual') {
-        await DB.dispatchOrder(order, 'medifinder');
-        return { ok: true, mode: 'medifinder' };
-      }
       if (!COURIER_AUTO) return { ok: false, manual: true };
       try {
         const { data, error } = await sb.functions.invoke('courier', { body: { action: 'dispatch', order_id: order.code } });
