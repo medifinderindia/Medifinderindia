@@ -350,18 +350,30 @@ async function loadMerchantPayoutsFromDB(){
   if(!supabase) return;
   const { data, error } = await supabase.from('merchant_payout_requests').select('*').order('requested_at', { ascending:false }).limit(200);
   if(error){ toast("Could not load merchant payout requests: "+error.message, "danger"); return; }
-  const merchantNames = {};
+  const merchantNames = {}, merchantIds = DATA.merchants.map(m=>m.id).filter(Boolean);
+  const { data: bankRows } = merchantIds.length
+    ? await supabase.from('merchants').select('id,bank_account_holder,bank_no,ifsc_code,upi_id').in('id',merchantIds)
+    : { data: [] };
+  const bankByMerchant = {};
+  (bankRows||[]).forEach(m=>{ bankByMerchant[String(m.id)] = m; });
   DATA.merchants.forEach(m=>{ merchantNames[String(m.id)] = m.name; });
-  DATA.merchantPayouts = (data || []).map(p=>({
-    id: p.id,
-    merchant: merchantNames[String(p.merchant_id)] || ("Shop #"+p.merchant_id),
-    period: (p.requested_at||p.created_at||"").slice(0,10),
-    amount: Number(p.amount||0),
-    status: String(p.status||"Requested").toLowerCase(),
-    requestedAt: (p.requested_at||"").slice(0,16).replace("T"," "),
-    paidAt: (p.processed_at||"").slice(0,16).replace("T"," "),
-    txnRef: p.txn_ref || ""
-  }));
+  DATA.merchantPayouts = (data || []).map(p=>{
+    const bank = bankByMerchant[String(p.merchant_id)] || {};
+    return {
+      id: p.id,
+      merchant: merchantNames[String(p.merchant_id)] || ("Shop #"+p.merchant_id),
+      period: (p.requested_at||p.created_at||"").slice(0,10),
+      amount: Number(p.amount||0),
+      status: String(p.status||"Requested").toLowerCase(),
+      requestedAt: (p.requested_at||"").slice(0,16).replace("T"," "),
+      paidAt: (p.processed_at||"").slice(0,16).replace("T"," "),
+      txnRef: p.txn_ref || "",
+      bankHolder: bank.bank_account_holder || "",
+      bankAccount: bank.bank_no || "",
+      ifsc: bank.ifsc_code || "",
+      upi: bank.upi_id || ""
+    };
+  });
 }
 async function loadMerchantSettlementsFromDB(){
   if(!supabase) return;
@@ -1409,7 +1421,8 @@ VIEWS.finance = () => {
     table = renderTable("finance",[
       {key:"id",label:"Request ID",render:r=>String(r.id).slice(0,8)},{key:"merchant",label:"Merchant"},{key:"period",label:"Requested"},
       {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},
-      {key:"txnRef",label:"Transfer Ref"},
+      {key:"upi",label:"UPI"},{key:"bankAccount",label:"Bank Account"},
+      {key:"ifsc",label:"IFSC"},{key:"txnRef",label:"Transfer Ref"},
       {key:"_actions",label:"",sortable:false,render:r=>r.status==="requested"?`<button class="btn sm primary" data-act="payout-mark" data-kind="merchant" data-id="${r.id}">Mark paid</button>`:""},
     ], DATA.merchantPayouts);
   } else if(state.tab==="settlements"){
@@ -2004,7 +2017,9 @@ const Actions = {
     const arr = isMerchant ? DATA.merchantPayouts : DATA.riderPayouts;
     const p=arr.find(x=>x.id===el.dataset.id); if(!p) return;
     if(isMerchant){
-      const { error } = await supabase.rpc('admin_mark_merchant_payout_paid',{p_request_id:p.id,p_txn_ref:null,p_admin_note:null});
+      const transferRef = window.prompt("Enter bank / UPI transfer reference (optional):", "");
+      if(transferRef === null) return;
+      const { error } = await supabase.rpc('admin_mark_merchant_payout_paid',{p_request_id:p.id,p_txn_ref:transferRef.trim()||null,p_admin_note:null});
       if(error){ toast("Failed: "+error.message,"danger"); return; }
       await loadMerchantPayoutsFromDB(); await loadMerchantSettlementsFromDB();
     } else {
