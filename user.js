@@ -7074,7 +7074,7 @@ window.handleReturnOrder = async function (orderId) {
         <div class="mf-rx-photos" id="mf-rx-photos"><label class="mf-rx-addph" id="mf-rx-addph"><i class="fa-solid fa-camera"></i><span>Add</span><input type="file" id="mf-rx-file" accept="image/*" multiple style="display:none;"></label></div>
         <h4 class="mf-rx-h">4. Pickup address</h4>
         <textarea id="mf-rx-addr" class="mf-rx-input" rows="2" placeholder="Pickup address">${esc(defaultAddr)}</textarea>
-        <p class="mf-rx-note"><i class="fa-solid fa-circle-info"></i> Items must be unopened and undamaged unless you are reporting a defect. Our team will approve the request and schedule a pickup — you can follow every step from the order page.</p>
+        <p class="mf-rx-note" id="mf-rx-policy-note"><i class="fa-solid fa-circle-info"></i> Damaged, defective or incorrect items should be submitted as Return & Refund. Preference-only exchange is only for unused, unopened and undamaged products.</p>
       </div>
       <div class="mf-rx-foot"><div id="mf-rx-summary">Select a product to continue</div><button type="button" id="mf-rx-submit" disabled>Submit request</button></div>`;
     document.body.appendChild(wrap);
@@ -7085,8 +7085,11 @@ window.handleReturnOrder = async function (orderId) {
         const reason = $q('#mf-rx-reason').value;
         const needPhoto = photoReasons.includes(reason);
         $q('#mf-rx-photo-req').textContent = needPhoto ? '(required for this reason)' : '(optional)';
-        const ok = picked.length && reason && (!needPhoto || state.photos.length) && $q('#mf-rx-addr').value.trim().length > 5;
+        const exchangeInvalid = picked.some(k => state.sel[k].type === 'exchange') && reason !== 'changed_mind';
+        const ok = picked.length && reason && (!needPhoto || state.photos.length) && $q('#mf-rx-addr').value.trim().length > 5 && !exchangeInvalid;
         $q('#mf-rx-submit').disabled = !ok;
+        const policyNote = $q('#mf-rx-policy-note');
+        if (policyNote) policyNote.textContent = exchangeInvalid ? 'Exchange is only for preference changes. Damaged, defective, wrong or expired products must be submitted as Return & Refund.' : reason === 'changed_mind' ? 'Preference-only exchange: item must be unused, unopened and undamaged. Customer pays the disclosed reverse pickup and replacement delivery charges.' : 'If the product is damaged, defective, incorrect or expired due to a Merchant-side issue, the Merchant bears the applicable return charge.';
         const rc = picked.filter(k => state.sel[k].type === 'return').length, ex = picked.length - rc;
         $q('#mf-rx-summary').textContent = picked.length ? `${rc ? rc + ' return' : ''}${rc && ex ? ' + ' : ''}${ex ? ex + ' exchange' : ''}` : 'Select a product to continue';
     };
@@ -7143,6 +7146,7 @@ window.handleReturnOrder = async function (orderId) {
                 order_id: orderId, merchant_id: p.line.merchantId || order.merchant_id || null, customer_id: uid || null,
                 medicine_id: p.line.medicineId || null, medicine_name: p.line.name, quantity: p.sel.qty,
                 request_type: p.sel.type, reason, description, customer_photos: urls, pickup_address: addr,
+                return_fee_payer: reason === 'changed_mind' ? 'customer' : 'merchant',
                 refund_amount: p.sel.type === 'return' ? +(p.line.unitPrice * p.sel.qty).toFixed(2) : 0,
                 delivered_at: info.deliveredAt ? info.deliveredAt.toISOString() : null,
                 window_closes_at: (p.sel.type === 'exchange' ? p.line.exchangeUntil : p.line.returnUntil).toISOString(),
