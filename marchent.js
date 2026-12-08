@@ -395,12 +395,21 @@ console.log("marchent.js v15 loaded");
   function normalizeKyc(r) {
     const raw = String(r.kyc_status || '').toLowerCase();
     let status = 'not_started';
-    if (raw === 'verified' || raw === 'approved') status = 'verified';
+    if (raw === 'rejected') status = 'rejected';
     else if (['pending', 'pending_review', 'submitted', 'under_review'].includes(raw)) status = 'pending_review';
-    else if (raw === 'rejected') status = 'rejected';
+    else if (raw === 'verified' || raw === 'approved') status = 'verified';
     else if (raw === 'in_progress') status = 'in_progress';
-    // merchants verified by the older admin flow only have license_status = 'verified'
-    if (status !== 'rejected' && String(r.license_status || '').toLowerCase() === 'verified') status = 'verified';
+    const cat = catInfo(r.business_category || '');
+    const missing = !r.signature_url || !r.phone || !r.business_proof_img ||
+      !r.id_proof_number || !r.id_proof_img || !r.bank_no || !r.ifsc_code || !r.bank_image ||
+      (cat.drug && (!r.license_id || !r.license_img)) ||
+      (cat.pharmacist && (!r.pharmacist_reg_no || !r.pharmacist_img)) ||
+      (cat.fssai && (!r.fssai_no || !r.fssai_img));
+    if (status !== 'rejected' && missing) {
+      status = (['verified','approved','pending_review','pending','submitted','under_review'].includes(raw) ||
+        String(r.license_status || '').toLowerCase() === 'verified') ? 'pending_review' : 'in_progress';
+    } else if (status !== 'rejected' && status !== 'pending_review' &&
+      String(r.license_status || '').toLowerCase() === 'verified') status = 'verified';
     return status;
   }
 
@@ -412,7 +421,7 @@ console.log("marchent.js v15 loaded");
       ownerName: r.owner_name || '',
       category: r.business_category || '',
       about: r.about_shop || '',
-      signature: r.signature_url || '',
+      signature: r.signature_url || '', weeklyHours: r.weekly_hours || {}, openingTime: r.opening_time || '09:00:00', closingTime: r.closing_time || '21:00:00',
       // own profile photo first; if none, fall back to the shop photo uploaded in KYC (Shop photo with signboard)
       photo: r.avatar_url || r.merchant_avatar || ((r.business_proof_type === 'Shop photo with signboard' && r.business_proof_img && !/\.pdf(\?|#|$)/i.test(r.business_proof_img)) ? r.business_proof_img : ''),
       phone: r.phone || '',
@@ -651,7 +660,12 @@ console.log("marchent.js v15 loaded");
         if (data && data[0]) verifiedOn = data[0].verified_at;
       } catch (e) { /* optional */ }
       const { data: s } = await sb.auth.getSession();
-      const merchant = rowToMerchant(r, verifiedOn, s && s.session ? s.session.user.email : '');
+      let profilePhone = '';
+      if (s && s.session && s.session.user) {
+        try { const { data: profile } = await sb.from('profiles').select('phone').eq('id', s.session.user.id).maybeSingle(); profilePhone = profile && profile.phone || ''; }
+        catch (e) { console.warn('Merchant contact fallback unavailable', e); }
+      }
+      const merchant = rowToMerchant(Object.assign({}, r, { phone: r.phone || profilePhone }), verifiedOn, s && s.session ? s.session.user.email : '');
       try {
         const { data: wh, error: whError } = await sb.from('merchant_warehouses')
           .select('warehouse_name,address,city,district,state,pincode,latitude,longitude,proof_url,status')
@@ -695,7 +709,14 @@ console.log("marchent.js v15 loaded");
       const { error } = await sb.storage.from('avatars').upload(path, file, { contentType: file.type, upsert: false });
       if (error) throw error;
       const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
-      return DB.updateMerchant({ signature_url: url });
+      const cur = await loadMerchantRow(true);
+      const patch = { signature_url: url };
+      if (!cur.signature_url && (['verified','approved'].includes(String(cur.kyc_status || '').toLowerCase()) ||
+          String(cur.license_status || '').toLowerCase() === 'verified')) {
+        patch.kyc_status = 'pending_review';
+        patch.kyc_submitted_at = new Date().toISOString();
+      }
+      return DB.updateMerchant(patch);
     },
     removeSignature: async () => DB.updateMerchant({ signature_url: null }),
     changePassword: async (password) => {
@@ -706,6 +727,17 @@ console.log("marchent.js v15 loaded");
       const mid = await requireMerchantId();
       const cur = await loadMerchantRow(true);
       const docs = {};
+      let signatureUrl = cur.signature_url || '';
+      if (files && files.signature) {
+        const sig = files.signature;
+        if (!/^image\/(png|jpe?g|webp)$/i.test(sig.type) || sig.size > 2 * 1024 * 1024) throw new Error('A PNG, JPG or WebP signature image under 2 MB is required.');
+        const ext = sig.type.includes('png') ? 'png' : sig.type.includes('webp') ? 'webp' : 'jpg';
+        const path = `merchant-${mid}/signature-${Date.now()}.${ext}`;
+        const { error: sigError } = await sb.storage.from('avatars').upload(path, sig, { contentType: sig.type, upsert: false });
+        if (sigError) throw sigError;
+        signatureUrl = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+      }
+      if (!signatureUrl) throw new Error('Receipt signature is required before KYC submission.');
       for (const kind of ['license', 'business', 'gst', 'trade', 'fssai', 'pharmacist', 'invoice', 'extra', 'identity', 'bank', 'warehouse']) {
         if (files && files[kind]) docs[kind] = await uploadKycDoc(kind, files[kind]);
       }
@@ -718,7 +750,7 @@ console.log("marchent.js v15 loaded");
       const tradeImg = docs.trade || (dd.trade && dd.trade.doc) || '';
       const fssaiImg = cat.fssai ? (docs.fssai || (dd.fssai && dd.fssai.doc) || '') : '';
       const patch = {
-        shop_name: d.shopName, merchant_name: d.shopName, owner_name: d.ownerName, business_category: d.category, about_shop: d.about || '',
+        shop_name: d.shopName, merchant_name: d.shopName, owner_name: d.ownerName, phone: cur.phone || '', business_category: d.category, about_shop: d.about || '',
         address: d.address.fullAddress, resolved_address: d.address.fullAddress, city: d.address.city, district: d.address.district,
         state: d.address.state, pincode: d.address.pincode,
         license_id: hasLic ? d.license.number.trim() : '', license_img: licenseImg, license_expiry: hasLic ? (d.license.expiry || null) : null,
@@ -731,7 +763,7 @@ console.log("marchent.js v15 loaded");
         fssai_no: cat.fssai ? ((dd.fssai && dd.fssai.number) || null) : null, fssai_expiry: cat.fssai ? ((dd.fssai && dd.fssai.expiry) || null) : null, fssai_img: fssaiImg,
         id_proof_type: d.identity.idType, id_proof_number: d.identity.idNumber, id_proof_img: docs.identity || d.identity.doc || '',
         bank_no: d.bank.accountNumber, ifsc_code: String(d.bank.ifsc || '').toUpperCase(), upi_id: d.bank.upi || '', bank_image: docs.bank || d.bank.doc || '',
-        bank_account_holder: d.ownerName,
+        bank_account_holder: d.ownerName, signature_url: signatureUrl,
         kyc_status: 'pending_review', kyc_submitted_at: new Date().toISOString(), kyc_rejection_reason: ''
       };
       if (gps.length === 2 && gps.every(Number.isFinite)) { patch.latitude = gps[0]; patch.longitude = gps[1]; }
@@ -780,10 +812,6 @@ console.log("marchent.js v15 loaded");
         try { await writeKyc(kycRowFull); }
         catch (e1) { console.warn('merchant_kyc full sync failed, retrying basic', e1); await writeKyc(kycRow); }
       } catch (e) { console.warn('merchant_kyc sync failed', e); }
-      if (files && files.signature) {
-        try { await DB.uploadSignature(files.signature); }
-        catch (e) { console.warn('signature upload failed (optional)', e); }
-      }
       merchantRowCache = null;
       return DB.getMerchant();
     },
@@ -1460,6 +1488,7 @@ console.log("marchent.js v15 loaded");
     if (key === 'store') return sectionComplete('store', d);
     if (key === 'license') return docsComplete(d);
     if (key === 'warehouse') { const w = d.warehouse || {}; return ['warehouseName','address','city','state','pincode'].every(k => String(w[k] || '').trim()) && /^[0-9]{6}$/.test(String(w.pincode || '')); }
+    if (key === 'identity') return sectionComplete('identity', d.identity) && !!(d.signature || state.wizard.files.signature);
     return sectionComplete(key, d[key]);
   }
   /* Prescription medicines: only with a verified Drug Licence (same rule as the database) */
@@ -1475,7 +1504,7 @@ console.log("marchent.js v15 loaded");
     return c.types.filter(t => t !== 'medicine' || c.drugReq || (c.drug && String((m.license || {}).number || '').trim()));
   }
   function kycPercent(merchant) {
-    const parts = [sectionComplete('store', merchant), sectionComplete('address', merchant.address), !!(merchant.warehouse && ['warehouseName','address','city','state','pincode'].every(k => String(merchant.warehouse[k] || '').trim())), docsComplete(merchant), sectionComplete('identity', merchant.identity), sectionComplete('bank', merchant.bank)];
+    const parts = [sectionComplete('store', merchant), sectionComplete('address', merchant.address), !!(merchant.warehouse && ['warehouseName','address','city','state','pincode'].every(k => String(merchant.warehouse[k] || '').trim())), docsComplete(merchant), sectionComplete('identity', merchant.identity), sectionComplete('bank', merchant.bank), !!merchant.signature];
     return Math.round(parts.filter(Boolean).length / parts.length * 100);
   }
 
@@ -4764,7 +4793,8 @@ console.log("marchent.js v15 loaded");
     <div class="profile-list">
       <div class="profile-row card" data-profile-action="personal">${icon('user')}<span class="profile-row-label">Personal Information</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="contact">${icon('phone')}<span class="profile-row-label">Contact Information</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
-      <div class="profile-row card" data-profile-action="signature">${icon('edit')}<span class="profile-row-label">Receipt Signature</span><span class="cell-muted" style="font-size:12.5px">${m.signature ? 'Added' : 'Optional'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
+      <div class="profile-row card" data-profile-action="signature">${icon('edit')}<span class="profile-row-label">Receipt Signature</span><span class="cell-muted" style="font-size:12.5px">${m.signature ? 'Added' : 'Required'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
+      <div class="profile-row card" data-profile-action="hours">${icon('clock')}<span class="profile-row-label">Opening / Closing Hours</span><span class="cell-muted" style="font-size:12.5px">Edit</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="language">${icon('globe')}<span class="profile-row-label">Language</span><span class="cell-muted" style="font-size:12.5px">${esc(loadSettings().language)}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
     </div>
 
@@ -4814,11 +4844,11 @@ console.log("marchent.js v15 loaded");
   function openSignatureSheet() {
     const m = state.merchant;
     openSheet('Receipt signature', `<form id="sigForm">
-      <p class="cell-muted" style="font-size:13px;margin:0 0 10px">Optional. Your signature is printed on the order receipts you issue. Sign on white paper and upload a clear PNG, JPG or WebP photo (max 2 MB).</p>
+      <p class="cell-muted" style="font-size:13px;margin:0 0 10px">${m.signature ? 'Your signature is used on order receipts. Replace it only when necessary.' : 'Required for merchant verification. Sign on white paper and upload a clear PNG, JPG or WebP photo (max 2 MB).'}</p>
       <div id="sigPreviewBox" style="border:1px dashed #cfd5dd;border-radius:12px;padding:12px;background:#fff;text-align:center;margin-bottom:12px;min-height:80px">
         ${m.signature ? `<img id="sigPreview" src="${esc(m.signature)}" alt="Your signature" style="max-width:100%;max-height:120px;object-fit:contain">` : `<span class="cell-muted" id="sigEmpty" style="font-size:13px;line-height:80px">No signature added</span>`}
       </div>
-      <label class="field"><span>${m.signature ? 'Replace signature' : 'Signature image'}</span><input type="file" name="sig" accept="image/png,image/jpeg,image/webp"></label>
+      <label class="field"><span>${m.signature ? 'Replace signature' : 'Signature image'}</span><input type="file" name="sig" accept="image/png,image/jpeg,image/webp"${m.signature ? '' : ' required'}></label>
       <div class="modal-actions">
         ${m.signature ? '<button type="button" class="btn btn-ghost" id="sigRemove">Remove</button>' : '<button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button>'}
         <button class="btn btn-primary" id="sigSave">Save</button>
@@ -4847,6 +4877,46 @@ console.log("marchent.js v15 loaded");
       }
     });
   }
+  function openShopHoursSheet() {
+    const m = state.merchant || {};
+    const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+    const keys = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
+    const existing = m.weeklyHours && typeof m.weeklyHours === 'object' ? m.weeklyHours : {};
+    const legacyOpen = String(m.openingTime || '09:00').slice(0,5);
+    const legacyClose = String(m.closingTime || '21:00').slice(0,5);
+    const html = days.map((day,i) => {
+      const v = existing[keys[i]] || {};
+      const closed = v.closed === true || v.is_closed === true;
+      return `<div class="card" style="padding:12px;margin:8px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><b>${day}</b><label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" name="${keys[i]}_closed"${closed?' checked':''}> Holiday</label></div><div class="form-row two" style="margin-top:8px"><label class="field"><span>Opening</span><input type="time" name="${keys[i]}_open" value="${esc(String(v.open || v.opening_time || legacyOpen).slice(0,5))}"${closed?' disabled':''}></label><label class="field"><span>Closing</span><input type="time" name="${keys[i]}_close" value="${esc(String(v.close || v.closing_time || legacyClose).slice(0,5))}"${closed?' disabled':''}></label></div></div>`;
+    }).join('');
+    openSheet('Opening / Closing Hours', `<form id="shopHoursForm"><p class="cell-muted" style="font-size:12.5px">Set opening and closing times for each day. Select Holiday for weekly closed days.</p>${html}<div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" type="submit">Save Hours</button></div></form>`, {
+      onOpen: (sh) => {
+        const form = sh.el.querySelector('#shopHoursForm');
+        keys.forEach(k => form.elements[k+'_closed'].addEventListener('change', () => {
+          form.elements[k+'_open'].disabled = form.elements[k+'_closed'].checked;
+          form.elements[k+'_close'].disabled = form.elements[k+'_closed'].checked;
+        }));
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const schedule = {};
+          for (const k of keys) {
+            const closed = form.elements[k+'_closed'].checked;
+            const open = form.elements[k+'_open'].value;
+            const close = form.elements[k+'_close'].value;
+            if (!closed && (!open || !close || open >= close)) { showToast('Check opening and closing time for '+k, 'error'); return; }
+            schedule[k] = closed ? { closed:true, open:null, close:null } : { closed:false, open, close };
+          }
+          const first = keys.map(k=>schedule[k]).find(v=>!v.closed);
+          const btn = form.querySelector('button[type="submit"]'); BtnState.start(btn, 'Saving…');
+          try {
+            state.merchant = await DB.updateMerchant({ weekly_hours:schedule, opening_time:first.open, closing_time:first.close });
+            await BtnState.ok(btn); sh.close(); showToast('Shop hours saved'); render(true);
+          } catch (err) { console.error(err); BtnState.fail(btn); showToast(err.message || 'Could not save shop hours', 'error'); }
+        });
+      }
+    });
+  }
+
   function openLanguageSheet() {
     const cur = loadSettings().language;
     openSheet('Language', `<div>${['English', 'Bengali', 'Hindi'].map(l => `<label class="radio-card"><input type="radio" name="lang" value="${l}"${l === cur ? ' checked' : ''}><span class="radio-card-body"><b>${l}</b></span></label>`).join('')}</div>`, {
@@ -4856,7 +4926,8 @@ console.log("marchent.js v15 loaded");
   AFTER.profile = () => {
     document.querySelectorAll('[data-profile-action]').forEach(el => el.addEventListener('click', () => {
       const a = el.dataset.profileAction;
-      if (a === 'personal') openPersonalSheet();
+      if (a === 'hours') openShopHoursSheet();
+      else if (a === 'personal') openPersonalSheet();
       else if (a === 'contact') openContactSheet();
       else if (a === 'language') openLanguageSheet();
       else if (a === 'signature') openSignatureSheet();
@@ -5172,7 +5243,7 @@ console.log("marchent.js v15 loaded");
       </div>
       <div class="review-block"><h4>Identity</h4>
         <div class="review-row"><span>${esc(d.identity.idType)}</span><span>${esc(d.identity.idNumber)}</span></div>${docRow('Document', 'identity', d.identity.doc)}
-        <div class="review-row"><span>Signature (optional)</span><span>${state.wizard.files.signature ? '📄 ' + esc(state.wizard.files.signature.name) : d.signature ? '📄 Uploaded' : 'Not added'}</span></div>
+        <div class="review-row"><span>Signature (required)</span><span>${state.wizard.files.signature ? '📄 ' + esc(state.wizard.files.signature.name) : d.signature ? '📄 Uploaded' : '<b style="color:var(--red-600)">Missing</b>'}</span></div>
       </div>
       <div class="review-block"><h4>Bank &amp; Payment</h4>
         <div class="review-row"><span>Account / IFSC</span><span>${esc(d.bank.accountNumber)} / ${esc(d.bank.ifsc)}</span></div>${docRow('Document', 'bank', d.bank.doc)}
@@ -5254,6 +5325,7 @@ console.log("marchent.js v15 loaded");
         if (sig.size > 2 * 1024 * 1024) { showToast('Signature image must be under 2 MB', 'error'); return false; }
         state.wizard.files.signature = sig; d.signature = d.signature || 'pending-upload';
       }
+      if (!state.wizard.files.signature && !d.signature) { showToast('Receipt signature is required for KYC verification', 'error'); return false; }
     } else if (s === 'bank') {
       d.bank = { ...d.bank, accountNumber: fd.get('accountNumber').trim(), ifsc: fd.get('ifsc').trim().toUpperCase(), upi: fd.get('upi').trim() };
       if (file) { state.wizard.files.bank = file; d.bank.doc = d.bank.doc || 'pending-upload'; }
