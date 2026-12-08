@@ -1309,7 +1309,7 @@ console.log("marchent.js v15 loaded");
         .map(r => ({ id: 'RFD-' + shortId(r.id), orderId: r.orderCode || r.order_id, date: r.refundedAt || r.updatedAt || r.updated_at, amount: -num(r.amount ?? r.refund_amount), type: 'Refund', status: 'Processed' })))
         .sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0,60);
       return {
-        totalSales: sum(() => true, 'product_subtotal'),
+        totalSales: rows.reduce((total,p)=>total+Math.max(0,num(p.product_subtotal)-num(p.refunded_product_amount)),0),
         completedOrders: new Set(rows.map(p => p.order_id)).size,
         availableAmount: sum(p => p.status === 'Available', 'merchant_amount'),
         holdAmount: sum(held, 'merchant_amount'),
