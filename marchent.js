@@ -1450,9 +1450,18 @@ console.log("marchent.js v15 loaded");
     const c = catInfo(m.category);
     return c.types.filter(t => t !== 'medicine' || c.drugReq || (c.drug && String((m.license || {}).number || '').trim()));
   }
-  function kycPercent(merchant) {
-    const parts = [sectionComplete('store', merchant), sectionComplete('address', merchant.address), docsComplete(merchant), sectionComplete('identity', merchant.identity), sectionComplete('bank', merchant.bank)];
-    return parts.filter(Boolean).length * 20;
+  function kycPercent(merchant, warehouses) {
+    const wh = Array.isArray(warehouses) ? warehouses : [];
+    const warehouseComplete = wh.some(w => !!(w && w.warehouse_name && w.address && w.city && w.state && /^[0-9]{6}$/.test(String(w.pincode || '')) && w.proof_url));
+    const parts = [
+      sectionComplete('store', merchant),
+      sectionComplete('address', merchant.address),
+      warehouseComplete,
+      docsComplete(merchant),
+      sectionComplete('identity', merchant.identity),
+      sectionComplete('bank', merchant.bank)
+    ];
+    return Math.round(parts.filter(Boolean).length / parts.length * 100);
   }
 
   const state = {
@@ -4663,7 +4672,7 @@ console.log("marchent.js v15 loaded");
     state.merchant = m; refreshMerchantChrome();
     const warehouses = await DB.getWarehouses();
     likeInfo = await DB.getLikeCounts();
-    const pct = kycPercent(m);
+    const pct = kycPercent(m, warehouses);
     const meta = KYC_STATUS_META[m.kyc.status] || KYC_STATUS_META.not_started;
     const locked = m.kyc.status !== 'verified';
 
@@ -4824,7 +4833,15 @@ console.log("marchent.js v15 loaded");
         if (invalid) { showToast('For each working day, enter both opening and closing times', 'error'); return; }
         const btn = submitBtn(e, form); BtnState.start(btn);
         try {
-          state.merchant = await DB.updateMerchant({weekly_hours:weekly,manual_shop_status:form.mode.value});
+          // Keep legacy single-day columns in sync for storefronts and older integrations.
+          const firstWorkingDay = Object.values(weekly).find(day => day && !day.closed && day.open && day.close);
+          const hoursPatch = {
+            weekly_hours: weekly,
+            manual_shop_status: form.mode.value,
+            opening_time: firstWorkingDay ? firstWorkingDay.open : null,
+            closing_time: firstWorkingDay ? firstWorkingDay.close : null
+          };
+          state.merchant = await DB.updateMerchant(hoursPatch);
           await BtnState.ok(btn); sh.close(); showToast('Weekly shop hours saved'); render(true);
         } catch (err) { console.error(err); BtnState.fail(btn); showToast('Could not save shop hours', 'error'); }
       })
