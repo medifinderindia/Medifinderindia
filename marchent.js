@@ -1439,24 +1439,28 @@ console.log("marchent.js v15 loaded");
 
   const NAV_FULL = [
     { route: 'dashboard', label: 'Dashboard', icon: 'home' },
-    { route: 'orders', label: 'Orders', icon: 'orders', badge: 'orders' },
-    { route: 'prescription', label: 'Prescription', icon: 'rx', badge: 'rx' },
+    { route: 'profile', label: 'Shop Profile', icon: 'store' },
+    { route: 'kyc-wizard', label: 'KYC Verification', icon: 'lock' },
+    { route: 'add-product', label: 'Add Product', icon: 'plus' },
     { route: 'inventory', label: 'Inventory', icon: 'inventory' },
-    { route: 'categories', label: 'Categories', icon: 'tag' },
-    { route: 'promotions', label: 'Promotions', icon: 'percent' },
+    { route: 'orders', label: 'Orders', icon: 'orders', badge: 'orders' },
+    { route: 'delivery', label: 'Shipping & Delivery', icon: 'truck' },
+    { route: 'prescription', label: 'Prescriptions', icon: 'rx', badge: 'rx' },
+    { route: 'promotions', label: 'Offers & Coupons', icon: 'percent' },
     { route: 'customers', label: 'Customers', icon: 'users' },
-    { route: 'returns', label: 'Returns', icon: 'undo', badge: 'returns' },
-    { route: 'delivery', label: 'Delivery', icon: 'truck' },
-    { route: 'payments', label: 'Payments', icon: 'wallet' },
+    { route: 'returns', label: 'Returns & Refunds', icon: 'undo', badge: 'returns' },
+    { route: 'payments', label: 'Payments & Earnings', icon: 'wallet' },
     { route: 'analytics', label: 'Analytics', icon: 'chart' },
     { route: 'notifications', label: 'Notifications', icon: 'bell', badge: 'notif' },
-    { route: 'faq', label: 'FAQ', icon: 'help' },
-    { route: 'support', label: 'Support', icon: 'help' },
-    { route: 'settings', label: 'Settings', icon: 'settings' }
+    { route: 'settings', label: 'Settings', icon: 'settings' },
+    { route: 'support', label: 'Help & Support', icon: 'help' },
+    { route: 'categories', label: 'Product Categories', icon: 'tag' },
+    { route: 'faq', label: 'FAQs', icon: 'help' }
   ];
-  const BOTTOM_MAIN = ['dashboard', 'orders', 'inventory', 'prescription', 'faq'];
-  const DRAWER_ROUTES = ['categories', 'promotions', 'customers', 'returns', 'delivery', 'payments', 'analytics', 'notifications', 'support', 'settings'];
+  const BOTTOM_MAIN = ['dashboard', 'orders', 'inventory', 'payments'];
+  const DRAWER_ROUTES = ['kyc-wizard', 'add-product', 'categories', 'promotions', 'customers', 'returns', 'delivery', 'prescription', 'analytics', 'notifications', 'settings', 'support', 'faq'];
   const BOTTOM_ICON_OVERRIDE = { dashboard: 'home' };
+  const BOTTOM_LABEL_OVERRIDE = { inventory: 'Products', payments: 'Earnings' };
   const ROUTE_TITLE = Object.fromEntries(NAV_FULL.map(n => [n.route, n.label]));
   ROUTE_TITLE.profile = 'Profile';
 
@@ -1467,13 +1471,13 @@ console.log("marchent.js v15 loaded");
     document.getElementById('sidebarNav').innerHTML = NAV_FULL.map(item => {
       const count = item.badge ? badgeCount(item.badge) : 0;
       return `<button class="nav-item" data-route="${item.route}">${icon(item.icon)}<span>${item.label}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
-    }).join('');
+    }).join('') + `<button class="nav-item nav-logout" type="button" data-merchant-logout>${icon('logout')}<span>Logout</span></button>`;
 
     // Mobile bottom nav
     document.getElementById('bottomNav').innerHTML = BOTTOM_MAIN.map(route => {
       const item = NAV_FULL.find(n => n.route === route);
       const count = item.badge ? badgeCount(item.badge) : 0;
-      return `<button class="bnav-item" data-route="${route}">${icon(BOTTOM_ICON_OVERRIDE[route] || item.icon)}<span>${item.label === 'Prescription' ? 'RX' : item.label}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
+      return `<button class="bnav-item" data-route="${route}">${icon(BOTTOM_ICON_OVERRIDE[route] || item.icon)}<span>${BOTTOM_LABEL_OVERRIDE[route] || (item.label === 'Prescriptions' ? 'RX' : item.label)}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
     }).join('') + `<button class="bnav-item" id="moreBtn">${icon('more')}<span>More</span></button>`;
 
     // Mobile drawer ("More"): Profile first, then the rest
@@ -1488,7 +1492,8 @@ console.log("marchent.js v15 loaded");
       const item = NAV_FULL.find(n => n.route === route);
       const count = item.badge ? badgeCount(item.badge) : 0;
       return `<button class="nav-item" data-route="${item.route}">${icon(item.icon)}<span>${item.label}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
-    }).join('');
+    }).join('') + `<button class="nav-item nav-logout" type="button" data-merchant-logout>${icon('logout')}<span>Logout</span></button>`;
+    document.querySelectorAll('[data-merchant-logout]').forEach(b => b.addEventListener('click', confirmLogout));
 
     const rxCount = badgeCount('rx'), notifCount = badgeCount('notif');
     document.getElementById('rxBadge').hidden = rxCount === 0;
@@ -1498,7 +1503,7 @@ console.log("marchent.js v15 loaded");
   }
 
   function setActiveNav(route, param) {
-    const navRoute = route === 'add-product' ? 'inventory' : (['profile-kyc-review', 'kyc-wizard', 'kyc-detail'].includes(route) ? 'profile' : route);
+    const navRoute = route === 'add-product' ? 'add-product' : (['profile-kyc-review', 'kyc-detail'].includes(route) ? 'profile' : route);
     document.querySelectorAll('.nav-item, .bnav-item, .drawer-profile').forEach(el => {
       el.classList.toggle('active', el.dataset.route === navRoute);
     });
