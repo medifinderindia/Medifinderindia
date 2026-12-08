@@ -1300,7 +1300,7 @@ console.log("marchent.js v15 loaded");
         date: p.settled_at || p.created_at,
         amount: num(p.merchant_amount ?? p.amount),
         type: /cod|cash/i.test(String(p.payment_mode || '')) ? 'COD order settlement' : 'Online order settlement',
-        status: p.status === 'On Hold' ? 'On Hold · 24h return window' :
+        status: p.status === 'On Hold' ? 'On Hold · until ' + fmtDate(p.hold_until) :
           p.status === 'Return Hold' ? 'Return / refund under review' :
           p.status === 'Available' ? 'Available for payout' :
           p.status === 'Requested' ? 'Payout requested' :
@@ -4421,7 +4421,7 @@ console.log("marchent.js v15 loaded");
     </div>
     <div class="card panel">
       <div class="panel-head"><h3>Payout request</h3><button class="btn btn-primary btn-sm" id="requestMerchantPayout" ${p.availableAmount <= 0 ? 'disabled' : ''}>Request payout · ${money(p.availableAmount)}</button></div>
-      <p class="page-sub" style="padding:0 16px 12px">Delivered order earnings stay on hold until the 24-hour return window ends. After requesting, MediFinder India processes payout within up to 3 working days.</p>
+      <p class="page-sub" style="padding:0 16px 12px">Delivered order earnings stay on hold until the configured return window ends. After requesting, MediFinder India processes payout within the working-day period shown in Admin settings.</p>
     </div>
     <div class="card panel">
       <div class="panel-head"><h3>Payout history</h3></div>
