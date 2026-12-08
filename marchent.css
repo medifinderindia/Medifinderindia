@@ -1,9 +1,9 @@
 :root{
-  --red-700:#a8253c;
-  --red-600:#c22d47;
-  --red-500:#d6334a;   /* MediFinder red — brand / active */
-  --red-100:#fbe4e8;
-  --red-50:#fdf3f4;
+  --red-700:#B30000;
+  --red-600:#C90000;
+  --red-500:#E10600;   /* MediFinder India primary red */
+  --red-100:#FDE8E7;
+  --red-50:#FFF4F3;
 
   --ink-900:#14181f;
   --ink-700:#333a45;
@@ -27,11 +27,11 @@
   --shadow-card:0 1px 2px rgba(20,24,31,.04), 0 1px 12px rgba(20,24,31,.05);
   --shadow-pop:0 12px 32px rgba(20,24,31,.16);
 
-  --font-ui:'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-ui:'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono:'IBM Plex Mono', ui-monospace, monospace;
 
-  --sidebar-w:248px;
-  --topbar-h:60px;
+  --sidebar-w:250px;
+  --topbar-h:64px;
   --bottomnav-h:64px;
   --kb-offset:0px; /* live on-screen-keyboard height, set by JS via visualViewport */
 
@@ -888,7 +888,7 @@ a.rx-viewer{text-decoration:none;}
 /* MediFinder Merchant — dark theme. Loaded after marchent.css */
 html[data-theme="dark"]{
   color-scheme:dark;
-  --red-700:#ff8a9b; --red-600:#e8465f; --red-500:#e8465f;
+  --red-700:#ff7770; --red-600:#ff4b43; --red-500:#E10600;
   --red-100:#3b1a22; --red-50:#2a161c;
   --ink-900:#eef1f6; --ink-700:#cfd5df; --ink-500:#a3acba; --ink-300:#707a89;
   --ink-200:#2c3441; --ink-100:#232a36; --ink-50:#1a202a;
@@ -996,3 +996,8 @@ html[data-theme="dark"] .search-box input{background:#1a202a;color:var(--ink-900
 html[data-theme="dark"] .field input:disabled,html[data-theme="dark"] .field select:disabled,html[data-theme="dark"] .field textarea:disabled{background:#141922;color:#707a89;}
 html[data-theme="dark"] .field input:-webkit-autofill{-webkit-box-shadow:0 0 0 100px #1a202a inset;-webkit-text-fill-color:var(--ink-900);}
 html[data-theme="dark"] .field select option{background:#1a202a;color:var(--ink-900);}
+
+/* Merchant master-spec navigation refinements */
+.nav-logout{margin-top:10px;border-top:1px solid var(--ink-100);border-radius:0;color:var(--red-600);padding-top:14px;}
+.nav-logout:hover{background:var(--red-50);color:var(--red-700);}
+@media (min-width:900px){.sidebar{overflow:hidden}.sidebar-nav{min-height:0}.nav-logout{flex-shrink:0}}
