@@ -1832,7 +1832,7 @@ VIEWS.settings = () => { const s = STATE.settings; return `
     <div class="field"><label>Tax / VAT (%)</label><input id="setTax" type="number" value="${s.tax}" style="max-width:160px"></div>
     <div class="field-row">
       <div class="field"><label>Return Window / Settlement Hold (hours)</label><input id="setReturnHours" type="number" min="1" max="720" value="${s.returnWindowHours||24}"></div>
-      <div class="field"><label>Merchant Payout Processing (working days)</label><input id="setPayoutDays" type="number" min="1" max="10" value="${s.payoutProcessingDays||3}"></div>
+      <div class="field"><label>Merchant Payout Processing (working days)</label><input id="setPayoutDays" type="number" min="1" max="3" value="${s.payoutProcessingDays||3}"></div>
     </div>
     <p class="hint">Merchant settlement is 98% of product value. Company commission is 2%; delivery and additional order charges are company receipts.</p>
   </div></div>
@@ -3441,7 +3441,7 @@ VIEWS.settings = () => `
   </div></div>` + _settingsBase();
 Actions["settings-save"] = async ()=>{
   const s = STATE.settings;
-  const next = { platformName:$("#setName").value, commission:2, returnWindowHours:Math.max(1,Math.min(720,+$("#setReturnHours").value||24)), payoutProcessingDays:Math.max(1,Math.min(10,+$("#setPayoutDays").value||3)), codFee:+$("#setCod").value, processingFee:+$("#setProcessing").value, tax:+$("#setTax").value, cancellationPolicy:$("#setCancel").value, refundPolicy:$("#setRefund").value };
+  const next = { platformName:$("#setName").value, commission:2, returnWindowHours:Math.max(1,Math.min(720,+$("#setReturnHours").value||24)), payoutProcessingDays:Math.max(1,Math.min(3,+$("#setPayoutDays").value||3)), codFee:+$("#setCod").value, processingFee:+$("#setProcessing").value, tax:+$("#setTax").value, cancellationPolicy:$("#setCancel").value, refundPolicy:$("#setRefund").value };
   const err = await savePlatformControl("settings", next);
   if(err){ toast("Could not save: "+err.message+SQL_HINT,"danger"); return; }
   Object.assign(s, next); await logAdminAction("Updated platform settings"); render(); toast("Settings saved");
