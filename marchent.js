@@ -506,7 +506,7 @@ console.log("marchent.js v15 loaded");
       rxVerified: !!(r.prescription_verified || r.rx_verified),
       prescriptionUrl: r.prescription_url || r.rx_prescription_url || '',
       partner: r.delivery_partner || (['shipped', 'picked_up'].includes(status) ? 'medifinder' : ''),
-      courierName: r.courier_name || '', courierTracking: r.courier_tracking || '', courierProvider: r.courier_provider || '', courierCost: num(r.courier_cost),
+      courierName: r.courier_name || '', courierTracking: r.courier_tracking || '', courierProvider: r.courier_provider || '', courierShipmentId: r.courier_shipment_id || '', courierOrderId: r.courier_order_id || '', courierCost: num(r.courier_cost),
       deliverySpeed: r.delivery_speed || 'manual',
       coupon: r.coupon_code || '', cancelReason: r.cancellation_reason || '',
       createdAt: r.created_at, deliveredAt: r.delivered_at
@@ -847,6 +847,25 @@ console.log("marchent.js v15 loaded");
       await DB.updateOrder(order.id, { status: 'accepted' });
       await notifyMerchant('Order Accepted', `Order ${order.code} accepted. Customer: ${order.customer}.`, 'order', order.id);
       await notifyCustomer(order, { title: 'Order accepted', message: `Your order ${order.code} has been accepted and is being prepared.`, orderCode: order.code });
+    },
+    reopenCourierOrder: async (order) => {
+      const mid = await requireMerchantId();
+      if (order.status !== 'shipped' || order.courierProvider || order.courierTracking || order.courierShipmentId || order.courierOrderId) {
+        throw appError('SHIPMENT_EXISTS', 'A courier shipment or tracking reference exists. This order cannot be re-accepted safely.');
+      }
+      const { data, error } = await sb.from('orders').update({
+        status: 'accepted', delivery_partner: null, courier_name: null, courier_tracking: null,
+        courier_provider: null, courier_shipment_id: null, courier_order_id: null,
+        courier_cost: null, courier_quotes: null
+      }).eq('id', order.id).eq('merchant_id', mid).eq('status', 'shipped')
+        .is('courier_provider', null).is('courier_shipment_id', null).is('courier_order_id', null)
+        .or('courier_tracking.is.null,courier_tracking.eq.""')
+        .select('id').maybeSingle();
+      if (error) throw error;
+      if (!data) throw appError('REOPEN_BLOCKED', 'Order changed or shipment data exists. Refresh and check the courier portal before retrying.');
+      invalidateOrders();
+      await notifyMerchant('Order Re-opened for Dispatch', `Order ${order.code} was safely returned to Accepted because no AWB or courier shipment ID was saved.`, 'order', order.id);
+      await notifyCustomer(order, { title: 'Order accepted', message: `Your order ${order.code} has been accepted again and is being prepared for dispatch.`, orderCode: order.code });
     },
     cancelOrder: async (order, reason, note) => {
       await DB.updateOrder(order.id, { status: 'cancelled', cancellation_reason: reason, cancellation_note: note || '' });
@@ -2017,7 +2036,7 @@ console.log("marchent.js v15 loaded");
     let actions = '';
     if (order.status === 'pending') actions = `<button class="btn btn-primary" data-order-action="accept" data-order-id="${order.id}">Accept order</button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Reject order</button>`;
     else if (order.status === 'accepted') actions = `<button class="btn btn-primary" data-order-action="dispatch" data-order-id="${order.id}">${icon('truck')}<span>Dispatch order</span></button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Cancel order</button>`;
-    else if (order.status === 'shipped' && courier) actions = order.courierProvider ? `<p class="cell-muted" style="font-size:12.5px">${esc(order.courierName)} · AWB ${esc(order.courierTracking)} — status updates automatically when the courier delivers.</p>` : `<button class="btn btn-primary" data-order-action="delivered" data-order-id="${order.id}">Mark delivered</button><button class="btn btn-outline" data-order-action="courier" data-order-id="${order.id}">Edit tracking</button>`;
+    else if (order.status === 'shipped' && courier) actions = order.courierProvider ? `<p class="cell-muted" style="font-size:12.5px">${esc(order.courierName)} · AWB ${esc(order.courierTracking)} — status updates automatically when the courier delivers.</p>` : (!order.courierTracking && !order.courierShipmentId && !order.courierOrderId ? `<button class="btn btn-primary" data-order-action="reaccept" data-order-id="${order.id}">Accept again for dispatch</button><p class="cell-muted" style="font-size:12px;margin-top:8px">No AWB or shipment ID is saved. Re-accepting will allow a fresh courier booking.</p>` : `<button class="btn btn-primary" data-order-action="delivered" data-order-id="${order.id}">Mark delivered</button><button class="btn btn-outline" data-order-action="courier" data-order-id="${order.id}">Edit tracking</button>`);
 
     return `
     <button class="detail-back" data-route="orders">${icon('chevronL')}<span>Back to orders</span></button>
@@ -2165,6 +2184,7 @@ console.log("marchent.js v15 loaded");
       const done = () => render();
       try {
         if (act === 'accept') { BtnState.start(b, 'Accepting…'); await DB.acceptOrder(order); await BtnState.ok(b, 'Order Accepted', 500); showToast('Order accepted'); done(); }
+        else if (act === 'reaccept') { const ok = await confirmDialog('Accept this order again?', 'This will only reset the order to Accepted if no courier provider, AWB, order ID, or shipment ID exists. It will not create a courier shipment yet.'); if (ok) { BtnState.start(b, 'Re-opening…'); await DB.reopenCourierOrder(order); await BtnState.ok(b, 'Accepted Again', 500); showToast('Order returned to Accepted — ready for courier dispatch'); done(); } }
         else if (act === 'delivered') { const ok = await confirmDialog('Mark as delivered?', 'The customer will be notified.'); if (ok) { BtnState.start(b, 'Updating…'); await DB.markDelivered(order); await BtnState.ok(b, 'Delivered', 500); showToast('Order delivered'); done(); } }
         else if (act === 'dispatch') {
           if (order.deliverySpeed && order.deliverySpeed !== 'manual') {
