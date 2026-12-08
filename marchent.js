@@ -602,7 +602,7 @@ console.log("marchent.js v15 loaded");
     return list;
   }
 
-  const RETURN_STATUS_ALIAS = { requested: 'pending', processing: 'approved', picked_up: 'approved', received: 'approved', canceled: 'rejected', cancelled: 'rejected', closed: 'completed' };
+  const RETURN_STATUS_ALIAS = { requested: 'pending', processing: 'approved', pickup_scheduled: 'approved', picked_up: 'approved', collected: 'approved', received: 'approved', inspection_pending: 'approved', inspection_passed: 'approved', inspected: 'approved', canceled: 'rejected', cancelled: 'rejected', closed: 'completed' };
   function rowToReturn(r, order, itemRow) {
     const raw = String(r.status || 'pending').toLowerCase();
     const status = ['pending', 'approved', 'rejected', 'refunded', 'completed'].includes(raw) ? raw : (RETURN_STATUS_ALIAS[raw] || 'pending');
@@ -611,7 +611,7 @@ console.log("marchent.js v15 loaded");
     const originalAmount = original || (order ? order.total : 0);
     if (!amount && status !== 'refunded' && status !== 'completed') amount = originalAmount;
     return {
-      id: r.id, code: 'RET-' + shortId(r.id), orderCode: r.order_id || '',
+      id: r.id, code: 'RET-' + shortId(r.id), orderCode: r.order_id || '', requestType: r.request_type || 'return',
       customer: (order && order.customer) || (String(r.customer_id || '').includes('@') ? r.customer_id : 'Customer'),
       phone: order ? order.phone : '', email: String(r.customer_id || '').includes('@') ? r.customer_id : (order ? order.userEmail : ''), userId: RX_UUID_RE.test(String(r.customer_id || '')) ? r.customer_id : (order ? order.userId : ''),
       address: (order && order.address) || '', paymentMode: order ? order.paymentMode : '', paymentState: order ? order.paymentState : '',
@@ -620,7 +620,7 @@ console.log("marchent.js v15 loaded");
       amount, originalAmount, requestDate: r.created_at, status,
       refundStatus: r.refund_status, refundMethod: r.refund_method || '', refundedAt: r.refund_processed_at,
       pickupDate: r.return_pickup_date, pickupSlot: r.pickup_slot || '', pickupAddress: r.pickup_address || (order && order.address) || '',
-      receivedDate: r.return_received_date, returnAwb: r.return_awb || '', returnCourier: r.return_courier_name || '', restockingFee: num(r.restocking_fee), notes: r.merchant_notes || '', updatedAt: r.updated_at
+      receivedDate: r.return_received_date, returnAwb: r.return_awb || '', returnCourier: r.return_courier_name || '', restockingFee: num(r.restocking_fee), notes: r.merchant_notes || '', updatedAt: r.updated_at, feePayer: r.return_fee_payer || '', feeAmount: num(r.return_fee_amount), exchangeDeliveryFee: num(r.exchange_delivery_fee), inspectionStatus: r.inspection_status || 'not_received', inspectionNotes: r.inspection_notes || '', stockRestockedAt: r.stock_restocked_at, replacementAwb: r.replacement_awb || '', replacementOrderId: r.replacement_order_id || ''
     };
   }
 
@@ -4222,11 +4222,11 @@ console.log("marchent.js v15 loaded");
           <div class="review-row"><span>Order ID</span><span class="cell-mono">${esc(r.orderCode)}</span></div>
           <div class="review-row"><span>Payment</span><span>${esc(r.paymentMode || '—')}${r.paymentState ? ' · ' + esc(r.paymentState) : ''}</span></div>
           <div class="review-row"><span>Item value</span><span>${money(r.originalAmount)}</span></div></div>
-        <div class="card panel"><div class="panel-head"><h3>Return reason</h3></div>
+        <div class="card panel"><div class="panel-head"><h3>${r.requestType === 'exchange' ? 'Exchange reason' : 'Return reason'}</h3></div>
           <div class="review-row"><span>Reason</span><span>${esc(r.reason)}</span></div>
           ${r.description ? `<p style="font-size:13.5px;margin:8px 0">${esc(r.description)}</p>` : ''}
           ${r.photos.length ? `<div class="photo-row">${r.photos.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Return photo"></a>`).join('')}</div>` : '<p class="cell-muted" style="font-size:12.5px">No photos attached.</p>'}
-          ${r.notes ? `<div class="rejection-note" style="margin:12px 0 0"><strong>Your notes:</strong> ${esc(r.notes)}</div>` : ''}</div>
+          ${r.notes ? `<div class="rejection-note" style="margin:12px 0 0"><strong>Your notes:</strong> ${esc(r.notes)}</div>` : ''}<div class="review-row"><span>Courier charge responsibility</span><span>${r.feePayer === 'merchant' ? 'Merchant' : r.feePayer === 'customer' ? 'Customer' : 'Review required'}</span></div>${r.feeAmount ? `<div class="review-row"><span>Reverse pickup charge</span><span>${money(r.feeAmount)}</span></div>` : ''}</div>
       </div>
       <div>
         <div class="card panel"><div class="panel-head"><h3>Timeline</h3></div><div class="order-timeline">
@@ -4238,19 +4238,23 @@ console.log("marchent.js v15 loaded");
           ${r.returnAwb ? `<div class="review-row"><span>Courier</span><span>${esc(r.returnCourier)}</span></div><div class="review-row"><span>AWB</span><span class="cell-mono">${esc(r.returnAwb)}</span></div><p class="cell-muted" style="font-size:12px;margin-top:6px">Pickup is arranged automatically. "Received" is marked when the courier delivers it back to you.</p>` : ''}
           ${r.pickupDate && !r.returnAwb ? `<div class="review-row"><span>Date</span><span>${fmtDate(r.pickupDate)}</span></div><div class="review-row"><span>Slot</span><span>${esc(r.pickupSlot || '—')}</span></div><div class="review-row"><span>Address</span><span>${esc(r.pickupAddress || '—')}</span></div>` : ''}
           ${r.status === 'approved' && !r.returnAwb ? `<button class="btn btn-outline" style="margin-top:10px" data-ret-act="pickup">${r.pickupDate ? 'Reschedule pickup' : 'Schedule pickup'}</button>` : ''}
-          ${r.status === 'approved' && !r.receivedDate && !r.returnAwb ? `<button class="btn btn-primary" style="margin:10px 0 0 8px" data-ret-act="received">Mark item received</button>` : ''}</div>
+          ${r.status === 'approved' && !r.receivedDate ? `<button class="btn btn-primary" style="margin:10px 0 0 8px" data-ret-act="received">Mark item received</button>` : ''}</div>
 
+
+        
+        
+        
         <div class="card panel"><div class="panel-head"><h3>Refund</h3></div>
           <div class="review-row"><span>Original amount</span><span>${money(r.originalAmount)}</span></div>
-          ${r.status === 'approved' ? `
+          ${r.requestType !== 'exchange' && ['approved','inspected'].includes(r.status) ? `
           <form id="refundForm" style="margin-top:10px">
             <div class="form-row two">
               <label class="field"><span>Restocking fee (₹)</span><input type="number" name="fee" min="0" step="1" value="${fee}"></label>
               <label class="field"><span>Refund to</span><select name="rmethod"><option>Original payment method</option><option>Store wallet</option><option>Bank transfer</option></select></label>
             </div>
             <div class="calc-box"><span>Refund amount</span><b id="refundAmt">${money(Math.max(0, r.originalAmount - fee))}</b></div>
-            <button class="btn btn-primary" id="refundGo" ${r.receivedDate ? '' : 'disabled'}>Process refund</button>
-            ${r.receivedDate ? '' : '<p class="cell-muted" style="font-size:12px;margin-top:6px">Mark the item as received before refunding.</p>'}
+            <button class="btn btn-primary" id="refundGo" ${r.receivedDate && ['resellable','damaged','defective','opened','not_resellable'].includes(r.inspectionStatus) ? '' : 'disabled'}>Record refund</button>
+            ${r.receivedDate && ['resellable','damaged','defective','opened','not_resellable'].includes(r.inspectionStatus) ? '<p class="cell-muted" style="font-size:12px;margin-top:6px">This records the refund in MediFinder. The actual transfer must be completed through the payment provider.</p>' : '<p class="cell-muted" style="font-size:12px;margin-top:6px">Receive and inspect the item before recording a refund.</p>'}
           </form>` : `
           <div class="review-row"><span>Restocking fee</span><span>${money(r.restockingFee)}</span></div>
           <div class="review-row"><span>Refund amount</span><span>${money(r.amount)}</span></div>
@@ -4271,18 +4275,32 @@ console.log("marchent.js v15 loaded");
     const done = (msg) => { showToast(msg); render(); };
     const note = (title, message) => notifyCustomer(key, { title, message, orderCode: r.orderCode, type: 'return' });
     const fail = (err) => { console.error(err); showToast('Could not update this return', 'error'); };
+    const inspectForm = document.getElementById('returnInspectForm');
+    if (inspectForm) inspectForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const condition = inspectForm.condition.value;
+      const notes = inspectForm.notes.value.trim();
+      const btn = submitBtn(e, inspectForm); BtnState.start(btn, 'Saving inspection…');
+      try {
+        const { data, error } = await sb.rpc('merchant_inspect_return', { p_return_id: r.id, p_condition: condition, p_notes: notes, p_evidence: [] });
+        if (error) throw error;
+        if (!data || data.success !== true) throw new Error('Inspection could not be saved');
+        await note('Return item inspected', condition === 'resellable' ? 'The returned product was inspected and confirmed suitable for resale.' : 'The returned product was inspected and will not be added to sellable stock.');
+        await BtnState.ok(btn, 'Inspection Saved', 500); done(condition === 'resellable' ? 'Inspected and stock restored' : 'Inspection saved — stock not restored');
+      } catch (err) { BtnState.fail(btn, 'Failed — Retry'); fail(err); }
+    });
     const refundForm = document.getElementById('refundForm');
     if (refundForm) {
       const upd = () => { document.getElementById('refundAmt').textContent = money(Math.max(0, r.originalAmount - (Number(refundForm.fee.value) || 0))); };
       refundForm.fee.addEventListener('input', upd);
       refundForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const fee = Math.max(0, Number(refundForm.fee.value) || 0), amt = Math.max(0, r.originalAmount - fee);
+        const fee = r.feePayer === 'merchant' ? 0 : Math.max(0, Number(refundForm.fee.value) || 0), amt = Math.max(0, r.originalAmount - fee);
         const ok = await confirmDialog('Process refund?', `${money(amt)} will be refunded via "${refundForm.rmethod.value}".`);
         if (!ok) return;
         const rbtn = submitBtn(e, refundForm); BtnState.start(rbtn, 'Processing…');
         try {
-          await DB.updateReturn(r.id, { status: 'refunded', refund_status: 'processed', refund_amount: amt, restocking_fee: fee, refund_method: refundForm.rmethod.value, refund_processed_at: new Date().toISOString() });
+          await DB.updateReturn(r.id, { status: 'refunded', refund_status: 'recorded_pending_transfer', refund_amount: amt, refund_actual_amount: amt, restocking_fee: fee, refund_method: refundForm.rmethod.value, refund_processed_at: new Date().toISOString() });
           await note('Refund processed', `Your refund of ${money(amt)} for ${r.product} (order ${r.orderCode}) has been processed via ${refundForm.rmethod.value}.`);
           await BtnState.ok(rbtn, 'Refund Processed');
           done('Refund processed');
@@ -4329,7 +4347,7 @@ console.log("marchent.js v15 loaded");
             })
           });
         }
-        else if (act === 'received') { BtnState.start(b); await DB.updateReturn(r.id, { return_received_date: new Date().toISOString() }); await BtnState.ok(b, 'Marked Received', 500); done('Marked as received'); }
+        else if (act === 'received') { BtnState.start(b); await DB.updateReturn(r.id, { return_received_date: new Date().toISOString(), inspection_status: 'pending_inspection', status: 'inspection_pending' }); await BtnState.ok(b, 'Marked Received', 500); done('Item received — inspect its condition next'); }
         else if (act === 'complete') { BtnState.start(b); await DB.updateReturn(r.id, { status: 'completed' }); await note('Return completed', `Your return for order ${r.orderCode} is complete.`); await BtnState.ok(b, 'Completed', 500); done('Return completed'); }
       } catch (err) { BtnState.fail(b, 'Failed — Retry'); fail(err); }
     }));
