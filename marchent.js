@@ -737,16 +737,15 @@ console.log("marchent.js v15 loaded");
       if (gps.length === 2 && gps.every(Number.isFinite)) { patch.latitude = gps[0]; patch.longitude = gps[1]; }
       if (String(cur.license_status || '').toLowerCase() !== 'verified') patch.license_status = 'pending';
       const w = d.warehouse || {};
+      const shopGps = parseGpsInput(d.address.gps || '');
       const warehouseRow = {
         merchant_id: mid, warehouse_name: w.warehouseName, address: w.address, city: w.city,
         district: w.district || null, state: w.state, pincode: w.pincode,
-        latitude: w.latitude === '' ? null : Number(w.latitude), longitude: w.longitude === '' ? null : Number(w.longitude),
+        latitude: w.latitude != null && w.latitude !== '' ? Number(w.latitude) : (w.sameAsShop && shopGps ? shopGps[0] : null),
+        longitude: w.longitude != null && w.longitude !== '' ? Number(w.longitude) : (w.sameAsShop && shopGps ? shopGps[1] : null),
         proof_url: docs.warehouse || w.proof || null, status: 'pending', rejection_reason: null, submitted_at: new Date().toISOString(), reviewed_at: null, reviewed_by: null
       };
-      if (String(cur.bank_status || '').toLowerCase() !== 'verified') patch.bank_status = 'pending';
-      const { error } = await sb.from('merchants').update(patch).eq('id', mid);
-      if (error) throw error;
-      // Save pickup location to the existing merchant_warehouses table; RLS scopes it to this merchant.
+      // Save the pickup location first. If warehouse validation/RLS fails, do not mark the merchant KYC submitted.
       const { data: existingWarehouse, error: warehouseReadError } = await sb.from('merchant_warehouses').select('id').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(1);
       if (warehouseReadError) throw warehouseReadError;
       if (existingWarehouse && existingWarehouse.length) {
@@ -756,6 +755,9 @@ console.log("marchent.js v15 loaded");
         const { error: warehouseInsertError } = await sb.from('merchant_warehouses').insert(warehouseRow);
         if (warehouseInsertError) throw warehouseInsertError;
       }
+      if (String(cur.bank_status || '').toLowerCase() !== 'verified') patch.bank_status = 'pending';
+      const { error } = await sb.from('merchants').update(patch).eq('id', mid);
+      if (error) throw error;
       // keep the admin review queue (merchant_kyc) in step
       try {
         // admin queue row: the Drug Licence when the category needs one, otherwise the main business document
