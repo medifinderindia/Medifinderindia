@@ -231,6 +231,7 @@ async function loadMerchantsFromDB(){
       rating: null,
       commission: null,
       license: m.license_status || "unverified",
+      reapprovalRequired: ["pending_review","submitted","under_review"].includes(String(m.kyc_status||"").toLowerCase()) && String(m.license_status||"").toLowerCase()==="verified" && String(m.signature_status||"").toLowerCase()==="pending_review",
       status: m.status || "pending",
       kycReason: m.kyc_rejection_reason || "",
       kycStatusRaw: m.kyc_status || "",
@@ -1257,10 +1258,10 @@ VIEWS.merchants = () => {
       {key:"earnings",label:"Earnings",render:r=>money(r.earnings)},
       {key:"commission",label:"Commission",render:r=>commissionLabel(r.commission)},
       {key:"rating",label:"Rating",render:r=>r.rating?`★ ${r.rating}`:"—"},
-      {key:"license",label:"Licence",render:r=>statusBadge(r.license)},
+      {key:"license",label:"Licence",render:r=>r.reapprovalRequired ? badge("Re-Approval Required","orange") : statusBadge(r.license)},
       {key:"status",label:"Status",render:r=>statusBadge(r.status)},
       {key:"_actions",label:"",sortable:false,render:r=>`<div class="actions-cell">
-          ${r.status==="pending" ? `<button class="btn sm primary" data-act="merchant-approve" data-id="${r.id}">${String(r.license||"").toLowerCase()==="verified" ? "Re-Approve" : "Approve"}</button><button class="btn sm danger" data-act="merchant-reject" data-id="${r.id}">Reject</button>` :
+          ${(r.status==="pending" || r.reapprovalRequired) ? `<button class="btn sm primary" data-act="merchant-approve" data-id="${r.id}">${r.reapprovalRequired || String(r.license||"").toLowerCase()==="verified" ? "Re-Approve" : "Approve"}</button><button class="btn sm danger" data-act="merchant-reject" data-id="${r.id}">Reject</button>` :
             r.status==="suspended" ? `<button class="btn sm primary" data-act="merchant-activate" data-id="${r.id}">Activate</button>` :
             `<button class="btn sm danger" data-act="merchant-suspend" data-id="${r.id}">Suspend</button>`}
           <button class="btn sm" data-act="merchant-notify" data-id="${r.id}">Notify</button>
@@ -2765,7 +2766,7 @@ Object.assign(Actions, {
         </figure>`).join("")}</div>
         <div class="hint" style="margin-top:6px">Tap a document to view it full size.</div>` : `<div class="cell-sub">No documents uploaded.</div>`}
       <div class="hint" style="font-weight:600;margin:14px 0 4px">KYC history</div>
-      ${detailRow("Submitted", esc(r.submitted||"—"))}${detailRow("Current status", statusBadge(r.status))}${r.reason ? detailRow("Reject reason", esc(r.reason)) : ""}`,
+      ${detailRow("Submitted", esc(r.submitted||"—"))}${detailRow("Current status", r.kind==="merchant" && r.wasPreviouslyApproved && r.status==="pending" ? "Re-Approval Required" : statusBadge(r.status))}${r.reason ? detailRow("Reject reason", esc(r.reason)) : ""}`,
       `<button class="btn" data-close-modal>Close</button>` + (r.status==="pending" ? `
         <button class="btn danger" data-act="kyc-reject" data-kind="${r.kind}" data-id="${esc(r.id)}">Reject</button>
         <button class="btn primary" data-act="kyc-approve" data-kind="${r.kind}" data-id="${esc(r.id)}">${r.kind==="merchant" && r.wasPreviouslyApproved ? "Re-Approve" : "Approve"}</button>` : ""));
