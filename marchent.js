@@ -1489,14 +1489,19 @@ console.log("marchent.js v15 loaded");
   function badgeCount(key) { return state.badges[key] || 0; }
 
   function renderShellNav() {
+    // Render each navigation region independently: a missing optional shell node
+    // must never prevent the mobile bottom navigation from being populated.
+    const sidebarNav = document.getElementById('sidebarNav');
+    const bottomNav = document.getElementById('bottomNav');
+    const drawerNav = document.getElementById('drawerNav');
     // Desktop sidebar
-    document.getElementById('sidebarNav').innerHTML = NAV_FULL.map(item => {
+    if (sidebarNav) sidebarNav.innerHTML = NAV_FULL.map(item => {
       const count = item.badge ? badgeCount(item.badge) : 0;
       return `<button class="nav-item" data-route="${item.route}">${icon(item.icon)}<span>${item.label}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
     }).join('');
 
     // Mobile bottom nav
-    document.getElementById('bottomNav').innerHTML = BOTTOM_MAIN.map(route => {
+    if (bottomNav) bottomNav.innerHTML = BOTTOM_MAIN.map(route => {
       const item = NAV_FULL.find(n => n.route === route);
       const count = item.badge ? badgeCount(item.badge) : 0;
       return `<button class="bnav-item" data-route="${route}">${icon(BOTTOM_ICON_OVERRIDE[route] || item.icon)}<span>${item.label === 'Prescription' ? 'RX' : item.label}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
@@ -1510,16 +1515,17 @@ console.log("marchent.js v15 loaded");
       <span class="drawer-profile-info"><b>${esc(m && m.shopName ? m.shopName : 'My profile')}</b><small>${kycMeta ? `${kycMeta.dot} ${kycMeta.label}` : 'View profile'}</small></span>
       <span class="profile-row-chevron">${icon('chevronR')}</span>
     </button>`;
-    document.getElementById('drawerNav').innerHTML = profileCard + DRAWER_ROUTES.map(route => {
+    if (drawerNav) drawerNav.innerHTML = profileCard + DRAWER_ROUTES.map(route => {
       const item = NAV_FULL.find(n => n.route === route);
       const count = item.badge ? badgeCount(item.badge) : 0;
       return `<button class="nav-item" data-route="${item.route}">${icon(item.icon)}<span>${item.label}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
     }).join('');
 
     const rxCount = badgeCount('rx'), notifCount = badgeCount('notif');
-    document.getElementById('rxBadge').hidden = rxCount === 0;
+    const rb = document.getElementById('rxBadge');
+    if (rb) rb.hidden = rxCount === 0;
     const nb = document.getElementById('notifBadge');
-    nb.hidden = notifCount === 0; nb.textContent = notifCount > 99 ? '99+' : notifCount;
+    if (nb) { nb.hidden = notifCount === 0; nb.textContent = notifCount > 99 ? '99+' : notifCount; }
     setActiveNav(parseHash()[0], parseHash()[1]);
   }
 
