@@ -6561,7 +6561,7 @@ function buildReturnStatusTimeline(ret) {
             { label: 'Rejected', done: true, isCancelled: true }
         ];
     }
-    const stageIndexMap = { pending: 0, requested: 0, approved: 1, accepted: 1, inspection_pending: 2, pickup_scheduled: 2, scheduled: 2, picked_up: 3, collected: 3, inspected: 4, inspection_passed: 4, replacement_dispatching: 4, replacement_pending_dispatch: 4, replacement_dispatched: 5, refunded: 5, completed: 5 };
+    const stageIndexMap = { pending: 0, requested: 0, approved: 1, accepted: 1, inspection_pending: 2, pickup_scheduled: 2, scheduled: 2, picked_up: 3, collected: 3, inspected: 4, inspection_passed: 4, replacement_dispatching: 4, replacement_pending_dispatch: 4, replacement_dispatched: 5, refund_pending_transfer: 4, refunded: 5, completed: 5 };
     const currentIdx = stageIndexMap[s] ?? 0;
     const stages = [
         { label: reqLabel, idx: 0 },
@@ -6569,7 +6569,7 @@ function buildReturnStatusTimeline(ret) {
         { label: ret?.return_pickup_date ? `Pickup Scheduled — ${new Date(ret.return_pickup_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'Pickup Scheduled', idx: 2 },
         { label: 'Picked Up', idx: 3 },
         { label: 'Item received & inspected', idx: 4 },
-        { label: isEx ? (ret?.replacement_awb ? 'Replacement dispatched · AWB ' + ret.replacement_awb : 'Replacement dispatch pending') : 'Refund recorded', idx: 5 }
+        { label: isEx ? (ret?.replacement_awb ? 'Replacement dispatched · AWB ' + ret.replacement_awb : 'Replacement dispatch pending') : (s === 'refund_pending_transfer' ? 'Refund approved · transfer pending' : 'Refund transferred'), idx: 5 }
     ];
     return stages.map(st => ({ label: st.label, done: currentIdx >= st.idx, active: currentIdx === st.idx }));
 }
