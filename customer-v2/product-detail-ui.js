@@ -7,7 +7,18 @@
   const price=$("[data-product-price]"),mrp=$("[data-product-mrp]"),description=$("[data-product-description]");
   const meta=$("[data-product-meta]"),rx=$("[data-product-rx]"),qtyText=$("[data-product-qty]");
   const status=$("[data-product-status]"),shopHost=$("[data-product-shop]"),reviewsHost=$("[data-product-reviews]");
-  let current=null,qty=1,sequence=0;
+  let current=null,qty=1,sequence=0,publicShopClient=null;
+  function getPublicShopClient(){
+    if(publicShopClient)return publicShopClient;
+    try{
+      if(window.supabase&&typeof SUPABASE_URL!=="undefined"&&typeof SUPABASE_KEY!=="undefined"){
+        publicShopClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
+          auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"mf-public-shop-readonly"}
+        });
+      }
+    }catch(e){console.warn("Public shop client unavailable",e);}
+    return publicShopClient;
+  }
   const money=n=>"₹"+(Number(n)||0).toFixed(2);
   const value=(...xs)=>{for(const x of xs)if(x!==undefined&&x!==null&&String(x).trim()!=="")return x;return "";};
   const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el;};
@@ -102,7 +113,7 @@
       paint(result.data);
       const [shopResult,reviewsResult]=await Promise.all([
         current.merchantId
-          ? client.from("merchants_public").select("id,shop_name,merchant_name,city,district,state,pincode,about_shop,cod_available,status").eq("id",current.merchantId).maybeSingle()
+          ? (getPublicShopClient()||client).from("merchants_public").select("id,shop_name,merchant_name,city,district,state,pincode,about_shop,cod_available,status").eq("id",current.merchantId).maybeSingle()
           : Promise.resolve({data:null,error:null}),
         client.from("product_reviews").select("id,user_name,rating,review_text,created_at").eq("medicine_id",id).eq("reported",false).order("created_at",{ascending:false}).limit(20)
       ]);
