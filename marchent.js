@@ -2078,45 +2078,44 @@ console.log("marchent.js v15 loaded");
     </div>`;
   }
 
-  /* Delivery-company chooser: MediFinder India's own riders OR a courier company */
-  // Turn this to true ONLY after the NimbusPost account is live and the `courier` / `nimbus-warehouse` edge functions are deployed.
-  // While false, every non-rider order is dispatched manually (merchant picks a courier and types the AWB).
-  const COURIER_AUTO = false;
-  const COURIERS = ['NimbusPost', 'Shiprocket', 'Delhivery', 'Blue Dart', 'DTDC', 'Ecom Express', 'Xpressbees', 'India Post', 'Other'];
+  /* Merchant dispatch: own MediFinder riders OR automatic cheapest courier booking. */
+  const COURIER_AUTO = true;
   function openDispatchSheet(order, onDone) {
-    openSheet('Choose delivery', `
-      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · who will deliver it?</p>
+    openSheet('Dispatch order', `
+      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · choose who will deliver it.</p>
       <form id="dispatchForm">
         <label class="radio-card"><input type="radio" name="partner" value="medifinder" checked>
-          <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick it up from your shop and deliver to the customer.</small></span></label>
+          <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
         <label class="radio-card"><input type="radio" name="partner" value="courier">
-          <span class="radio-card-body"><b>Courier company</b><small>Hand the parcel to a courier partner and add its tracking ID.</small></span></label>
-        <div id="courierFields" hidden>
-          <label class="field"><span>Courier company</span><select name="courier">${COURIERS.map(c => `<option>${c}</option>`).join('')}</select></label>
-          <label class="field" id="courierOtherWrap" hidden><span>Company name</span><input type="text" name="courierOther" maxlength="60"></label>
-          <label class="field"><span>Tracking / AWB number <span class="field-hint">(optional)</span></span><input type="text" name="tracking" maxlength="60"></label>
-        </div>
+          <span class="radio-card-body"><b>Automatic Courier Booking</b><small>Medifinder compares NimbusPost and Shiprocket, tries the lower available rate first, then automatically tries the other provider if needed. AWB and tracking are saved automatically.</small></span></label>
         <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="dispatchGo">Dispatch order</button></div>
       </form>`, {
       onOpen: (sh) => {
         const form = sh.el.querySelector('#dispatchForm');
-        const sync = () => {
-          const courier = form.partner.value === 'courier';
-          form.querySelector('#courierFields').hidden = !courier;
-          form.querySelector('#courierOtherWrap').hidden = !(courier && form.courier.value === 'Other');
-        };
-        form.addEventListener('change', sync);
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const partner = form.partner.value;
-          let name = form.courier.value;
-          if (partner === 'courier' && name === 'Other') name = form.courierOther.value.trim();
-          if (partner === 'courier' && !name) { showToast('Enter the courier company name', 'error'); return; }
           const btn = form.querySelector('#dispatchGo'); BtnState.start(btn, 'Dispatching…');
-          const trk = form.tracking.value.trim();
-          if (partner === 'courier' && trk && trk === order.code) { BtnState.reset(btn); showToast('That is the order ID, not a courier tracking/AWB number', 'error'); return; }
-          try { await DB.dispatchOrder(order, partner, name, trk); await BtnState.ok(btn, 'Dispatched'); sh.close(); showToast(partner === 'courier' ? 'Handed to courier' : 'Sent to MediFinder India riders'); onDone(); }
-          catch (err) { console.error(err); BtnState.fail(btn, 'Failed — Retry'); showToast('Could not dispatch this order', 'error'); }
+          try {
+            if (partner === 'medifinder') {
+              await DB.dispatchOrder(order, 'medifinder');
+              await BtnState.ok(btn, 'Dispatched');
+              sh.close(); showToast('Order sent to MediFinder India riders'); onDone(); return;
+            }
+            const result = await DB.autoDispatch(order);
+            if (!result || !result.ok || result.mode !== 'courier' || !result.awb) {
+              const reason = result?.error?.message || result?.error || 'Neither courier provider could complete the booking.';
+              throw new Error(typeof reason === 'string' ? reason : JSON.stringify(reason));
+            }
+            await BtnState.ok(btn, 'Booked');
+            sh.close();
+            showToast(`Booked via ${result.courier}. AWB: ${result.awb}`);
+            onDone();
+          } catch (err) {
+            console.error('Merchant courier dispatch failed', err);
+            BtnState.fail(btn, 'Failed — Retry');
+            showToast(err?.message || 'Could not dispatch this order. Check courier serviceability and pickup setup.', 'error');
+          }
         });
       }
     });
