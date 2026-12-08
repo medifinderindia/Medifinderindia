@@ -2942,11 +2942,13 @@ console.log("marchent.js v15 loaded");
       <div class="calc-box" style="margin-top:12px"><span>Total stock (all batches)</span><b>${d.stock === '' ? '—' : esc(d.stock)}</b></div>`;
   }
   function priceHtml(d) {
+    const adminPriceLocked = !!d.id && d.status === 'approved';
     return `
       <div class="form-row two">
         ${pField('mrp', 'MRP (₹)*', d.mrp, { type: 'number', req: true, attrs: 'min="0" step="0.01" inputmode="decimal"' })}
-        ${pField('price', 'Selling price (₹)*', d.price, { type: 'number', req: true, attrs: 'min="0" step="0.01" inputmode="decimal"' })}
+        ${pField('price', adminPriceLocked ? 'Selling price · Admin fixed (₹)*' : 'Proposed selling price (₹)*', d.price, { type: 'number', req: true, attrs: adminPriceLocked ? 'min="0" step="0.01" readonly aria-readonly="true"' : 'min="0" step="0.01" inputmode="decimal"' })}
       </div>
+      ${adminPriceLocked ? '<div class="field-hint">This approved product price is fixed by MediFinder India Admin. Contact support if a correction is needed.</div>' : '<div class="field-hint">This is a proposed price. MediFinder India Admin confirms the final selling price before approval.</div>'}
       <div class="calc-box" id="pwDiscount">${discountLabel(d.mrp, d.price)}</div>
       <div class="form-row two">
         <label class="field"><span>Stock quantity <span class="field-hint">(from your batches)</span></span><input type="number" value="${esc(d.stock)}" readonly tabindex="-1"></label>
