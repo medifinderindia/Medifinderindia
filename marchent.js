@@ -4817,6 +4817,7 @@ console.log("marchent.js v15 loaded");
 
     <div class="nav-section-label">BUSINESS</div>
     <div class="profile-list">${businessRows}
+      <div class="profile-row card" data-profile-action="warehouse">${icon('store')}<span class="profile-row-label"><b>Warehouse Name</b><small style="display:block;color:var(--ink-500);font-size:11.5px;margin-top:2px">${esc(m.warehouse?.warehouseName || 'Add from KYC warehouse')}</small></span><span class="cell-muted" style="font-size:12px">${String(m.warehouse?.status || 'pending').toLowerCase() === 'verified' ? 'Verify OTP' : 'KYC pending'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="hours">${icon('clock')}<span class="profile-row-label">Opening / Closing Hours</span><span class="cell-muted" style="font-size:12.5px">${esc(String(m.openingTime || '09:00').slice(0,5))} – ${esc(String(m.closingTime || '21:00').slice(0,5))}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
     </div>
 
@@ -4943,7 +4944,8 @@ console.log("marchent.js v15 loaded");
   AFTER.profile = () => {
     document.querySelectorAll('[data-profile-action]').forEach(el => el.addEventListener('click', () => {
       const a = el.dataset.profileAction;
-      if (a === 'hours') openShopHoursSheet();
+      if (a === 'warehouse') openNimbusWarehouseSheet();
+      else if (a === 'hours') openShopHoursSheet();
       else if (a === 'personal') openPersonalSheet();
       else if (a === 'contact') openContactSheet();
       else if (a === 'language') openLanguageSheet();
