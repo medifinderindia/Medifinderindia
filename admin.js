@@ -245,7 +245,7 @@ async function loadMerchantsFromDB(){
       extraNo: m.extra_permit_no || "", extraImg: m.extra_permit_img || "",
       bankNo: m.bank_no || "", ifsc: m.ifsc_code || "", upi: m.upi_id || "", bankImg: m.bank_image || "",
       category: m.business_category || "", submittedAt: m.kyc_submitted_at || "",
-      district: m.district || "", state: m.state || "", about: m.about_shop || "", brandInfo: m.brand_info || "", bankHolder: m.bank_account_holder || "", signature: m.signature_url || "", invoiceImg: m.invoice_img || "",
+      district: m.district || "", state: m.state || "", about: m.about_shop || "", brandInfo: m.brand_info || "", bankHolder: m.bank_account_holder || "", signature: m.signature_url || "", signatureStatus: m.signature_status || "not_submitted", bankStatus: m.bank_status || "unverified", invoiceImg: m.invoice_img || "",
       openingTime: m.opening_time || "", closingTime: m.closing_time || "", weeklyHours: m.weekly_hours || {},
     };
   });
@@ -2403,10 +2403,10 @@ function kycAllRowsRaw(){
     if(!m.phone || m.phone==="—") missing.push("Phone number");
     if(!m.bizImg) missing.push("Business proof document");
     if(!m.idNumber || !m.idImg) missing.push("Identity number / document");
-    if(!m.bankNo || !m.ifsc || !m.bankImg) missing.push("Bank account / IFSC / proof");
-    if(!m.signature) missing.push("Mandatory receipt signature");
+    if(!m.bankNo || !m.ifsc || !m.bankImg || String(m.bankStatus).toLowerCase()!=="verified") missing.push("Bank account / IFSC / proof verification");
+    if(!m.signature || String(m.signatureStatus).toLowerCase()!=="verified") missing.push("Mandatory receipt signature review");
     const categoryText = String(m.category||"").toLowerCase();
-    if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.licenseId || !m.licenseImg)) missing.push("Drug licence number / document");
+    if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.licenseId || !m.licenseImg || String(m.license).toLowerCase()!=="verified")) missing.push("Drug licence number / document verification");
     if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.pharmacistNo || !m.pharmacistImg)) missing.push("Pharmacist registration / proof");
     let st = null;
     if(m.license==="rejected" || m.kycStatusRaw==="rejected") st = "rejected";
