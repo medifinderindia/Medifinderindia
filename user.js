@@ -1254,7 +1254,7 @@ async function loadHomeProductGrid(isInstrumentMode, merchantFilterId) {
             // Use the narrowly-scoped SECURITY DEFINER RPC for public catalogue reads.
             // This avoids exposing the private merchants table to anon and keeps its
             // verified-shop / product-type / Rx checks on the database server.
-            const merchantIdForQuery = merchantFilterId && /^\\d+$/.test(String(merchantFilterId))
+            const merchantIdForQuery = merchantFilterId && /^\d+$/.test(String(merchantFilterId))
                 ? Number(merchantFilterId) : null;
             const { data: dbProducts, error: dbError } = await supabase.rpc('get_public_home_products', {
                 p_limit: merchantFilterId ? 300 : 120,
