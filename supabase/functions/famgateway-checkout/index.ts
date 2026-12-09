@@ -128,7 +128,8 @@ Deno.serve(async(req:Request)=>{
       const customerName=String(payload.customer.name||"").trim();
       const customerPhone=String(payload.customer.phone||"").replace(/\D/g,"").slice(-10);
       const customerAddress=String(payload.customer.address||"").trim();
-      if(!customerName||customerPhone!==mobile||customerAddress.length<8)
+      const customerPincode=String(payload.customer.pincode||"").trim();
+      if(!customerName||customerPhone!==mobile||customerAddress.length<8||!/^[1-9][0-9]{5}$/.test(customerPincode))
         return json({error:"Customer details are incomplete"},400);
       if(payload.items.some((x:any)=>!x||!String(x.id||"").trim()||!Number.isInteger(Number(x.qty))||Number(x.qty)<1))
         return json({error:"Invalid cart item list"},400);
