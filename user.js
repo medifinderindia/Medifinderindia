@@ -5331,7 +5331,7 @@ function recalculateBill() {
         if (codRow) codRow.style.display = cod > 0 ? 'flex' : 'none';
         if (codEl) codEl.innerText = `₹${cod.toFixed(2)}`;
         const shippingEl = document.getElementById('bill-shipping');
-        if (shippingEl) shippingEl.innerText = freeDelivery ? 'FREE' : `₹${shipping.toFixed(2)}`;
+        if (shippingEl) shippingEl.innerText = (freeDelivery || shipping <= 0) ? 'FREE' : `₹${shipping.toFixed(2)}`;
         const deliveryEl = document.getElementById('bill-delivery');
         if (deliveryEl) deliveryEl.innerText = freeDelivery ? 'FREE' : `₹${delivery.toFixed(2)}`;
         const distEl = document.getElementById('bill-delivery-distance');
@@ -5341,9 +5341,9 @@ function recalculateBill() {
         const etaEl = document.getElementById('bill-delivery-eta');
         if (etaEl) etaEl.innerText = (cartDeliveryEtaMin !== null && cartDeliveryEtaMin !== undefined) ? `Estimated delivery time: ${cartDeliveryEtaMin} min` : '';
         const platEl = document.getElementById('bill-platform');
-        if (platEl) platEl.innerText = `₹${dynamicPlatformFee.toFixed(2)}`;
+        if (platEl) platEl.innerText = dynamicPlatformFee > 0 ? `₹${dynamicPlatformFee.toFixed(2)}` : 'FREE';
         const chargeEl = document.getElementById('bill-order-charge');
-        if (chargeEl) chargeEl.innerText = `₹${dynamicProcessingCharge.toFixed(2)}`;
+        if (chargeEl) chargeEl.innerText = dynamicProcessingCharge > 0 ? `₹${dynamicProcessingCharge.toFixed(2)}` : 'FREE';
         const totalEl = document.getElementById('bill-grand-total');
         if (totalEl) totalEl.innerText = `₹${grandTotal.toFixed(2)}`;
         const freeTag = document.getElementById('free-delivery-tag');
