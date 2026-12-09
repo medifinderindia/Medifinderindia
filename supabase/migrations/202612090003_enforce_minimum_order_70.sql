@@ -1,0 +1,3 @@
+-- Minimum medicine subtotal is ₹70 for all customer orders.
+-- Enforced in public.create_customer_cod_order_v2 before COD order creation.
+-- Online gateway finalizer public.finalize_gateway_draft also enforces v_current_sub >= 70.
