@@ -11062,6 +11062,7 @@ function resetUpiSteps(){
 async function startBooking(id){
   if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'booking', page: 'lab-test', reason: 'booking' }))) return;
   currentTest = allTests.find(t=>t.id===id);
+  window.__mfCurrentLabTest = currentTest;
   if(!currentTest) return;
 
   sheetTestName.textContent = "Test: " + currentTest.name + " — ₹" + currentTest.price +
@@ -13484,3 +13485,124 @@ window.addEventListener("load", () => {
 });
 
 (function(){const original=window.navigateTo;if(typeof original!=="function"||original.__mfBuyNowGuard)return;const guarded=function(page,...args){if(page!=="cart"&&__mfBuyNowCheckout&&!localStorage.getItem("mf_famgateway_pending")&&!localStorage.getItem("mf_powerpay_pending"))mfRestoreBuyNowCart();return original.apply(this,[page,...args])};guarded.__mfBuyNowGuard=true;window.navigateTo=guarded})();
+
+
+/* ===== MediFinder service payments: secure FamGateway flow (lab + nurse) ===== */
+(function(){
+  const client=window.supabaseClient;
+  if(!client || window.__mfServicePaymentsBound) return;
+  window.__mfServicePaymentsBound=true;
+  const $=id=>document.getElementById(id);
+  const val=id=>($(id)?.value||"").trim();
+  const setBusy=(btn,busy,label)=>{if(!btn)return;btn.disabled=busy;if(label)btn.textContent=label;};
+  async function uploadFile(inputId,folder,userId){
+    const file=$(inputId)?.files?.[0]; if(!file)return null;
+    const ext=(file.name.split(".").pop()||"jpg").replace(/[^a-z0-9]/gi,"").slice(0,8)||"jpg";
+    const path=folder+"/"+userId+"/"+Date.now()+"-"+crypto.randomUUID()+"."+ext;
+    const {error}=await client.storage.from("media").upload(path,file,{contentType:file.type||"image/jpeg",upsert:false});
+    if(error)throw new Error("Prescription upload failed: "+error.message);
+    return client.storage.from("media").getPublicUrl(path).data.publicUrl;
+  }
+  async function call(action,body){
+    const {data,error}=await client.functions.invoke("service-famgateway?action="+action,{body});
+    if(error)throw new Error(error.message||"Service payment request failed");
+    if(data?.error)throw new Error(data.error);
+    return data;
+  }
+  async function currentUser(){
+    const {data,error}=await client.auth.getUser();
+    if(error||!data?.user)throw new Error("Please log in before booking.");
+    return data.user;
+  }
+  async function startOnline(service,payload,button){
+    const user=await currentUser();
+    setBusy(button,true,"Preparing secure payment…");
+    const draft=await call("draft",{service_type:service,payment_method:"online",booking_payload:payload,mobile:payload.contact_no||payload.patient_phone||""});
+    const checkout=await call("create",{draft_id:draft.draft_id,mobile:payload.contact_no||payload.patient_phone||""});
+    if(!checkout.payment_url)throw new Error(checkout.notice||"FamGateway checkout link is not ready. Please check payment status before retrying.");
+    location.href=checkout.payment_url;
+  }
+  async function uploadLabPrescription(user){
+    return await uploadFile("lb_rxFileInput","lab-prescriptions",user.id);
+  }
+  async function labPayload(){
+    const user=await currentUser();
+    if(!window.__mfCurrentLabTest)throw new Error("Please select a lab test again.");
+    if(!val("lb_patientName"))throw new Error("Enter the patient's full name.");
+    if(!/^[6-9][0-9]{9}$/.test(val("lb_patientPhone")))throw new Error("Enter a valid 10-digit phone number.");
+    if(typeof validateLabAddress==="function" && !validateLabAddress())throw new Error("Please complete the lab address.");
+    const prescription=await uploadLabPrescription(user);
+    const t=window.__mfCurrentLabTest;
+    return {test_id:t.id,patient_name:val("lb_patientName"),patient_phone:val("lb_patientPhone"),addr_house:val("lb_addrHouse"),addr_street:val("lb_addrStreet"),addr_landmark:val("lb_addrLandmark"),addr_city:val("lb_addrCity"),addr_pincode:val("lb_addrPincode"),addr_state:val("lb_addrState"),lat:null,lng:null,book_date:val("lb_bookDate"),book_time:val("lb_bookTime"),prescription_url:prescription};
+  }
+  async function submitLab(method,button){
+    const payload=await labPayload();
+    if(method==="cod"){
+      setBusy(button,true,"Submitting booking…");
+      const result=await call("cod",{service_type:"lab",payment_method:"cod",booking_payload:payload});
+      if(result.status!=="booked")throw new Error("Lab COD booking was not confirmed.");
+      alert("Lab booking received. Payment is due on collection (COD).");
+      if(typeof loadMyBookings==="function")loadMyBookings();
+      if(typeof closeSheetUI==="function")closeSheetUI();
+      return;
+    }
+    await startOnline("lab",payload,button);
+  }
+  async function nursePayload(){
+    const user=await currentUser();
+    const service=$("nb_svcList")?.querySelector(".svc-opt.active")?.dataset.key;
+    const gender=$("nb_overlay")?.querySelector(".gender-opt.active")?.dataset.val||"";
+    if(!service)throw new Error("Select a nurse service.");
+    const prescription=await uploadFile("nb_rxFile","nurse-prescriptions",user.id);
+    return {patient_name:val("nb_patientName"),patient_age:val("nb_patientAge"),patient_religion:val("nb_patientReligion"),gender,service_type:service,duration:val("nb_duration"),doctor_name:val("nb_doctorName"),prescription_url:prescription,book_date:val("nb_bookDate"),book_time:val("nb_bookTime"),addr_house:val("nb_addrHouse"),addr_street:val("nb_addrStreet"),addr_landmark:val("nb_addrLandmark"),addr_city:val("nb_addrCity"),addr_pincode:val("nb_addrPincode"),addr_state:val("nb_addrState"),contact_no:val("nb_contactNo"),whatsapp_no:val("nb_whatsappNo")};
+  }
+  document.addEventListener("click",async e=>{
+    const labOnline=e.target.closest("#lb_upiDoneBtn");
+    const labCod=e.target.closest("#lb_confirmBtn");
+    const nurseOnline=e.target.closest("#nb_upiDoneBtn");
+    if(!labOnline&&!labCod&&!nurseOnline)return;
+    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    const button=labOnline||labCod||nurseOnline;
+    try{
+      if(labOnline||labCod){
+        await submitLab(labCod?"cod":"online",button);
+      }else{
+        const payload=await nursePayload();
+        if(!payload.patient_name||!payload.gender||!payload.book_date||!payload.book_time||!payload.addr_house||!payload.addr_street||!payload.addr_city||!payload.addr_pincode||!payload.contact_no||!payload.whatsapp_no)throw new Error("Please complete all required nurse booking fields.");
+        if(!/^[6-9][0-9]{9}$/.test(payload.contact_no)||!/^[6-9][0-9]{9}$/.test(payload.whatsapp_no))throw new Error("Enter valid 10-digit contact and WhatsApp numbers.");
+        await startOnline("nurse",payload,button);
+      }
+    }catch(err){alert(err?.message||"Could not start service booking.");setBusy(button,false,labOnline?"Pay Securely Online":labCod?"Submit Booking":"Pay Securely Online");}
+  },true);
+
+  function styleServicePaymentUi(){
+    ["lb","nb"].forEach(prefix=>{
+      const box=$(prefix+"_upiPayBox"); if(!box)return;
+      box.querySelectorAll(".upi-qr-box,.upi-divider,.upi-app-box").forEach(n=>n.style.display="none");
+      const confirm=$(prefix+"_upiStepConfirm");if(confirm)confirm.style.display="none";
+      const done=$(prefix+"_upiDoneBtn");if(done){done.innerHTML='<i class="fa-solid fa-lock"></i> Pay Securely Online';done.textContent="Pay Securely Online";}
+      const payNow=$(prefix+"_upiPayNowBtn");if(payNow)payNow.style.display="none";
+    });
+    const btn=$("lb_confirmBtn");if(btn)btn.textContent="Place COD Booking";
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",styleServicePaymentUi);else styleServicePaymentUi();
+  window.addEventListener("mf:page-enter",styleServicePaymentUi);
+
+  async function verifyReturnedServiceDraft(){
+    const params=new URLSearchParams(location.search),id=params.get("service_draft_id");
+    if(!id)return;
+    try{
+      const user=await currentUser();
+      let result={status:"pending"};
+      for(let i=0;i<30;i++){
+        result=await call("status",{draft_id:id});
+        if(result.status==="booked"){alert("Payment verified successfully. Your service booking has been received.");if(typeof loadMyBookings==="function")loadMyBookings();break;}
+        if(result.status==="failed"||result.status==="expired"){alert("Payment was not completed. You can try booking again.");break;}
+        await new Promise(resolve=>setTimeout(resolve,3000));
+      }
+      if(result.status!=="booked"&&result.status!=="failed"&&result.status!=="expired")alert("Payment verification is still pending. Please do not pay again; check My Bookings shortly.");
+    }catch(err){console.warn("Service payment return check:",err);alert("Could not check payment status right now. Please do not pay again; check My Bookings shortly.");}
+    finally{history.replaceState({},document.title,location.pathname+location.hash);}
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(verifyReturnedServiceDraft,500));else setTimeout(verifyReturnedServiceDraft,500);
+})();
