@@ -630,5 +630,7 @@ async function downloadPdf(){
 }
 load().then(async()=>{ await loadVerification(); if(params.get('download')==='1' && document.querySelector('.invoice-wrap')) setTimeout(downloadPdf,900); });
 </script>
+
+<script src="/analytics-consent.js?v=1" defer></script>
 </body>
 </html>
