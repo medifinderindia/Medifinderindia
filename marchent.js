@@ -3911,7 +3911,7 @@ console.log("marchent.js v15 loaded");
           <div class="field"><span>Select products</span>${pickerHtml(products, [], 'feat')}</div>
           <label class="field"><span>How many days?</span><input type="number" name="days" min="1" max="90" step="1" value="7" required></label>
           <div class="calc-box"><span><b id="fCount" style="color:var(--ink-900)">0</b> products × <b id="fDays" style="color:var(--ink-900)">7</b> days × ₹${RATE_PER_DAY}</span><span>Total: <b id="fTotal">₹0</b></span></div>
-          <button class="btn btn-primary" id="featGo" style="width:100%">Continue to payment</button>
+          <button class="btn btn-primary" id="featGo" style="width:100%">Pay Now</button>
         </form>
       </div>
       <div class="card panel">
