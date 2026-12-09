@@ -26,13 +26,13 @@
   <script>
     (function(){
       var params=new URLSearchParams(location.search);
-      var draftId=params.get("draft_id")||"";
+      var draftId=params.get("draft_id")||"";\n      var serviceDraftId=params.get("service_draft_id")||"";\n      var isService=!!serviceDraftId;\n      var returnId=serviceDraftId||draftId;
       var link=document.getElementById("return-link");
-      if(draftId) link.href="/user.html?mf_payment_return=1&draft_id="+encodeURIComponent(draftId);
-      if(draftId && "BroadcastChannel" in window){
+      if(returnId) link.href="/user.html?mf_payment_return=1&"+(isService?"service_draft_id=":"draft_id=")+encodeURIComponent(returnId);
+      if(returnId && "BroadcastChannel" in window){
         try{
           var channel=new BroadcastChannel("mf-famgateway-return");
-          channel.postMessage({type:"payment-return",draft_id:draftId});
+          channel.postMessage({type:"payment-return",draft_id:draftId,service_draft_id:serviceDraftId});
           channel.close();
         }catch(e){}
       }
