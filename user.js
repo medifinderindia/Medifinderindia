@@ -4248,33 +4248,8 @@ function setupCartPageModules() {
         });
     }
 
-    const payWithUpiBtn = document.getElementById('pay-with-upi-btn');
-    if (payWithUpiBtn) payWithUpiBtn.addEventListener('click', async function (e) {
-        if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
-        return handlePayWithUpiClick.call(this, e);
-    });
-
-    // "I've Completed the Payment" under the QR card — same confirmation step
-    // as the UPI-app path, just without an app-open attempt first.
-    const paidViaQrBtn = document.getElementById('paid-via-qr-btn');
-    if (paidViaQrBtn) paidViaQrBtn.addEventListener('click', async () => {
-        if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
-        const amountRupees = getCartGrandTotalRupees();
-        if (amountRupees <= 0) { showToast('Your cart total is ₹0.00 — add items before paying.', 'error'); return; }
-        if (!pendingOnlineOrderId) pendingOnlineOrderId = generateOrderId();
-        selectedOnlinePaymentMethod = 'UPI_QR';
-        showUpiPaymentConfirmStep();
-    });
-
-    const upiGoBackBtn = document.getElementById('upi-payment-goback-btn');
-    if (upiGoBackBtn) upiGoBackBtn.addEventListener('click', hideUpiPaymentConfirmStep);
-
-    const upiPaymentCompletedBtn = document.getElementById('upi-payment-completed-btn');
-    if (upiPaymentCompletedBtn) upiPaymentCompletedBtn.addEventListener('click', () => {
-        if (!selectedOnlinePaymentMethod) selectedOnlinePaymentMethod = 'UPI';
-        if (!mfReadUtr('upi-utr-input')) { showToast('Enter the 12-digit UTR / reference number from your payment app.', 'error'); return; }
-        processFinalOrderPayload();
-    });
+    // Manual UPI / UTR confirmation controls are intentionally disabled.
+    // All ONLINE orders are created only by the FamGateway hosted checkout.
 
     const methodRadios = document.querySelectorAll('input[name="payment_method"]');
     const initiallyCheckedMethod = document.querySelector('input[name="payment_method"]:checked');
@@ -5958,7 +5933,7 @@ async function processFinalOrderPayloadInternal() {
         // (see marchentorders.html/marchenthome.html getActionButtons() and
         // adminuser.js verifyUpiPayment()) — COD orders never carry it.
         payment_verification_status: selectedPaymentMethod === "COD" ? null : "pending",
-        payment_utr: selectedPaymentMethod === "COD" ? null : ((document.getElementById('upi-utr-input')?.value || '').replace(/\s+/g,'') || null),
+        payment_utr: null,
         status: "pending",
         transit_mode: calculatedTransitMode,
         eta_minutes: calculatedETA,
