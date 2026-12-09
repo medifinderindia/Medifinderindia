@@ -5191,12 +5191,14 @@ function recalculateBill() {
     let shipping = 0;
     let delivery = 0;
     if (subtotal > 0 && !freeDelivery) {
-        // One consistent delivery charge for both payment methods.
-        // COD is exactly ₹10 more through its handling fee; online has no
-        // shipping/platform/processing add-ons.
-        delivery = Math.max(10, Number(checkoutZoneBaseFee) || 0);
+        const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
+        delivery = getStandardDeliveryFee(tier.delivery);
+        shipping = Number(tier.shipping) || 0;
+        dynamicPlatformFee = Number(tier.platform) || 0;
+        dynamicProcessingCharge = Number(tier.processing) || 0;
     }
-    const cod = subtotal > 0 && selectedPaymentMethod === "COD" ? 10 : 0;
+    // COD is exactly ₹11 above the same online bill.
+    const cod = subtotal > 0 && selectedPaymentMethod === "COD" ? 11 : 0;
     let speedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
     discountAmount = Math.min(discountAmount, subtotal);
     // Tablet Coins: 1 coin = Rs 1 off. Never more than the medicine value left after other discounts.
@@ -5879,16 +5881,14 @@ async function processFinalOrderPayloadInternal() {
     const SHIPPING_THRESHOLD_FOR_ORDER = FREE_DELIVERY_THRESHOLD;
     const freeDeliveryForOrder = subtotal >= SHIPPING_THRESHOLD_FOR_ORDER;
     let orderShippingFee = 0, orderDeliveryFee = 0, orderPlatformFee = 0, orderProcessingFee = 0;
-    if (subtotal > 0 && selectedPaymentMethod === "COD") {
-        orderDeliveryFee = Math.max(10, Number(checkoutZoneBaseFee) || 0);
-    } else if (subtotal > 0 && !freeDeliveryForOrder) {
+    if (subtotal > 0 && !freeDeliveryForOrder) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         orderDeliveryFee = getStandardDeliveryFee(tier.delivery);
-        orderShippingFee = tier.shipping;
-        orderPlatformFee = tier.platform;
-        orderProcessingFee = tier.processing;
+        orderShippingFee = Number(tier.shipping) || 0;
+        orderPlatformFee = Number(tier.platform) || 0;
+        orderProcessingFee = Number(tier.processing) || 0;
     }
-    const orderCodFee = subtotal > 0 && selectedPaymentMethod === "COD" ? 10 : 0;
+    const orderCodFee = subtotal > 0 && selectedPaymentMethod === "COD" ? 11 : 0;
     const orderSpeedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
 
     let currentUserId = '';
