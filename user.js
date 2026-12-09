@@ -4239,75 +4239,12 @@ function setupCartPageModules() {
     const applyCouponBtn = document.getElementById('apply-coupon-btn');
     if (applyCouponBtn) applyCouponBtn.addEventListener('click', handleCouponApplication);
 
-    const upiAppButtons = document.querySelectorAll("[data-mf-upi-app]");
-    upiAppButtons.forEach(appButton => {
-        if (appButton.dataset.bound === "1") return;
-        appButton.dataset.bound = "1";
-        appButton.addEventListener("click", () => {
-            upiAppButtons.forEach(other => { other.classList.remove("is-selected"); other.setAttribute("aria-pressed", "false"); });
-            appButton.classList.add("is-selected");
-            appButton.setAttribute("aria-pressed", "true");
-            const mode = document.getElementById("mf-fg-payment-mode");
-            if (mode) mode.value = appButton.dataset.mfUpiApp || "any";
-            selectedOnlinePaymentMethod = "UPI";
-            const qrChoice = document.getElementById("mf-upi-qr-choice");
-            if (qrChoice) qrChoice.classList.remove("is-selected");
-            const qrPanel = document.getElementById("mf-fg-qr-panel");
-            if (qrPanel) qrPanel.style.display = "none";
-            const payButton = document.getElementById("mf-fg-start-btn");
-            if (payButton) payButton.innerHTML = '<i class="fa-solid fa-mobile-screen-button"></i> Open ' + (appButton.textContent || "UPI App").trim();
-        });
-    });
-    const qrChoice = document.getElementById("mf-upi-qr-choice");
-    if (qrChoice && qrChoice.dataset.bound !== "1") {
-        qrChoice.dataset.bound = "1";
-        qrChoice.addEventListener("click", () => {
-            const mode = document.getElementById("mf-fg-payment-mode");
-            if (mode) mode.value = "qr";
-            upiAppButtons.forEach(other => { other.classList.remove("is-selected"); other.setAttribute("aria-pressed", "false"); });
-            qrChoice.classList.add("is-selected");
-            const manualStep = document.getElementById("mf-manual-upi-confirm");
-            if (manualStep) manualStep.style.display = "none";
-            const payButton = document.getElementById("mf-fg-start-btn");
-            if (payButton) payButton.innerHTML = '<i class="fa-solid fa-qrcode"></i> Open FamGateway Secure Checkout';
-        });
-    }
+    // Online checkout has a single route: FamGateway hosted checkout.
     const famGatewayBtn = document.getElementById("mf-fg-start-btn");
     if (famGatewayBtn && famGatewayBtn.dataset.famGatewayBound !== "1") {
         famGatewayBtn.dataset.famGatewayBound = "1";
         famGatewayBtn.addEventListener("click", async () => {
-            const selectedMode = document.getElementById("mf-fg-payment-mode")?.value || "any";
-            if (selectedMode === "qr") await startFamGatewayCheckout();
-            else await handlePayWithUpiClick();
-        });
-    }
-    // Restore the UTR step if Android returned to a reloaded checkout page.
-    try {
-        const previousAttempt = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null");
-        if (previousAttempt && pendingOnlineOrderId && Date.now() - Number(previousAttempt.time || 0) < 1800000) {
-            const mode = document.getElementById("mf-fg-payment-mode");
-            if (mode) mode.value = previousAttempt.app || "any";
-            upiAppButtons.forEach(button => {
-                const selected = button.dataset.mfUpiApp === (previousAttempt.app || "any");
-                button.classList.toggle("is-selected", selected);
-                button.setAttribute("aria-pressed", selected ? "true" : "false");
-            });
-            const manualStep = document.getElementById("mf-manual-upi-confirm");
-            if (manualStep) manualStep.style.display = "block";
-            const status = document.getElementById("upi-pay-status-msg");
-            if (status) status.textContent = "Previous UPI attempt found. If you already paid, enter its 12-digit UTR below. Do not pay again unless the first payment failed.";
-        }
-    } catch (e) {}
-    const copyUpiButton = document.getElementById("mf-copy-upi-vpa");
-    if (copyUpiButton && copyUpiButton.dataset.bound !== "1") {
-        copyUpiButton.dataset.bound = "1";
-        copyUpiButton.addEventListener("click", async () => {
-            try {
-                await navigator.clipboard.writeText(UPI_PAYEE_MOBILE);
-                showToast("UPI ID copied.", "success");
-            } catch (e) {
-                showToast("Copy failed. Please copy 9593625498 manually.", "error");
-            }
+            if (selectedPaymentMethod === "ONLINE") await startFamGatewayCheckout();
         });
     }
 
@@ -4368,33 +4305,6 @@ function setupCartPageModules() {
             refreshShiprocketRateAndBill();
 
             if (e.target.value === 'ONLINE') {
-                // If the customer returned from a UPI app or switched methods,
-                // reuse the same order reference only while its amount still matches.
-                try {
-                    const attempt = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null");
-                    const fresh = attempt && attempt.orderId && Date.now() - Number(attempt.time || 0) < 1800000;
-                    const sameAmount = fresh && Math.abs(Number(attempt.amount) - getCartGrandTotalRupees()) <= 0.01;
-                    const manualStep = document.getElementById("mf-manual-upi-confirm");
-                    if (sameAmount) {
-                        pendingOnlineOrderId = String(attempt.orderId);
-                        selectedOnlinePaymentMethod = "UPI";
-                        const mode = document.getElementById("mf-fg-payment-mode");
-                        if (mode) mode.value = attempt.app || "any";
-                        if (manualStep) manualStep.style.display = "block";
-                    } else {
-                        pendingOnlineOrderId = null;
-                        selectedOnlinePaymentMethod = null;
-                        localStorage.removeItem("medi_last_upi_attempt");
-                        if (manualStep) manualStep.style.display = "none";
-                        const utr = document.getElementById("upi-utr-input");
-                        if (utr) utr.value = "";
-                    }
-                } catch (restoreError) {}
-            }
-
-            if (e.target.value === 'ONLINE') {
-                // Read the amount AFTER recalculateBill() so it reflects the
-                // total with the COD handling fee removed.
                 const amtEl = document.getElementById('upi-drawer-amount');
                 if (amtEl) amtEl.textContent = document.getElementById('bill-grand-total')?.innerText || '₹0.00';
             }
@@ -5299,9 +5209,8 @@ function recalculateBill() {
     let shipping = 0;
     let delivery = 0;
     if (subtotal > 0 && selectedPaymentMethod === "COD") {
-        // COD uses the approved service-zone fee returned by Supabase; do not
-        // show client-invented shipping/platform/processing/COD surcharges.
-        delivery = Math.max(0, Number(checkoutZoneBaseFee) || 0);
+        // Match the server-verified COD minimum delivery fee.
+        delivery = Math.max(10, Number(checkoutZoneBaseFee) || 0);
     } else if (subtotal > 0 && !freeDelivery) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         delivery = getStandardDeliveryFee(tier.delivery);
@@ -5309,7 +5218,7 @@ function recalculateBill() {
         dynamicPlatformFee = tier.platform;
         dynamicProcessingCharge = tier.processing;
     }
-    let cod = 0;
+    const cod = subtotal > 0 && selectedPaymentMethod === "COD" ? 10 : 0;
     let speedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
     discountAmount = Math.min(discountAmount, subtotal);
     // Tablet Coins: 1 coin = Rs 1 off. Never more than the medicine value left after other discounts.
@@ -5359,9 +5268,9 @@ function recalculateBill() {
         if (codRow) codRow.style.display = cod > 0 ? 'flex' : 'none';
         if (codEl) codEl.innerText = `₹${cod.toFixed(2)}`;
         const shippingEl = document.getElementById('bill-shipping');
-        if (shippingEl) shippingEl.innerText = freeDelivery ? 'FREE' : `₹${shipping.toFixed(2)}`;
+        if (shippingEl) shippingEl.innerText = shipping > 0 ? `₹${shipping.toFixed(2)}` : 'FREE';
         const deliveryEl = document.getElementById('bill-delivery');
-        if (deliveryEl) deliveryEl.innerText = freeDelivery ? 'FREE' : `₹${delivery.toFixed(2)}`;
+        if (deliveryEl) deliveryEl.innerText = delivery > 0 ? `₹${delivery.toFixed(2)}` : 'FREE';
         const distEl = document.getElementById('bill-delivery-distance');
         if (distEl) distEl.innerText = (cartDeliveryDistanceKm !== null && cartDeliveryDistanceKm !== undefined) ? ` (~${cartDeliveryDistanceKm.toFixed(1)} km)` : '';
         // Optional "Estimated delivery time: 15 min" line — only populated
@@ -5369,9 +5278,9 @@ function recalculateBill() {
         const etaEl = document.getElementById('bill-delivery-eta');
         if (etaEl) etaEl.innerText = (cartDeliveryEtaMin !== null && cartDeliveryEtaMin !== undefined) ? `Estimated delivery time: ${cartDeliveryEtaMin} min` : '';
         const platEl = document.getElementById('bill-platform');
-        if (platEl) platEl.innerText = `₹${dynamicPlatformFee.toFixed(2)}`;
+        if (platEl) platEl.innerText = dynamicPlatformFee > 0 ? `₹${dynamicPlatformFee.toFixed(2)}` : 'FREE';
         const chargeEl = document.getElementById('bill-order-charge');
-        if (chargeEl) chargeEl.innerText = `₹${dynamicProcessingCharge.toFixed(2)}`;
+        if (chargeEl) chargeEl.innerText = dynamicProcessingCharge > 0 ? `₹${dynamicProcessingCharge.toFixed(2)}` : 'FREE';
         const totalEl = document.getElementById('bill-grand-total');
         if (totalEl) totalEl.innerText = `₹${grandTotal.toFixed(2)}`;
         const freeTag = document.getElementById('free-delivery-tag');
@@ -5876,11 +5785,7 @@ async function handlePlaceOrderClick() {
     // needs an account. The cart (localStorage) survives the login round-trip.
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     if (selectedPaymentMethod === 'ONLINE') {
-        const selectedMode = document.getElementById("mf-fg-payment-mode")?.value || "any";
-        if (selectedMode === "qr") { await startFamGatewayCheckout(); return; }
-        selectedOnlinePaymentMethod = "UPI";
-        if (!mfReadUtr("upi-utr-input")) { showToast("Pay to 9593625498 and enter the 12-digit UTR first.", "error"); return; }
-        await processFinalOrderPayload();
+        await startFamGatewayCheckout();
         return;
     }
     processFinalOrderPayload();
@@ -5888,8 +5793,8 @@ async function handlePlaceOrderClick() {
 
 async function processFinalOrderPayloadInternal() {
     if (selectedPaymentMethod === "ONLINE") {
-        selectedOnlinePaymentMethod = "UPI";
-        if (!mfReadUtr("upi-utr-input")) { showToast("Enter the 12-digit UTR from your UPI app before submitting.", "error"); return; }
+        await startFamGatewayCheckout();
+        return;
     }
     if (!supabase) { showToast("Secure order service is unavailable. Please reconnect and try again.", "error"); return; }
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
@@ -5997,7 +5902,7 @@ async function processFinalOrderPayloadInternal() {
     const freeDeliveryForOrder = subtotal >= SHIPPING_THRESHOLD_FOR_ORDER;
     let orderShippingFee = 0, orderDeliveryFee = 0, orderPlatformFee = 0, orderProcessingFee = 0;
     if (subtotal > 0 && selectedPaymentMethod === "COD") {
-        orderDeliveryFee = Math.max(0, Number(checkoutZoneBaseFee) || 0);
+        orderDeliveryFee = Math.max(10, Number(checkoutZoneBaseFee) || 0);
     } else if (subtotal > 0 && !freeDeliveryForOrder) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         orderDeliveryFee = getStandardDeliveryFee(tier.delivery);
@@ -6005,7 +5910,7 @@ async function processFinalOrderPayloadInternal() {
         orderPlatformFee = tier.platform;
         orderProcessingFee = tier.processing;
     }
-    const orderCodFee = 0;
+    const orderCodFee = subtotal > 0 && selectedPaymentMethod === "COD" ? 10 : 0;
     const orderSpeedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
 
     let currentUserId = '';
