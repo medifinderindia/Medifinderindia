@@ -4243,46 +4243,14 @@ function setupCartPageModules() {
     const applyCouponBtn = document.getElementById('apply-coupon-btn');
     if (applyCouponBtn) applyCouponBtn.addEventListener('click', handleCouponApplication);
 
-    const upiAppButtons = document.querySelectorAll("[data-mf-upi-app]");
-    upiAppButtons.forEach(appButton => {
-        if (appButton.dataset.bound === "1") return;
-        appButton.dataset.bound = "1";
-        appButton.addEventListener("click", () => {
-            upiAppButtons.forEach(other => { other.classList.remove("is-selected"); other.setAttribute("aria-pressed", "false"); });
-            appButton.classList.add("is-selected");
-            appButton.setAttribute("aria-pressed", "true");
-            const mode = document.getElementById("mf-fg-payment-mode");
-            if (mode) mode.value = appButton.dataset.mfUpiApp || "any";
-            selectedOnlinePaymentMethod = "UPI";
-            const qrChoice = document.getElementById("mf-upi-qr-choice");
-            if (qrChoice) qrChoice.classList.remove("is-selected");
-            const qrPanel = document.getElementById("mf-fg-qr-panel");
-            if (qrPanel) qrPanel.style.display = "none";
-            const payButton = document.getElementById("mf-fg-start-btn");
-            if (payButton) payButton.innerHTML = '<i class="fa-solid fa-mobile-screen-button"></i> Open ' + (appButton.textContent || "UPI App").trim();
-        });
-    });
-    const qrChoice = document.getElementById("mf-upi-qr-choice");
-    if (qrChoice && qrChoice.dataset.bound !== "1") {
-        qrChoice.dataset.bound = "1";
-        qrChoice.addEventListener("click", () => {
-            const mode = document.getElementById("mf-fg-payment-mode");
-            if (mode) mode.value = "qr";
-            upiAppButtons.forEach(other => { other.classList.remove("is-selected"); other.setAttribute("aria-pressed", "false"); });
-            qrChoice.classList.add("is-selected");
-            const manualStep = document.getElementById("mf-manual-upi-confirm");
-            if (manualStep) manualStep.style.display = "none";
-            const payButton = document.getElementById("mf-fg-start-btn");
-            if (payButton) payButton.innerHTML = '<i class="fa-solid fa-qrcode"></i> Open FamGateway Secure Checkout';
-        });
-    }
+    // One online route only: FamGateway hosted checkout. No app picker,
+    // manual UPI number, QR choice or customer-entered UTR.
     const famGatewayBtn = document.getElementById("mf-fg-start-btn");
     if (famGatewayBtn && famGatewayBtn.dataset.famGatewayBound !== "1") {
         famGatewayBtn.dataset.famGatewayBound = "1";
         famGatewayBtn.addEventListener("click", async () => {
-            const selectedMode = document.getElementById("mf-fg-payment-mode")?.value || "any";
-            if (selectedMode === "qr") await startFamGatewayCheckout();
-            else await handlePayWithUpiClick();
+            if (selectedPaymentMethod !== "ONLINE") return;
+            await startFamGatewayCheckout();
         });
     }
     // Restore the UTR step if Android returned to a reloaded checkout page.
@@ -5303,9 +5271,9 @@ function recalculateBill() {
     let shipping = 0;
     let delivery = 0;
     if (subtotal > 0 && selectedPaymentMethod === "COD") {
-        // COD uses the approved service-zone fee returned by Supabase; do not
-        // show client-invented shipping/platform/processing/COD surcharges.
-        delivery = Math.max(0, Number(checkoutZoneBaseFee) || 0);
+        // COD always carries the published minimum delivery charge, even if
+        // the legacy service-zone base_fee is unset (zero).
+        delivery = Math.max(10, Number(checkoutZoneBaseFee) || 0);
     } else if (subtotal > 0 && !freeDelivery) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         delivery = getStandardDeliveryFee(tier.delivery);
@@ -5313,7 +5281,7 @@ function recalculateBill() {
         dynamicPlatformFee = tier.platform;
         dynamicProcessingCharge = tier.processing;
     }
-    let cod = 0;
+    const cod = subtotal > 0 && selectedPaymentMethod === "COD" ? 10 : 0;
     let speedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
     discountAmount = Math.min(discountAmount, subtotal);
     // Tablet Coins: 1 coin = Rs 1 off. Never more than the medicine value left after other discounts.
@@ -5880,21 +5848,13 @@ async function handlePlaceOrderClick() {
     // needs an account. The cart (localStorage) survives the login round-trip.
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     if (selectedPaymentMethod === 'ONLINE') {
-        const selectedMode = document.getElementById("mf-fg-payment-mode")?.value || "any";
-        if (selectedMode === "qr") { await startFamGatewayCheckout(); return; }
-        selectedOnlinePaymentMethod = "UPI";
-        if (!mfReadUtr("upi-utr-input")) { showToast("Pay to 9593625498 and enter the 12-digit UTR first.", "error"); return; }
-        await processFinalOrderPayload();
+        await startFamGatewayCheckout();
         return;
     }
     processFinalOrderPayload();
 }
 
 async function processFinalOrderPayloadInternal() {
-    if (selectedPaymentMethod === "ONLINE") {
-        selectedOnlinePaymentMethod = "UPI";
-        if (!mfReadUtr("upi-utr-input")) { showToast("Enter the 12-digit UTR from your UPI app before submitting.", "error"); return; }
-    }
     if (!supabase) { showToast("Secure order service is unavailable. Please reconnect and try again.", "error"); return; }
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
     if (currentCart.length === 0) { showToast("Your cart is empty!", "error"); return; }
@@ -6001,7 +5961,7 @@ async function processFinalOrderPayloadInternal() {
     const freeDeliveryForOrder = subtotal >= SHIPPING_THRESHOLD_FOR_ORDER;
     let orderShippingFee = 0, orderDeliveryFee = 0, orderPlatformFee = 0, orderProcessingFee = 0;
     if (subtotal > 0 && selectedPaymentMethod === "COD") {
-        orderDeliveryFee = Math.max(0, Number(checkoutZoneBaseFee) || 0);
+        orderDeliveryFee = Math.max(10, Number(checkoutZoneBaseFee) || 0);
     } else if (subtotal > 0 && !freeDeliveryForOrder) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         orderDeliveryFee = getStandardDeliveryFee(tier.delivery);
@@ -6009,7 +5969,7 @@ async function processFinalOrderPayloadInternal() {
         orderPlatformFee = tier.platform;
         orderProcessingFee = tier.processing;
     }
-    const orderCodFee = 0;
+    const orderCodFee = subtotal > 0 && selectedPaymentMethod === "COD" ? 10 : 0;
     const orderSpeedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
 
     let currentUserId = '';
