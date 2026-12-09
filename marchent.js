@@ -3971,7 +3971,12 @@ console.log("marchent.js v15 loaded");
   async function renderSponsoredBannerRows() {
     const host = document.getElementById('sponsoredBannerList'); if (!host) return;
     try {
-      const result = await sponsoredBannerCall('list', {}); const rows = result.items || [];
+      let result = await sponsoredBannerCall('list', {}); let rows = result.items || [];
+      const pendingRows = rows.filter(row => row.status === 'gateway_opened');
+      if (pendingRows.length) {
+        await Promise.all(pendingRows.map(row => sponsoredBannerCall('status', { id: row.id }).catch(() => null)));
+        result = await sponsoredBannerCall('list', {}); rows = result.items || [];
+      }
       host.innerHTML = rows.length ? rows.map(row => {
         const state = row.status === 'active' && row.expires_at && new Date(row.expires_at).getTime() <= Date.now() ? 'expired' : row.status;
         return '<div class="list-row" style="padding:12px 0"><div style="display:flex;gap:12px;align-items:center;min-width:0;flex:1"><img src="' + esc(row.image_url) + '" alt="Sponsored banner" style="width:104px;aspect-ratio:3/1;object-fit:cover;border-radius:8px;background:#f1f5f9"><div class="list-row-main"><div class="cell-strong">' + esc(row.title || 'Sponsored product banner') + '</div><div class="cell-muted list-sub">₹20 · 24 hours · ' + esc(bannerStatusLabel(state)) + '</div><div class="cell-muted list-sub">' + (state === 'active' ? esc(bannerExpiryLabel(row.expires_at)) : (state === 'gateway_opened' ? 'Complete payment to activate' : '')) + '</div></div></div><div class="list-row-side">' + (state === 'gateway_opened' && row.payment_url ? '<button class="btn btn-primary btn-sm" data-banner-pay="' + esc(row.payment_url) + '">Pay now</button>' : promoPill(state)) + '</div></div>';
