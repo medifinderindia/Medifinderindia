@@ -2552,7 +2552,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 <script src="push-notifications.js?v=81cb258c" defer></script>
     <script async src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" onload="window.dispatchEvent(new Event('mf:leaflet-ready'))"></script>
     <script src="prod-utils.js?v=20261130-loadingfix"></script>
-    <script src="user.js?v=20261205-home-products-retry"></script>
+    <script src="user.js?v=20261209-public-home-rpc-products"></script>
     <script>
     function mfScrollToSection(id) {
         var el = document.getElementById(id);
@@ -2721,6 +2721,14 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
     var msg=$("#no-products-msg");
     if(real){ if(msg&&!$("#home-medicine-search").value) msg.style.display="none"; return; }
     if(force){
+      // Preserve the loader's explicit API-error state; never mislabel a failed
+      // request as "no medicines available".
+      if(grid.dataset.mfLoadState==="error") return;
+      if(grid.dataset.mfLoadState==="loading"){
+        grid.dataset.mfLoadState="error";
+        if(typeof mfShowGridError==="function") mfShowGridError(grid,msg,false,null);
+        return;
+      }
       [].slice.call(grid.querySelectorAll(".skeleton-card")).forEach(function(n){n.remove();});
       if(msg){msg.innerHTML='<i class="fa-solid fa-box-open" style="font-size:2rem;color:#ccc;margin-bottom:8px;display:block;"></i>No medicines available near you right now.';msg.style.display="block";}
     }
