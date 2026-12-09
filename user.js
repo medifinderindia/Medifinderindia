@@ -5795,6 +5795,15 @@ async function handlePlaceOrderClick() {
     // Public-home flow: a guest can browse and fill a cart, but placing an order
     // needs an account. The cart (localStorage) survives the login round-trip.
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
+    if (typeof window.mfTrackEvent === 'function') {
+        window.mfTrackEvent('begin_checkout', {
+            currency: 'INR',
+            value: Number(String(document.getElementById('bill-grand-total')?.innerText || '').replace(/[^0-9.]/g, '')) || 0,
+            item_count: currentCart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0),
+            service_category: 'medicine',
+            payment_method: selectedPaymentMethod
+        });
+    }
     if (selectedPaymentMethod === 'ONLINE') {
         await startFamGatewayCheckout();
         return;
