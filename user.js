@@ -1234,9 +1234,9 @@ function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFi
 async function loadHomeProductGrid(isInstrumentMode, merchantFilterId) {
     const productsGrid = document.getElementById('main-products-grid');
     const noProductsMsg = document.getElementById('no-products-msg');
-    const embeddedCards = productsGrid ? productsGrid.querySelectorAll('.product-card') : [];
     let allProductNames = [];
     if (!productsGrid) return allProductNames;
+    productsGrid.dataset.mfLoadState = 'loading';
     if (supabase) {
         try {
             const _mfGridKey = 'mf_hg1:' + (merchantFilterId || '') + ':' + (isInstrumentMode ? 'i' : 'm');
@@ -1251,12 +1251,19 @@ async function loadHomeProductGrid(isInstrumentMode, merchantFilterId) {
                     productsGrid.dataset.mfSig = ''; // first visit: the existing skeleton cards stay until real data arrives
                 }
             } catch (e) {}
-            let medQuery = supabase.from('medicines').select('*').eq('status', 'Approved').order('id', { ascending: false }).limit(merchantFilterId ? 300 : 120); // PERF: never pull the whole catalogue in one request
-            if (merchantFilterId) medQuery = medQuery.eq('merchant_id', merchantFilterId);
-            if (isInstrumentMode) medQuery = medQuery.eq('product_type', 'Instrument');
-            const { data: dbProducts, error: dbError } = await medQuery;
+            // Use the narrowly-scoped SECURITY DEFINER RPC for public catalogue reads.
+            // This avoids exposing the private merchants table to anon and keeps its
+            // verified-shop / product-type / Rx checks on the database server.
+            const merchantIdForQuery = merchantFilterId && /^\\d+$/.test(String(merchantFilterId))
+                ? Number(merchantFilterId) : null;
+            const { data: dbProducts, error: dbError } = await supabase.rpc('get_public_home_products', {
+                p_limit: merchantFilterId ? 300 : 120,
+                p_merchant_id: merchantIdForQuery,
+                p_instrument_mode: !!isInstrumentMode
+            });
             
-            if (!dbError && dbProducts && dbProducts.length > 0) {
+            if (!dbError && Array.isArray(dbProducts) && dbProducts.length > 0) {
+                productsGrid.dataset.mfLoadState = 'ready';
                 allProductNames = dbProducts.map(p => p.name || p.product_name);
 
                 const merchantIdsForDistance = [...new Set(dbProducts.map(p => p.merchant_id).filter(Boolean))];
@@ -1288,7 +1295,8 @@ async function loadHomeProductGrid(isInstrumentMode, merchantFilterId) {
                     dbProducts.forEach(p => { const r = mfRealRatings[p.id]; if (r && r.count > 0) _rSnap[p.id] = [r.avg, r.count]; });
                     localStorage.setItem(_mfGridKey, JSON.stringify({ t: Date.now(), p: dbProducts, m: merchantCoordsMap, r: _rSnap }));
                 } catch (e) { /* storage full / private mode — cache is optional */ }
-            } else if (dbProducts && dbProducts.length === 0) {
+            } else if (!dbError && Array.isArray(dbProducts) && dbProducts.length === 0) {
+                productsGrid.dataset.mfLoadState = 'empty';
                 // No medicines available
                 productsGrid.innerHTML = ''; productsGrid.dataset.mfSig = '';
                 if (noProductsMsg) {
@@ -1296,23 +1304,19 @@ async function loadHomeProductGrid(isInstrumentMode, merchantFilterId) {
                     noProductsMsg.style.display = 'block';
                 }
             } else {
-                // Show embedded products when no DB products
+                // An API/RLS error is not the same as a genuine empty catalogue.
+                productsGrid.dataset.mfLoadState = 'error';
+                console.error('[home-products] public catalogue RPC failed:', dbError);
                 mfShowGridError(productsGrid, noProductsMsg, isInstrumentMode, merchantFilterId);
-                embeddedCards.forEach(card => card.style.display = 'block');
-                if (noProductsMsg && productsGrid.querySelector('.product-card')) noProductsMsg.style.display = 'none';
             }
         } catch (e) {
-
-            // Show embedded products on error
-            mfShowGridError(productsGrid, noProductsMsg);
-            embeddedCards.forEach(card => card.style.display = 'block');
-            if (noProductsMsg && productsGrid.querySelector('.product-card')) noProductsMsg.style.display = 'none';
+            productsGrid.dataset.mfLoadState = 'error';
+            console.error('[home-products] catalogue load failed:', e);
+            mfShowGridError(productsGrid, noProductsMsg, isInstrumentMode, merchantFilterId);
         }
     } else {
-        // No supabase - show embedded products
-        mfShowGridError(productsGrid, noProductsMsg);
-        embeddedCards.forEach(card => card.style.display = 'block');
-        if (noProductsMsg && productsGrid.querySelector('.product-card')) noProductsMsg.style.display = 'none';
+        productsGrid.dataset.mfLoadState = 'error';
+        mfShowGridError(productsGrid, noProductsMsg, isInstrumentMode, merchantFilterId);
     }
     return allProductNames;
 }
