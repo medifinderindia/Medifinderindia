@@ -26,7 +26,23 @@ Deno.serve(async(req:Request)=>{
  const url=new URL(req.url),action=url.searchParams.get("action")||"";
  try{
   const supa=env("SUPABASE_URL"),admin=createClient(supa,env("SUPABASE_SERVICE_ROLE_KEY"));
-  if(req.method==="GET"&&action==="return")return Response.redirect("https://www.medifinderindia.com/marchent.html#promotions",303);
+  if(req.method==="GET"&&action==="return"){
+   const paymentId=url.searchParams.get("payment_id")||"";
+   if(paymentId){
+    const {data:pay}=await admin.from("featured_promotion_payments").select("*").eq("id",paymentId).maybeSingle();
+    if(pay&&pay.status==="gateway_opened"&&pay.gateway_order_id){
+     const checked=await check(String(pay.gateway_order_id),Number(pay.amount));
+     if(checked.status==="verified"){
+      const now=new Date().toISOString();
+      await admin.from("featured_promotion_payments").update({status:"verified",utr:checked.utr,verified_at:now,updated_at:now}).eq("id",pay.id).eq("status","gateway_opened");
+      await admin.from("promotions").update({status:"active",is_active:true}).eq("id",pay.promotion_id).eq("merchant_id",pay.merchant_id).eq("status","pending_payment");
+     }else if(checked.status==="failed"){
+      await admin.from("featured_promotion_payments").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",pay.id);
+     }
+    }
+   }
+   return Response.redirect("https://www.medifinderindia.com/marchent.html#promotions",303);
+  }
   if(req.method!=="POST")return json({error:"POST only"},405);
   const auth=req.headers.get("Authorization")||"";
   const userClient=createClient(supa,env("SUPABASE_ANON_KEY"),{global:{headers:{Authorization:auth}}});
@@ -42,7 +58,7 @@ Deno.serve(async(req:Request)=>{
    if(!Number.isFinite(amount)||amount<=0||amount>100000||!/^\\d{10}$/.test(phone))return json({error:"Check promotion amount and merchant phone number"},400);
    const {data:row,error:ie}=await admin.from("featured_promotion_payments").insert({promotion_id:promo.id,merchant_id:merchant.id,auth_user_id:user.id,amount,status:"pending"}).select("id").single();
    if(ie||!row)throw new Error("Could not initialize secure promotion payment");
-   const payload={amount:Number(amount.toFixed(2)),customer_name:String(merchant.merchant_name||merchant.shop_name||"MediFinder Merchant").slice(0,120),customer_phone:phone,customer_email:String(user.email||"").slice(0,180),redirect_url:base+"?action=return",webhook_url:"https://rnpbglinkpsikeszcjcl.supabase.co/functions/v1/famgateway-checkout?action=webhook"};
+   const payload={amount:Number(amount.toFixed(2)),customer_name:String(merchant.merchant_name||merchant.shop_name||"MediFinder Merchant").slice(0,120),customer_phone:phone,customer_email:String(user.email||"").slice(0,180),redirect_url:base+"?action=return&payment_id="+encodeURIComponent(row.id),webhook_url:"https://rnpbglinkpsikeszcjcl.supabase.co/functions/v1/famgateway-checkout?action=webhook"};
    const response=await fetch("https://famgateway.in/api/create-order",{method:"POST",headers:{"Content-Type":"application/json","X-Api-Key":env("FAMGATEWAY_API_KEY"),Accept:"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)}).catch(()=>null);
    if(!response)return json({error:"FamGateway request timed out. Check promotion payment status before retrying."},202);
    const raw=await response.text();let result:any={};try{result=JSON.parse(raw);}catch{}
