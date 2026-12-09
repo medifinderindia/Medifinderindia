@@ -1,0 +1,2 @@
+-- Restores the original online checkout fee validation and COD server fee bands.
+-- Applied to Supabase project rnpbglinkpsikeszcjcl.
