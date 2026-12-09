@@ -23,6 +23,25 @@ $$;
 revoke all on function public.merchant_is_current_user(bigint) from public;
 grant execute on function public.merchant_is_current_user(bigint) to anon, authenticated;
 
+create or replace function public.merchant_is_publicly_listable(p_merchant bigint)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $
+  select exists (
+    select 1
+    from public.merchants m
+    where m.id = p_merchant
+      and lower(coalesce(m.status, '')) in ('active', 'approved')
+      and lower(coalesce(m.license_status, '')) in ('verified', 'approved')
+  );
+$;
+
+revoke all on function public.merchant_is_publicly_listable(bigint) from public;
+grant execute on function public.merchant_is_publicly_listable(bigint) to anon, authenticated;
+
 drop policy if exists meds_sel on public.medicines;
 create policy meds_sel
 on public.medicines
@@ -31,6 +50,7 @@ to public
 using (
   (
     status = any (array['Approved'::text, 'Active'::text])
+    and public.merchant_is_publicly_listable(merchant_id)
     and public.merchant_is_verified(merchant_id)
     and public.merchant_may_show_type(merchant_id, product_type)
     and (
