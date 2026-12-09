@@ -3587,7 +3587,7 @@ console.log("marchent.js v15 loaded");
   const valueLabel = (type, v) => type === 'fixed' || type === 'flat' ? money(v) + ' off' : v + '% off';
   const productNames = (ids, products) => { const m = new Map(products.map(p => [Number(p.id), p.name])); const names = ids.map(i => m.get(i)).filter(Boolean); return names.length ? (names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2} more` : '')) : (ids.length ? `${ids.length} products` : 'All products'); };
 
-  const PROMO_TABS = [['offers', '🔥 Offers'], ['discounts', 'Discounts'], ['coupons', 'Coupons'], ['flash', 'Flash sales'], ['price', 'Price management'], ['featured', 'Featured'], ['analytics', 'Analytics'], ['how', 'How it works']];
+  const PROMO_TABS = [['offers', '🔥 Offers'], ['discounts', 'Discounts'], ['coupons', 'Coupons'], ['flash', 'Flash sales'], ['price', 'Price management'], ['featured', 'Featured'], ['banner', 'Sponsored Banner'], ['analytics', 'Analytics'], ['how', 'How it works']];
   const PROMO_TAB = {};
 
   PAGES.promotions = async (param) => {
@@ -3957,6 +3957,70 @@ console.log("marchent.js v15 loaded");
     }
   };
 
+  /* ---- Sponsored banner ads: separate from existing Featured product promotions ---- */
+  let sponsoredBannerPollTimer = null;
+  async function sponsoredBannerCall(action, body) {
+    if (!sb) throw new Error('Secure connection is unavailable. Please sign in again.');
+    const { data, error } = await sb.functions.invoke('sponsored-banner-payment?action=' + encodeURIComponent(action), { body: body || {} });
+    if (error) throw new Error(error.message || 'Sponsored banner service is unavailable.');
+    if (data && data.error) throw new Error(data.error);
+    return data || {};
+  }
+  const bannerStatusLabel = (s) => ({ active: 'Active', gateway_opened: 'Payment pending', pending_payment: 'Preparing payment', expired: 'Expired', failed: 'Payment failed' }[s] || s || 'Unknown');
+  const bannerExpiryLabel = (v) => { if (!v) return ''; const ms = new Date(v).getTime() - Date.now(); if (ms <= 0) return 'Expired'; const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000); return h + 'h ' + m + 'm remaining'; };
+  async function renderSponsoredBannerRows() {
+    const host = document.getElementById('sponsoredBannerList'); if (!host) return;
+    try {
+      const result = await sponsoredBannerCall('list', {}); const rows = result.items || [];
+      host.innerHTML = rows.length ? rows.map(row => {
+        const state = row.status === 'active' && row.expires_at && new Date(row.expires_at).getTime() <= Date.now() ? 'expired' : row.status;
+        return '<div class="list-row" style="padding:12px 0"><div style="display:flex;gap:12px;align-items:center;min-width:0;flex:1"><img src="' + esc(row.image_url) + '" alt="Sponsored banner" style="width:104px;aspect-ratio:3/1;object-fit:cover;border-radius:8px;background:#f1f5f9"><div class="list-row-main"><div class="cell-strong">' + esc(row.title || 'Sponsored product banner') + '</div><div class="cell-muted list-sub">₹20 · 24 hours · ' + esc(bannerStatusLabel(state)) + '</div><div class="cell-muted list-sub">' + (state === 'active' ? esc(bannerExpiryLabel(row.expires_at)) : (state === 'gateway_opened' ? 'Complete payment to activate' : '')) + '</div></div></div><div class="list-row-side">' + (state === 'gateway_opened' && row.payment_url ? '<button class="btn btn-primary btn-sm" data-banner-pay="' + esc(row.payment_url) + '">Pay now</button>' : promoPill(state)) + '</div></div>';
+      }).join('') : emptyBlock('image', 'No sponsored banners yet', 'Upload a banner and connect it to one of your approved products.');
+      host.querySelectorAll('[data-banner-pay]').forEach(btn => btn.addEventListener('click', () => { const url = btn.dataset.bannerPay; if (/^https:\/\/famgateway\.in\/pay\.php(?:\?|$)/i.test(url)) window.location.assign(url); }));
+    } catch (e) { host.innerHTML = '<p class="cell-muted">Could not load sponsored banners. ' + esc(e.message || '') + '</p>'; }
+  }
+  PROMO_TAB.banner = {
+    render: async () => {
+      const products = await liveProducts();
+      const options = products.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name || p.product_name || 'Product') + ' · ' + money(p.price || p.selling_price || p.unit_price || 0) + '</option>').join('');
+      return '<div class="card panel"><div class="panel-head"><h3>Sponsored Banner</h3><span class="pill pill-teal">₹20 / 24 hours</span></div>' +
+        '<p class="cell-muted" style="font-size:13px;margin-bottom:12px">Upload a banner, choose the product it advertises, and pay online through FamGateway. After payment is verified, it appears in the User Panel for 24 hours. Tapping it opens that product’s details.</p>' +
+        '<form id="sponsoredBannerForm"><label class="field"><span>Choose your approved product</span><select name="product_id" id="sponsoredBannerProduct" required><option value="">Select a product</option>' + options + '</select></label>' +
+        '<label class="field"><span>Upload banner image</span><input type="file" id="sponsoredBannerFile" accept="image/jpeg,image/png,image/webp" required><small class="cell-muted">Recommended size: <b>1200 × 400 px</b> (3:1). JPG, PNG or WebP · Maximum 5 MB.</small></label>' +
+        '<div id="sponsoredBannerPreview" style="display:none;margin:10px 0 14px"><img id="sponsoredBannerPreviewImg" alt="Banner preview" style="display:block;width:100%;aspect-ratio:3/1;object-fit:cover;border-radius:10px;background:#f1f5f9"><small id="sponsoredBannerDimensions" class="cell-muted"></small></div>' +
+        '<div class="calc-box"><span>Sponsored Banner · 24 hours</span><b>₹20</b></div><button class="btn btn-primary" id="sponsoredBannerPay" type="submit" style="width:100%" ' + (products.length ? '' : 'disabled') + '>Upload & Pay ₹20 with FamGateway</button>' +
+        (products.length ? '' : '<p class="cell-muted" style="font-size:12px;margin-top:8px">You need an active, approved product with stock before you can sponsor a banner.</p>') + '</form></div>' +
+        '<div class="card panel"><div class="panel-head"><h3>Your Sponsored Banners</h3><button class="btn btn-ghost btn-sm" id="refreshSponsoredBanners">Refresh</button></div><div id="sponsoredBannerList"><p class="cell-muted">Loading banners…</p></div></div>';
+    },
+    after: () => {
+      if (sponsoredBannerPollTimer) clearInterval(sponsoredBannerPollTimer);
+      const form = document.getElementById('sponsoredBannerForm'), fileInput = document.getElementById('sponsoredBannerFile');
+      const preview = document.getElementById('sponsoredBannerPreview'), previewImg = document.getElementById('sponsoredBannerPreviewImg'), dimensions = document.getElementById('sponsoredBannerDimensions');
+      if (fileInput) fileInput.addEventListener('change', () => {
+        const file = fileInput.files && fileInput.files[0]; if (!file) { preview.style.display = 'none'; return; }
+        if (!/^image\/(jpeg|png|webp)$/i.test(file.type) || file.size > 5 * 1024 * 1024) { fileInput.value = ''; preview.style.display = 'none'; return showToast('Choose a JPG, PNG or WebP image under 5 MB.', 'error'); }
+        const objectUrl = URL.createObjectURL(file), img = new Image();
+        img.onload = () => { const ratio = img.naturalWidth / img.naturalHeight; if (ratio < 2.85 || ratio > 3.15) { fileInput.value = ''; preview.style.display = 'none'; URL.revokeObjectURL(objectUrl); return showToast('Banner ratio must be 3:1. Please upload an image around 1200 × 400 px.', 'error'); } previewImg.src = objectUrl; dimensions.textContent = 'Image size: ' + img.naturalWidth + ' × ' + img.naturalHeight + ' px'; preview.style.display = ''; };
+        img.onerror = () => { URL.revokeObjectURL(objectUrl); showToast('Could not read this image.', 'error'); }; img.src = objectUrl;
+      });
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault(); const productId = form.product_id.value, file = fileInput && fileInput.files && fileInput.files[0];
+        if (!productId) return showToast('Select the product this banner should open.', 'error'); if (!file) return showToast('Upload a banner image first.', 'error');
+        const btn = document.getElementById('sponsoredBannerPay'); BtnState.start(btn, 'Uploading banner…'); let uploadedPath = '';
+        try {
+          const { data: authData, error: authError } = await sb.auth.getUser(), user = authData && authData.user; if (authError || !user) throw new Error('Please sign in again.');
+          const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'; uploadedPath = user.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 9) + '.' + ext;
+          const { error: uploadError } = await sb.storage.from('sponsored-banners').upload(uploadedPath, file, { contentType: file.type, upsert: false }); if (uploadError) throw uploadError;
+          const imageUrl = sb.storage.from('sponsored-banners').getPublicUrl(uploadedPath).data.publicUrl; BtnState.start(btn, 'Creating secure payment…');
+          const created = await sponsoredBannerCall('create', { product_id: Number(productId), image_url: imageUrl });
+          if (!created.payment_url || !/^https:\/\/famgateway\.in\/pay\.php(?:\?|$)/i.test(created.payment_url)) throw new Error('FamGateway did not return a valid payment page.');
+          showToast('Banner uploaded. Opening secure FamGateway payment…'); window.location.assign(created.payment_url);
+        } catch (err) { if (uploadedPath) { try { await sb.storage.from('sponsored-banners').remove([uploadedPath]); } catch (_) {} } console.error('[Sponsored banner]', err); BtnState.fail(btn, 'Could not start payment'); showToast(err.message || 'Could not start sponsored banner payment.', 'error'); }
+      });
+      document.getElementById('refreshSponsoredBanners')?.addEventListener('click', renderSponsoredBannerRows);
+      renderSponsoredBannerRows(); sponsoredBannerPollTimer = setInterval(renderSponsoredBannerRows, 8000);
+    }
+  };
   /* ---- Offers: join an admin-run offer (e.g. Durga Puja Offer) with your products ---- */
   PROMO_TAB.offers = {
     render: async () => {
