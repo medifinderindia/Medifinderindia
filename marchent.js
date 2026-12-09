@@ -3890,7 +3890,7 @@ console.log("marchent.js v15 loaded");
       if (error) throw new Error(error.message || 'Could not start FamGateway checkout.');
       if (data && data.error) throw new Error(data.error);
       const paymentUrl = String(data && data.payment_url || '');
-      if (!/^https:\\/\\/\\/famgateway\\.in\\/pay\\.php(?:\\?|$)/i.test(paymentUrl)) throw new Error('FamGateway did not return a valid hosted payment page.');
+      let checkout; try { checkout = new URL(paymentUrl); } catch (_) {} if (!checkout || checkout.protocol !== 'https:' || checkout.hostname !== 'famgateway.in' || checkout.pathname !== '/pay.php') throw new Error('FamGateway did not return a valid hosted payment page.');
       showToast('Opening secure FamGateway payment…');
       window.location.assign(paymentUrl);
     } catch (err) {
