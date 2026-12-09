@@ -2751,14 +2751,8 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
   "use strict";
   function ready(f){document.readyState==="loading"?document.addEventListener("DOMContentLoaded",f):f();}
   ready(function(){
-    /* greeting: always "Hi, User" */
-    var g=document.getElementById("home-greeting-name");
-    if(g){
-      var T="Hi, User";
-      var lock=function(){ if(g.textContent!==T) g.textContent=T; };
-      lock();
-      new MutationObserver(lock).observe(g,{childList:true,characterData:true,subtree:true});
-    }
+    /* Home greeting is managed by user.js from the authenticated profile.
+       Do not pin it to "Hi, User" or override the real account name. */
     /* bell: red only when unread count > 0 */
     var b=document.getElementById("noti-badge"), btn=document.getElementById("notiBtn");
     if(b&&btn){
