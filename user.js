@@ -5181,6 +5181,17 @@ function getStandardDeliveryFee(tierDeliveryFee) {
     return Number(tierDeliveryFee) || 0;
 }
 
+const MEDIFINDER_MIN_ORDER_VALUE = 70;
+
+function mfCheckMinimumOrder() {
+    const subtotal = currentCart.reduce((sum, item) => sum + (Number(item.price) * Number(item.qty)), 0);
+    if (subtotal < MEDIFINDER_MIN_ORDER_VALUE) {
+        showToast("Minimum medicine order is ₹70. Add ₹" + (MEDIFINDER_MIN_ORDER_VALUE - subtotal).toFixed(2) + " more to continue.", "error");
+        return false;
+    }
+    return true;
+}
+
 function recalculateBill() {
     let subtotal = currentCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
     const SHIPPING_THRESHOLD = FREE_DELIVERY_THRESHOLD; // ₹499+ = FREE delivery
@@ -5392,6 +5403,7 @@ function mfCartMoney(id) {
 }
 
 async function startFamGatewayCheckout() {
+    if (!mfCheckMinimumOrder()) return;
     if (typeof window.mfEnsureLoggedIn === "function" && !(await window.mfEnsureLoggedIn({ type: "checkout", reason: "checkout" }))) return;
     if (!currentCart.length) { showToast("Your cart is empty.", "error"); return; }
     const addr = JSON.parse(localStorage.getItem("medi_delivery_address") || "null");
@@ -5761,6 +5773,7 @@ async function mfResumeFamGatewayReturn() {
 }
 
 async function handlePlaceOrderClick() {
+    if (!mfCheckMinimumOrder()) return;
     // Public-home flow: a guest can browse and fill a cart, but placing an order
     // needs an account. The cart (localStorage) survives the login round-trip.
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
@@ -5772,6 +5785,7 @@ async function handlePlaceOrderClick() {
 }
 
 async function processFinalOrderPayloadInternal() {
+    if (!mfCheckMinimumOrder()) return;
     if (selectedPaymentMethod === "ONLINE") {
         await startFamGatewayCheckout();
         return;
