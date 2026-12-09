@@ -4009,7 +4009,7 @@ console.log("marchent.js v15 loaded");
         img.onerror = () => { URL.revokeObjectURL(objectUrl); showToast('Could not read this image.', 'error'); }; img.src = objectUrl;
       });
       form?.addEventListener('submit', async (e) => {
-        e.preventDefault(); const productId = form.product_id.value, file = fileInput && fileInput.files && fileInput.files[0];
+        e.preventDefault(); const productSelect = form.querySelector('#sponsoredBannerProduct'); const productId = productSelect ? productSelect.value : ''; const file = fileInput && fileInput.files && fileInput.files[0];
         if (!productId) return showToast('Select the product this banner should open.', 'error'); if (!file) return showToast('Upload a banner image first.', 'error');
         const btn = document.getElementById('sponsoredBannerPay'); BtnState.start(btn, 'Uploading banner…'); let uploadedPath = '';
         try {
