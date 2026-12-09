@@ -845,11 +845,18 @@ async function autoFillSavedUserDataOnAuth() {
                     } catch (e) {}
                 }
 
-                const { data: dbPatients } = await supabase.from('patients').select('*').eq('user_email', userEmail);
-                if (dbPatients && dbPatients.length > 0) {
-                    patientsData = dbPatients;
+                const { data: uidPatients, error: uidPatientsError } = await supabase.from('patients').select('*').eq('user_id', session.user.id);
+                const { data: emailPatients, error: emailPatientsError } = await supabase.from('patients').select('*').eq('user_email', userEmail);
+                if (!uidPatientsError || !emailPatientsError) {
+                    const mergedPatients = new Map();
+                    [...(uidPatients || []), ...(emailPatients || [])].forEach(patient => mergedPatients.set(String(patient.id), patient));
+                    patientsData = [...mergedPatients.values()];
+                    await supabase.from('patients').update({ user_id: session.user.id })
+                        .eq('user_email', userEmail).is('user_id', null);
+                    patientsData = patientsData.map(patient => ({ ...patient, user_id: patient.user_id || session.user.id }));
                     localStorage.setItem('medi_patients', JSON.stringify(patientsData));
                     if (document.getElementById('patients-record-list')) renderPatientsListUI();
+                    if (document.getElementById('cart-patient-chip-row')) renderCartPatientChips();
                 }
 
                 const { data: dbAlarms } = await supabase.from('reminders').select('*').eq('user_email', userEmail);
@@ -5177,21 +5184,17 @@ function getStandardDeliveryFee(tierDeliveryFee) {
 function recalculateBill() {
     let subtotal = currentCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
     const SHIPPING_THRESHOLD = FREE_DELIVERY_THRESHOLD; // ₹499+ = FREE delivery
-    const freeDelivery = selectedPaymentMethod !== "COD" && subtotal >= SHIPPING_THRESHOLD;
+    const freeDelivery = subtotal >= SHIPPING_THRESHOLD;
 
     let dynamicPlatformFee = 0;
     let dynamicProcessingCharge = 0;
     let shipping = 0;
     let delivery = 0;
-    if (subtotal > 0 && selectedPaymentMethod === "COD") {
-        // Match the server-verified COD minimum delivery fee.
+    if (subtotal > 0 && !freeDelivery) {
+        // One consistent delivery charge for both payment methods.
+        // COD is exactly ₹10 more through its handling fee; online has no
+        // shipping/platform/processing add-ons.
         delivery = Math.max(10, Number(checkoutZoneBaseFee) || 0);
-    } else if (subtotal > 0 && !freeDelivery) {
-        const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
-        delivery = getStandardDeliveryFee(tier.delivery);
-        shipping = tier.shipping;
-        dynamicPlatformFee = tier.platform;
-        dynamicProcessingCharge = tier.processing;
     }
     const cod = subtotal > 0 && selectedPaymentMethod === "COD" ? 10 : 0;
     let speedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
@@ -5449,7 +5452,7 @@ async function startFamGatewayCheckout() {
     const checkoutPayload = {
         payment_method: "ONLINE",
         payment_app: "hosted",
-        customer: { name: String(addr.name).trim(), phone, address: fullAddress },
+        customer: { name: String(addr.name).trim(), phone, address: fullAddress, pincode: String(addr.pincode || "").trim() },
         items: famItems,
         subtotal: Number(subtotal.toFixed(2)),
         fees,
@@ -8433,22 +8436,33 @@ function setupProfilePageModules() {
             const ageCell = document.getElementById('pat-age')?.value?.trim();
             const checkedGenderRadio = document.querySelector('input[name="pat_gender"]:checked');
             if (!firstNameCell || !lastNameCell || !ageCell) { showToast("Please fill all patient fields.", "error"); return; }
-            const freshPatientPayload = { id: "PAT-" + Date.now(), name: `${firstNameCell} ${lastNameCell}`, age: ageCell, gender: checkedGenderRadio ? checkedGenderRadio.value : "Male" };
-            patientsData.push(freshPatientPayload);
-            localStorage.setItem('medi_patients', JSON.stringify(patientsData));
-            if (supabase) {
-                try {
-                    const { data: { session } } = await supabase.auth.getSession();
-                    if (session && session.user) {
-                        await supabase.from('patients').insert([{ id: freshPatientPayload.id, user_email: session.user.email, name: freshPatientPayload.name, age: freshPatientPayload.age, gender: freshPatientPayload.gender }]);
-                    }
-                } catch(e) { }
+            if (!supabase) { showToast("Patient storage is unavailable. Please try again later.", "error"); return; }
+            const saveBtn = document.getElementById('action-add-patient-btn');
+            if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "Saving…"; }
+            try {
+                const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+                if (sessionError || !session?.user) throw new Error("Please sign in again to save a patient.");
+                const freshPatientPayload = {
+                    id: "PAT-" + crypto.randomUUID(), user_id: session.user.id, user_email: session.user.email,
+                    name: `${firstNameCell} ${lastNameCell}`, age: ageCell,
+                    gender: checkedGenderRadio ? checkedGenderRadio.value : "Male"
+                };
+                const { data: savedPatient, error: insertError } = await supabase
+                    .from('patients').insert([freshPatientPayload]).select('*').single();
+                if (insertError) throw insertError;
+                patientsData.push(savedPatient || freshPatientPayload);
+                localStorage.setItem('medi_patients', JSON.stringify(patientsData));
+                if (document.getElementById('pat-first-name')) document.getElementById('pat-first-name').value = "";
+                if (document.getElementById('pat-last-name')) document.getElementById('pat-last-name').value = "";
+                if (document.getElementById('pat-age')) document.getElementById('pat-age').value = "";
+                renderPatientsListUI(); renderCartPatientChips();
+                showToast("Patient saved successfully.", "success");
+            } catch (e) {
+                console.error("[MediFinder patient save]", e);
+                showToast(e?.message || "Patient could not be saved. Please try again.", "error");
+            } finally {
+                if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = "Save Patient Record"; }
             }
-            if (document.getElementById('pat-first-name')) document.getElementById('pat-first-name').value = "";
-            if (document.getElementById('pat-last-name')) document.getElementById('pat-last-name').value = "";
-            if (document.getElementById('pat-age')) document.getElementById('pat-age').value = "";
-            renderPatientsListUI();
-            showToast("Patient registered!", "success");
         };
     }
 
@@ -12961,34 +12975,52 @@ window.addEventListener('mf:page-enter', (e)=>{ if(e.detail && e.detail.page==='
 /* ===== Tablet Coins at checkout ===== */
 async function mfCoinLoadBalance() {
     try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
-        const { data } = await supabase.from('profiles').select('coins').eq('id', user.id).maybeSingle();
-        coinWalletBalance = Number(data && data.coins) || 0;
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!user) { coinWalletBalance = 0; coinWalletLoaded = true; recalculateBill(); return; }
+        let { data, error } = await supabase.from('profiles').select('coins').eq('id', user.id).maybeSingle();
+        if ((!data || error) && user.email) {
+            const fallback = await supabase.from('profiles').select('coins').eq('email', user.email).maybeSingle();
+            if (!fallback.error) { data = fallback.data; error = null; }
+        }
+        if (error) throw error;
+        coinWalletBalance = Math.max(0, Number(data?.coins) || 0);
         coinWalletLoaded = true;
-        // Came here via "Redeem Coins" -> coins are applied automatically
         if (localStorage.getItem('mf_coin_mode') === '1' && coinWalletBalance > 0) coinUseApplied = coinWalletBalance;
-        if (typeof recalculateBill === 'function') { try { recalculateBill(); } catch (e) {} }
-    } catch (e) {}
+        if (typeof recalculateBill === 'function') recalculateBill();
+    } catch (e) {
+        console.warn('[MediFinder Tablet Coins] balance load failed', e);
+        coinWalletBalance = 0; coinWalletLoaded = true;
+        if (typeof recalculateBill === 'function') recalculateBill();
+    }
 }
 window.addEventListener('mf:auth', () => { coinWalletLoaded = false; coinWalletBalance = 0; });
 window.addEventListener('mf:coins-changed', () => { coinWalletLoaded = 'loading'; mfCoinLoadBalance(); });
-window.addEventListener('mf:page-enter', (e) => { if (e.detail && e.detail.page === 'cart') { coinWalletLoaded = false; } });
+window.addEventListener('mf:page-enter', (e) => { if (e.detail && e.detail.page === 'cart') { coinWalletLoaded = false; coinWalletBalance = 0; mfCoinLoadBalance(); } });
 function mfCoinRefreshUI(cap, applied) {
     const box = document.getElementById('coin-box');
     if (!box) return;
-    if (!coinWalletLoaded && typeof supabase !== 'undefined' && supabase) { coinWalletLoaded = 'loading'; mfCoinLoadBalance(); }
-    if (coinWalletBalance <= 0) { box.style.display = 'none'; return; }
     box.style.display = '';
-    document.getElementById('coin-balance-txt').textContent = coinWalletBalance;
+    if (!coinWalletLoaded && typeof supabase !== 'undefined' && supabase) { coinWalletLoaded = 'loading'; mfCoinLoadBalance(); }
+    const balanceEl = document.getElementById('coin-balance-txt');
     const btn = document.getElementById('coin-use-btn');
     const sv = document.getElementById('coin-save-txt');
-    if (applied > 0) { sv.textContent = 'Using ' + applied + ' coins - you save \u20B9' + applied; btn.textContent = 'Remove'; }
-    else { const can = Math.min(coinWalletBalance, cap); sv.textContent = can > 0 ? 'Use coins to save up to \u20B9' + can : 'Add more items to use coins'; btn.textContent = 'Use'; }
+    if (balanceEl) balanceEl.textContent = coinWalletLoaded === 'loading' ? '…' : String(coinWalletBalance);
+    if (!btn || !sv) return;
+    const canUse = Math.max(0, Math.min(coinWalletBalance, Number(cap) || 0));
+    if (applied > 0) { sv.textContent = 'Using ' + applied + ' coins — you save ₹' + applied; btn.textContent = 'Remove'; btn.disabled = false; }
+    else {
+        sv.textContent = coinWalletLoaded === 'loading' ? 'Loading your coin balance…' :
+            (coinWalletBalance > 0 ? (canUse > 0 ? 'Use coins to save up to ₹' + canUse : 'Add more medicines to use coins') : 'No coins available yet. Earn Tablet Coins to save on orders.');
+        btn.textContent = 'Use'; btn.disabled = coinWalletLoaded === 'loading' || canUse <= 0;
+    }
     if (!btn.dataset.bound) {
         btn.dataset.bound = '1';
         btn.onclick = () => {
-            coinUseApplied = (window.__mfCoinDiscount > 0) ? 0 : coinWalletBalance;
+            const maximum = Math.max(0, Math.min(coinWalletBalance, Number(cap) || 0));
+            if (window.__mfCoinDiscount > 0) coinUseApplied = 0;
+            else if (maximum > 0) coinUseApplied = maximum;
+            else return;
             localStorage.removeItem('mf_coin_mode');
             if (typeof recalculateBill === 'function') recalculateBill();
         };
