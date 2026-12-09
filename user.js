@@ -9740,6 +9740,15 @@ function initSponsoredRealtime() {
                     }).catch(() => {});
                 }, 600);
             })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'sponsored_banner_ads' }, () => {
+                clearTimeout(_sponsoredReloadTimer);
+                _sponsoredReloadTimer = setTimeout(() => {
+                    loadSponsoredProducts().then(() => {
+                        const newSlides = document.querySelectorAll('#home-slider .slide');
+                        if (newSlides.length > 0 && typeof initAutoSlider === 'function') initAutoSlider();
+                    }).catch(() => {});
+                }, 600);
+            })
             .subscribe();
     } catch (e) {
         if (window.console && console.warn) console.warn('[Sponsored] realtime subscription failed:', e);
@@ -9897,6 +9906,40 @@ async function loadSponsoredProducts() {
                 const w = (it.show_on === 'home' || it.show_on === 'user') ? it.show_on : 'both';
                 return w === 'both' || w === mfSponsorPage;
             });
+        }
+        // Merchant-paid banners are shown in the logged-in User Panel only. The banner's
+        // linked product ID is encoded in btn_action so the existing slide click handler
+        // opens the actual medicine details page rather than an external URL.
+        if (mfSponsorPage === 'user') {
+            try {
+                const { data: merchantBanners, error: bannerError } = await supabase
+                    .from('sponsored_banner_ads')
+                    .select('id,product_id,image_url,title,expires_at,updated_at')
+                    .eq('status', 'active')
+                    .gt('expires_at', new Date().toISOString())
+                    .order('verified_at', { ascending: false });
+                if (!bannerError && Array.isArray(merchantBanners) && merchantBanners.length) {
+                    const mappedBanners = merchantBanners.map((row, index) => ({
+                        id: row.id,
+                        title: row.title || 'Sponsored product',
+                        subtitle: 'Sponsored product',
+                        tag: 'SPONSORED',
+                        gradient: 'linear-gradient(135deg, #e10600, #b30000)',
+                        icon_class: 'fa-solid fa-capsules',
+                        btn_text: 'View Product',
+                        btn_action: 'user.html?id=' + encodeURIComponent(row.product_id),
+                        sort_order: -100000 + index,
+                        is_active: true,
+                        use_custom_image: true,
+                        custom_image_url: row.image_url,
+                        show_on: 'user',
+                        updated_at: row.updated_at || row.expires_at
+                    }));
+                    data = mappedBanners.concat(data || []);
+                }
+            } catch (bannerError) {
+                if (window.console && console.warn) console.warn('[Sponsored] merchant banner load failed:', bannerError);
+            }
         }
         // Video sponsored slides ALWAYS first (stable sort: baki order = sort_order same thake)
         if (Array.isArray(data) && data.length) {
