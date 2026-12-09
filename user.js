@@ -5473,7 +5473,7 @@ async function startFamGatewayCheckout() {
     const fees = { shipping, delivery, platform, processing, speed, online_discount: 0, coupon_discount: discount };
     const checkoutPayload = {
         payment_method: "ONLINE",
-        payment_app: document.getElementById("mf-fg-payment-mode")?.value || "gpay",
+        payment_app: "hosted",
         customer: { name: String(addr.name).trim(), phone, address: fullAddress },
         items: famItems,
         subtotal: Number(subtotal.toFixed(2)),
