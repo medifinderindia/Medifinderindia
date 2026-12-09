@@ -3879,35 +3879,25 @@ console.log("marchent.js v15 loaded");
   };
 
   let featuredCache = [];
-  // No payment gateway: pay straight from any UPI app on the phone, or scan the MediFinder QR (medifinder.png), then confirm.
-  // Set window.MF_UPI_ID (e.g. in supabase-constants.js) to MediFinder's receiving UPI ID to enable the "Pay with UPI app" button.
-  const PLATFORM_UPI_ID = () => window.MF_UPI_ID || globalPick(['MF_UPI_ID', 'PLATFORM_UPI_ID', 'UPI_ID']) || '';
-  const QR_IMAGE = 'medifinder.png';
-  function payForFeatured(promo) {
+  // Featured promotions use the same server-created FamGateway hosted checkout as medicine orders.
+  async function payForFeatured(promo, trigger) {
     if (!promo) return;
-    const days = Math.max(1, Math.round((new Date(promo.end) - new Date(promo.start)) / 86400000));
-    const upi = PLATFORM_UPI_ID();
-    const upiLink = upi ? `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent('MediFinder India')}&am=${Number(promo.budget).toFixed(2)}&cu=INR&tn=${encodeURIComponent('Featured ' + promo.products.length + ' products x ' + days + ' days')}` : '';
-    openSheet('Pay for promotion', `
-      <div class="calc-box" style="margin-bottom:12px"><span>${promo.products.length} product${promo.products.length === 1 ? '' : 's'} × ${days} day${days === 1 ? '' : 's'}</span><span>Total: <b>${money(promo.budget)}</b></span></div>
-      <div style="display:flex;flex-direction:column;gap:10px">
-        ${upiLink ? `<a class="btn btn-primary" id="payUpiBtn" href="${esc(upiLink)}" style="width:100%">Pay with UPI app</a>` : ''}
-        <button type="button" class="btn btn-outline" id="payQrBtn" style="width:100%">Pay by QR code</button>
-      </div>
-      <div id="payQrBox" hidden style="text-align:center;margin-top:14px"><img src="${QR_IMAGE}" alt="MediFinder India payment QR" style="max-width:260px;width:100%;margin:0 auto;border:1px solid var(--ink-100);border-radius:12px"><p class="cell-muted" style="font-size:12.5px;margin-top:8px">Scan with any UPI app and pay ${money(promo.budget)}.</p></div>
-      <p class="cell-muted" style="font-size:12.5px;margin-top:14px">After you have paid, tap <b>Yes, continue</b>.</p>
-      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button type="button" class="btn btn-primary" id="payDoneBtn" disabled>Yes, continue</button></div>`, {
-      onOpen: (sh) => {
-        const done = sh.el.querySelector('#payDoneBtn'), arm = () => { done.disabled = false; };
-        sh.el.querySelector('#payUpiBtn')?.addEventListener('click', () => setTimeout(arm, 600));
-        sh.el.querySelector('#payQrBtn').addEventListener('click', () => { sh.el.querySelector('#payQrBox').hidden = false; arm(); });
-        done.addEventListener('click', async () => {
-          BtnState.start(done, 'Confirming…');
-          try { await DB.activateFeatured(promo.id, 'UPI'); await BtnState.ok(done, 'Payment Confirmed'); sh.close(); showToast('Payment confirmed — your products are featured'); reloadPromo(); }
-          catch (err) { console.error(err); BtnState.fail(done, 'Failed — Retry'); showToast(err.message || 'Could not confirm payment', 'error'); }
-        });
-      }
-    });
+    const btn = trigger || document.querySelector('[data-pay-featured="' + promo.id + '"]');
+    if (btn) BtnState.start(btn, 'Opening FamGateway…');
+    try {
+      if (!sb) throw new Error('Secure connection is unavailable. Please sign in again.');
+      const { data, error } = await sb.functions.invoke('featured-promotion-payment?action=create', { body: { promotion_id: promo.id } });
+      if (error) throw new Error(error.message || 'Could not start FamGateway checkout.');
+      if (data && data.error) throw new Error(data.error);
+      const paymentUrl = String(data && data.payment_url || '');
+      if (!/^https:\\/\\/\\/famgateway\\.in\\/pay\\.php(?:\\?|$)/i.test(paymentUrl)) throw new Error('FamGateway did not return a valid hosted payment page.');
+      showToast('Opening secure FamGateway payment…');
+      window.location.assign(paymentUrl);
+    } catch (err) {
+      console.error('[Featured FamGateway]', err);
+      if (btn) BtnState.fail(btn, 'Pay Now — Retry');
+      showToast(err.message || 'Could not open FamGateway payment.', 'error');
+    }
   }
   PROMO_TAB.featured = {
     render: async () => {
@@ -3948,11 +3938,11 @@ console.log("marchent.js v15 loaded");
           try {
             const start = new Date(), end = new Date(Date.now() + days * 86400000);
             const promo = await DB.savePromotion({ type: 'featured', title: `Featured · ${ids.length} product${ids.length === 1 ? '' : 's'} · ${days} day${days === 1 ? '' : 's'}`, discountType: 'percentage', value: 0, products: ids, start: start.toISOString(), end: end.toISOString(), budget: total, status: 'pending_payment' }, null);
-            BtnState.reset(btn); payForFeatured(promo); reloadPromo();
+            BtnState.reset(btn); payForFeatured(promo, btn); reloadPromo();
           } catch (err) { console.error(err); BtnState.fail(btn, 'Failed — Retry'); showToast('Could not start the payment', 'error'); }
         });
       }
-      document.querySelectorAll('[data-pay-featured]').forEach(b => b.addEventListener('click', () => payForFeatured(featuredCache.find(p => p.id === b.dataset.payFeatured))));
+      document.querySelectorAll('[data-pay-featured]').forEach(b => b.addEventListener('click', () => payForFeatured(featuredCache.find(p => p.id === b.dataset.payFeatured), b)));
       wireListActions('promo', reloadPromo, () => {});
     }
   };
