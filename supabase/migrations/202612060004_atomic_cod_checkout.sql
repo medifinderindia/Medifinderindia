@@ -36,6 +36,7 @@ declare
   v_result jsonb;
   v_subtotal numeric(12,2);
   v_delivery numeric(12,2);
+  v_cod_fee numeric(12,2) := 10;
   v_total numeric(12,2);
   v_order_id text;
   v_phone text;
@@ -152,15 +153,15 @@ begin
 
   v_order_id:=v_result->>'order_id';
   v_subtotal:=coalesce((v_result->>'subtotal')::numeric,0);
-  v_delivery:=coalesce((v_result->>'delivery_fee')::numeric,0);
+  v_delivery:=greatest(10,coalesce((v_result->>'delivery_fee')::numeric,0));
   if v_subtotal<=0 then raise exception 'Order subtotal is invalid.' using errcode = 'P0001'; end if;
   if v_coins>floor(v_subtotal-v_coupon_discount) then raise exception 'Tablet Coin discount exceeds the remaining medicine value.' using errcode = 'P0001'; end if;
 
-  v_total:=round(v_subtotal+v_delivery+v_speed_fee-v_coupon_discount-v_coins,2);
+  v_total:=round(v_subtotal+v_delivery+v_cod_fee+v_speed_fee-v_coupon_discount-v_coins,2);
   if v_total<1 then raise exception 'Final payable amount must be at least ₹1.' using errcode = 'P0001'; end if;
 
   update public.orders set patient_id=v_patient_id,patient_name=v_patient_name,delivery_speed=v_speed,
-    delivery_speed_fee=v_speed_fee,shipping_fee=0,platform_fee=0,processing_fee=0,cod_fee=0,
+    delivery_speed_fee=v_speed_fee,shipping_fee=0,platform_fee=0,processing_fee=0,cod_fee=v_cod_fee,
     discount=round(v_coupon_discount+v_coins,2),coupon_code=v_coupon_code,delivery_fee=v_delivery,
     delivery_charge=v_delivery,total=v_subtotal,total_amount=v_total,final_amount=v_total,
     total_bill='₹'||to_char(v_total,'FM999999990.00')
@@ -190,7 +191,7 @@ begin
 
   return jsonb_build_object('success',true,'already_processed',false,'order_id',v_order_id,'status','pending',
     'payment_method','COD','subtotal',v_subtotal,'delivery_fee',v_delivery,'shipping_fee',0,'platform_fee',0,
-    'processing_fee',0,'cod_fee',0,'delivery_speed',v_speed,'delivery_speed_fee',v_speed_fee,
+    'processing_fee',0,'cod_fee',v_cod_fee,'delivery_speed',v_speed,'delivery_speed_fee',v_speed_fee,
     'coupon_discount',v_coupon_discount,'coins_used',v_coins,'total_amount',v_total,
     'patient_id',v_patient_id,'patient_name',v_patient_name);
 end;
