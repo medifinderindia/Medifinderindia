@@ -967,7 +967,7 @@ const NAV = [
   ]},
   {group:"Money", items:[
     {id:"finance", icon:"₹", label:"Finance",
-      children:[{key:"transactions",label:"Transactions"},{key:"gateway",label:"FamGateway"},{key:"partner-cod",label:"Partner COD"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}]},
+      children:[{key:"transactions",label:"Transactions"},{key:"cod-bookings",label:"COD Bookings"},{key:"gateway",label:"FamGateway"},{key:"partner-cod",label:"Partner COD"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}]},
     {id:"payout", icon:"⇪", label:"Pay Out",
       children:[{key:"overview",label:"Overview"},{key:"merchant",label:"Merchant"},{key:"rider",label:"Rider"},{key:"nurse",label:"Nurse"},{key:"collector",label:"Blood Collector"},{key:"ambulance",label:"Ambulance"}]},
     {id:"payment", icon:"▭", label:"Payment", count:()=>DATA.payQueue.filter(r=>r.status==="pending").length},
@@ -1413,6 +1413,16 @@ VIEWS.finance = () => {
       {key:"submitted_at",label:"Submitted",render:r=>r.submitted_at?fmtDateTime(r.submitted_at):"—"},
       {key:"_actions",label:"",sortable:false,render:r=>r.remittance_status==="submitted"?`<div class="actions-cell"><button class="btn sm primary" data-act="cod-remittance-review" data-id="${esc(r.id)}" data-to="verified">Verify received</button><button class="btn sm danger" data-act="cod-remittance-review" data-id="${esc(r.id)}" data-to="rejected">Reject</button></div>`:""}
     ],codRows,{emptyText:"No partner COD collection has been submitted yet. A completed COD booking is not treated as remitted until the partner submits and Admin verifies the transfer."});
+  } else if(state.tab==="cod-bookings"){
+    table=renderTable("finance-cod-bookings",[
+      {key:"service",label:"Checkout"},
+      {key:"ref",label:"Booking / Order"},
+      {key:"amount",label:"COD Amount",render:r=>money(r.amount)},
+      {key:"booking_status",label:"Booking Status",render:r=>statusBadge(r.booking_status)},
+      {key:"collection",label:"Partner Collection / Remittance"},
+      {key:"partner",label:"Assigned Partner"},
+      {key:"created_at",label:"Created",render:r=>r.created_at?fmtDateTime(r.created_at):"—"}
+    ],DATA.codBookings||[],{emptyText:"No COD medicine, lab, nurse or ambulance bookings found."});
   } else if(state.tab==="transactions"){
     table=renderTable("finance-transactions",[
       {key:"id",label:"Txn ID"},{key:"order",label:"Order"},{key:"type",label:"Type"},
@@ -1445,6 +1455,7 @@ VIEWS.finance = () => {
   <div class="view-head"><h1>Finance & Payments</h1><p>One control centre for customer checkouts, FamGateway payments, merchant promotions and partner COD cash remittance. Gateway success is taken from the recorded server-side payment state; partner COD remains a company receivable until Admin verifies the remittance.</p></div>
   <div class="stat-grid">
     <div class="stat-card"><div class="lbl">Total Order GMV</div><div class="val">${money(gmv)}</div></div>
+    <div class="stat-card"><div class="lbl">COD bookings value</div><div class="val">${money((DATA.codBookings||[]).reduce((sum,r)=>sum+Number(r.amount||0),0))}</div><div class="hint">${(DATA.codBookings||[]).length} bookings</div></div>
     <div class="stat-card"><div class="lbl">FamGateway verified</div><div class="val">${money(gatewayVerified.reduce((sum,r)=>sum+r.amount,0))}</div><div class="hint">${gatewayVerified.length} records</div></div>
     <div class="stat-card"><div class="lbl">FamGateway pending</div><div class="val">${money(gatewayPending.reduce((sum,r)=>sum+r.amount,0))}</div><div class="hint">${gatewayPending.length} records</div></div>
     <div class="stat-card"><div class="lbl">Partner COD due to MediFinder</div><div class="val">${money(codDue.reduce((sum,r)=>sum+r.amount,0))}</div><div class="hint">${codDue.length} collections</div></div>
