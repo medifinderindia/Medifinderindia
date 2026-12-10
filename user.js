@@ -6459,14 +6459,22 @@ function safeParseOrderDate(order) {
 function getUnifiedOrdersList() {
     const active = JSON.parse(localStorage.getItem('medi_active_orders') || '[]') || [];
     const completed = JSON.parse(localStorage.getItem('medi_completed_orders') || '[]') || [];
-    const merged = [];
-    const seen = new Set();
+    const byId = new Map();
+    const rank = {pending:0,accepted:1,processing:2,packed:3,arrived_at_store:3,dispatching:3,broadcasted:4,shipped:5,picked_up:6,in_transit:6,out_for_delivery:7,delivered:8,cancelled:8,rejected:8};
+    const updatedAt = o => {
+        const t = Date.parse(o?.updated_at || o?.created_at || o?.date_string || '');
+        return Number.isFinite(t) ? t : 0;
+    };
     [...active, ...completed].forEach(o => {
-        const id = o.order_id || o.id;
-        if (!id || seen.has(id)) return;
-        seen.add(id);
-        merged.push(o);
+        const id = String(o?.order_id || o?.id || '');
+        if (!id) return;
+        const old = byId.get(id);
+        if (!old || updatedAt(o) > updatedAt(old) ||
+            (updatedAt(o) === updatedAt(old) && (rank[String(o.status||'').toLowerCase()]||0) > (rank[String(old.status||'').toLowerCase()]||0))) {
+            byId.set(id,o);
+        }
     });
+    const merged = Array.from(byId.values());
     merged.sort((a, b) => {
         const da = safeParseOrderDate(a);
         const db = safeParseOrderDate(b);
