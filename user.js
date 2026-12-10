@@ -13377,17 +13377,6 @@ window.addEventListener("load",()=>{
         setTimeout(()=>mfResumeServiceFamGatewayReturn().catch(()=>{}),1000);
     }
 });
-try{
-    if("BroadcastChannel" in window){
-        const mfServiceReturnChannel=new BroadcastChannel("mf-service-famgateway-return");
-        mfServiceReturnChannel.addEventListener("message",event=>{
-            const message=event.data||{};
-            if(message.type!=="service-payment-return"||!message.service_draft_id)return;
-            const pending=JSON.parse(localStorage.getItem("mf_service_payment_pending")||"null");
-            if(pending?.draft_id===message.service_draft_id)mfResumeServiceFamGatewayReturn().catch(()=>{});
-        });
-    }
-}catch(e){}
 
 
 (function(){const original=window.navigateTo;if(typeof original!=="function"||original.__mfBuyNowGuard)return;const guarded=function(page,...args){if(page!=="cart"&&__mfBuyNowCheckout&&!localStorage.getItem("mf_famgateway_pending"))mfRestoreBuyNowCart();return original.apply(this,[page,...args])};guarded.__mfBuyNowGuard=true;window.navigateTo=guarded})();
