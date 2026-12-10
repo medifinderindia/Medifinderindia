@@ -110,6 +110,7 @@ async function checkGateway(orderId:string) {
   const publicBody=await publicRes.json().catch(()=>({}));
   if(!publicRes.ok) throw new Error("FamGateway status check failed.");
   const publicStatus=String(publicBody?.payment_status??publicBody?.status??"").toLowerCase();
+  if(["expired","failed","cancelled","canceled"].includes(publicStatus)) return {status:publicStatus,body:publicBody,data:publicBody};
   if(publicStatus!=="success") return {status:publicStatus||"pending",body:publicBody,data:publicBody};
   const verifyRes=await fetch("https://famgateway.in/api/verify-order.php?order_id="+encodeURIComponent(orderId),{headers:{"X-Api-Key":env("FAMGATEWAY_API_KEY"),Accept:"application/json"},signal:AbortSignal.timeout(15000)});
   const body=await verifyRes.json().catch(()=>({}));
@@ -127,6 +128,10 @@ async function settle(draft:any) {
     const amount=Number(data?.amount??data?.payable_amount??check.body?.amount);
     const utr=String(data?.utr??data?.bank_utr??data?.bank_utr_id??check.body?.utr??"").trim();
     if(orderId&&orderId!==String(draft.gateway_order_id)) return {status:"pending"};
+    if(["expired","failed","cancelled","canceled"].includes(check.status)){
+      await admin.from("service_payment_drafts").update({status:"failed"}).eq("id",draft.id).eq("status","gateway_opened");
+      return {status:"failed"};
+    }
     if(check.status!=="success"||!Number.isFinite(amount)||Math.abs(amount-Number(draft.gateway_amount))>=0.01||!/^[0-9]{10,16}$/.test(utr)) return {status:"pending"};
     const {data:claimed,error}=await admin.from("service_payment_drafts").update({status:"verified",utr,verified_at:new Date().toISOString()}).eq("id",draft.id).eq("status","gateway_opened").select("*").maybeSingle();
     if(error) throw new Error("Could not record verified service payment.");
@@ -194,6 +199,7 @@ Deno.serve(async(req:Request)=>{
       const {data:draft,error}=await admin.from("service_payment_drafts").select("*").eq("id",id).eq("user_id",user.id).single();
       if(error||!draft) return json({error:"Payment draft not found."},404);
       if(draft.status==="gateway_opened"&&draft.payment_url) return json({payment_url:draft.payment_url,gateway_order_id:draft.gateway_order_id,amount:draft.gateway_amount,reused:true});
+      if(draft.status==="gateway_opened"&&!draft.payment_url) return json({status:"processing",notice:"This checkout request is still being reconciled. Do not create another payment."},202);
       if(draft.status!=="created"||new Date(draft.expires_at).getTime()<Date.now()) return json({error:"Draft expired or already used."},409);
       const {data:claimed,error:claimError}=await admin.from("service_payment_drafts").update({status:"gateway_opened"}).eq("id",id).eq("status","created").select("*").single();
       if(claimError||!claimed) return json({error:"Checkout already started; check status."},409);
@@ -214,6 +220,7 @@ Deno.serve(async(req:Request)=>{
       if(error||!draft) return json({error:"Payment draft not found."},404);
       if(draft.status==="booked") return json({status:"booked",booking_id:draft.booking_id,service_type:draft.service_type});
       if(draft.status==="verified") return json({...await settle(draft),service_type:draft.service_type});
+      if(draft.status==="gateway_opened"&&!draft.gateway_order_id) return json({status:"processing",service_type:draft.service_type,notice:"The gateway session is being reconciled. Do not pay again."},202);
       if(draft.status!=="gateway_opened"||!draft.gateway_order_id) return json({status:draft.status,service_type:draft.service_type});
       return json({...await settle(draft),service_type:draft.service_type});
     }
