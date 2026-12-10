@@ -70,7 +70,7 @@ async function loadTicketsFromDB(){
     supabase.from('merchant_complaints').select('*').order('created_at', { ascending:false }).limit(200),
     supabase.from('rider_complaints').select('*').order('created_at', { ascending:false }).limit(200),
   ]);
-  const mk = (t, table, from, name)=>({ id:t.id, _table:table, from, name, subject:t.subject||t.category||t.reason||"(no subject)", category:t.category||t.reason||"", message:t.message||"", priority:String(t.priority||"medium").toLowerCase(), status:normTicketStatus(t.status), reply:t.admin_reply||"", repliedAt:t.replied_at||"", _userId:t.user_id||null, _created:t.created_at||"", date:fmtDateTime(t.created_at), token:t.token||"" });
+  const mk = (t, table, from, name)=>({ id:t.id, _table:table, from, name, subject:t.subject||t.category||t.reason||"(no subject)", category:t.category||t.reason||"", message:t.message||"", orderId:t.order_id||"", attachments:Array.isArray(t.attachments)?t.attachments:[], priority:String(t.priority||"medium").toLowerCase(), status:normTicketStatus(t.status), reply:t.admin_reply||"", repliedAt:t.replied_at||"", _userId:t.user_id||null, _created:t.created_at||"", date:fmtDateTime(t.created_at), token:t.token||"" });
   const rows = [];
   (c.data||[]).forEach(t=>rows.push(mk(t,'complaints',"Customer", t.user_email||"Customer")));
   (mc.data||[]).forEach(t=>rows.push(mk(t,'merchant_complaints',"Merchant", merchantNames[t.merchant_id]||("Shop #"+t.merchant_id))));
@@ -78,6 +78,13 @@ async function loadTicketsFromDB(){
   rows.forEach(r=>{ r.key = r._table+":"+r.id; });
   rows.sort((x,y)=> String(y._created).localeCompare(String(x._created)));
   DATA.tickets = rows;
+}
+
+async function loadProductFaqsFromDB(){
+  if(!supabase) return;
+  const {data,error}=await supabase.from('product_faqs').select('*').order('sort_order',{ascending:true}).limit(500);
+  if(error){console.warn('[admin] product FAQs could not be loaded:',error.message);return;}
+  DATA.productFaqs=data||[];
 }
 
 async function loadReviewsFromDB(){
@@ -712,6 +719,7 @@ async function refreshLiveData(){
   await loadZonesFromDB();
   await loadAdsFromDB();
   await loadTicketsFromDB(); // needs DATA.merchants loaded first (shop-name lookup)
+  await loadProductFaqsFromDB();
   await loadReviewsFromDB(); // needs DATA.products loaded first (medicine-name lookup)
   await loadNursesFromDB();
   await loadNurseBookingsFromDB();
@@ -720,6 +728,7 @@ async function refreshLiveData(){
   await loadAmbulanceDriversFromDB(); // also derives DATA.ambulances (fleet overview)
   await loadAmbulanceBookingsFromDB();
   await loadPaymentQueue();
+  await loadCentralPaymentSources();
   await loadPartnerExtras(); // KYC queues + payouts (needs merchants/riders/nurses/ambulance loaded)
   await loadAdminsFromDB();
   await loadAuditLogFromDB();
@@ -896,6 +905,7 @@ const DATA = {
   tickets: [
     // Loaded live from Supabase (complaints + merchant_complaints + rider_complaints) by loadTicketsFromDB() — see bottom of file.
   ],
+  productFaqs: [], // Reviewed product-specific and category FAQ entries used by the customer product assistant.
   reviews: [
     // Loaded live from Supabase (product_reviews + lab_test_reviews) by loadReviewsFromDB() — see bottom of file.
   ],
@@ -1013,6 +1023,7 @@ const NAV = [
     {id:"coupons", icon:"◈", label:"Sponsored",
       children:[{key:"coupons",label:"Coupons"},{key:"sponsored",label:"Sponsored Ads"}]},
     {id:"reviews", icon:"☆", label:"Reviews"},
+    {id:"productfaqs", icon:"?", label:"Product FAQs", count:()=>DATA.productFaqs.filter(f=>f.is_active).length},
     {id:"reports", icon:"▥", label:"Analysis"},
     {id:"support", icon:"◐", label:"Complaint", count:()=>DATA.tickets.filter(t=>t.status==="open").length},
   ]},
@@ -1415,20 +1426,58 @@ VIEWS.prescriptions = () => {
 };
 
 /* ---- Finance ---- */
-const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
+
+const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"rider-payouts",label:"Rider Payouts"},{key:"cod-bookings",label:"COD Bookings"},{key:"gateway",label:"FamGateway"},{key:"partner-cod",label:"Partner COD"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
 VIEWS.finance = () => {
   const state = vs("finance",{tab:"transactions"});
-  const gmv = DATA.orders.reduce((s,o)=>s+o.total,0);
-  const platformFee = DATA.merchantSettlements.reduce((s,p)=>s+p.commission+p.deliveryRevenue+p.additionalRevenue,0);
-  const courierExpense = DATA.merchantSettlements.reduce((s,p)=>s+p.courierExpense,0);
-  const companyNet = platformFee - courierExpense;
+  const gmv = DATA.orders.reduce((sum,o)=>sum+Number(o.total||o.total_amount||0),0);
+  const platformFee=DATA.merchantSettlements.reduce((sum,p)=>sum+p.commission+p.deliveryRevenue+p.additionalRevenue,0);
+  const courierExpense=DATA.merchantSettlements.reduce((sum,p)=>sum+p.courierExpense,0);
+  const companyNet=platformFee-courierExpense;
+  const gatewayRows = (DATA.centralPayments||[]).filter(r=>r.method==="FAMGATEWAY"||r.method==="FamGateway");
+  const gatewayVerified = gatewayRows.filter(r=>["verified","booked","finalized","success","paid","active"].includes(String(r.status).toLowerCase()));
+  const gatewayPending = gatewayRows.filter(r=>!["verified","booked","finalized","success","paid","active","failed","expired","cancelled","rejected"].includes(String(r.status).toLowerCase()));
+  const codRows = DATA.partnerCodRemittances||[];
+  const codDue = codRows.filter(r=>r.remittance_status==="due"||r.remittance_status==="rejected");
+  const codSubmitted = codRows.filter(r=>r.remittance_status==="submitted");
   let table;
-  if(state.tab==="transactions"){
-    table = renderTable("finance",[
+  if(state.tab==="gateway"){
+    table=renderTable("finance-gateway",[
+      {key:"source",label:"Checkout"},{key:"ref",label:"Reference"},
+      {key:"amount",label:"Amount",render:r=>money(r.amount)},
+      {key:"method",label:"Gateway"},{key:"gatewayId",label:"Gateway Order ID"},
+      {key:"status",label:"Status",render:r=>statusBadge(r.status)},
+      {key:"utr",label:"Bank UTR"},{key:"createdAt",label:"Created",render:r=>fmtDateTime(r.createdAt)},
+      {key:"verifiedAt",label:"Verified",render:r=>r.verifiedAt?fmtDateTime(r.verifiedAt):"—"}
+    ],gatewayRows,{emptyText:"No FamGateway payment attempts found in the connected payment tables."});
+  } else if(state.tab==="partner-cod"){
+    table=renderTable("finance-partner-cod",[
+      {key:"service_type",label:"Service",render:r=>esc(({rider_order:"Rider order",nurse_booking:"Nurse booking",ambulance_booking:"Ambulance booking",lab_booking:"Lab booking"})[r.service_type]||r.service_type)},
+      {key:"booking_ref",label:"Booking / Order"},
+      {key:"partner_name",label:"Partner"},
+      {key:"amount",label:"Cash collected",render:r=>money(r.amount)},
+      {key:"collected_at",label:"Collected",render:r=>fmtDateTime(r.collected_at)},
+      {key:"remittance_status",label:"Remittance",render:r=>statusBadge(r.remittance_status)},
+      {key:"remittance_reference",label:"Transfer reference"},
+      {key:"submitted_at",label:"Submitted",render:r=>r.submitted_at?fmtDateTime(r.submitted_at):"—"},
+      {key:"_actions",label:"",sortable:false,render:r=>r.remittance_status==="submitted"?`<div class="actions-cell"><button class="btn sm primary" data-act="cod-remittance-review" data-id="${esc(r.id)}" data-to="verified">Verify received</button><button class="btn sm danger" data-act="cod-remittance-review" data-id="${esc(r.id)}" data-to="rejected">Reject</button></div>`:""}
+    ],codRows,{emptyText:"No partner COD collection has been submitted yet. A completed COD booking is not treated as remitted until the partner submits and Admin verifies the transfer."});
+  } else if(state.tab==="cod-bookings"){
+    table=renderTable("finance-cod-bookings",[
+      {key:"service",label:"Checkout"},
+      {key:"ref",label:"Booking / Order"},
+      {key:"amount",label:"COD Amount",render:r=>money(r.amount)},
+      {key:"booking_status",label:"Booking Status",render:r=>statusBadge(r.booking_status)},
+      {key:"collection",label:"Partner Collection / Remittance"},
+      {key:"partner",label:"Assigned Partner"},
+      {key:"created_at",label:"Created",render:r=>r.created_at?fmtDateTime(r.created_at):"—"}
+    ],DATA.codBookings||[],{emptyText:"No COD medicine, lab, nurse or ambulance bookings found."});
+  } else if(state.tab==="transactions"){
+    table=renderTable("finance-transactions",[
       {key:"id",label:"Txn ID"},{key:"order",label:"Order"},{key:"type",label:"Type"},
       {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"method",label:"Method"},
-      {key:"status",label:"Status",render:r=>statusBadge(r.status)},{key:"date",label:"Date"},
-    ], DATA.transactions);
+      {key:"status",label:"Status",render:r=>statusBadge(r.status)},{key:"date",label:"Date"}
+    ],DATA.transactions);
   } else if(state.tab==="merchant-payouts"){
     table = renderTable("finance",[
       {key:"id",label:"Request ID",render:r=>String(r.id).slice(0,8)},{key:"merchant",label:"Merchant"},{key:"period",label:"Requested"},
@@ -1458,40 +1507,49 @@ VIEWS.finance = () => {
       {key:"_actions",label:"",sortable:false,render:r=>r.status!=="paid"?`<button class="btn sm primary" data-act="payout-mark" data-kind="rider" data-id="${r.id}">Mark paid</button>`:""},
     ], DATA.riderPayouts);
   } else if(state.tab==="refunds"){
-    table = renderTable("finance",[
+    table=renderTable("finance-refunds",[
       {key:"id",label:"Refund ID"},{key:"order",label:"Order"},{key:"customer",label:"Customer"},
       {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"reason",label:"Reason"},
       {key:"status",label:"Status",render:r=>statusBadge(r.status)},
-      {key:"_actions",label:"",sortable:false,render:r=>r.status==="pending"?`<button class="btn sm primary" data-act="refund-process" data-id="${r.id}">Process</button>`:""},
-    ], DATA.refunds);
+      {key:"_actions",label:"",sortable:false,render:r=>r.status==="pending"?`<button class="btn sm primary" data-act="refund-process" data-id="${r.id}">Process</button>`:""}
+    ],DATA.refunds);
   } else {
-    const ledgerRows = [
-      ...DATA.transactions.map(t=>({date:t.date, ref:t.id, kind:t.type, party:t.order, amount:t.amount, status:t.status})),
-      ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Company Commission & Fees", party:"MediFinder India", amount:p.commission+p.deliveryRevenue+p.additionalRevenue, status:p.status})),
-      ...DATA.merchantSettlements.filter(p=>p.courierExpense>0).map(p=>({date:p.createdAt, ref:p.order, kind:"Courier Expense", party:p.merchant, amount:-p.courierExpense, status:p.status})),
-      ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Merchant Settlement", party:p.merchant, amount:-p.merchantAmount, status:p.status})),
-      ...DATA.merchantPayouts.map(p=>({date:p.period, ref:p.id, kind:"Merchant Payout Request", party:p.merchant, amount:-p.amount, status:p.status})),
-      ...DATA.riderPayouts.map(p=>({date:p.period, ref:p.id, kind:"Rider Payout", party:p.rider, amount:-p.amount, status:p.status})),
-      ...DATA.refunds.map(r=>({date:"—", ref:r.id, kind:"Refund", party:r.customer, amount:-r.amount, status:r.status})),
+    const ledgerRows=[
+      ...DATA.transactions.map(t=>({date:t.date,ref:t.id,kind:t.type,party:t.order,amount:t.amount,status:t.status})),
+      ...DATA.merchantSettlements.map(p=>({date:p.createdAt,ref:p.order,kind:"Company Commission & Fees",party:"MediFinder India",amount:p.commission+p.deliveryRevenue+p.additionalRevenue,status:p.status})),
+      ...DATA.merchantSettlements.filter(p=>p.courierExpense>0).map(p=>({date:p.createdAt,ref:p.order,kind:"Courier Expense",party:p.merchant,amount:-p.courierExpense,status:p.status})),
+      ...DATA.merchantSettlements.map(p=>({date:p.createdAt,ref:p.order,kind:"Merchant Settlement",party:p.merchant,amount:-p.merchantAmount,status:p.status})),
+
+      ...DATA.merchantPayouts.map(p=>({date:p.period,ref:p.id,kind:"Merchant Payout",party:p.merchant,amount:-p.amount,status:p.status})),
+      ...DATA.riderPayouts.map(p=>({date:p.period,ref:p.id,kind:"Rider Payout",party:p.rider,amount:-p.amount,status:p.status})),
+      ...DATA.refunds.map(r=>({date:"—",ref:r.id,kind:"Refund",party:r.customer,amount:-r.amount,status:r.status})),
+      ...gatewayVerified.map(r=>({date:r.createdAt,ref:r.ref,kind:"FamGateway · "+r.source,party:"MediFinder India",amount:r.amount,status:"verified"})),
+      ...codRows.filter(r=>r.remittance_status==="verified").map(r=>({date:r.verified_at,ref:r.booking_ref,kind:"Partner COD remitted",party:r.partner_name,amount:r.remittance_amount||r.amount,status:"verified"}))
     ];
-    table = renderTable("finance",[
-      {key:"date",label:"Date / Period"},{key:"ref",label:"Reference"},{key:"kind",label:"Entry Type"},{key:"party",label:"Merchant / Rider / Order"},
-      {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},
-    ], ledgerRows, {emptyText:"No ledger entries yet."});
+    table=renderTable("finance-ledger",[
+      {key:"date",label:"Date / Period",render:r=>r.date?fmtDateTime(r.date):"—"},
+      {key:"ref",label:"Reference"},{key:"kind",label:"Entry Type"},{key:"party",label:"Partner / Order"},
+      {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"status",label:"Status",render:r=>statusBadge(r.status)}
+    ],ledgerRows,{emptyText:"No ledger entries yet."});
   }
   return `
-  <div class="view-head"><h1>Finance & Payments</h1><p>GMV, platform earnings, payouts, refunds and settlement in one place.</p></div>
+  <div class="view-head"><h1>Finance & Payments</h1><p>One control centre for customer checkouts, FamGateway payments, merchant promotions and partner COD cash remittance. Gateway success is taken from the recorded server-side payment state; partner COD remains a company receivable until Admin verifies the remittance.</p></div>
   <div class="stat-grid">
-    <div class="stat-card"><div class="lbl">Total GMV</div><div class="val">${money(gmv)}</div></div>
+    <div class="stat-card"><div class="lbl">Total Order GMV</div><div class="val">${money(gmv)}</div></div>
     <div class="stat-card"><div class="lbl">Company Revenue (2% + fees)</div><div class="val">${money(platformFee)}</div></div>
     <div class="stat-card"><div class="lbl">Courier Costs (expense)</div><div class="val">${money(courierExpense)}</div></div>
     <div class="stat-card"><div class="lbl">Company Net</div><div class="val">${money(companyNet)}</div></div>
-    <div class="stat-card"><div class="lbl">COD Collected</div><div class="val">${money(DATA.orders.filter(o=>o.payment==="COD").reduce((s,o)=>s+o.total,0))}</div></div>
+    <div class="stat-card"><div class="lbl">COD bookings value</div><div class="val">${money((DATA.codBookings||[]).reduce((sum,r)=>sum+Number(r.amount||0),0))}</div><div class="hint">${(DATA.codBookings||[]).length} bookings</div></div>
+    <div class="stat-card"><div class="lbl">FamGateway verified</div><div class="val">${money(gatewayVerified.reduce((sum,r)=>sum+r.amount,0))}</div><div class="hint">${gatewayVerified.length} records</div></div>
+    <div class="stat-card"><div class="lbl">FamGateway pending</div><div class="val">${money(gatewayPending.reduce((sum,r)=>sum+r.amount,0))}</div><div class="hint">${gatewayPending.length} records</div></div>
+    <div class="stat-card"><div class="lbl">Partner COD due to MediFinder</div><div class="val">${money(codDue.reduce((sum,r)=>sum+r.amount,0))}</div><div class="hint">${codDue.length} collections</div></div>
+    <div class="stat-card"><div class="lbl">COD remittance submitted</div><div class="val">${money(codSubmitted.reduce((sum,r)=>sum+r.remittance_amount,0))}</div><div class="hint">${codSubmitted.length} awaiting Admin verification</div></div>
     <div class="stat-card"><div class="lbl">Pending Refunds</div><div class="val">${DATA.refunds.filter(r=>r.status==="pending").length}</div></div>
   </div>
-  ${toolbarTabs("finance", FIN_TABS)}
-  ${state.tab==="ledger" ? `<div class="view-toolbar"><button class="btn" data-act="ledger-export">⬇ Export ledger</button></div>` : ""}
-  <div class="card"><div class="card-body pad0" id="tablewrap-finance">${table}</div></div>`;
+  ${toolbarTabs("finance",FIN_TABS)}
+  ${state.tab==="ledger"?`<div class="view-toolbar"><button class="btn" data-act="ledger-export">⬇ Export ledger</button></div>`:""}
+  <div class="card"><div class="card-body pad0" id="tablewrap-finance">${table}</div></div>
+  <div class="hint" style="margin-top:10px">Payment records are shown from their original source tables. Do not count COD cash as received by MediFinder until the remittance status is Verified.</div>`;
 };
 
 /* ---- Sponsored & Offers (Coupons + Sponsored Ads share one nav item) ---- */
@@ -1774,9 +1832,25 @@ VIEWS.support = () => `
   <div class="card"><div class="card-body pad0" id="tablewrap-support">
     ${renderTable("support",[
       {key:"id",label:"Ticket"},{key:"from",label:"From"},{key:"name",label:"Name"},{key:"subject",label:"Subject"},
+      {key:"orderId",label:"Order ID",render:r=>r.orderId?esc(r.orderId):"—"},{key:"attachments",label:"Photos",render:r=>r.attachments?.length?badge(r.attachments.length+" attached","blue"):"—"},
       {key:"priority",label:"Priority",render:r=>statusBadge(r.priority)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},{key:"date",label:"Opened"},
-      {key:"_actions",label:"",sortable:false,render:r=>r.status!=="closed"?`<button class="btn sm primary" data-act="ticket-reply" data-id="${r.id}">Reply & close</button>`:""},
+      {key:"_actions",label:"",sortable:false,render:r=>`<button class="btn sm primary" data-act="ticket-reply" data-id="${r.id}">${r.status!=="closed"?"Reply & close":"View ticket"}</button>`},
     ], DATA.tickets)}
+  </div></div>`;
+
+/* ---- Product FAQ library ---- */
+VIEWS.productfaqs = () => `
+  <div class="view-head"><h1>Product FAQs</h1><p>Manage approved answers used by the mini assistant on each product page. Add a Product ID to make an answer product-specific, or leave it blank for a category-wide FAQ.</p></div>
+  <div class="view-toolbar"><button class="btn primary" data-act="faq-add">+ Add FAQ</button><button class="btn" data-act="faq-refresh">Refresh</button></div>
+  <div class="card"><div class="card-body pad0">
+    ${renderTable("productfaqs",[
+      {key:"question",label:"Question"},
+      {key:"category",label:"Category"},
+      {key:"product_id",label:"Product ID",render:r=>r.product_id?esc(r.product_id):"All products"},
+      {key:"answer",label:"Approved answer",render:r=>'<span class="cell-sub">'+esc(String(r.answer||"").slice(0,150))+(String(r.answer||"").length>150?'…':'')+'</span>'},
+      {key:"is_active",label:"Status",render:r=>r.is_active?badge("Active","green"):badge("Paused","gray")},
+      {key:"_actions",label:"",sortable:false,render:r=>'<button class="btn sm" data-act="faq-edit" data-id="'+esc(r.id)+'">Edit</button> <button class="btn sm" data-act="faq-toggle" data-id="'+esc(r.id)+'">'+(r.is_active?'Pause':'Activate')+'</button> <button class="btn sm danger" data-act="faq-delete" data-id="'+esc(r.id)+'">Delete</button>'}
+    ],DATA.productFaqs,{emptyText:"No product FAQs yet. Add approved questions and answers here."})}
   </div></div>`;
 
 /* ---- Reviews ---- */
@@ -2207,15 +2281,31 @@ const Actions = {
     await logAdminAction(`Set ${el.dataset.key} = ${el.value||"none"}`); render();
   },
 
-  "ticket-reply": (el)=>{ const t=DATA.tickets.find(x=>String(x.id)===el.dataset.id);
-    openModal(`Reply — ${t.subject}`, `<div class="field"><div class="hint">${esc(t.name)} · ${esc(t.subject)}</div></div><div class="field"><label>Reply</label><textarea id="tReply" placeholder="Type your reply..."></textarea></div>`,
-      `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="ticket-close" data-id="${t.id}">Send & close</button>`);
+  "ticket-reply": async (el)=>{ const t=DATA.tickets.find(x=>String(x.id)===el.dataset.id); if(!t) return;
+    let photoLinks="";
+    if(t._table==="complaints"&&Array.isArray(t.attachments)&&t.attachments.length){
+      const signed=await Promise.all(t.attachments.map(async path=>{const r=await supabase.storage.from('customer-prescriptions').createSignedUrl(path,300);return r.data?.signedUrl||"";}));
+      photoLinks=signed.filter(Boolean).map((url,i)=>'<a class="btn sm" target="_blank" rel="noopener" href="'+esc(url)+'">Open photo '+(i+1)+'</a>').join(' ');
+    }
+    const orderLine=t.orderId?'<p class="hint">Order ID: <b>'+esc(t.orderId)+'</b></p>':'';
+    const body='<div class="field"><div class="hint">'+esc(t.from)+' · '+esc(t.name)+' · '+esc(t.token||'')+'</div><h3>'+esc(t.subject)+'</h3>'+orderLine+'<p style="white-space:pre-wrap">'+esc(t.message)+'</p><div>'+photoLinks+'</div></div><div class="field"><label>Support reply</label><textarea id="tReply" maxlength="2500" placeholder="Write a helpful reply to the customer...">'+esc(t.reply||'')+'</textarea></div>';
+    const footer=t.status!=="closed"?'<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="ticket-close" data-id="'+esc(t.id)+'">Send reply & mark Solved</button>':'<button class="btn" data-close-modal>Close</button>';
+    openModal('Ticket — '+t.subject,body,footer);
   },
   "ticket-close": async (el)=>{ const t=DATA.tickets.find(x=>String(x.id)===el.dataset.id); if(!t) return;
-    const { error } = await supabase.from(t._table).update({ status:'closed' }).eq('id', t.id);
+    const reply=$("#tReply")?.value?.trim()||"";
+    if(!reply){toast("Please write a reply before marking this ticket solved.","danger");return;}
+    const { error } = await supabase.from(t._table).update({ status:'closed', admin_reply:reply, replied_at:new Date().toISOString(), updated_at:new Date().toISOString() }).eq('id', t.id);
     if(error){ toast("Failed: "+error.message,"danger"); return; }
-    t.status="closed"; closeModal(); render(); toast("Ticket closed");
+    t.status="closed";t.reply=reply;t.repliedAt=new Date().toISOString();closeModal();render();toast("Reply sent and ticket marked Solved");
   },
+
+  "faq-refresh": async ()=>{await loadProductFaqsFromDB();render();},
+  "faq-add": ()=>{openModal("Add Product FAQ",'<div class="field"><label>Category</label><select id="faqCategory"><option value="all">All products</option><option value="medicine">Medicine</option><option value="instrument">Health device / instrument</option><option value="personal_care">Personal care</option><option value="baby_mother">Baby & mother care</option><option value="nutrition">Nutrition</option></select></div><div class="field"><label>Product ID (optional)</label><input id="faqProductId" placeholder="Leave blank for category-wide FAQ"></div><div class="field"><label>Question</label><input id="faqQuestion" maxlength="240"></div><div class="field"><label>Approved answer</label><textarea id="faqAnswer" maxlength="2500" rows="5"></textarea></div><div class="field"><label>Keywords (comma separated)</label><input id="faqKeywords" placeholder="dose, dosage, instructions"></div><div class="field"><label>Answer scope</label><select id="faqScope"><option value="general">General</option><option value="product_label">Product label only</option><option value="professional_required">Professional required</option></select></div><div class="field"><label>Sort order</label><input id="faqSort" type="number" value="100"></div>', '<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="faq-save">Save FAQ</button>');},
+  "faq-edit": (el)=>{const f=DATA.productFaqs.find(x=>String(x.id)===el.dataset.id);if(!f)return;openModal("Edit Product FAQ",'<div class="field"><label>Category</label><select id="faqCategory">'+['all','medicine','instrument','personal_care','baby_mother','nutrition'].map(x=>'<option value="'+x+'" '+(f.category===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="field"><label>Product ID (optional)</label><input id="faqProductId" value="'+esc(f.product_id||'')+'"></div><div class="field"><label>Question</label><input id="faqQuestion" maxlength="240" value="'+esc(f.question)+'"></div><div class="field"><label>Approved answer</label><textarea id="faqAnswer" maxlength="2500" rows="5">'+esc(f.answer)+'</textarea></div><div class="field"><label>Keywords (comma separated)</label><input id="faqKeywords" value="'+esc((f.keywords||[]).join(', '))+'"></div><div class="field"><label>Answer scope</label><select id="faqScope">'+['general','product_label','professional_required'].map(x=>'<option value="'+x+'" '+(f.answer_scope===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="field"><label>Sort order</label><input id="faqSort" type="number" value="'+Number(f.sort_order||100)+'"></div>', '<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="faq-save" data-id="'+esc(f.id)+'">Save changes</button>');},
+  "faq-save": async (el)=>{const question=$("#faqQuestion")?.value?.trim(),answer=$("#faqAnswer")?.value?.trim();if(!question||!answer){toast("Question and answer are required.","danger");return;}const row={category:$("#faqCategory").value,product_type:'all',product_id:$("#faqProductId").value.trim()||null,question,answer,keywords:$("#faqKeywords").value.split(',').map(x=>x.trim()).filter(Boolean),answer_scope:$("#faqScope").value,sort_order:Number($("#faqSort").value)||100,updated_at:new Date().toISOString(),is_active:true};const id=el.dataset.id;const result=id?await supabase.from('product_faqs').update(row).eq('id',id):await supabase.from('product_faqs').insert(row);if(result.error){toast("FAQ save failed: "+result.error.message,"danger");return;}await loadProductFaqsFromDB();closeModal();render();toast("Product FAQ saved.");},
+  "faq-toggle": async (el)=>{const f=DATA.productFaqs.find(x=>String(x.id)===el.dataset.id);if(!f)return;const {error}=await supabase.from('product_faqs').update({is_active:!f.is_active,updated_at:new Date().toISOString()}).eq('id',f.id);if(error){toast("FAQ update failed: "+error.message,"danger");return;}await loadProductFaqsFromDB();render();},
+  "faq-delete": async (el)=>{const f=DATA.productFaqs.find(x=>String(x.id)===el.dataset.id);if(!f)return;const {error}=await supabase.from('product_faqs').delete().eq('id',f.id);if(error){toast("FAQ delete failed: "+error.message,"danger");return;}DATA.productFaqs=DATA.productFaqs.filter(x=>String(x.id)!==String(f.id));render();toast("FAQ deleted.");},
 
   "review-hide": async (el)=>{ const r=DATA.reviews.find(x=>String(x.id)===el.dataset.id); if(!r) return;
     const { error } = await supabase.from(r._table).delete().eq('id', r.id);
@@ -2561,8 +2651,60 @@ async function loadPaymentQueue(){
   (a.data||[]).forEach(r=>rows.push({kind:"ambulance", rawId:r.id, ref:"ABK-"+String(r.id).slice(0,8), what:"Ambulance ride", customer:r.patient_name||"Patient", phone:r.contact_phone||"—", amount:Number(r.fare_final ?? r.fare_estimate ?? 0), utr:r.payment_utr, status:st(r), at:r.created_at, verifiedAt:r.payment_verified_at, note:r.payment_note, itemStatus:r.status}));
   DATA.payQueue = rows.sort((x,y)=> new Date(y.at)-new Date(x.at));
 }
+/* ---- Central payment source registry: FamGateway checkouts + partner COD receivables ---- */
+DATA.centralPayments = [];
+DATA.partnerCodRemittances = [];
+DATA.codBookings = [];
+async function loadCentralPaymentSources(){
+  if(!supabase)return;
+  const [medicine,services,featured,banners,cod,lab,nurse,ambulance]=await Promise.all([
+    supabase.from("gateway_payment_drafts").select("id,order_id,amount,gateway_amount,status,gateway_order_id,utr,verified_at,created_at"),
+    supabase.from("service_payment_drafts").select("id,service_type,payment_method,amount,gateway_amount,status,gateway_order_id,utr,verified_at,booking_id,created_at"),
+    supabase.from("featured_promotion_payments").select("id,promotion_id,merchant_id,amount,status,gateway_order_id,utr,verified_at,created_at"),
+    supabase.from("sponsored_banner_ads").select("id,merchant_id,product_id,title,amount,gateway_amount,status,gateway_order_id,verified_at,created_at"),
+    supabase.from("partner_cod_remittances").select("id,service_type,booking_id,booking_ref,partner_id,partner_auth_user_id,partner_name,amount,remittance_status,remittance_reference,remittance_amount,submitted_at,verified_at,verified_by,admin_note,collected_at").order("collected_at",{ascending:false}).limit(1000),
+    supabase.from("lab_bookings").select("id,booking_id,test_name,test_price,payment_method,payment_mode,payment_status,status,collector_id,created_at"),
+    supabase.from("nurse_bookings").select("id,service_type,service_label,total_amount,payment_method,payment_status,status,nurse_id,created_at"),
+    supabase.from("ambulance_bookings").select("id,fare_estimate,fare_final,payment_method,payment_status,status,driver_id,created_at")
+  ]);
+  const rows=[];
+  (medicine.data||[]).forEach(r=>rows.push({id:"medicine:"+r.id,sourceId:r.id,source:"Medicine Order",ref:r.order_id||r.gateway_order_id||r.id,amount:Number(r.gateway_amount??r.amount??0),method:"FamGateway",status:String(r.status||"unknown"),gatewayId:r.gateway_order_id||"",utr:r.utr||"",createdAt:r.created_at,verifiedAt:r.verified_at}));
+  const serviceLabel={lab:"Lab Booking",nurse:"Nurse Booking",ambulance:"Ambulance Booking"};
+  (services.data||[]).forEach(r=>rows.push({id:"service:"+r.id,sourceId:r.id,source:serviceLabel[r.service_type]||"Service Booking",ref:r.booking_id||r.gateway_order_id||r.id,amount:Number(r.gateway_amount??r.amount??0),method:/cod|cash/i.test(String(r.payment_method||""))?"COD":"FamGateway",status:String(r.status||"unknown"),gatewayId:r.gateway_order_id||"",utr:r.utr||"",createdAt:r.created_at,verifiedAt:r.verified_at}));
+  (featured.data||[]).forEach(r=>rows.push({id:"featured:"+r.id,sourceId:r.id,source:"Merchant Featured Promotion",ref:r.promotion_id||r.id,amount:Number(r.amount||0),method:"FamGateway",status:String(r.status||"unknown"),gatewayId:r.gateway_order_id||"",utr:r.utr||"",createdAt:r.created_at,verifiedAt:r.verified_at}));
+  (banners.data||[]).forEach(r=>rows.push({id:"banner:"+r.id,sourceId:r.id,source:"Merchant Banner Promotion",ref:r.title||r.id,amount:Number(r.gateway_amount??r.amount??0),method:"FamGateway",status:String(r.status||"unknown"),gatewayId:r.gateway_order_id||"",utr:"",createdAt:r.created_at,verifiedAt:r.verified_at}));
+  DATA.centralPayments=rows.sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+  DATA.partnerCodRemittances=(cod.data||[]).map(r=>({...r,amount:Number(r.amount||0),remittance_amount:Number(r.remittance_amount||0)}));
+  const ledgerByKey=new Map(DATA.partnerCodRemittances.map(r=>[r.service_type+":"+String(r.booking_id),r]));
+  const codRows=[];
+  (DATA.orders||[]).filter(o=>/cod|cash/i.test(String(o.payment||o.payment_mode||o.payment_method||""))).forEach(o=>{
+    const key="rider_order:"+String(o.id),ledger=ledgerByKey.get(key);
+    codRows.push({id:"rider_order:"+o.id,service:"Medicine Order · Rider COD",ref:o.order_id||o.id,amount:Number(o.total||o.total_amount||0),booking_status:o.status||"pending",created_at:o.date||o.created_at,collection:ledger?codCollectionLabel(ledger):"Cash collection not yet recorded",partner:ledger?.partner_name||"—"});
+  });
+  (lab.data||[]).filter(r=>/cod|cash/i.test(String(r.payment_method||r.payment_mode||""))).forEach(r=>{
+    const ledger=ledgerByKey.get("lab_booking:"+String(r.id));
+    codRows.push({id:"lab_booking:"+r.id,service:"Lab Booking",ref:r.booking_id||r.id,amount:Number(r.test_price||0),booking_status:r.status||"pending",created_at:r.created_at,collection:ledger?codCollectionLabel(ledger):"Cash collection not yet recorded",partner:ledger?.partner_name||"—"});
+  });
+  (nurse.data||[]).filter(r=>/cod|cash/i.test(String(r.payment_method||""))).forEach(r=>{
+    const ledger=ledgerByKey.get("nurse_booking:"+String(r.id));
+    codRows.push({id:"nurse_booking:"+r.id,service:"Nurse Booking",ref:r.id,amount:Number(r.total_amount||0),booking_status:r.status||"pending",created_at:r.created_at,collection:ledger?codCollectionLabel(ledger):"Cash collection not yet recorded",partner:ledger?.partner_name||"—"});
+  });
+  (ambulance.data||[]).filter(r=>String(r.payment_method||"").toLowerCase()==="cod").forEach(r=>{
+    const ledger=ledgerByKey.get("ambulance_booking:"+String(r.id));
+    codRows.push({id:"ambulance_booking:"+r.id,service:"Ambulance Booking",ref:r.id,amount:Number(r.fare_final??r.fare_estimate??0),booking_status:r.status||"pending",created_at:r.created_at,collection:ledger?codCollectionLabel(ledger):"Cash collection not yet recorded",partner:ledger?.partner_name||"—"});
+  });
+  DATA.codBookings=codRows.sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+  const errors=[medicine,services,featured,banners,cod,lab,nurse,ambulance].filter(x=>x.error);
+  if(errors.length)console.warn("[admin] some payment sources unavailable:",errors.map(x=>x.error.message));
+}
+function codCollectionLabel(row){
+  if(row.remittance_status==="verified")return "Received by MediFinder";
+  if(row.remittance_status==="submitted")return "Remittance submitted · awaiting Admin";
+  if(row.remittance_status==="rejected")return "Remittance rejected · action required";
+  return "Collected by partner · remittance due";
+}
 const PAYV_TABS = [{key:"pending",label:"Pending"},{key:"verified",label:"Verified"},{key:"rejected",label:"Rejected"},{key:"all",label:"All"}];
-const PAYV_KIND = {order:"Order", lab:"Lab", nurse:"Nurse", ambulance:"Ambulance"};
+const PAYV_KIND = {order:"Order", merchant_order:"Merchant COD order", rider_order:"Rider COD order", lab:"Lab", nurse:"Nurse", ambulance:"Ambulance"};
 VIEWS.payment = () => {
   const sub = vs("payment",{tab:"pending"});
   const kindF = vs("paykind",{tab:"all"}).tab;
@@ -2650,6 +2792,11 @@ function subscribePaymentLive(){
           renderSoft();
         });
       }).subscribe();
+  });
+  ["gateway_payment_drafts","service_payment_drafts","featured_promotion_payments","sponsored_banner_ads","partner_cod_remittances"].forEach(t=>{
+    supabase.channel("admin-central-pay-"+t)
+      .on("postgres_changes",{event:"*",schema:"public",table:t},()=>loadCentralPaymentSources().then(renderSoft))
+      .subscribe();
   });
 }
 
@@ -2908,6 +3055,35 @@ Object.assign(Actions, {
     $("#ntfTitle").value=""; $("#ntfBody").value=""; render(); toast(`Notification sent to ${count} ${count===1?"recipient":"recipients"}`);
   },
 });
+
+Object.assign(Actions,{
+  "cod-remittance-review":(el)=>{
+    const row=(DATA.partnerCodRemittances||[]).find(r=>String(r.id)===String(el.dataset.id));
+    if(!row||row.remittance_status!=="submitted") return;
+    openModal("Review Partner COD Remittance",`
+      ${detailRow("Partner",esc(row.partner_name))}
+      ${detailRow("Service",esc(row.service_type))}
+      ${detailRow("Booking / Order",esc(row.booking_ref))}
+      ${detailRow("Cash collected",money(row.amount))}
+      ${detailRow("Amount remitted",money(row.remittance_amount))}
+      ${detailRow("Transfer reference",esc(row.remittance_reference||"—"))}
+      ${detailRow("Submitted",fmtDateTime(row.submitted_at))}
+      <div class="field"><label>Admin note ${el.dataset.to==="rejected"?"(required)":"(optional)"}</label><textarea id="codRemitAdminNote" maxlength="500"></textarea></div>`,
+      `<button class="btn" data-close-modal>Cancel</button><button class="btn ${el.dataset.to==="rejected"?"danger":"primary"}" data-act="cod-remittance-set" data-id="${esc(row.id)}" data-to="${esc(el.dataset.to)}">Confirm ${el.dataset.to==="verified"?"received":"rejection"}</button>`);
+  },
+  "cod-remittance-set":async(el)=>{
+    const note=(document.getElementById("codRemitAdminNote")?.value||"").trim();
+    if(el.dataset.to==="rejected"&&!note){toast("Enter a rejection reason first","danger");return;}
+    const {data,error}=await supabase.from("partner_cod_remittances")
+      .update({remittance_status:el.dataset.to,admin_note:note||null})
+      .eq("id",el.dataset.id).eq("remittance_status","submitted").select("id");
+    if(error||!data||!data.length){toast("Could not update remittance: "+(error?.message||"record changed or no admin permission"),"danger");return;}
+    await logAdminAction((el.dataset.to==="verified"?"Verified":"Rejected")+" partner COD remittance "+el.dataset.id);
+    closeModal();await loadCentralPaymentSources();render();
+    toast(el.dataset.to==="verified"?"Partner remittance verified as received":"Partner remittance rejected",el.dataset.to==="verified"?"success":"danger");
+  }
+});
+
 
 function renderSidebar(){
   const html = NAV.map(g=>({...g, items:g.items.filter(i=>navAllowed(i.id))})).filter(g=>g.items.length).map(g=>`

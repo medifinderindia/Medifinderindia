@@ -897,7 +897,7 @@ console.log("marchent.js v15 loaded");
         await notifyCustomer(order, { title: 'Order on the way', message: `Your order ${order.code} has been handed over to ${who}.`, orderCode: order.code });
         return { ok: true, mode: 'courier', awb: body.awb_code, courier: body.courier_name, cost: body.cost };
       } catch (e) {
-        console.warn('Courier auto-dispatch failed, falling back to manual courier picker', e);
+        console.warn('NimbusPost dispatch failed; order remains Accepted and retryable. No alternate courier or rider fallback is allowed.', e);
         return { ok: false, error: e };
       }
     },
@@ -2037,6 +2037,9 @@ console.log("marchent.js v15 loaded");
     if (order.status === 'pending') actions = `<button class="btn btn-primary" data-order-action="accept" data-order-id="${order.id}">Accept order</button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Reject order</button>`;
     else if (order.status === 'accepted') actions = `<button class="btn btn-primary" data-order-action="dispatch" data-order-id="${order.id}">${icon('truck')}<span>Dispatch order</span></button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Cancel order</button>`;
     else if (order.status === 'shipped' && courier) actions = order.courierProvider ? `<p class="cell-muted" style="font-size:12.5px">${esc(order.courierName)} · AWB ${esc(order.courierTracking)} — status updates automatically when the courier delivers.</p>` : (!order.courierTracking && !order.courierShipmentId && !order.courierOrderId ? `<button class="btn btn-primary" data-order-action="reaccept" data-order-id="${order.id}">Accept again for dispatch</button><p class="cell-muted" style="font-size:12px;margin-top:8px">No AWB or shipment ID is saved. Re-accepting will allow a fresh courier booking.</p>` : `<button class="btn btn-primary" data-order-action="delivered" data-order-id="${order.id}">Mark delivered</button><button class="btn btn-outline" data-order-action="courier" data-order-id="${order.id}">Edit tracking</button>`);
+    if (order.status === 'delivered' && order.paymentMode === 'COD') {
+      actions += `<button class="btn btn-primary" data-order-action="cod-remit" data-order-id="${order.id}">Record / submit COD remittance</button>`;
+    }
 
     return `
     <button class="detail-back" data-route="orders">${icon('chevronL')}<span>Back to orders</span></button>
@@ -2093,45 +2096,61 @@ console.log("marchent.js v15 loaded");
     </div>`;
   }
 
-  /* Merchant dispatch: own MediFinder riders OR automatic cheapest courier booking. */
-  const COURIER_AUTO = true;
-  function openDispatchSheet(order, onDone) {
-    openSheet('Dispatch order', `
-      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · choose who will deliver it.</p>
-      <form id="dispatchForm">
-        <label class="radio-card"><input type="radio" name="partner" value="medifinder">
-          <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
-        <label class="radio-card"><input type="radio" name="partner" value="courier" checked>
-          <span class="radio-card-body"><b>Automatic Courier Booking</b><small>Choose Auto for the lowest available price, or prefer NimbusPost / Shiprocket. If your preferred courier is unavailable or booking fails, the other provider is tried automatically. AWB and tracking are saved automatically.</small></span></label>
-        <label class="field"><span>Courier preference</span><select name="courierPreference"><option value="auto">Automatic — lowest available price</option><option value="nimbuspost">Prefer NimbusPost</option><option value="shiprocket">Prefer Shiprocket</option></select><small class="cell-muted">If your preferred courier is unavailable or booking fails, the other available courier will be tried automatically.</small></label>
-        <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="dispatchGo">Dispatch order</button></div>
+  async function openMerchantCodRemittance(order) {
+    if (!sb || !order || !order.id) throw new Error('Order or merchant session is unavailable.');
+    if (order.status !== 'delivered' || order.paymentMode !== 'COD') throw new Error('COD remittance can be recorded only after a COD order is delivered.');
+    const { data: { user }, error: authError } = await sb.auth.getUser();
+    if (authError || !user) throw new Error('Please sign in again to submit COD remittance.');
+    let { data: row, error } = await sb.from('partner_cod_remittances')
+      .select('*').eq('service_type','merchant_order').eq('booking_id',order.id).maybeSingle();
+    if (error) throw error;
+    if (!row) {
+      const inserted = await sb.from('partner_cod_remittances')
+        .insert({ service_type:'merchant_order', booking_id:order.id, partner_auth_user_id:user.id })
+        .select('*').single();
+      if (inserted.error && inserted.error.code !== '23505') throw inserted.error;
+      if (inserted.data) row = inserted.data;
+      else {
+        const retry = await sb.from('partner_cod_remittances').select('*')
+          .eq('service_type','merchant_order').eq('booking_id',order.id).maybeSingle();
+        if (retry.error || !retry.data) throw retry.error || new Error('COD collection record could not be loaded.');
+        row = retry.data;
+      }
+    }
+    if (row.remittance_status === 'verified') {
+      showToast('MediFinder Admin has verified this COD remittance.', 'success');
+      return;
+    }
+    if (row.remittance_status === 'submitted') {
+      showToast('COD remittance is submitted and waiting for Admin verification.');
+      return;
+    }
+    openSheet('COD remittance to MediFinder', `
+      <p class="cell-muted">Order ${esc(order.code)} · Cash collected ₹${money(row.amount)}</p>
+      <p class="cell-muted">Transfer the full collected amount to MediFinder India, then enter the bank / UPI transfer reference below. Admin will verify the receipt.</p>
+      <form id="merchantCodRemitForm">
+        <label class="field"><span>Bank / UPI transfer reference</span><input name="reference" maxlength="100" required placeholder="Enter transaction reference"></label>
+        <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Later</button><button class="btn btn-primary" type="submit" id="merchantCodRemitSubmit">Submit remittance</button></div>
       </form>`, {
       onOpen: (sh) => {
-        const form = sh.el.querySelector('#dispatchForm');
+        const form = sh.el.querySelector('#merchantCodRemitForm');
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
-          const partner = form.partner.value;
-          const btn = form.querySelector('#dispatchGo'); BtnState.start(btn, 'Dispatching…');
-          try {
-            if (partner === 'medifinder') {
-              await DB.dispatchOrder(order, 'medifinder');
-              await BtnState.ok(btn, 'Dispatched');
-              sh.close(); showToast('Order sent to MediFinder India riders'); onDone(); return;
-            }
-            const result = await DB.autoDispatch(order, form.courierPreference.value);
-            if (!result || !result.ok || result.mode !== 'courier' || !result.awb) {
-              const reason = result?.error?.message || result?.error || 'Neither courier provider could complete the booking.';
-              throw new Error(typeof reason === 'string' ? reason : JSON.stringify(reason));
-            }
-            await BtnState.ok(btn, 'Booked');
-            sh.close();
-            showToast(`Booked via ${result.courier}. AWB: ${result.awb}`);
-            onDone();
-          } catch (err) {
-            console.error('Merchant courier dispatch failed', err);
-            BtnState.fail(btn, 'Failed — Retry');
-            showToast(err?.message || 'Could not dispatch this order. Check courier serviceability and pickup setup.', 'error');
+          const reference = String(form.reference.value || '').trim();
+          if (!reference) return;
+          const button = form.querySelector('#merchantCodRemitSubmit');
+          BtnState.start(button,'Submitting…');
+          const result = await sb.from('partner_cod_remittances')
+            .update({ remittance_status:'submitted', remittance_reference:reference })
+            .eq('id',row.id).in('remittance_status',['due','rejected']).select('id');
+          if (result.error || !result.data?.length) {
+            BtnState.fail(button,'Try again');
+            showToast('Could not submit COD remittance: '+(result.error?.message || 'record changed or no permission'),'error');
+            return;
           }
+          BtnState.ok(button,'Submitted',500);
+          sh.close();
+          showToast('COD remittance submitted. Admin verification is pending.','success');
         });
       }
     });
@@ -2183,22 +2202,35 @@ console.log("marchent.js v15 loaded");
       const act = b.dataset.orderAction;
       const done = () => render();
       try {
-        if (act === 'accept') { BtnState.start(b, 'Accepting…'); await DB.acceptOrder(order); await BtnState.ok(b, 'Order Accepted', 500); showToast('Order accepted'); done(); }
+        if (act === 'cod-remit') { await openMerchantCodRemittance(order); }
+        else if (act === 'accept') { BtnState.start(b, 'Accepting…'); await DB.acceptOrder(order); await BtnState.ok(b, 'Order Accepted', 500); showToast('Order accepted'); done(); }
         else if (act === 'reaccept') { const ok = await confirmDialog('Accept this order again?', 'This will only reset the order to Accepted if no courier provider, AWB, order ID, or shipment ID exists. It will not create a courier shipment yet.'); if (ok) { BtnState.start(b, 'Re-opening…'); await DB.reopenCourierOrder(order); await BtnState.ok(b, 'Accepted Again', 500); showToast('Order returned to Accepted — ready for courier dispatch'); done(); } }
         else if (act === 'delivered') { const ok = await confirmDialog('Mark as delivered?', 'The customer will be notified.'); if (ok) { BtnState.start(b, 'Updating…'); await DB.markDelivered(order); await BtnState.ok(b, 'Delivered', 500); showToast('Order delivered'); done(); } }
         else if (act === 'dispatch') {
-          if (order.deliverySpeed && order.deliverySpeed !== 'manual') {
-            BtnState.start(b, 'Dispatching…');
-            const r = await DB.autoDispatch(order);
-            if (r.ok) { await BtnState.ok(b, 'Sent to Riders', 500); showToast('Sent to MediFinder India riders'); done(); }
-            else { BtnState.fail(b, 'Failed — Retry'); showToast('Could not dispatch this order', 'error'); }
+          const isStandardCourier = String(order.deliverySpeed || 'manual').toLowerCase() === 'manual';
+          if (!isStandardCourier) {
+            // Express / same-day orders stay on MediFinder's own rider network.
+            // Never send these orders to NimbusPost or Shiprocket.
+            BtnState.start(b, 'Sending to riders…');
+            await DB.dispatchOrder(order, 'medifinder');
+            await BtnState.ok(b, 'Sent to Riders', 500);
+            showToast('Order sent to MediFinder India riders');
+            done();
           } else {
-            if (!COURIER_AUTO) { openDispatchSheet(order, done); return; }
-            BtnState.start(b, 'Finding courier…');
-            showToast('Finding the cheapest courier…');
-            const r = await DB.autoDispatch(order);
-            if (r.ok) { await BtnState.ok(b, 'Courier Booked', 600); showToast(`Booked with ${r.courier} (AWB ${r.awb})`); done(); }
-            else { BtnState.fail(b, 'Booking Failed — Retry'); const why = r.error && r.error.message ? String(r.error.message).slice(0, 140) : ''; showToast('Courier booking failed' + (why ? ': ' + why : '') + ' — choose delivery manually', 'error'); openDispatchSheet(order, done); }
+            // Standard 5–7 day orders are fulfilled only through NimbusPost.
+            // Do not fall back to MediFinder riders or Shiprocket if NimbusPost fails.
+            BtnState.start(b, 'Booking NimbusPost…');
+            showToast('Booking Standard Shipping with NimbusPost…');
+            const r = await DB.autoDispatch(order, 'nimbuspost');
+            if (r.ok && r.mode === 'courier' && r.awb) {
+              await BtnState.ok(b, 'NimbusPost Booked', 600);
+              showToast(`NimbusPost booked · AWB ${r.awb}`);
+              done();
+            } else {
+              BtnState.fail(b, 'NimbusPost Failed — Retry');
+              const why = r.error && r.error.message ? String(r.error.message).slice(0, 180) : 'NimbusPost could not create this shipment';
+              showToast('Standard Shipping needs NimbusPost. No alternate courier or MediFinder rider was selected. ' + why, 'error');
+            }
           }
         }
         else if (act === 'cancel') openCancelSheet(order, done);
@@ -3889,6 +3921,8 @@ console.log("marchent.js v15 loaded");
       const { data, error } = await sb.functions.invoke('featured-promotion-payment?action=create', { body: { promotion_id: promo.id } });
       if (error) throw new Error(error.message || 'Could not start FamGateway checkout.');
       if (data && data.error) throw new Error(data.error);
+      if (data && data.status === 'processing') throw new Error(data.notice || 'Payment session is still being prepared. Check the same promotion before retrying.');
+      if (data && data.status === 'active') { showToast('Promotion payment is already verified.'); await reloadPromo(); return; }
       const paymentUrl = String(data && data.payment_url || '');
       let checkout; try { checkout = new URL(paymentUrl); } catch (_) {} if (!checkout || checkout.protocol !== 'https:' || checkout.hostname !== 'famgateway.in' || checkout.pathname !== '/pay.php') throw new Error('FamGateway did not return a valid hosted payment page.');
       showToast('Opening secure FamGateway payment…');
@@ -4008,7 +4042,10 @@ console.log("marchent.js v15 loaded");
           const { error: uploadError } = await sb.storage.from('sponsored-banners').upload(uploadedPath, file, { contentType: file.type, upsert: false }); if (uploadError) throw uploadError;
           const imageUrl = sb.storage.from('sponsored-banners').getPublicUrl(uploadedPath).data.publicUrl; BtnState.start(btn, 'Creating secure payment…');
           const created = await sponsoredBannerCall('create', { product_id: Number(productId), image_url: imageUrl });
-          if (!created.payment_url || !/^https:\/\/famgateway\.in\/pay\.php(?:\?|$)/i.test(created.payment_url)) throw new Error('FamGateway did not return a valid payment page.');
+          if (created.status === 'active') { if (created.reused && uploadedPath) { try { await sb.storage.from('sponsored-banners').remove([uploadedPath]); } catch (_) {} } uploadedPath = ''; showToast('This sponsored banner is already active.'); await renderSponsoredBannerRows(); return; }
+          if (created.status === 'processing' || !created.payment_url) { if (created.reused && uploadedPath) { try { await sb.storage.from('sponsored-banners').remove([uploadedPath]); } catch (_) {} } uploadedPath = ''; showToast(created.notice || 'Payment session is being checked. Refresh the banner list before retrying.'); await renderSponsoredBannerRows(); return; }
+          if (created.reused && uploadedPath) { try { await sb.storage.from('sponsored-banners').remove([uploadedPath]); } catch (_) {} uploadedPath = ''; }
+          if (!/^https:\/\/famgateway\.in\/pay\.php(?:\?|$)/i.test(created.payment_url)) throw new Error('FamGateway did not return a valid payment page.');
           showToast('Banner uploaded. Opening secure FamGateway payment…'); window.location.assign(created.payment_url);
         } catch (err) { if (uploadedPath) { try { await sb.storage.from('sponsored-banners').remove([uploadedPath]); } catch (_) {} } console.error('[Sponsored banner]', err); BtnState.fail(btn, 'Could not start payment'); showToast(err.message || 'Could not start sponsored banner payment.', 'error'); }
       });

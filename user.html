@@ -49,14 +49,14 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-regular-400.woff2">
     <!-- stylesheets load without blocking first paint; the boot loader covers the page until the 2 big ones are applied -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
-    <link rel="stylesheet" href="user.min.css?v=mf-checkout-repair-20261206b" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
+    <link rel="stylesheet" href="user.min.css?v=mf-orders-advanced-20261210c" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
     <link rel="stylesheet" href="offer.css?v=bc7fa165" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="campaign-page.css?v=1f620f89">
     <link rel="stylesheet" href="btn-loading.css?v=dddee0db" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="ux-final.css?v=482f4e74" media="print" onload="this.media='all'">
     <noscript>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-        <link rel="stylesheet" href="user.min.css?v=mf-checkout-repair-20261206b">
+        <link rel="stylesheet" href="user.min.css?v=mf-orders-advanced-20261210c">
         <link rel="stylesheet" href="offer.css?v=bc7fa165">
         <link rel="stylesheet" href="btn-loading.css?v=dddee0db">
         <link rel="stylesheet" href="ux-final.css?v=482f4e74">
@@ -638,6 +638,27 @@
                         <div id="pd-more-sentinel" style="height:2px;"></div>
                     </div>
 
+                    <section class="mf-product-assistant" id="pd-product-assistant" aria-label="Ask about this product">
+                        <div class="mf-product-assistant-head">
+                            <span class="mf-product-assistant-icon"><i class="fa-solid fa-comment-medical"></i></span>
+                            <div><h4>Ask about this product</h4><p>Product details and verified FAQs</p></div>
+                        </div>
+                        <div class="mf-product-chat-suggestions" id="mf-product-chat-suggestions">
+                            <button type="button" data-question="What is this product?">Product details</button>
+                            <button type="button" data-question="Is prescription required?">Prescription</button>
+                            <button type="button" data-question="How is it delivered?">Delivery</button>
+                            <button type="button" data-question="Can I return or exchange it?">Return / Exchange</button>
+                        </div>
+                        <div class="mf-product-chat-log" id="mf-product-chat-log" aria-live="polite">
+                            <div class="mf-product-chat-bubble bot">Hello! Ask me about this product’s details, prescription status, delivery or return policy.</div>
+                        </div>
+                        <form class="mf-product-chat-form" id="mf-product-chat-form">
+                            <input type="text" id="mf-product-chat-input" maxlength="240" placeholder="Ask a question about this product…" autocomplete="off" aria-label="Ask a question about this product">
+                            <button type="submit" aria-label="Send question"><i class="fa-solid fa-paper-plane"></i></button>
+                        </form>
+                        <p class="mf-product-chat-disclaimer">For diagnosis, dose, treatment, side effects or medicine safety, consult a doctor or pharmacist. This assistant does not provide medical advice.</p>
+                    </section>
+
                 </div>
             </div>
 
@@ -844,18 +865,111 @@
     </div>
 
     <div id="page-order" class="app-page" data-page="order">
-        <div class="order-screen premium-orders-screen">
-            <div class="orders-title-row">
-                <div>
-                    <span class="orders-kicker">YOUR SHOPPING JOURNEY</span>
-                    <h2 class="orders-main-title">My Orders</h2>
+        <main class="mf-orders-page">
+            <section class="mf-orders-hero">
+                <div class="mf-orders-hero-copy">
+                    <span class="mf-orders-eyebrow"><i class="fa-solid fa-shield-heart"></i> MEDIFINDER INDIA</span>
+                    <h1>My Orders</h1>
+                    <p>All your orders in one place. Track deliveries, view updates and get help whenever you need it.</p>
                 </div>
-                <button type="button" class="orders-help-btn" id="orders-help-btn" aria-label="Help">
-                    <i class="fa-solid fa-headset"></i>
-                </button>
-            </div>
-            <div id="order-list" class="dynamic-order-list"></div>
-        </div>
+                <div class="mf-orders-hero-art" aria-hidden="true"><i class="fa-solid fa-box-open"></i><span class="mf-orders-art-dot"></span></div>
+            </section>
+
+            <section class="mf-orders-overview" aria-label="Order overview">
+                <div class="mf-orders-overview-head"><div><span class="mf-orders-kicker">YOUR HEALTHCARE ACTIVITY</span><h2>Order overview</h2></div><span class="mf-orders-secure"><i class="fa-solid fa-lock"></i> Secure account</span></div>
+                <div class="mf-orders-stat-grid">
+                    <button type="button" class="mf-orders-stat is-active" data-order-stat="all"><span class="mf-stat-icon"><i class="fa-solid fa-boxes-stacked"></i></span><span class="mf-stat-value" id="mf-stat-total">0</span><span class="mf-stat-label">All orders</span></button>
+                    <button type="button" class="mf-orders-stat" data-order-stat="active"><span class="mf-stat-icon"><i class="fa-solid fa-truck-fast"></i></span><span class="mf-stat-value" id="mf-stat-active">0</span><span class="mf-stat-label">In progress</span></button>
+                    <button type="button" class="mf-orders-stat" data-order-stat="delivered"><span class="mf-stat-icon"><i class="fa-solid fa-circle-check"></i></span><span class="mf-stat-value" id="mf-stat-delivered">0</span><span class="mf-stat-label">Delivered</span></button>
+                    <button type="button" class="mf-orders-stat" data-order-stat="attention"><span class="mf-stat-icon"><i class="fa-solid fa-circle-exclamation"></i></span><span class="mf-stat-value" id="mf-stat-attention">0</span><span class="mf-stat-label">Need attention</span></button>
+                </div>
+            </section>
+
+            <section class="mf-orders-categories" aria-label="Filter by order category">
+                <div class="mf-orders-category-heading"><h2>Explore orders</h2><span>Filter by service</span></div>
+                <div class="mf-orders-category-scroll">
+                    <button type="button" class="mf-order-category is-active" data-order-type="all"><i class="fa-solid fa-layer-group"></i><span>All</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="medicine"><i class="fa-solid fa-pills"></i><span>Medicine</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="lab"><i class="fa-solid fa-flask"></i><span>Lab tests</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="nurse"><i class="fa-solid fa-user-nurse"></i><span>Nurse</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="doctor"><i class="fa-solid fa-user-doctor"></i><span>Doctor</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="checkup"><i class="fa-solid fa-heart-pulse"></i><span>Checkup</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="instrument"><i class="fa-solid fa-stethoscope"></i><span>Instruments</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="ambulance"><i class="fa-solid fa-truck-medical"></i><span>Ambulance</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="other"><i class="fa-solid fa-ellipsis"></i><span>Other care</span></button>
+                </div>
+            </section>
+
+            <section class="mf-orders-toolbar" aria-label="Find and sort orders">
+                <label class="mf-orders-search">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <input type="search" id="mf-order-search" placeholder="Order ID, product, merchant or AWB" aria-label="Search orders">
+                </label>
+                <label class="mf-orders-filter">
+                    <span>Order status</span>
+                    <select id="mf-order-status-filter" aria-label="Filter orders by status">
+                        <option value="all">All Orders</option>
+                        <option value="pending">Pending</option>
+                        <option value="accepted">Accepted</option>
+                        <option value="processing">Processing</option>
+                        <option value="packed">Packed</option>
+                        <option value="broadcasted">Rider Assigned</option>
+                        <option value="shipped">Shipped</option>
+                        <option value="picked_up">Picked Up</option>
+                        <option value="in_transit">In Transit</option>
+                        <option value="out_for_delivery">Out for Delivery</option>
+                        <option value="delivered">Delivered</option>
+                        <option value="cancelled">Cancelled</option>
+                        <option value="rejected">Rejected</option>
+                    </select>
+                </label>
+                <label class="mf-orders-sort">
+                    <span>Sort orders</span>
+                    <select id="mf-order-sort" aria-label="Sort orders">
+                        <option value="newest">Newest first</option>
+                        <option value="oldest">Oldest first</option>
+                        <option value="amount_high">Amount: high to low</option>
+                        <option value="amount_low">Amount: low to high</option>
+                    </select>
+                </label>
+                <label class="mf-orders-filter">
+                    <span>Payment status</span>
+                    <select id="mf-order-payment-filter" aria-label="Filter orders by payment status">
+                        <option value="all">All payments</option>
+                        <option value="online_paid">Online · Paid</option>
+                        <option value="cod">Cash on Delivery</option>
+                        <option value="pending">Payment pending</option>
+                        <option value="failed">Payment failed</option>
+                        <option value="refunded">Refunded</option>
+                    </select>
+                </label>
+                <label class="mf-orders-date">
+                    <span>From date</span>
+                    <input type="date" id="mf-order-from-date" aria-label="Filter orders from date">
+                </label>
+                <label class="mf-orders-date">
+                    <span>To date</span>
+                    <input type="date" id="mf-order-to-date" aria-label="Filter orders until date">
+                </label>
+                <button type="button" class="mf-orders-clear" id="mf-clear-all-order-filters"><i class="fa-solid fa-rotate-left"></i> Clear filters</button>
+            </section>
+
+            <section class="mf-orders-list-section">
+                <div class="mf-orders-section-heading">
+                    <div><span>YOUR ACTIVITY</span><h2>Recent orders</h2><small id="mf-orders-result-count">Your latest orders and service bookings</small></div>
+                    <span class="mf-orders-live"><i></i> Live updates</span>
+                </div>
+                <div id="order-list" class="dynamic-order-list"></div>
+            </section>
+
+            <section class="mf-orders-support-hub" aria-label="Order support centre">
+                <div class="mf-support-hub-copy"><span class="mf-orders-kicker">WE ARE HERE TO HELP</span><h2>Need help with an order?</h2><p>Payment, delivery, cancellation, return or refund — get support with your order details attached.</p></div>
+                <div class="mf-support-hub-actions">
+                    <button type="button" id="mf-open-my-complaints"><i class="fa-solid fa-clipboard-list"></i> My complaints</button>
+                    <button type="button" id="mf-no-order-payment-help"><i class="fa-solid fa-circle-question"></i> Payment / order issue</button>
+                </div>
+            </section>
+        </main>
 
         <div id="tracking-modal" class="modal">
             <div class="modal-content tracking-premium-modal">
@@ -1370,7 +1484,7 @@
             <div class="menu-card-item premium-menu-item" id="open-delete-account-btn">
                 <div class="menu-icon" style="background:#fff0f0;color:#D6334A;"><i class="fa-solid fa-user-slash"></i></div>
                 <div class="menu-text">
-                    <h3>Delete Account</h3>
+                    <h3>Delete Account <span class="premium-tag"><i class="fa-solid fa-crown"></i> PREMIUM</span></h3>
                     <p>Permanently delete your account and data</p>
                 </div>
                 <i class="fa-solid fa-chevron-right" style="color:#ccc;"></i>
@@ -1714,7 +1828,7 @@
 
       <div class="field-group-title">Payment Method</div>
       <div class="pay-options">
-        <div class="pay-option selected" id="lb_payUPI" data-method="upi"><i class="fa-solid fa-mobile-screen-button"></i><br>Online Payment (UPI)</div>
+        <div class="pay-option selected" id="lb_payUPI" data-method="upi"><i class="fa-solid fa-mobile-screen-button"></i><br>Pay Online (FamGateway)</div>
         <div class="pay-option" id="lb_payCOD" data-method="cod"><i class="fa-solid fa-money-bill-wave"></i><br>Cash on Delivery</div>
       </div>
 
@@ -1954,6 +2068,10 @@
       </div>
 
       <div class="field-group-title">Payment Method</div>
+      <select id="nb_paymentMethod" aria-label="Nurse payment method" style="width:100%;min-height:46px;padding:10px 12px;border:1px solid #d8dce5;border-radius:12px;background:#fff;margin:0 0 12px;">
+        <option value="online">Pay Online with FamGateway</option>
+        <option value="cod">Cash on Service (COD)</option>
+      </select>
       <div class="upi-pay-box" id="nb_upiPayBox">
         <div id="nb_upiStepAmount">
           <div class="upi-amount-label">Amount to Pay</div>
@@ -1987,6 +2105,7 @@
           <button class="upi-confirm-back" id="nb_upiConfirmBack" type="button"><i class="fa-solid fa-arrow-left"></i> Go Back</button>
         </div>
       </div>
+      <button class="confirm-btn" id="nb_confirmBtn" type="button" style="display:none;width:100%;margin-top:12px;">Place COD Booking</button>
     </div>
   </div>
 </div>
@@ -2118,6 +2237,13 @@
     </div>
 
     <div class="fare-box"><span>Estimated Fare</span><b id="ab_fareDisplay">₹0</b></div>
+    <div class="form-field">
+      <label for="ab_paymentMethod">Payment Method</label>
+      <select id="ab_paymentMethod" style="width:100%;min-height:44px;padding:10px 12px;border:1px solid #d8dce5;border-radius:12px;background:#fff;">
+        <option value="cod">Cash on Service (COD)</option>
+        <option value="online">Pay Online with FamGateway</option>
+      </select>
+    </div>
     <button id="ab_confirmBookBtn" class="primary-btn">Confirm &amp; Request Ambulance</button>
     <p id="ab_bookingMsg" class="field-error"></p>
   </div>
@@ -2282,13 +2408,13 @@
     </nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=00ded7fb" defer></script>
-    <script src="user.js?v=44c40ea6149c" defer></script>
+    <script src="user.js?v=mf-orders-advanced-20261210d" defer></script>
     <script src="ux-final.js?v=346553eb" defer></script>
 <script src="offer.js?v=ee17ca87" defer></script>
 <script src="campaign-page.js?v=78f5e57d" defer></script>
 <script src="app-settings.js?v=dfe01d34" defer></script>
 <script src="push-notifications.js?v=81cb258c" defer></script>
 
-<script src="/analytics-consent.js?v=1" defer></script>
+<script src="/analytics-consent.js?v=3" defer></script>
 </body>
 </html>
