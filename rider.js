@@ -375,10 +375,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         // Don't redirect on errors - let the page load with limited functionality
     }
 
-    const savedLang = localStorage.getItem("app_language") || "en";
-    if (window.MFSetLanguage) window.MFSetLanguage(savedLang);
-    else applyInstantTranslation(savedLang);
-
     await loadCurrentRiderProfileStatus();
 
     initDutyToggleUI();
@@ -2179,69 +2175,7 @@ async function saveRiderProfileToDatabase() {
     }
 }
 
-const MF_LANG_NAMES = { en: 'English', bn: 'বাংলা', hi: 'हिंदी', ne: 'नेपाली', sat: 'Santali', rjb: 'Rajbanshi', or: 'ଓଡ଼ିଆ', te: 'తెలుగు', mr: 'मराठी', ta: 'தமிழ்', gu: 'ગુજરાતી', kn: 'ಕನ್ನಡ', ml: 'മലയാളം', pa: 'ਪੰਜਾਬੀ', ur: 'اردو' };
-
-function mfSetGoogCookie(lang) {
-    const val = lang === 'en' ? '' : '/en/' + lang;
-    const exp = lang === 'en' ? '; expires=Thu, 01 Jan 1970 00:00:00 GMT' : '';
-    document.cookie = 'googtrans=' + val + '; path=/' + exp;
-    try { document.cookie = 'googtrans=' + val + '; path=/; domain=' + location.hostname + exp; } catch (e) {}
-}
-
-function mfLoadGoogleTranslate() {
-    if (window._mfGT) return;
-    window._mfGT = true;
-    if (!document.getElementById('google_translate_element')) {
-        const d = document.createElement('div');
-        d.id = 'google_translate_element';
-        document.body.appendChild(d);
-    }
-    window.googleTranslateElementInit = function () {
-        new google.translate.TranslateElement({ pageLanguage: 'en', includedLanguages: 'en,bn,hi,ne,sat,ur', autoDisplay: false }, 'google_translate_element');
-    };
-    const s = document.createElement('script');
-    s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
-    s.async = true;
-    document.head.appendChild(s);
-}
-
-function mfApplyGoogle(lang, tries) {
-    const sel = document.querySelector('select.goog-te-combo');
-    if (!sel) { if ((tries || 0) < 40) setTimeout(() => mfApplyGoogle(lang, (tries || 0) + 1), 250); return; }
-    if (sel.value !== lang) { sel.value = lang; sel.dispatchEvent(new Event('change')); }
-}
-
-function setAppLanguage(lang) {
-    localStorage.setItem("app_language", lang);
-    if (window.MFSetLanguage) window.MFSetLanguage(lang);
-    else applyInstantTranslation(lang);
-    showToast(`Language changed to ${MF_LANG_NAMES[lang] || lang}`, "info");
-    closeSubPage('languagePage');
-}
-
-function applyInstantTranslation(lang) {
-    // 1) hand-written strings (en / bn / hi) switch instantly
-    document.querySelectorAll(".tr-text").forEach(element => {
-        const translatedText = element.getAttribute(`data-${lang}`);
-        if (translatedText) element.innerText = translatedText;
-    });
-    // 2) the WHOLE page (every screen, order cards, notifications, KYC...) via Google Translate
-    const translated = document.documentElement.classList.contains('translated-ltr') || document.documentElement.classList.contains('translated-rtl');
-    if (lang === 'en') {
-        mfSetGoogCookie('en');
-        if (translated) location.reload();
-        return;
-    }
-    mfSetGoogCookie(lang);
-    mfLoadGoogleTranslate();
-    mfApplyGoogle(lang);
-}
-
-// Global safe closeSubPage function
-function closeSubPage(pageId) {
-    const pageElement = document.getElementById(pageId);
-    if (pageElement) {
-        pageElement.classList.add('hidden');
+const MF_LANG_NAMES = { en: 'English', bn: 'বাংলা', hi: 'हिंदी', ne: 'नेपाली', sat: 'Santali', rjb: 'Rajbanshi', or: 'ଓଡ଼ିଆ', te: 'తెలుగు', mr: 'मराठी', ta: 'தமிழ்', gu: 'ગુજરાતt.add('hidden');
         if (document.body) {
             document.documentElement.style.overflowY = '';
         }
