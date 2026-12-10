@@ -12233,63 +12233,57 @@ function openBookingModal(driverId, items){
   openModal("bookingModal");
 }
 
-let abBooking = false;   // blocks double/triple taps creating duplicate bookings
+let abBooking = false;
 $("ab_confirmBookBtn").addEventListener("click", async () => {
   if (!selectedDriver || abBooking) return;
   abBooking = true;
+  const button=$("ab_confirmBookBtn");
   try {
-  if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'booking', page: 'ambulance', reason: 'booking' }))) return;
-  const phone = $("ab_bkPhone").value.trim();
-  if (!/^\d{10}$/.test(phone)) { $("ab_bookingMsg").textContent = "Please enter a valid 10-digit contact number."; return; }
-  if (!userLiveLat) { await geocodePickup(); }
-  if (!userLiveLat) { $("ab_bookingMsg").textContent = "Pickup location / GPS is required."; return; }
-  if (!supabase) { $("ab_bookingMsg").textContent = "Booking service unavailable — please call 9593625498."; return; }
-
-  $("ab_confirmBookBtn").disabled = true;
-  $("ab_confirmBookBtn").textContent = "Booking...";
-
-  const { data: userData } = await supabase.auth.getUser();
-  const otp = generateSecureSixDigitOTP();
-
-  const payload = {
-    user_id: userData?.user?.id || null,
-    driver_id: selectedDriver.id,
-    patient_name: $("ab_bkPatientName").value.trim(),
-    contact_phone: phone,
-    pickup_address: $("ab_pickupInput").value.trim() || "Current location",
-    pickup_lat: userLiveLat,
-    pickup_lon: userLiveLng,
-    drop_address: $("ab_bkDestination").value.trim() || "To be confirmed",
-    vehicle_type: selectedDriver.vehicle_type,
-    distance_km: selectedDriver._dist,
-    fare_estimate: selectedDriver._fare,
-    otp,
-    status: "searching"
-  };
-
-  const { data, error } = await supabase.from("ambulance_bookings").insert(payload).select().single();
-  $("ab_confirmBookBtn").disabled = false;
-  $("ab_confirmBookBtn").textContent = "Confirm & Request Ambulance";
-
-  if (error) {
-    if (error.code === "23505") { $("ab_bookingMsg").textContent = "You already have an active ambulance booking."; }
-    else { console.error(error); $("ab_bookingMsg").textContent = "Failed to book — please try again or call 9593625498."; }
-    return;
+    if (typeof window.mfEnsureLoggedIn === "function" && !(await window.mfEnsureLoggedIn({ type: "booking", page: "ambulance", reason: "booking" }))) return;
+    const phone=$("ab_bkPhone").value.trim();
+    if(!/^\d{10}$/.test(phone))throw new Error("Please enter a valid 10-digit contact number.");
+    if(!userLiveLat)await geocodePickup();
+    if(!userLiveLat)throw new Error("Pickup location / GPS is required.");
+    if(!supabase)throw new Error("Booking service unavailable — please call 9593625498.");
+    const payload={
+      driver_id:selectedDriver.id,
+      patient_name:$("ab_bkPatientName").value.trim(),
+      contact_phone:phone,
+      pickup_address:$("ab_pickupInput").value.trim()||"Current location",
+      pickup_lat:userLiveLat,
+      pickup_lon:userLiveLng,
+      drop_address:$("ab_bkDestination").value.trim()||"To be confirmed"
+    };
+    const method=$("ab_paymentMethod")?.value||"cod";
+    if(typeof window.mfStartServiceBooking!=="function")throw new Error("Secure ambulance payment is not ready. Please refresh and try again.");
+    const result=await window.mfStartServiceBooking("ambulance",payload,method,button);
+    if(method==="online")return;
+    if(result?.status!=="booked"||!result.booking_id)throw new Error("Ambulance booking was not confirmed.");
+    closeModal("bookingModal");
+    await window.mfShowAmbulanceBooking(result.booking_id);
+    showToast("Ambulance request sent — waiting for a driver to accept");
+  } catch(err) {
+    console.error("[Ambulance booking]",err);
+    $("ab_bookingMsg").textContent=err?.message||"Failed to book — please try again or call 9593625498.";
+  } finally {
+    abBooking=false;
+    if(button){button.disabled=false;button.textContent="Confirm & Request Ambulance";}
   }
-
-  currentBooking = data;
-  closeModal("bookingModal");
-  openTrackModal();
-  subscribeToBooking(currentBooking.id);
-  showToast("Request sent — waiting for a driver to accept");
-  } finally { abBooking = false; }
 });
-
 function openTrackModal(){
   openModal("trackModal");
   setTimeout(initTrackMap, 150);
   updateTrackUI();
 }
+window.mfShowAmbulanceBooking=async function(id){
+  if(!supabase||!id)throw new Error("Ambulance booking reference is missing.");
+  const {data,error}=await supabase.from("ambulance_bookings").select("*").eq("id",id).single();
+  if(error||!data)throw new Error("Your ambulance booking was created but could not be loaded. Please open My Bookings.");
+  currentBooking=data;
+  if(typeof navigateTo==="function")navigateTo("ambulance");
+  setTimeout(()=>{closeModal("bookingModal");openTrackModal();subscribeToBooking(currentBooking.id);},300);
+  return data;
+};
 function updateTrackUI(){
   if (!currentBooking) return;
   const b = currentBooking;
@@ -13560,8 +13554,8 @@ window.addEventListener("load", () => {
   async function startOnline(service,payload,button){
     const user=await currentUser();
     setBusy(button,true,"Preparing secure payment…");
-    const draft=await call("draft",{service_type:service,payment_method:"online",booking_payload:payload,mobile:payload.contact_no||payload.patient_phone||""});
-    const checkout=await call("create",{draft_id:draft.draft_id,mobile:payload.contact_no||payload.patient_phone||""});
+    const draft=await call("draft",{service_type:service,payment_method:"online",booking_payload:payload,mobile:payload.contact_no||payload.patient_phone||payload.contact_phone||""});
+    const checkout=await call("create",{draft_id:draft.draft_id,mobile:payload.contact_no||payload.patient_phone||payload.contact_phone||""});
     if(!checkout.payment_url)throw new Error(checkout.notice||"FamGateway checkout link is not ready. Please check payment status before retrying.");
     location.href=checkout.payment_url;
   }
@@ -13603,9 +13597,10 @@ window.addEventListener("load", () => {
     const labOnline=e.target.closest("#lb_upiDoneBtn");
     const labCod=e.target.closest("#lb_confirmBtn");
     const nurseOnline=e.target.closest("#nb_upiDoneBtn");
-    if(!labOnline&&!labCod&&!nurseOnline)return;
+    const nurseCod=e.target.closest("#nb_confirmBtn");
+    if(!labOnline&&!labCod&&!nurseOnline&&!nurseCod)return;
     e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-    const button=labOnline||labCod||nurseOnline;
+    const button=labOnline||labCod||nurseOnline||nurseCod;
     try{
       if(labOnline||labCod){
         await submitLab(labCod?"cod":"online",button);
@@ -13613,9 +13608,15 @@ window.addEventListener("load", () => {
         const payload=await nursePayload();
         if(!payload.patient_name||!payload.gender||!payload.book_date||!payload.book_time||!payload.addr_house||!payload.addr_street||!payload.addr_city||!payload.addr_pincode||!payload.contact_no||!payload.whatsapp_no)throw new Error("Please complete all required nurse booking fields.");
         if(!/^[6-9][0-9]{9}$/.test(payload.contact_no)||!/^[6-9][0-9]{9}$/.test(payload.whatsapp_no))throw new Error("Enter valid 10-digit contact and WhatsApp numbers.");
-        await startOnline("nurse",payload,button);
+        if(nurseCod){
+          setBusy(button,true,"Submitting booking…");
+          const result=await call("cod",{service_type:"nurse",payment_method:"cod",booking_payload:payload});
+          if(result.status!=="booked")throw new Error("Nurse COD booking was not confirmed.");
+          alert("Nurse booking received. Payment is due to the service partner (COD).");
+          if(typeof closeSheetUI==="function")closeSheetUI();
+        }else await startOnline("nurse",payload,button);
       }
-    }catch(err){alert(err?.message||"Could not start service booking.");setBusy(button,false,labOnline?"Pay Securely Online":labCod?"Submit Booking":"Pay Securely Online");}
+    }catch(err){alert(err?.message||"Could not start service booking.");setBusy(button,false,labOnline||nurseOnline?"Pay Securely Online": "Place COD Booking");}
   },true);
 
   function styleServicePaymentUi(){
@@ -13623,14 +13624,25 @@ window.addEventListener("load", () => {
       const box=$(prefix+"_upiPayBox"); if(!box)return;
       box.querySelectorAll(".upi-qr-box,.upi-divider,.upi-app-box").forEach(n=>n.style.display="none");
       const confirm=$(prefix+"_upiStepConfirm");if(confirm)confirm.style.display="none";
-      const done=$(prefix+"_upiDoneBtn");if(done){done.innerHTML='<i class="fa-solid fa-lock"></i> Pay Securely Online';done.textContent="Pay Securely Online";}
+      const done=$(prefix+"_upiDoneBtn");if(done){done.innerHTML='<i class="fa-solid fa-lock"></i> Pay Securely Online';done.textContent="Pay Securely Online";done.style.display="block";}
       const payNow=$(prefix+"_upiPayNowBtn");if(payNow)payNow.style.display="none";
     });
-    const btn=$("lb_confirmBtn");if(btn)btn.textContent="Place COD Booking";
+    const labCod=$("lb_confirmBtn");if(labCod)labCod.textContent="Place COD Booking";
+    const nurseCodMode=val("nb_paymentMethod")==="cod";
+    const nurseBox=$("nb_upiPayBox");if(nurseBox)nurseBox.style.display=nurseCodMode?"none":"";
+    const nurseCod=$("nb_confirmBtn");if(nurseCod){nurseCod.style.display=nurseCodMode?"block":"none";nurseCod.textContent="Place COD Booking";}
   }
+  $("nb_paymentMethod")?.addEventListener("change",styleServicePaymentUi);
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",styleServicePaymentUi);else styleServicePaymentUi();
   window.addEventListener("mf:page-enter",styleServicePaymentUi);
 
+  window.mfStartServiceBooking=async function(service,payload,method,button){
+    if(String(method||"").toLowerCase()==="cod"){
+      setBusy(button,true,"Submitting booking…");
+      return await call("cod",{service_type:service,payment_method:"cod",booking_payload:payload});
+    }
+    return await startOnline(service,payload,button);
+  };
   async function verifyReturnedServiceDraft(){
     const params=new URLSearchParams(location.search),id=params.get("service_draft_id");
     if(!id)return;
@@ -13639,7 +13651,12 @@ window.addEventListener("load", () => {
       let result={status:"pending"};
       for(let i=0;i<30;i++){
         result=await call("status",{draft_id:id});
-        if(result.status==="booked"){alert("Payment verified successfully. Your service booking has been received.");if(typeof loadMyBookings==="function")loadMyBookings();break;}
+        if(result.status==="booked"){
+          alert("Payment verified successfully. Your service booking has been received.");
+          if(result.service_type==="ambulance"&&result.booking_id&&typeof window.mfShowAmbulanceBooking==="function")await window.mfShowAmbulanceBooking(result.booking_id);
+          else if(typeof loadMyBookings==="function")loadMyBookings();
+          break;
+        }
         if(result.status==="failed"||result.status==="expired"){alert("Payment was not completed. You can try booking again.");break;}
         await new Promise(resolve=>setTimeout(resolve,3000));
       }
