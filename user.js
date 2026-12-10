@@ -6843,7 +6843,7 @@ function renderOrdersUI() {
                 </div>
                 <div class="mf-order-card-actions">
                     <button type="button" class="mf-order-track-btn" data-order-action="track" data-order-id="${id}"><i class="fa-solid fa-location-crosshairs"></i> Track Now</button>
-                    <button type="button" class="mf-order-help-btn" data-order-action="help" data-order-id="\${id}"><i class="fa-solid fa-headset"></i> Help</button>
+                    <button type="button" class="mf-order-help-btn" data-order-action="help" data-order-id="${id}"><i class="fa-solid fa-headset"></i> Help</button>
                 </div>
             </div>
         `;
