@@ -107,7 +107,14 @@ Deno.serve(async (req: Request) => {
       if (active?.length) return json({ error: "This product already has an active sponsored banner" }, 409);
       const { data: pending } = await admin.from("sponsored_banner_ads").select("*").eq("merchant_id", merchant.id).eq("product_id", productId).in("status", ["pending_payment","gateway_opened"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (pending) {
-        if (pending.status === "gateway_opened" && pending.gateway_order_id && pending.payment_url) {
+        if (pending.status === "pending_payment" && !pending.gateway_order_id) {
+          const startedAt = Date.parse(pending.updated_at || pending.created_at || "");
+          if (Number.isFinite(startedAt) && Date.now() - startedAt >= 6 * 60 * 1000) {
+            await admin.from("sponsored_banner_ads").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", pending.id).eq("status", "pending_payment");
+          } else {
+            return json({ id: pending.id, status: "processing", reused: true, notice: "The previous FamGateway request is still being reconciled. Wait a few minutes before retrying." }, 202);
+          }
+        } else if (pending.status === "gateway_opened" && pending.gateway_order_id && pending.payment_url) {
           const checked = await verifyGateway(String(pending.gateway_order_id), INR_AMOUNT);
           if (checked.state === "verified") {
             const now = new Date();
