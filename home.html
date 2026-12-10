@@ -2221,38 +2221,21 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
       </div>
 
       <div class="field-group-title">Payment Method</div>
+      <div class="pay-options">
+        <div class="pay-option selected" id="nb_payUPI" data-method="upi"><i class="fa-solid fa-mobile-screen-button"></i><br>FamGateway UPI / QR</div>
+        <div class="pay-option" id="nb_payCOD" data-method="cod"><i class="fa-solid fa-money-bill-wave"></i><br>Cash on Delivery</div>
+      </div>
       <div class="upi-pay-box" id="nb_upiPayBox">
         <div id="nb_upiStepAmount">
-          <div class="upi-amount-label">Amount to Pay</div>
+          <div class="upi-amount-label">Amount payable</div>
           <div class="upi-amount-value" id="nb_upiAmountValue">₹0.00</div>
-
-          <div class="upi-app-box">
-            <div class="upi-app-label"><i class="fa-solid fa-mobile-screen"></i> Pay via UPI App</div>
-            <a class="upi-pay-now-btn" id="nb_upiPayNowBtn" href="#"><i class="fa-solid fa-bolt"></i> PAY NOW</a>
-          </div>
-
-          <div class="upi-divider"><span>OR</span></div>
-
-          <div class="upi-qr-box">
-            <div class="upi-qr-label"><i class="fa-solid fa-qrcode"></i> Pay via QR Code</div>
-            <div class="upi-qr-card">
-              <div class="upi-qr-merchant">MediFinder India</div>
-              <img src="medifinderqr.jpeg" alt="MediFinder India UPI QR" class="upi-qr-img">
-              <div class="upi-qr-id">9593625498@ibl</div>
-            </div>
-            <div class="upi-qr-hint">Scan this QR code using any UPI app</div>
-          </div>
-
+          <p style="font-size:13px;color:#64748b;line-height:1.5;margin:10px 0;">Continue to FamGateway's secure checkout to choose a UPI app or scan your payment QR. Payment is verified automatically; no manual UTR entry.</p>
           <div class="err-msg" id="nb_errMsg">Please fill all required (*) fields.</div>
-          <button class="upi-done-btn" id="nb_upiDoneBtn" type="button"><i class="fa-solid fa-check"></i> I've Completed the Payment</button>
-        </div>
-
-        <div id="nb_upiStepConfirm" style="display:none;">
-          <p class="upi-confirm-q">Have you completed the payment?</p>
-          <button class="upi-confirm-yes" id="nb_upiConfirmYes" type="button"><i class="fa-solid fa-check"></i> Payment Completed</button>
-          <button class="upi-confirm-back" id="nb_upiConfirmBack" type="button"><i class="fa-solid fa-arrow-left"></i> Go Back</button>
+          <button type="button" id="nb_famStartBtn" class="upi-done-btn"><i class="fa-solid fa-lock"></i> Continue to secure FamGateway</button>
+          <p id="nb_famStatus" role="status" style="font-size:12px;color:#64748b;margin:10px 0 0;"></p>
         </div>
       </div>
+      <button type="button" id="nb_codSubmitBtn" class="upi-done-btn" style="display:none;"><i class="fa-solid fa-check"></i> Submit COD Booking</button>
     </div>
   </div>
 </div>
