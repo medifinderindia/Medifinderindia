@@ -105,10 +105,12 @@ begin
     end if;
 
     if v_owner is null or v_owner <> v_uid then raise exception 'You are not assigned to this booking'; end if;
+    v_method := replace(replace(coalesce(v_method,''),'_',' '),'-',' ');
+    v_booking_status := coalesce(v_booking_status,'');
     if v_booking_status not in ('delivered','completed') then raise exception 'COD can be recorded only after the booking is completed'; end if;
     if new.service_type = 'ambulance_booking' then
       if v_method <> 'cod' then raise exception 'This ambulance booking is not marked for COD collection'; end if;
-    elsif v_method not in ('cod','cash','cash on delivery') then
+    elsif v_method not in ('cod','cash','cash on delivery','cash on service') then
       raise exception 'This booking is not COD';
     end if;
     if v_amount <= 0 then raise exception 'Booking amount is invalid'; end if;
