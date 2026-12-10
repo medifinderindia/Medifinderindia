@@ -1103,6 +1103,7 @@ function kycPreviewHTML(){
   <div class="form-card"><h3>Address</h3><div class="detail">${box('Address',v.address)}${box('City',v.city)}${box('State',v.state)}${box('Pincode',v.pincode)}</div></div>
   <div class="form-card"><h3>Identity &amp; address proof</h3><div class="detail">${box('ID type',v.id_type)}${box('ID number',v.id_number)}${doc('ID document','id_file')}${box('Address proof type',v.addr_type)}${box('Address proof number',v.addr_number)}${doc('Address proof','addr_file')}</div></div>
   <div class="form-card"><h3>Bank</h3><div class="detail">${box('Account holder',v.bank_holder)}${box('Account number',v.account_no)}${box('IFSC',v.ifsc)}${box('UPI ID',v.upi)}${doc('Passbook','passbook')}</div></div>
+  <label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0;font-size:13px;line-height:1.5"><input type="checkbox" id="collectorLegalAcceptance" style="margin-top:3px;accent-color:var(--kg)"><span>I have read and agree to the <a href="/service-partner-legal.html#sample" target="_blank" rel="noopener">Sample Collection Partner Terms</a> and acknowledge the <a href="/service-partner-legal.html#privacy" target="_blank" rel="noopener">Privacy Notice</a>. My acceptance date and policy versions will be recorded.</span></label>
   <div class="kyc-actions"><button class="btn light" style="flex:1;padding:14px" onclick="kycEdit()">← Edit</button><button class="btn primary" style="flex:2;padding:14px" id="kycSubmitBtn" onclick="kycSubmit()">Confirm &amp; Submit</button></div>`;
 }
 function kycEdit(){kycState.step='form';renderKyc(true);window.scrollTo({top:0,behavior:'smooth'})}
@@ -1113,11 +1114,14 @@ async function kycUpload(name){
   if(error)throw error;return path;
 }
 async function kycSubmit(){
+  if(!$('collectorLegalAcceptance')?.checked){toast('Please accept the Sample Collection Partner Terms and Privacy Notice.','warning');return}
   const btn=$('kycSubmitBtn');btn.disabled=true;btn.textContent='Submitting…';
   try{
     const v=kycState.vals,payload={collector_id:collectorRow.id};
     for(const n of Object.keys(KMAP))payload[KMAP[n]]=v[n];
     for(const n of Object.keys(FMAP))payload[FMAP[n]]=await kycUpload(n);
+    const {error:legalError}=await sb.from('partner_policy_acceptances').insert([{partner_type:'sample_collector',partner_id:String(collectorRow.id),terms_version:'SERVICE-PARTNER-TC-2026-12-10-v1',privacy_version:'SERVICE-PARTNER-PP-2026-12-10-v1',acceptance_source:'sample_collector_kyc_submission'}]);
+    if(legalError)throw legalError;
     const res=kycRow?await sb.from('collector_kyc').update(payload).eq('id',kycRow.id):await sb.from('collector_kyc').insert([payload]);
     if(res.error)throw res.error;
     kycState={step:'form',vals:{},files:{}};
