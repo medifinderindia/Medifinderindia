@@ -6661,7 +6661,7 @@ window.openOrderTrackingAction = function(orderId) {
         window.openLiveTrackingModal(orderId,order.transit_mode || 'Bike',order.shop_lat || 22.578,order.shop_lng || 88.365,order.eta_minutes || 30,order.status || 'pending',order.rider_id || null);
         return;
     }
-    const awb = order.awb_number || order.awb || order.tracking_id || '';
+    const awb = order.courier_tracking || order.awb_number || order.awb || order.tracking_id || '';
     const url = order.tracking_url || order.courier_tracking_url || '';
     if (url && /^https:\/\//i.test(url)) return window.open(url,'_blank','noopener');
     document.getElementById('mf-courier-track-note')?.remove();
@@ -7319,8 +7319,8 @@ window.openOrderDetailModal = async function (orderId) {
                 document.getElementById('order-detail-modal')?.remove();
                 if (isRx && typeof window.openRxOrderTrackingModal === 'function') {
                     window.openRxOrderTrackingModal(order.rx_id, order.status);
-                } else if (typeof window.openLiveTrackingModal === 'function') {
-                    window.openLiveTrackingModal(id, order.transit_mode || 'Bike', order.shop_lat || 22.578, order.shop_lng || 88.365, order.eta_minutes || 30, order.status, order.rider_id || null);
+                } else if (typeof window.openOrderTrackingAction === 'function') {
+                    window.openOrderTrackingAction(id);
                 }
             });
         }
