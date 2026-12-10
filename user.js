@@ -11611,15 +11611,16 @@ function recalcBill(){
 const UPI_ID = "9593625498@ibl";
 const UPI_PAYEE_NAME = "MediFinder India";
 function updateUpiAmount(amount){
-  const amountEl = document.getElementById('nb_upiAmountValue');
-  const payBtn = document.getElementById('nb_upiPayNowBtn');
-  if(!amountEl || !payBtn) return;
-  amountEl.textContent = "₹" + Number(amount).toFixed(2);
-  payBtn.href = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&am=${Number(amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent('Nurse Booking')}`;
+  const amountEl=document.getElementById('nb_upiAmountValue');
+  const payBtn=document.getElementById('nb_upiPayNowBtn');
+  if(amountEl)amountEl.textContent="₹"+Number(amount).toFixed(2);
+  if(payBtn)payBtn.href=`upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&am=${Number(amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent('Nurse Booking')}`;
 }
 function resetUpiSteps(){
-  document.getElementById('nb_upiStepAmount').style.display = "";
-  document.getElementById('nb_upiStepConfirm').style.display = "none";
+  const amountStep=document.getElementById('nb_upiStepAmount');
+  const confirmStep=document.getElementById('nb_upiStepConfirm');
+  if(amountStep)amountStep.style.display="";
+  if(confirmStep)confirmStep.style.display="none";
 }
 
 const addrPincode = document.getElementById('nb_addrPincode');
