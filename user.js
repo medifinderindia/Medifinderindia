@@ -6690,12 +6690,14 @@ window.openOrderHelpSheet = function(orderId, initialIssue) {
     wrap.id = 'mf-order-help-sheet';
     wrap.className = 'mf-order-help-overlay';
     const buttons = issues.map(x=>'<button type="button" class="mf-help-option" data-issue="'+x[0]+'">'+mfEsc(x[1])+' <i class="fa-solid fa-chevron-right"></i></button>').join('');
-    wrap.innerHTML = '<section class="mf-order-help-sheet" role="dialog" aria-modal="true"><div class="mf-help-handle"></div><header class="mf-help-header"><div><h3>How can we help?</h3><p>Order #'+mfEsc(id)+'</p></div><button type="button" class="mf-sheet-close" aria-label="Close">×</button></header><div class="mf-help-order-context"><b>'+mfEsc(product)+'</b><span>Status: '+mfEsc(status)+'</span><small>'+mfEsc(order.pharmacy_name || order.merchant_name || 'MediFinder India')+'</small></div><div class="mf-help-issues"><h4>Choose an issue</h4>'+buttons+'</div><div class="mf-help-selected" hidden><h4 id="mf-help-selected-title"></h4><div id="mf-help-selected-body"></div></div><div class="mf-help-contact"><h4>Contact Support</h4><a target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone='+wa+'&text='+encodeURIComponent(msg)+'"><i class="fa-brands fa-whatsapp"></i> WhatsApp Chat</a><a href="tel:'+phone+'"><i class="fa-solid fa-phone"></i> Call Support</a><a href="mailto:'+email+'?subject='+encodeURIComponent('Help with order '+id)+'&body='+encodeURIComponent(msg)+'"><i class="fa-solid fa-envelope"></i> Email Support</a><a href="mailto:'+email+'?subject='+encodeURIComponent('Complaint for order '+id)+'&body='+encodeURIComponent(msg)+'"><i class="fa-solid fa-file-circle-exclamation"></i> Raise a Complaint</a><a href="mailto:'+email+'?subject='+encodeURIComponent('My complaints - '+id)+'&body='+encodeURIComponent(msg)+'"><i class="fa-solid fa-clipboard-list"></i> My Complaints</a></div><p class="mf-help-hours">Support hours: Please check the latest hours with MediFinder Support.</p><p class="mf-medical-safety">Medicine খেয়ে অসুবিধা হলে Doctor-এর সঙ্গে যোগাযোগ করুন। Emergency হলে 112-এ Call করুন।</p></section>';
+    wrap.innerHTML = '<section class="mf-order-help-sheet" role="dialog" aria-modal="true"><div class="mf-help-handle"></div><header class="mf-help-header"><div><h3>How can we help?</h3><p>Order #'+mfEsc(id)+'</p></div><button type="button" class="mf-sheet-close" aria-label="Close">×</button></header><div class="mf-help-order-context"><b>'+mfEsc(product)+'</b><span>Status: '+mfEsc(status)+'</span><small>'+mfEsc(order.pharmacy_name || order.merchant_name || 'MediFinder India')+'</small></div><div class="mf-help-issues"><h4>Choose an issue</h4>'+buttons+'<button type="button" class="mf-help-option" data-issue="payment_no_order">Payment deducted but order not placed? <i class="fa-solid fa-chevron-right"></i></button></div><div class="mf-help-selected" hidden><h4 id="mf-help-selected-title"></h4><div id="mf-help-selected-body"></div></div><div class="mf-help-contact"><h4>Contact Support</h4><a target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone='+wa+'&text='+encodeURIComponent(msg)+'"><i class="fa-brands fa-whatsapp"></i> WhatsApp Chat</a><a href="tel:'+phone+'"><i class="fa-solid fa-phone"></i> Call Support</a><a href="mailto:'+email+'?subject='+encodeURIComponent('Help with order '+id)+'&body='+encodeURIComponent(msg)+'"><i class="fa-solid fa-envelope"></i> Email Support</a><button type="button" class="mf-help-contact-action" data-complaint-open><i class="fa-solid fa-file-circle-exclamation"></i> Raise a Complaint</button><button type="button" class="mf-help-contact-action" data-my-complaints><i class="fa-solid fa-clipboard-list"></i> My Complaints</button></div><p class="mf-help-hours">MediFinder India Help Desk: 24/7. Phone / WhatsApp response times may vary.</p><p class="mf-medical-safety">Medicine খেয়ে অসুবিধা হলে Doctor-এর সঙ্গে যোগাযোগ করুন। Emergency হলে 112-এ Call করুন।</p></section>';
     document.body.appendChild(wrap);
     const close=()=>wrap.remove();
     wrap.querySelector('.mf-sheet-close').onclick=close;
     wrap.addEventListener('click',e=>{if(e.target===wrap)close();});
-    wrap.querySelectorAll('[data-issue]').forEach(btn=>btn.addEventListener('click',()=>{
+    wrap.querySelector('[data-complaint-open]').onclick=()=>window.openOrderComplaintForm(id);
+    wrap.querySelector('[data-my-complaints]').onclick=()=>window.openMyComplaintsSheet();
+        wrap.querySelectorAll('[data-issue]').forEach(btn=>btn.addEventListener('click',()=>{
         const issue=btn.getAttribute('data-issue');
         const panel=wrap.querySelector('.mf-help-selected');
         const title=wrap.querySelector('#mf-help-selected-title');
@@ -6706,7 +6708,11 @@ window.openOrderHelpSheet = function(orderId, initialIssue) {
             body.innerHTML='<p>Current status: <b>'+mfEsc(status)+'</b></p><p>Check the latest available tracking, then contact Support if you still need help.</p><button type="button" class="mf-help-track-again">Track order</button>';
             body.querySelector('button').onclick=()=>{close();window.openOrderTrackingAction(id);};
         } else if(['wrong','damaged','expired'].includes(issue)){
-            body.innerHTML='<p>Please keep the product and packaging. Add clear photos of the item and batch/expiry label when contacting Support.</p><label class="mf-help-photo-label">Upload photos (required) <input type="file" accept="image/*" multiple required></label><p class="mf-help-photo-note">Photo upload is shown here; secure complaint submission will be connected after the support-ticket storage schema is verified.</p>';
+            body.innerHTML='<p>Please keep the product and packaging. Clear photos of the item and batch/expiry label are required.</p><button type="button" class="mf-help-detail-btn">Continue to complaint form</button>';
+            body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id, issue==='wrong'?'Wrong medicine':issue==='damaged'?'Damaged medicine':'Expired medicine');
+        } else if(issue==='payment_no_order'){
+            body.innerHTML='<p>If money was deducted but no order appears, share the amount, transaction/reference ID and payment time. Do not share your UPI PIN or OTP.</p><button type="button" class="mf-help-detail-btn">Raise payment complaint</button>';
+            body.querySelector('button').onclick=()=>window.openOrderComplaintForm('', 'Payment');
         } else if(issue==='cancel'){
             body.innerHTML='<p>Cancellation is available only before dispatch, subject to the current order state.</p><button type="button" class="mf-help-detail-btn">Open Order Details</button>';
             body.querySelector('button').onclick=()=>{close();window.openOrderDetailModal(id);};
@@ -6720,6 +6726,85 @@ window.openOrderHelpSheet = function(orderId, initialIssue) {
         panel.scrollIntoView({behavior:'smooth',block:'nearest'});
     }));
     if(initialIssue){const b=wrap.querySelector('[data-issue="'+initialIssue+'"]');if(b)b.click();}
+};
+
+window.openOrderComplaintForm = function(orderId, initialCategory) {
+    document.getElementById('mf-order-complaint-form')?.remove();
+    if (!supabase || !currentAuthUserId) return showToast('Please sign in again before submitting a complaint.','error');
+    const order = orderId ? mfGetHelpOrder(orderId) : null;
+    const overlay = document.createElement('div');
+    overlay.id = 'mf-order-complaint-form';
+    overlay.className = 'mf-order-help-overlay';
+    overlay.innerHTML = '<section class="mf-order-help-sheet" role="dialog" aria-modal="true"><div class="mf-help-handle"></div><header class="mf-help-header"><div><h3>Raise a Complaint</h3><p>'+(orderId?'Order #'+mfEsc(orderId):'Payment / order issue')+'</p></div><button type="button" class="mf-sheet-close">×</button></header><form id="mf-complaint-form"><label class="mf-complaint-label">Category<select id="mf-complaint-category" required><option value="Delivery">Delivery</option><option value="Wrong medicine">Wrong medicine</option><option value="Damaged medicine">Damaged medicine</option><option value="Expired medicine">Expired medicine</option><option value="Payment">Payment deducted / order not created</option><option value="Other">Other</option></select></label><label class="mf-complaint-label">Subject<input id="mf-complaint-subject" required maxlength="120" placeholder="Briefly describe the issue"></label><label class="mf-complaint-label">Details<textarea id="mf-complaint-message" required maxlength="2500" rows="4" placeholder="Explain what happened"></textarea></label><label class="mf-complaint-label">Photos (required for wrong, damaged or expired medicine)<input id="mf-complaint-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="mf-help-photo-note">Maximum 5 images, 5 MB each. Never share a UPI PIN, password or OTP.</p><button type="submit" id="mf-complaint-submit" class="mf-help-detail-btn">Submit Complaint</button></form></section>';
+    document.body.appendChild(overlay);
+    const close=()=>overlay.remove();
+    overlay.querySelector('.mf-sheet-close').onclick=close;
+    overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+    const category=overlay.querySelector('#mf-complaint-category');
+    const subject=overlay.querySelector('#mf-complaint-subject');
+    const message=overlay.querySelector('#mf-complaint-message');
+    if(initialCategory){
+        const match=Array.from(category.options).find(o=>o.value.toLowerCase()===String(initialCategory).toLowerCase());
+        if(match) category.value=match.value;
+        subject.value=String(initialCategory)+' complaint';
+    }
+    if(order) message.value='Order ID: '+orderId+'\nProduct: '+(order.items_text||order.product_name||'')+'\nCurrent status: '+getOrderDisplayStatus(order)+'\n\n';
+    category.addEventListener('change',()=>{if(!subject.value)subject.value=category.value+' complaint';});
+    overlay.querySelector('#mf-complaint-form').addEventListener('submit',async e=>{
+        e.preventDefault();
+        const btn=overlay.querySelector('#mf-complaint-submit');
+        const files=Array.from(overlay.querySelector('#mf-complaint-photos').files||[]);
+        const cat=category.value;
+        const photoRequired=['Wrong medicine','Damaged medicine','Expired medicine'].includes(cat);
+        if(photoRequired&&!files.length){showToast('Please add at least one clear product photo.','error');return;}
+        if(files.length>5||files.some(f=>f.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type))){showToast('Choose up to 5 JPG, PNG or WEBP images, each under 5 MB.','error');return;}
+        btn.disabled=true;btn.textContent='Submitting…';
+        const token='MF-CMP-'+Date.now().toString(36).toUpperCase();
+        const paths=[];
+        try{
+            for(let i=0;i<files.length;i++){
+                const f=files[i];
+                const safeName=f.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-90)||('photo-'+i+'.jpg');
+                const path=currentAuthUserId+'/support-complaints/'+token+'/'+(i+1)+'-'+safeName;
+                const up=await supabase.storage.from('customer-prescriptions').upload(path,f,{cacheControl:'3600',upsert:false,contentType:f.type});
+                if(up.error)throw up.error;
+                paths.push(path);
+            }
+            const details=message.value.trim()+'\nOrder ID: '+(orderId||'Not available')+'\nEvidence files: '+(paths.length?paths.join('\n'):'None');
+            const {data,error}=await supabase.from('complaints').insert({
+                token,user_id:currentAuthUserId,user_email:currentUserEmail||'',
+                category:cat,subject:subject.value.trim(),message:details,status:'open',priority:photoRequired?'high':'medium'
+            }).select('token,status').single();
+            if(error)throw error;
+            showToast('Complaint submitted. Ticket '+(data.token||token),'success');
+            close();
+        }catch(err){
+            if(paths.length){try{await supabase.storage.from('customer-prescriptions').remove(paths);}catch(_){}}
+            console.error('[OrderComplaint]',err);
+            showToast('Complaint could not be submitted: '+(err.message||'Please try again.'),'error');
+            btn.disabled=false;btn.textContent='Submit Complaint';
+        }
+    });
+};
+window.openMyComplaintsSheet = async function() {
+    if(!supabase||!currentAuthUserId)return showToast('Please sign in again.','error');
+    document.getElementById('mf-my-complaints-sheet')?.remove();
+    const wrap=document.createElement('div');
+    wrap.id='mf-my-complaints-sheet';wrap.className='mf-order-help-overlay';
+    wrap.innerHTML='<section class="mf-order-help-sheet"><div class="mf-help-handle"></div><header class="mf-help-header"><div><h3>My Complaints</h3><p>Your submitted support tickets</p></div><button type="button" class="mf-sheet-close">×</button></header><div class="mf-my-complaints-list">Loading complaints…</div></section>';
+    document.body.appendChild(wrap);
+    const close=()=>wrap.remove();
+    wrap.querySelector('.mf-sheet-close').onclick=close;
+    wrap.addEventListener('click',e=>{if(e.target===wrap)close();});
+    try{
+        const {data,error}=await supabase.from('complaints').select('token,category,subject,status,created_at,admin_reply,replied_at').eq('user_id',currentAuthUserId).order('created_at',{ascending:false}).limit(30);
+        if(error)throw error;
+        const list=wrap.querySelector('.mf-my-complaints-list');
+        list.innerHTML=data&&data.length?data.map(x=>'<article class="mf-complaint-history-card"><b>'+mfEsc(x.subject)+'</b><span>'+mfEsc(x.token)+' · '+mfEsc(x.category)+'</span><span class="mf-complaint-status">'+mfEsc(x.status||'open')+'</span><small>'+mfEsc(x.created_at?new Date(x.created_at).toLocaleString('en-IN'):'')+'</small>'+(x.admin_reply?'<p>Support reply: '+mfEsc(x.admin_reply)+'</p>':'')+'</article>').join(''):'<p class="mf-help-hours">No complaints submitted yet.</p>';
+    }catch(err){
+        console.error('[MyComplaints]',err);
+        wrap.querySelector('.mf-my-complaints-list').textContent='Could not load complaints. Please try again.';
+    }
 };
 
 let userOrdersChannel = null;
