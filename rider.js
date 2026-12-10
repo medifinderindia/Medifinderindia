@@ -3468,10 +3468,11 @@ async function openKycReadonly(section) {
         </div>`;
     } else if (section === 'vehicle') {
         titleEl.innerText = 'Vehicle Details';
+        const vehicleDocUrl = await riderKycDocUrl(app.vehicle_img);
         html += `<div class="kyc-preview-section">
             ${kycReadRow('Type', app.vehicle_type)}
             ${skipDoc ? '' : kycReadRow('Vehicle No.', app.vehicle_no)}
-        </div>${kycReadImg(app.vehicle_img, 'Vehicle Photo')}`;
+        </div>${kycReadImg(vehicleDocUrl, 'Vehicle Photo')}`;
     } else if (section === 'license') {
         titleEl.innerText = 'License & Insurance';
         if (skipDoc) {
@@ -3486,7 +3487,7 @@ async function openKycReadonly(section) {
         html += `<div class="kyc-preview-section">
             ${kycReadRow('ID Type', app.id_type)}
             ${kycReadRow('ID No.', app.id_no)}
-        </div>${kycReadImg(app.selfie_img, 'Selfie')}${kycReadImg(app.id_img, 'ID Proof')}`;
+        </div>${kycReadImg(await riderKycDocUrl(app.selfie_img), 'Selfie')}${kycReadImg(await riderKycDocUrl(app.id_img), 'ID Proof')}`;
     } else if (section === 'banking') {
         titleEl.innerText = 'Bank & Payment';
         html += `<div class="kyc-preview-section">
