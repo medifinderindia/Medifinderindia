@@ -54,7 +54,7 @@ This branch is deliberately **not deployed** and no production Supabase migratio
 Before production activation:
 1. Review and apply `202612100004_partner_cod_remittance_ledger.sql` to the intended Supabase project.
 2. Deploy the updated `service-famgateway` Edge Function source and verify its existing FamGateway secrets/webhook URL remain correct.
-3. Test each service with a non-production/test booking: COD and FamGateway, amount mismatch, failed/pending gateway status, duplicate callback and booking finalization retry.
+3. Configure and verify ambulance rate cards first; then test each service with a non-production/test booking: COD and FamGateway, amount mismatch, failed/pending gateway status, duplicate callback and booking finalization retry.
 4. Test each partner portal's COD completion, duplicate collection protection, remittance reference submission, and Admin verify/reject.
 5. Test the medicine order FamGateway/COD and both merchant promotion payment routes without making a real payment.
 6. Confirm the Admin Finance view only marks remittances received after bank reconciliation.
