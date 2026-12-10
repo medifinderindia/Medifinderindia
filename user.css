@@ -5333,6 +5333,71 @@ header {
     height: 100%;
     object-fit: cover;
 }
+#page-shop-detail .sd-banner-wrap { position: relative; }
+#page-shop-detail .sd-banner-placeholder {
+    position: absolute;
+    inset: 0;
+    display: none;
+    overflow: hidden;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22px 24px;
+    box-sizing: border-box;
+    background: linear-gradient(115deg, #fff7f7 0%, #ffe8eb 55%, #fbd4da 100%);
+    color: #202020;
+}
+#page-shop-detail .sd-banner-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: relative;
+    z-index: 1;
+}
+#page-shop-detail .sd-banner-brand > img {
+    width: 58px;
+    height: 58px;
+    object-fit: contain;
+    border-radius: 14px;
+    background: #fff;
+    padding: 5px;
+    box-sizing: border-box;
+    box-shadow: 0 4px 14px rgba(120,20,35,.12);
+}
+#page-shop-detail .sd-banner-brand-copy { display: flex; flex-direction: column; gap: 5px; }
+#page-shop-detail .sd-banner-brand-copy strong {
+    font-size: clamp(15px, 4vw, 21px);
+    letter-spacing: .3px;
+    color: #202020;
+}
+#page-shop-detail .sd-banner-brand-copy strong b { color: #d7193f; }
+#page-shop-detail .sd-banner-brand-copy span {
+    width: fit-content;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #d7193f;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 2px;
+}
+#page-shop-detail .sd-banner-store {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 78px;
+    height: 78px;
+    border-radius: 24px;
+    background: rgba(255,255,255,.72);
+    color: #d7193f;
+    font-size: 38px;
+    box-shadow: 0 8px 24px rgba(120,20,35,.10);
+}
+@media (max-width: 380px) {
+    #page-shop-detail .sd-banner-placeholder { padding: 14px; }
+    #page-shop-detail .sd-banner-brand { gap: 8px; }
+    #page-shop-detail .sd-banner-brand > img { width: 46px; height: 46px; }
+    #page-shop-detail .sd-banner-store { width: 58px; height: 58px; font-size: 28px; }
+}
 #page-shop-detail .sd-logo-wrap {
     position: absolute;
     left: 16px;
