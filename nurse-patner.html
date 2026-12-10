@@ -774,7 +774,7 @@ function renderKycPage(){
   if(st==='rejected')h+=`<div class="banner bad"><span><b>KYC rejected.</b> ${esc(kyc.rejection_reason||'Please correct your details and submit again.')}</span></div>`;
   else h+='<div class="banner warn"><span>Complete the 3 steps. After you submit, admin verifies your documents. You get bookings only after approval.</span></div>';
   const body=[kycStep1,kycStep2,kycStep3][kycStepView-1]();
-  h+=kycStepper()+`<div class="card"><div style="padding:20px"><div class="form-grid">${body}</div><div class="kyc-actions">${kycStepView>1?`<button class="btn light" onclick="gotoKycStep(${kycStepView-1})">← Back</button>`:'<span></span>'}<button class="btn primary" id="kycSaveBtn" onclick="saveKycStep()">${kycStepView<3?'Save & Continue →':'Submit for Verification'}</button></div></div></div>`;
+  h+=kycStepper()+`<div class="card"><div style="padding:20px"><div class="form-grid">${body}</div>${kycStepView===3?`<label style="display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:13px;line-height:1.5"><input type="checkbox" id="nurseLegalAcceptance" style="margin-top:3px;accent-color:var(--p)"><span>I have read and agree to the <a href="/service-partner-legal.html#nurse" target="_blank" rel="noopener">Nurse Partner Terms</a> and acknowledge the <a href="/service-partner-legal.html#privacy" target="_blank" rel="noopener">Privacy Notice</a>. My acceptance date and policy versions will be recorded.</span></label>`:''}<div class="kyc-actions">${kycStepView>1?`<button class="btn light" onclick="gotoKycStep(${kycStepView-1})">← Back</button>`:'<span></span>'}<button class="btn primary" id="kycSaveBtn" onclick="saveKycStep()">${kycStepView<3?'Save & Continue →':'Submit for Verification'}</button></div></div></div>`;
   root.innerHTML=h;
 }
 function docLink(path){return path?`<button class="action" onclick="viewDoc('${esc(path)}')">View</button>`:'<span class="empty" style="padding:0">Not uploaded</span>'}
@@ -834,12 +834,18 @@ function collectKyc(step){
 async function saveKycStep(){
   if(!currentUser)return;const step=kycStepView;
   const{f,files,err}=collectKyc(step);if(err){toast(err);return}
+  if(step===3 && !$('nurseLegalAcceptance')?.checked){toast('Please accept the Nurse Partner Terms and Privacy Notice before submitting.');return}
   const btn=$('kycSaveBtn');btn.disabled=true;btn.textContent=step<3?'Saving…':'Submitting…';
   try{
     const paths={};
     for(const[k,col]of Object.entries(files)){if(kycFiles[k])paths[col]=await uploadKycFile(k,kycFiles[k])}
     const submit=step===3;
     const payload={...f,...paths,kyc_step:Math.max(kyc?.kyc_step||1,step<3?step+1:3),status:submit?'pending':(kycStatus()==='rejected'?'rejected':'draft')};
+    if(submit){
+      if(!nurseRow?.id)throw new Error('Nurse partner profile not found. Please contact support.');
+      const {error:legalError}=await supabaseClient.from('partner_policy_acceptances').insert([{partner_type:'nurse',partner_id:String(nurseRow.id),terms_version:'SERVICE-PARTNER-TC-2026-12-10-v1',privacy_version:'SERVICE-PARTNER-PP-2026-12-10-v1',acceptance_source:'nurse_kyc_submission'}]);
+      if(legalError)throw legalError;
+    }
     let res;
     if(kyc)res=await supabaseClient.from('nurse_kyc').update(payload).eq('user_id',currentUser.id).select().maybeSingle();
     else res=await supabaseClient.from('nurse_kyc').insert([{...payload,user_id:currentUser.id}]).select().maybeSingle();
