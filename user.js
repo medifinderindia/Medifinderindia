@@ -6614,6 +6614,8 @@ let mfCourierTrackChannel = null;
 window.openOrderTrackingAction = function(orderId) {
     const order = mfGetHelpOrder(orderId);
     if (!order) return showToast('Order not found.','error');
+    if (order.is_ambulance_booking && typeof window.mfShowAmbulanceBooking === 'function') return window.mfShowAmbulanceBooking(order.source_record_id);
+    if (order.is_service_booking) return window.openOrderDetailModal(orderId);
     const local = ['express','sameday','same_day','same-day'].includes(String(order.delivery_speed || '').toLowerCase());
     if (local) {
         window.openLiveTrackingModal(orderId,order.transit_mode || 'Bike',order.shop_lat ?? null,order.shop_lng ?? null,order.eta_minutes || 30,order.status || 'pending',order.rider_id || null);
