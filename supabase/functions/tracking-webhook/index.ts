@@ -74,11 +74,21 @@ Deno.serve(async (req) => {
   const label = clean(payload?.current_status || payload?.status || payload?.shipment_status || payload?.status_text || "Update");
   const mapped = mapCourierStatus(label);
   const rawTime = payload?.current_timestamp || payload?.updated_at || payload?.event_time || payload?.timestamp;
-  const parsedTime = rawTime ? new Date(String(rawTime).replace(" ", "T")) : new Date();
+  let parsedTime = new Date();
+  if (rawTime !== undefined && rawTime !== null && rawTime !== "") {
+    const numericTime = Number(rawTime);
+    parsedTime = Number.isFinite(numericTime) && numericTime > 0
+      ? new Date(numericTime < 1000000000000 ? numericTime * 1000 : numericTime)
+      : new Date(String(rawTime).replace(" ", "T"));
+  }
   const eventTime = Number.isNaN(parsedTime.getTime()) ? new Date().toISOString() : parsedTime.toISOString();
-  const scan = Array.isArray(payload?.scans) ? payload.scans[0] : null;
-  const location = clean(scan?.location || payload?.location || payload?.current_location, 250) || null;
+  const scan = Array.isArray(payload?.scans) ? payload.scans[0] : (payload?.scan || payload?.latest_scan || null);
+  const location = clean(scan?.location || scan?.current_location || payload?.location || payload?.current_location, 250) || null;
   const description = clean(scan?.activity || scan?.status || payload?.description || label, 600);
+  const rawLat = scan?.latitude ?? scan?.lat ?? payload?.latitude ?? payload?.lat;
+  const rawLng = scan?.longitude ?? scan?.lng ?? scan?.lon ?? payload?.longitude ?? payload?.lng ?? payload?.lon;
+  const latitude = Number.isFinite(Number(rawLat)) && Number(rawLat) >= -90 && Number(rawLat) <= 90 ? Number(rawLat) : null;
+  const longitude = Number.isFinite(Number(rawLng)) && Number(rawLng) >= -180 && Number(rawLng) <= 180 ? Number(rawLng) : null;
 
   const { data: order, error: orderError } = await svc
     .from("orders")
@@ -105,6 +115,8 @@ Deno.serve(async (req) => {
       location,
       description,
       event_time: eventTime,
+      latitude,
+      longitude,
       source: provider + "-webhook",
     });
     if (eventError) {
@@ -145,6 +157,8 @@ Deno.serve(async (req) => {
     location,
     description,
     event_time: eventTime,
+    latitude,
+    longitude,
     source: provider + "-return-webhook",
   });
   if (returnEventError) return json({ ok: false, error: "return tracking event could not be saved" }, 500);
