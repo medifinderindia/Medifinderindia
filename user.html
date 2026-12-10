@@ -875,10 +875,32 @@
                 <div class="mf-orders-hero-art" aria-hidden="true"><i class="fa-solid fa-box-open"></i><span class="mf-orders-art-dot"></span></div>
             </section>
 
-            <section class="mf-orders-toolbar" aria-label="Find an order">
+            <section class="mf-orders-overview" aria-label="Order overview">
+                <div class="mf-orders-overview-head"><div><span class="mf-orders-kicker">YOUR HEALTHCARE ACTIVITY</span><h2>Order overview</h2></div><span class="mf-orders-secure"><i class="fa-solid fa-lock"></i> Secure account</span></div>
+                <div class="mf-orders-stat-grid">
+                    <button type="button" class="mf-orders-stat is-active" data-order-stat="all"><span class="mf-stat-icon"><i class="fa-solid fa-boxes-stacked"></i></span><span class="mf-stat-value" id="mf-stat-total">0</span><span class="mf-stat-label">All orders</span></button>
+                    <button type="button" class="mf-orders-stat" data-order-stat="active"><span class="mf-stat-icon"><i class="fa-solid fa-truck-fast"></i></span><span class="mf-stat-value" id="mf-stat-active">0</span><span class="mf-stat-label">In progress</span></button>
+                    <button type="button" class="mf-orders-stat" data-order-stat="delivered"><span class="mf-stat-icon"><i class="fa-solid fa-circle-check"></i></span><span class="mf-stat-value" id="mf-stat-delivered">0</span><span class="mf-stat-label">Delivered</span></button>
+                    <button type="button" class="mf-orders-stat" data-order-stat="attention"><span class="mf-stat-icon"><i class="fa-solid fa-circle-exclamation"></i></span><span class="mf-stat-value" id="mf-stat-attention">0</span><span class="mf-stat-label">Need attention</span></button>
+                </div>
+            </section>
+
+            <section class="mf-orders-categories" aria-label="Filter by order category">
+                <div class="mf-orders-category-heading"><h2>Explore orders</h2><span>Filter by service</span></div>
+                <div class="mf-orders-category-scroll">
+                    <button type="button" class="mf-order-category is-active" data-order-type="all"><i class="fa-solid fa-layer-group"></i><span>All</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="medicine"><i class="fa-solid fa-pills"></i><span>Medicine</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="lab"><i class="fa-solid fa-flask"></i><span>Lab tests</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="nurse"><i class="fa-solid fa-user-nurse"></i><span>Nurse</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="ambulance"><i class="fa-solid fa-truck-medical"></i><span>Ambulance</span></button>
+                    <button type="button" class="mf-order-category" data-order-type="other"><i class="fa-solid fa-heart-pulse"></i><span>Other care</span></button>
+                </div>
+            </section>
+
+            <section class="mf-orders-toolbar" aria-label="Find and sort orders">
                 <label class="mf-orders-search">
                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                    <input type="search" id="mf-order-search" placeholder="Search by Order ID or product" aria-label="Search orders">
+                    <input type="search" id="mf-order-search" placeholder="Order ID, product, merchant or AWB" aria-label="Search orders">
                 </label>
                 <label class="mf-orders-filter">
                     <span>Order status</span>
@@ -898,17 +920,37 @@
                         <option value="rejected">Rejected</option>
                     </select>
                 </label>
+                <label class="mf-orders-sort">
+                    <span>Sort orders</span>
+                    <select id="mf-order-sort" aria-label="Sort orders">
+                        <option value="newest">Newest first</option>
+                        <option value="oldest">Oldest first</option>
+                        <option value="amount_high">Amount: high to low</option>
+                        <option value="amount_low">Amount: low to high</option>
+                    </select>
+                </label>
+                <label class="mf-orders-date">
+                    <span>From date</span>
+                    <input type="date" id="mf-order-from-date" aria-label="Filter orders from date">
+                </label>
             </section>
 
             <section class="mf-orders-list-section">
                 <div class="mf-orders-section-heading">
-                    <div><span>YOUR ACTIVITY</span><h2>Recent orders</h2></div>
+                    <div><span>YOUR ACTIVITY</span><h2>Recent orders</h2><small id="mf-orders-result-count">Your latest orders and service bookings</small></div>
                     <span class="mf-orders-live"><i></i> Live updates</span>
                 </div>
                 <div id="order-list" class="dynamic-order-list"></div>
             </section>
 
-            <button type="button" id="mf-no-order-payment-help" class="mf-no-order-payment-help">
+            <section class="mf-orders-support-hub" aria-label="Order support centre">
+                <div class="mf-support-hub-copy"><span class="mf-orders-kicker">WE ARE HERE TO HELP</span><h2>Need help with an order?</h2><p>Payment, delivery, cancellation, return or refund — get support with your order details attached.</p></div>
+                <div class="mf-support-hub-actions">
+                    <button type="button" id="mf-open-my-complaints"><i class="fa-solid fa-clipboard-list"></i> My complaints</button>
+                    <button type="button" id="mf-no-order-payment-help"><i class="fa-solid fa-circle-question"></i> Payment / order issue</button>
+                </div>
+            </section>
+            <button type="button" id="mf-no-order-payment-help-legacy" class="mf-no-order-payment-help" hidden>
                 <span class="mf-payment-help-icon"><i class="fa-solid fa-circle-question"></i></span>
                 <span><strong>Payment deducted but no order?</strong><small>Tell our support team and we’ll help you check it.</small></span>
                 <i class="fa-solid fa-chevron-right mf-payment-help-arrow"></i>
