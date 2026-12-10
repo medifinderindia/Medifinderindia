@@ -12388,7 +12388,7 @@ function maybeShowPayment(booking){
   const verification=String(booking.payment_verification_status||"").toLowerCase();
   const payment=String(booking.payment_status||"").toLowerCase();
   if(payment==="paid"||verification==="verified"||verification==="pending")return;
-  if(payment!=="unpaid"){
+  if(payment!=="unpaid"||String(booking.payment_method||"").toLowerCase()!=="cod"){
     showToast("Payment status needs review. Please contact MediFinder support before making another payment.");
     return;
   }
