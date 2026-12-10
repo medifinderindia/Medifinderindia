@@ -80,6 +80,13 @@ async function loadTicketsFromDB(){
   DATA.tickets = rows;
 }
 
+async function loadProductFaqsFromDB(){
+  if(!supabase) return;
+  const {data,error}=await supabase.from('product_faqs').select('*').order('sort_order',{ascending:true}).limit(500);
+  if(error){console.warn('[admin] product FAQs could not be loaded:',error.message);return;}
+  DATA.productFaqs=data||[];
+}
+
 async function loadReviewsFromDB(){
   if(!supabase) return;
   const medNames = {}; DATA.products.forEach(p=>{ medNames[p.id] = p.name; });
@@ -712,6 +719,7 @@ async function refreshLiveData(){
   await loadZonesFromDB();
   await loadAdsFromDB();
   await loadTicketsFromDB(); // needs DATA.merchants loaded first (shop-name lookup)
+  await loadProductFaqsFromDB();
   await loadReviewsFromDB(); // needs DATA.products loaded first (medicine-name lookup)
   await loadNursesFromDB();
   await loadNurseBookingsFromDB();
@@ -896,6 +904,7 @@ const DATA = {
   tickets: [
     // Loaded live from Supabase (complaints + merchant_complaints + rider_complaints) by loadTicketsFromDB() — see bottom of file.
   ],
+  productFaqs: [], // Reviewed product-specific and category FAQ entries used by the customer product assistant.
   reviews: [
     // Loaded live from Supabase (product_reviews + lab_test_reviews) by loadReviewsFromDB() — see bottom of file.
   ],
@@ -1013,6 +1022,7 @@ const NAV = [
     {id:"coupons", icon:"◈", label:"Sponsored",
       children:[{key:"coupons",label:"Coupons"},{key:"sponsored",label:"Sponsored Ads"}]},
     {id:"reviews", icon:"☆", label:"Reviews"},
+    {id:"productfaqs", icon:"?", label:"Product FAQs", count:()=>DATA.productFaqs.filter(f=>f.is_active).length},
     {id:"reports", icon:"▥", label:"Analysis"},
     {id:"support", icon:"◐", label:"Complaint", count:()=>DATA.tickets.filter(t=>t.status==="open").length},
   ]},
@@ -1780,6 +1790,21 @@ VIEWS.support = () => `
     ], DATA.tickets)}
   </div></div>`;
 
+/* ---- Product FAQ library ---- */
+VIEWS.productfaqs = () => `
+  <div class="view-head"><h1>Product FAQs</h1><p>Manage approved answers used by the mini assistant on each product page. Add a Product ID to make an answer product-specific, or leave it blank for a category-wide FAQ.</p></div>
+  <div class="view-toolbar"><button class="btn primary" data-act="faq-add">+ Add FAQ</button><button class="btn" data-act="faq-refresh">Refresh</button></div>
+  <div class="card"><div class="card-body pad0">
+    ${renderTable("productfaqs",[
+      {key:"question",label:"Question"},
+      {key:"category",label:"Category"},
+      {key:"product_id",label:"Product ID",render:r=>r.product_id?esc(r.product_id):"All products"},
+      {key:"answer",label:"Approved answer",render:r=>'<span class="cell-sub">'+esc(String(r.answer||"").slice(0,150))+(String(r.answer||"").length>150?'…':'')+'</span>'},
+      {key:"is_active",label:"Status",render:r=>r.is_active?badge("Active","green"):badge("Paused","gray")},
+      {key:"_actions",label:"",sortable:false,render:r=>'<button class="btn sm" data-act="faq-edit" data-id="'+esc(r.id)+'">Edit</button> <button class="btn sm" data-act="faq-toggle" data-id="'+esc(r.id)+'">'+(r.is_active?'Pause':'Activate')+'</button> <button class="btn sm danger" data-act="faq-delete" data-id="'+esc(r.id)+'">Delete</button>'}
+    ],DATA.productFaqs,{emptyText:"No product FAQs yet. Add approved questions and answers here."})}
+  </div></div>`;
+
 /* ---- Reviews ---- */
 VIEWS.reviews = () => `
   <div class="view-head"><h1>Reviews & Ratings</h1><p>Moderate product, pharmacy and rider reviews; hide anything reported.</p></div>
@@ -2226,6 +2251,13 @@ const Actions = {
     if(error){ toast("Failed: "+error.message,"danger"); return; }
     t.status="closed";t.reply=reply;t.repliedAt=new Date().toISOString();closeModal();render();toast("Reply sent and ticket marked Solved");
   },
+
+  "faq-refresh": async ()=>{await loadProductFaqsFromDB();render();},
+  "faq-add": ()=>{openModal("Add Product FAQ",'<div class="field"><label>Category</label><select id="faqCategory"><option value="all">All products</option><option value="medicine">Medicine</option><option value="instrument">Health device / instrument</option><option value="personal_care">Personal care</option><option value="baby_mother">Baby & mother care</option><option value="nutrition">Nutrition</option></select></div><div class="field"><label>Product ID (optional)</label><input id="faqProductId" placeholder="Leave blank for category-wide FAQ"></div><div class="field"><label>Question</label><input id="faqQuestion" maxlength="240"></div><div class="field"><label>Approved answer</label><textarea id="faqAnswer" maxlength="2500" rows="5"></textarea></div><div class="field"><label>Keywords (comma separated)</label><input id="faqKeywords" placeholder="dose, dosage, instructions"></div><div class="field"><label>Answer scope</label><select id="faqScope"><option value="general">General</option><option value="product_label">Product label only</option><option value="professional_required">Professional required</option></select></div><div class="field"><label>Sort order</label><input id="faqSort" type="number" value="100"></div>', '<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="faq-save">Save FAQ</button>');},
+  "faq-edit": (el)=>{const f=DATA.productFaqs.find(x=>String(x.id)===el.dataset.id);if(!f)return;openModal("Edit Product FAQ",'<div class="field"><label>Category</label><select id="faqCategory">'+['all','medicine','instrument','personal_care','baby_mother','nutrition'].map(x=>'<option value="'+x+'" '+(f.category===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="field"><label>Product ID (optional)</label><input id="faqProductId" value="'+esc(f.product_id||'')+'"></div><div class="field"><label>Question</label><input id="faqQuestion" maxlength="240" value="'+esc(f.question)+'"></div><div class="field"><label>Approved answer</label><textarea id="faqAnswer" maxlength="2500" rows="5">'+esc(f.answer)+'</textarea></div><div class="field"><label>Keywords (comma separated)</label><input id="faqKeywords" value="'+esc((f.keywords||[]).join(', '))+'"></div><div class="field"><label>Answer scope</label><select id="faqScope">'+['general','product_label','professional_required'].map(x=>'<option value="'+x+'" '+(f.answer_scope===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="field"><label>Sort order</label><input id="faqSort" type="number" value="'+Number(f.sort_order||100)+'"></div>', '<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="faq-save" data-id="'+esc(f.id)+'">Save changes</button>');},
+  "faq-save": async (el)=>{const question=$("#faqQuestion")?.value?.trim(),answer=$("#faqAnswer")?.value?.trim();if(!question||!answer){toast("Question and answer are required.","danger");return;}const row={category:$("#faqCategory").value,product_type:'all',product_id:$("#faqProductId").value.trim()||null,question,answer,keywords:$("#faqKeywords").value.split(',').map(x=>x.trim()).filter(Boolean),answer_scope:$("#faqScope").value,sort_order:Number($("#faqSort").value)||100,updated_at:new Date().toISOString(),is_active:true};const id=el.dataset.id;const result=id?await supabase.from('product_faqs').update(row).eq('id',id):await supabase.from('product_faqs').insert(row);if(result.error){toast("FAQ save failed: "+result.error.message,"danger");return;}await loadProductFaqsFromDB();closeModal();render();toast("Product FAQ saved.");},
+  "faq-toggle": async (el)=>{const f=DATA.productFaqs.find(x=>String(x.id)===el.dataset.id);if(!f)return;const {error}=await supabase.from('product_faqs').update({is_active:!f.is_active,updated_at:new Date().toISOString()}).eq('id',f.id);if(error){toast("FAQ update failed: "+error.message,"danger");return;}await loadProductFaqsFromDB();render();},
+  "faq-delete": async (el)=>{const f=DATA.productFaqs.find(x=>String(x.id)===el.dataset.id);if(!f)return;const {error}=await supabase.from('product_faqs').delete().eq('id',f.id);if(error){toast("FAQ delete failed: "+error.message,"danger");return;}DATA.productFaqs=DATA.productFaqs.filter(x=>String(x.id)!==String(f.id));render();toast("FAQ deleted.");},
 
   "review-hide": async (el)=>{ const r=DATA.reviews.find(x=>String(x.id)===el.dataset.id); if(!r) return;
     const { error } = await supabase.from(r._table).delete().eq('id', r.id);
