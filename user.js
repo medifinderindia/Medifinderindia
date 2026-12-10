@@ -6897,8 +6897,8 @@ window.openOrderHelpSheet = function(orderId, initialIssue) {
                 panel.innerHTML='<p><b>Refund status: '+mfEsc(done?'Refund processed':raw.replace(/_/g,' '))+'</b></p><p>Refund amount: ₹'+(amount?amount.toFixed(2):'To be confirmed')+'</p>'+(refund.refund_reference?'<p>Reference: '+mfEsc(refund.refund_reference)+'</p>':'')+(date?'<p>Processed: '+mfEsc(new Date(date).toLocaleString('en-IN'))+'</p>':'<p>Processing date will appear here when recorded by MediFinder.</p>');
             })();
         } else if(issue==='return'){
-            body.innerHTML='<p>Return or replacement depends on the medicine category, delivery condition and applicable policy. Open the order details to check eligibility.</p><button type="button" class="mf-help-detail-btn">Check return eligibility</button>';
-            body.querySelector('button').onclick=()=>{close();window.openOrderDetailModal(id);};
+            body.innerHTML='<p>We will check the item-level return / exchange window and show only eligible products. Damaged, wrong or expired items may require clear photos.</p><button type="button" class="mf-help-detail-btn">Check return / exchange eligibility</button>';
+            body.querySelector('button').onclick=async()=>{close();await window.openOrderDetailModal(id);const action=document.getElementById('od-return-btn');if(action)action.click();else showToast('This order has no currently eligible return / exchange items. You can raise a complaint if the product arrived wrong, damaged or expired.','info');};
         } else if(['not_received','delay','pickup','delivery_boy'].includes(issue)){
             body.innerHTML='<p>We will review the delivery scan and contact the courier / delivery partner.</p><button type="button" class="mf-help-detail-btn">Raise delivery complaint</button>';
             body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id,'Delivery');
