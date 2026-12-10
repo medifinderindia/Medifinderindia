@@ -1,5 +1,3 @@
-begin;
-
 alter table public.complaints
   add column if not exists order_id text,
   add column if not exists attachments jsonb not null default '[]'::jsonb;
@@ -81,5 +79,3 @@ values
 ('all','all','What if payment was deducted but no order was created?','Open My Orders → Payment deducted but order not placed. Share the amount, payment reference and approximate payment time. Never share your UPI PIN, password or OTP.','{"payment deducted","no order","payment failed","transaction"}','general',240),
 ('all','all','How do I contact MediFinder support?','Use the WhatsApp, Call Support, or Email Support options in the Help sheet on your order. Include your Order ID so the team can identify the case.','{"support","contact","whatsapp","call","email","help"}','general',250)
 on conflict do nothing;
-
-commit;
