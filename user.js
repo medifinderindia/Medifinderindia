@@ -7078,6 +7078,8 @@ function renderOrdersUI() {
         };
         const statusStyle = statusColors[displayStatus] || 'background:#e7f4fb;color:#1c82aa;';
         const safeImg = order.items_img || 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400';
+        const serviceIcon = order.is_lab_booking ? 'fa-flask' : order.is_nurse_booking ? 'fa-user-nurse' : order.is_ambulance_booking ? 'fa-truck-medical' : 'fa-heart-pulse';
+        const serviceAlt = order.is_lab_booking ? 'Lab test booking' : order.is_nurse_booking ? 'Nurse service booking' : order.is_ambulance_booking ? 'Ambulance booking' : 'Healthcare service';
         const dateLabel = order.date_string || (safeParseOrderDate(order) ? safeParseOrderDate(order).toLocaleDateString('en-GB') : '');
 
         const itemCount = (order.items_text || '').split(',').map(t => t.trim()).filter(Boolean).length;
@@ -7105,13 +7107,13 @@ function renderOrdersUI() {
             <div class="single-order-card" id="order-card-${id}" onclick="openOrderDetailModal('${id}')" style="cursor:pointer;margin-bottom:12px;padding:14px;background:#ffffff;border-radius:16px;border:1px solid #eef2f5;box-shadow:0 4px 6px rgba(0,0,0,0.05);box-sizing:border-box;max-width:100%;overflow:hidden;">
                 <div style="display:flex;flex-direction:row;justify-content:space-between;align-items:center;min-width:0;max-width:100%;">
                     <div class="order-info-wrapper" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;">
-                        <div class="order-img-box" style="width:60px;height:60px;background:#f8f9fa;border-radius:10px;padding:4px;display:flex;justify-content:center;align-items:center;flex-shrink:0;border:1px solid #f1f2f6;">
-                            <img src="${safeImg}" alt="${isRx ? 'Prescription' : 'Medicine'}" style="max-width:100%;max-height:100%;object-fit:${isRx ? 'cover' : 'contain'};${isRx ? 'border-radius:8px;' : ''}">
+                        <div class="order-img-box" style="width:60px;height:60px;background:#fff5f6;border-radius:14px;padding:4px;display:flex;justify-content:center;align-items:center;flex-shrink:0;border:1px solid #f1e3e6;">
+                            ${order.is_service_booking ? `<i class="fa-solid ${serviceIcon} mf-service-order-icon" role="img" aria-label="${serviceAlt}"></i>` : `<img src="${safeImg}" alt="${isRx ? 'Prescription' : 'Medicine'}" style="max-width:100%;max-height:100%;object-fit:${isRx ? 'cover' : 'contain'};${isRx ? 'border-radius:8px;' : ''}">`}
                         </div>
                         <div class="order-meta" style="min-width:0;flex:1 1 auto;">
                             <h4 class="order-id-text" title="${String(id).replace(/"/g, '&quot;')}" style="font-size:0.85rem;color:#2f3542;font-weight:700;margin-bottom:2px;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">ID: ${id}${isRx ? ' <i class="fa-solid fa-file-prescription" style="color:#ff4d4d;"></i>' : ''}</h4>
                             <p style="margin:0;font-size:0.75rem;color:#747d8c;overflow-wrap:anywhere;">${dateLabel}${itemCountLabel ? ' • ' + itemCountLabel : ''}</p>
-                            <p style="margin:1px 0 0;font-size:0.72rem;color:#a4b0be;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="order-shop-${id}" data-merchant-id="${order.merchant_id || ''}">${isRx ? 'Prescription order' : ''}</p>
+                            <p style="margin:1px 0 0;font-size:0.72rem;color:#a4b0be;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="order-shop-${id}" data-merchant-id="${order.merchant_id || ''}">${order.is_service_booking ? mfEsc(order.service_name || serviceAlt) : (isRx ? 'Prescription order' : '')}</p>
                             <p style="font-weight:700;color:#1c82aa;margin-top:2px;overflow-wrap:anywhere;">Total: ${order.total_bill || formatRupees(order.total_amount)}</p>
                         </div>
                     </div>
