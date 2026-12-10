@@ -13555,6 +13555,7 @@ window.addEventListener("load", () => {
     const user=await currentUser();
     setBusy(button,true,"Preparing secure payment…");
     const draft=await call("draft",{service_type:service,payment_method:"online",booking_payload:payload,mobile:payload.contact_no||payload.patient_phone||payload.contact_phone||""});
+    if(service==="ambulance"&&$("ab_fareDisplay"))$("ab_fareDisplay").textContent="₹"+Number(draft.amount||0).toFixed(0);
     const checkout=await call("create",{draft_id:draft.draft_id,mobile:payload.contact_no||payload.patient_phone||payload.contact_phone||""});
     if(!checkout.payment_url)throw new Error(checkout.notice||"FamGateway checkout link is not ready. Please check payment status before retrying.");
     location.href=checkout.payment_url;
@@ -13639,7 +13640,9 @@ window.addEventListener("load", () => {
   window.mfStartServiceBooking=async function(service,payload,method,button){
     if(String(method||"").toLowerCase()==="cod"){
       setBusy(button,true,"Submitting booking…");
-      return await call("cod",{service_type:service,payment_method:"cod",booking_payload:payload});
+      const result=await call("cod",{service_type:service,payment_method:"cod",booking_payload:payload});
+      if(service==="ambulance"&&$("ab_fareDisplay")&&Number.isFinite(Number(result.amount)))$("ab_fareDisplay").textContent="₹"+Number(result.amount).toFixed(0);
+      return result;
     }
     return await startOnline(service,payload,button);
   };
