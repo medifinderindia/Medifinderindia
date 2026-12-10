@@ -23,6 +23,7 @@ let selectedPaymentMethod = "COD";
 let selectedDeliverySpeed = "manual"; // 'express' (30min, +20), 'sameday' (+10), 'manual' (free, 5-7 days)
 let selectedDeliverySpeedFee = 0;
 let checkoutZoneBaseFee = 0; // authoritative base fee returned by the approved service-zone RPC
+let checkoutZoneFeeVerified = false; // true only after the active destination PIN has been checked
 let cartActivePatientId = localStorage.getItem('medi_cart_patient_id') || 'self';
 let pendingOnlineOrderId = (() => { try { const p = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null"); return p && p.orderId && Date.now() - Number(p.time || 0) < 1800000 ? String(p.orderId) : null; } catch (e) { return null; } })();
 
@@ -4228,7 +4229,7 @@ function initCartCheckoutSteps(){
  const paint=()=>{parts.forEach((p,i)=>p.nodes.forEach(n=>{n.hidden=i!==active;n.style.display=i===active?(original.get(n)||''):'none'}));nav.querySelectorAll('.mf-cart-step').forEach((n,i)=>{n.classList.toggle('is-active',i===active);n.classList.toggle('is-complete',i<active);n.setAttribute('aria-current',i===active?'step':'false')});const back=nav.querySelector('#mf-cart-back'),next=nav.querySelector('#mf-cart-next');if(back)back.style.visibility=active===0?'hidden':'visible';if(next)next.textContent=active===2?'Place Order':active===1?'Continue to Payment':'Continue to Summary';if(sticky)sticky.style.display=active===2&&currentCart.length?'flex':'none';screen.dataset.checkoutStep=String(active+1)};
  window.mfSetCartCheckoutStep=step=>{active=Math.max(0,Math.min(2,Number(step)||0));paint()};
  nav.querySelector('#mf-cart-back').addEventListener('click',()=>{if(active>0){active--;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})}});
- nav.querySelector('#mf-cart-next').addEventListener('click',async()=>{if(active===0){const a=JSON.parse(localStorage.getItem('medi_delivery_address')||'null'),phone=String(a?.phone||'').replace(/\D/g,'');if(!a||!a.house||!a.name||!/^[6-9][0-9]{9}$/.test(phone)){showToast('Please select or save a complete delivery address with a valid 10-digit mobile number.','error');if(!a||!a.house)document.getElementById('cart-write-address-btn')?.click();else document.getElementById('address-form')?.scrollIntoView({behavior:'smooth',block:'center'});return}const zoneCheck=await checkPincodeServiceability(a.pincode);checkoutZoneBaseFee=zoneCheck.available?Number(zoneCheck.delivery_fee||0):0;recalculateBill();if(!zoneCheck.available){showToast(zoneCheck.reason||'Delivery is not available for this PIN code.','error');return}}else if(active===1){if(!currentCart.length){showToast('Your cart is empty.','error');return}const rx=currentCart.find(i=>(i.isRx===true||i.isRx==='true')&&!i.rxVerified);if(rx){showToast('Upload and verify the prescription for '+rx.name+' before continuing.','error');return}}else{document.getElementById('place-order-final-btn')?.click();return}active++;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})});
+ nav.querySelector('#mf-cart-next').addEventListener('click',async()=>{if(active===0){const a=JSON.parse(localStorage.getItem('medi_delivery_address')||'null'),phone=String(a?.phone||'').replace(/\D/g,'');if(!a||!a.house||!a.name||!/^[6-9][0-9]{9}$/.test(phone)){showToast('Please select or save a complete delivery address with a valid 10-digit mobile number.','error');if(!a||!a.house)document.getElementById('cart-write-address-btn')?.click();else document.getElementById('address-form')?.scrollIntoView({behavior:'smooth',block:'center'});return}const zoneCheck=await checkPincodeServiceability(a.pincode);checkoutZoneBaseFee=zoneCheck.available?Number(zoneCheck.delivery_fee||0):0;checkoutZoneFeeVerified=!!zoneCheck.available;recalculateBill();if(!zoneCheck.available){showToast(zoneCheck.reason||'Delivery is not available for this PIN code.','error');return}}else if(active===1){if(!currentCart.length){showToast('Your cart is empty.','error');return}const rx=currentCart.find(i=>(i.isRx===true||i.isRx==='true')&&!i.rxVerified);if(rx){showToast('Upload and verify the prescription for '+rx.name+' before continuing.','error');return}}else{document.getElementById('place-order-final-btn')?.click();return}active++;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})});
  const checked=document.querySelector('input[name="payment_method"]:checked');if(checked)selectedPaymentMethod=checked.value;recalculateBill();
  paint();
 }
@@ -4607,6 +4608,7 @@ async function refreshDeliverySpeedAvailability(pincode) {
 
     if (!pincode) {
         checkoutZoneBaseFee = 0;
+        checkoutZoneFeeVerified = false;
         [standardCard, expressCard, sameDayCard].forEach(card => card.classList.add('disabled'));
         if (hint) hint.textContent = 'Save a delivery address to check serviceability.';
         return;
@@ -4614,6 +4616,7 @@ async function refreshDeliverySpeedAvailability(pincode) {
 
     const zoneCheck = await checkPincodeServiceability(pincode);
     checkoutZoneBaseFee = zoneCheck.available ? Number(zoneCheck.delivery_fee || 0) : 0;
+    checkoutZoneFeeVerified = !!zoneCheck.available;
     standardCard.classList.toggle('disabled', !zoneCheck.available);
     expressCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.express_30m);
     sameDayCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.sameday);
@@ -5065,10 +5068,13 @@ let cartDeliveryDistanceKm = null; // cached by refreshDeliveryDistanceAndBill()
 let cartDeliveryEtaMin = null;     // cached alongside it — OSRM road ETA in minutes; null when only the Haversine fallback was available
 
 function getDeliveryFeeTierByDistance(distanceKm, subtotal) {
+    // Use the same approved service-zone base-fee band as the secure database
+    // COD function. Road distance remains for ETA/display, not a second fee rule.
+    const zoneFee = Number(checkoutZoneBaseFee);
     let band;
-    if (distanceKm === null || distanceKm === undefined || isNaN(distanceKm)) band = 'far';
-    else if (distanceKm <= 5) band = 'near';
-    else if (distanceKm <= 12) band = 'mid';
+    if (!checkoutZoneFeeVerified || !Number.isFinite(zoneFee) || zoneFee < 0) band = 'far';
+    else if (zoneFee <= 5) band = 'near';
+    else if (zoneFee <= 20) band = 'mid';
     else band = 'far';
 
     const priceBand = subtotal < 150 ? 'low' : 'mid';
@@ -5446,6 +5452,11 @@ async function startFamGatewayCheckout() {
     const addr = JSON.parse(localStorage.getItem("medi_delivery_address") || "null");
     if (!addr || !addr.house || !addr.name) { showToast("Please select or save your delivery address first.", "error"); return; }
     const phone = String(addr.phone || "").replace(/\D/g, "").slice(-10);
+    const onlineZone = await checkPincodeServiceability(addr.pincode);
+    checkoutZoneBaseFee = onlineZone.available ? Number(onlineZone.delivery_fee || 0) : 0;
+    checkoutZoneFeeVerified = !!onlineZone.available;
+    if (!onlineZone.available) { showToast(onlineZone.reason || "Delivery is not available for this PIN code.", "error"); return; }
+    recalculateBill();
     if (!/^[0-9]{10}$/.test(phone)) { showToast("Please add a valid 10-digit mobile number to your delivery address.", "error"); return; }
     const blockedRx = currentCart.find(item => (item.isRx === true || item.isRx === "true") && !item.rxVerified);
     if (blockedRx) { showToast("Upload and verify the prescription for " + blockedRx.name + " before payment.", "error"); return; }
@@ -5668,6 +5679,11 @@ async function processFinalOrderPayloadInternal() {
         showToast("Please enter your delivery address first!", "error");
         return;
     }
+    const codZone = await checkPincodeServiceability(addr.pincode);
+    checkoutZoneBaseFee = codZone.available ? Number(codZone.delivery_fee || 0) : 0;
+    checkoutZoneFeeVerified = !!codZone.available;
+    if (!codZone.available) { showToast(codZone.reason || "Delivery is not available for this PIN code.", "error"); return; }
+    recalculateBill();
     const unverifiedRxItem = currentCart.find(item => (item.isRx === true || item.isRx === 'true') && !item.rxVerified);
     if (unverifiedRxItem) {
         showToast(`Order blocked! Upload prescription for "${unverifiedRxItem.name}" first.`, "error");
