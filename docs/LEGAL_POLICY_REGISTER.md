@@ -31,7 +31,8 @@ Status: Working register; not a legal opinion or certification.
 11. Complete a legal review by qualified Indian counsel, including medicines/pharmacy, healthcare services, consumer protection, privacy, employment/partner classification, tax and state-specific requirements.
 
 ## Regulatory watch
-- Consumer Protection (E-Commerce) (Amendment) Rules, 2026: notified 9 September 2026; effective 1 January 2027. See the Gazette source linked in the project compliance notes.
+- Consumer Protection (E-Commerce) (Amendment) Rules, 2026: notified 9 September 2026; effective 1 January 2027. [Official Gazette G.S.R. 789(E)](https://egazette.gov.in/WriteReadData/2026/276125.pdf).
+- Digital Personal Data Protection Rules, 2025 and commencement notification: [MeitY official document page](https://www.meity.gov.in/documents/act-and-policies/digital-personal-data-protection-rules-2025-gDOxUjMtQWa?pageTitle=Digital-Personal-Data-Protection-Rules-2025); [commencement timeline text](https://indiacode.ecourtsindia.com/rules/enforcement-timeline-for-the-dpdp-act-e1be0965/).
 - Digital Personal Data Protection Act, 2023 and DPDP Rules, 2025: phased commencement; track the official commencement notification and do not claim all provisions are already in force.
 - Re-check official Gazette notifications and applicable state/sector-specific requirements before public launch and whenever the service model changes.
 
