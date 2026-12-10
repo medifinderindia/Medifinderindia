@@ -4279,9 +4279,7 @@ function setupCartPageModules() {
                 pendingOnlineOrderId = null;
                 selectedOnlinePaymentMethod = null;
             } else {
-                // Fresh entry into Online Payment always starts at the method-
-                // choice step, never mid-confirmation from a previous attempt.
-                hideUpiPaymentConfirmStep();
+                // FamGateway checkout starts only from the secure checkout button.
             }
 
             recalculateBill();
@@ -6169,9 +6167,7 @@ async function processFinalOrderPayloadInternal() {
         // later starts clean instead of reusing this order id.
         pendingOnlineOrderId = null;
         selectedOnlinePaymentMethod = null;
-        const upiStatusMsg = document.getElementById('upi-pay-status-msg');
-        if (upiStatusMsg) upiStatusMsg.style.display = 'none';
-        hideUpiPaymentConfirmStep();
+
     }
 
     } finally {
