@@ -6869,8 +6869,33 @@ window.openOrderHelpSheet = function(orderId, initialIssue) {
                 }catch(err){showToast(err.message||'Could not submit the change request.','error');btn.disabled=false;btn.textContent='Submit change request';}
             });
         } else if(issue==='refund'){
-            body.innerHTML='<p>Refund progress and reference are shown in your order details when the refund has been initiated. If it is still pending, contact Support with your payment reference.</p><button type="button" class="mf-help-detail-btn">View refund details</button>';
-            body.querySelector('button').onclick=()=>{close();window.openOrderDetailModal(id);};
+            body.innerHTML='<div id="mf-refund-status-panel">Checking the latest refund record…</div><button type="button" class="mf-help-detail-btn">Contact Support about refund</button>';
+            body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id,'Payment');
+            (async()=>{
+                const panel=body.querySelector('#mf-refund-status-panel');
+                if(!supabase||!panel)return;
+                let refund=null,source='';
+                try{
+                    const ret=await supabase.from('returns').select('request_type,status,refund_status,refund_amount,refund_actual_amount,refund_reference,refund_processed_at,created_at').eq('order_id',id).order('created_at',{ascending:false}).limit(1).maybeSingle();
+                    if(!ret.error&&ret.data){refund=ret.data;source='return';}
+                }catch(e){}
+                if(!refund){
+                    try{
+                        const co=await supabase.from('cancelled_orders').select('status,refund_amount,refunded_at,amount,payment,created_at').eq('order_id',id).order('created_at',{ascending:false}).limit(1).maybeSingle();
+                        if(!co.error&&co.data){refund=co.data;source='cancel';}
+                    }catch(e){}
+                }
+                if(!panel.isConnected)return;
+                if(!refund){
+                    panel.innerHTML='<p>No refund record is available for this order yet. If you paid online and the order was cancelled or returned, contact Support with your payment reference.</p>';
+                    return;
+                }
+                const raw=String(refund.refund_status||refund.status||'pending').toLowerCase();
+                const done=['refunded','processed','completed','success','paid'].includes(raw);
+                const amount=Number(refund.refund_actual_amount??refund.refund_amount??refund.amount??0);
+                const date=refund.refund_processed_at||refund.refunded_at;
+                panel.innerHTML='<p><b>Refund status: '+mfEsc(done?'Refund processed':raw.replace(/_/g,' '))+'</b></p><p>Refund amount: ₹'+(amount?amount.toFixed(2):'To be confirmed')+'</p>'+(refund.refund_reference?'<p>Reference: '+mfEsc(refund.refund_reference)+'</p>':'')+(date?'<p>Processed: '+mfEsc(new Date(date).toLocaleString('en-IN'))+'</p>':'<p>Processing date will appear here when recorded by MediFinder.</p>');
+            })();
         } else if(issue==='return'){
             body.innerHTML='<p>Return or replacement depends on the medicine category, delivery condition and applicable policy. Open the order details to check eligibility.</p><button type="button" class="mf-help-detail-btn">Check return eligibility</button>';
             body.querySelector('button').onclick=()=>{close();window.openOrderDetailModal(id);};
