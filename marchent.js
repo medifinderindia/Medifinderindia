@@ -4915,6 +4915,7 @@ console.log("marchent.js v15 loaded");
       <div class="profile-row card" data-profile-action="support">${icon('help')}<span class="profile-row-label">Help &amp; Support</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <a class="profile-row card" href="${esc(TERMS_URL)}">${icon('doc2')}<span class="profile-row-label">Terms &amp; Conditions</span><span class="profile-row-chevron">${icon('chevronR')}</span></a>
       <a class="profile-row card" href="${esc(PRIVACY_URL)}">${icon('lock')}<span class="profile-row-label">Privacy Policy</span><span class="profile-row-chevron">${icon('chevronR')}</span></a>
+      <a class="profile-row card" href="/legal-center.html">${icon('doc2')}<span class="profile-row-label">All Legal &amp; Policies</span><span class="profile-row-chevron">${icon('chevronR')}</span></a>
       <div class="profile-row card" data-profile-action="logout">${icon('logout')}<span class="profile-row-label">Logout</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="delete-account" style="color:var(--red-600)">${icon('trash')}<span class="profile-row-label">Delete Account</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
     </div>`;
