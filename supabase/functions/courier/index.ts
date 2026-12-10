@@ -256,7 +256,7 @@ async function loadParcel(admin: any, merchant: any, order: any, isReturn: boole
   }
   const custAddr = order.customer_address || order.delivery_address || order.address || "";
   const { data: whRows, error: whError } = await admin.from("merchant_warehouses")
-    .select("warehouse_name,address,city,state,pincode,status,nimbus_warehouse_id")
+    .select("id,warehouse_name,address,city,state,pincode,status,nimbus_warehouse_id")
     .eq("merchant_id", merchant.id)
     .eq("status", "verified")
     .order("reviewed_at", { ascending: false })
@@ -365,12 +365,28 @@ Deno.serve(async (req) => {
       };
       try {
         const qs = await nbQuote(p);
-        const q = qs.sort((a, b) => a.rate - b.rate)[0];
+        const q = qs.filter((x: any) => Number.isFinite(Number(x.rate)) && Number(x.rate) >= 0)
+          .sort((a, b) => Number(a.rate) - Number(b.rate))[0];
+        if (!q) return json({ success: true, serviceable: false, provider: "nimbuspost", error: "NimbusPost has no serviceable courier for this PIN code." }, 200);
+        const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+        const productLines = ids.map(id => ({ medicine_id: id, quantity: quantities.get(id) || 0 }));
+        const quoteAmount = Number(Number(q.rate).toFixed(2));
+        const { data: savedQuote, error: quoteSaveError } = await admin.from("nimbuspost_checkout_quotes").insert({
+          user_id: u.user.id, merchant_id: mid, warehouse_id: wh.id,
+          destination_pincode: pin, product_lines: productLines,
+          subtotal: Number(value.toFixed(2)), weight_kg: Number(weight.toFixed(3)),
+          quote_amount: quoteAmount, courier_name: String(q.courierName || "").slice(0, 160),
+          provider: "nimbuspost", status: "issued", expires_at: expiresAt
+        }).select("id,expires_at").single();
+        if (quoteSaveError || !savedQuote) {
+          console.error("NimbusPost quote ledger insert failed", quoteSaveError?.message || "no row");
+          return json({ success: false, serviceable: false, error: "Could not securely save the NimbusPost quote. Please retry." }, 500);
+        }
         return json({
-          success: true, serviceable: !!q, rate: q?.rate || null,
-          courier_name: q?.courierName || null, provider: "nimbuspost",
-          merchant_id: mid, delivery_pincode: pin, weight_kg: Number(weight.toFixed(3)),
-          subtotal: Number(value.toFixed(2))
+          success: true, serviceable: true, quote_id: savedQuote.id, expires_at: savedQuote.expires_at,
+          rate: quoteAmount, courier_name: q.courierName || null, provider: "nimbuspost",
+          merchant_id: mid, warehouse_id: wh.id, delivery_pincode: pin,
+          weight_kg: Number(weight.toFixed(3)), subtotal: Number(value.toFixed(2))
         });
       } catch (e) {
         return json({ success: false, serviceable: false, error: String((e as Error).message || e) }, 200);
