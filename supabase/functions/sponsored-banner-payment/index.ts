@@ -113,7 +113,7 @@ Deno.serve(async (req: Request) => {
             const now = new Date();
             const { error: activateError } = await admin.from("sponsored_banner_ads").update({ status: "active", gateway_amount: checked.amount, verified_at: now.toISOString(), starts_at: now.toISOString(), expires_at: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString() }).eq("id", pending.id).eq("status", "gateway_opened");
             if (activateError) throw activateError;
-            return json({ id: pending.id, status: "active" });
+            return json({ id: pending.id, status: "active", reused: true });
           }
           if (checked.state !== "failed") return json({ id: pending.id, payment_url: pending.payment_url, amount: INR_AMOUNT, status: "gateway_opened", reused: true });
           await admin.from("sponsored_banner_ads").update({ status: "failed" }).eq("id", pending.id).eq("status", "gateway_opened");
