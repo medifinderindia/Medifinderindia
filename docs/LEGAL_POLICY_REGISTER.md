@@ -19,7 +19,7 @@ Status: Working register; not a legal opinion or certification.
 
 ## Implementation checks — not yet certified complete
 1. Confirm the exact registered legal name/entity type and principal address used for the marketplace. “MediFinder India” may be a trade/brand name; do not substitute it for a registered legal name unless correct.
-2. Confirm that the named Grievance Redressal Officer is formally designated, monitors the displayed phone/email, records every complaint, acknowledges within 48 hours and closes/redresses within the applicable one-month period. From 1 January 2027, provide the complainant a copy of the complaint as recorded by the officer.
+2. The founder, Rejoyan Sarkar, is identified on the public Grievance page as MediFinder India’s Grievance Redressal Officer. Confirm that he monitors the displayed phone/email, records every complaint, acknowledges within 48 hours and closes/redresses within the applicable one-month period. From 1 January 2027, provide the complainant a copy of the complaint as recorded by the officer.
 3. Confirm National Consumer Helpline convergence/partnership readiness before the 1 January 2027 E-Commerce Amendment effective date.
 4. Implement and evidence seller details at product/checkout stage, written post-purchase seller-information request workflow, ranking-parameter explanation, sponsored labels, prior-price history for discounts, seller-name invoice prominence and annual dark-pattern self-audit/certificate.
 5. Confirm merchant commission (currently drafted as 2% of eligible product value), settlement after customer delivery, return/damage responsibility and adjustments match the live merchant agreement and portal.
