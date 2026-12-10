@@ -11266,15 +11266,13 @@ async function finalizeBooking(paymentStatus, popup){
 }
 
 confirmBtn.addEventListener("click", async ()=>{
-  const name = patientName.value.trim();
-  if(!name){ patientName.focus(); return; }
-  if(!validateLabAddress()) return;
-
-  confirmBtn.disabled = true;
-  confirmBtn.textContent = "Processing...";
-  await finalizeBooking('Pending');
-  confirmBtn.disabled = false;
-  confirmBtn.textContent = "Submit Booking";
+  const name=patientName.value.trim();
+  if(!name){patientName.focus();return;}
+  if(!validateLabAddress())return;
+  confirmBtn.disabled=true;confirmBtn.textContent="Processing…";
+  try{await finalizeBooking('Unpaid',null);}
+  catch(e){alert(e.message||"Could not submit COD lab booking.");}
+  finally{confirmBtn.disabled=false;confirmBtn.textContent="Submit Booking";}
 });
 
 
