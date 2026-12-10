@@ -224,7 +224,7 @@ Deno.serve(async(req:Request)=>{
     if(action==="cod") {
       const service=cleanText(body.service_type,20);
       if(!["lab","nurse","ambulance"].includes(service)) return json({error:"COD is not available for this service."},400);
-      const q=await quote(service,body.booking_payload||{},user.id);
+      const q=await quote(service,body.booking_payload||{},user.id,userClient);
       const draft={user_id:user.id,service_type:service,payment_method:"cod",booking_payload:q.payload};
       const booking=await insertBooking(draft,service==="nurse"?"pending":"Unpaid",null);
       return json({status:"booked",booking_id:booking.id,payment_status:service==="ambulance"?"unpaid":service==="nurse"?"pending":"Unpaid",service_type:service,amount:q.amount});
