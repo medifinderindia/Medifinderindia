@@ -932,10 +932,26 @@
                         <option value="amount_low">Amount: low to high</option>
                     </select>
                 </label>
+                <label class="mf-orders-filter">
+                    <span>Payment status</span>
+                    <select id="mf-order-payment-filter" aria-label="Filter orders by payment status">
+                        <option value="all">All payments</option>
+                        <option value="online_paid">Online · Paid</option>
+                        <option value="cod">Cash on Delivery</option>
+                        <option value="pending">Payment pending</option>
+                        <option value="failed">Payment failed</option>
+                        <option value="refunded">Refunded</option>
+                    </select>
+                </label>
                 <label class="mf-orders-date">
                     <span>From date</span>
                     <input type="date" id="mf-order-from-date" aria-label="Filter orders from date">
                 </label>
+                <label class="mf-orders-date">
+                    <span>To date</span>
+                    <input type="date" id="mf-order-to-date" aria-label="Filter orders until date">
+                </label>
+                <button type="button" class="mf-orders-clear" id="mf-clear-all-order-filters"><i class="fa-solid fa-rotate-left"></i> Clear filters</button>
             </section>
 
             <section class="mf-orders-list-section">
