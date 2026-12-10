@@ -6899,6 +6899,9 @@ function mfGetOrderCategory(order) {
     if (order?.is_prescription_order || /medicine|medicin|pharmacy|prescription|tablet|capsule|syrup/.test(text)) return 'medicine';
     if (/lab|diagnostic|pathology|blood test|sample collection|test report/.test(text)) return 'lab';
     if (/nurse|nursing|caregiver|home care/.test(text)) return 'nurse';
+    if (/doctor|consultation|teleconsult/.test(text)) return 'doctor';
+    if (/checkup|health package|full body/.test(text)) return 'checkup';
+    if (/instrument|medical device|equipment/.test(text)) return 'instrument';
     if (/ambulance|emergency vehicle/.test(text)) return 'ambulance';
     return 'other';
 }
