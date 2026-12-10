@@ -6846,7 +6846,8 @@ input:focus, select:focus, textarea:focus {
 
 /* Online payment: amount, UPI app, QR and the UTR field all visible on one page */
 #lb_upiStepAmount, #lb_upiStepConfirm, #nb_upiStepAmount, #nb_upiStepConfirm { display: block !important; }
-#lb_upiDoneBtn, #nb_upiDoneBtn, #lb_upiConfirmBack, #nb_upiConfirmBack { display: none !important; }
+#lb_upiDoneBtn, #nb_upiDoneBtn { display: block !important; }
+#lb_upiConfirmBack, #nb_upiConfirmBack { display: none !important; }
 .pg-lab .upi-pay-box, .pg-nurse .upi-pay-box { background: #fff; border: 1.5px solid var(--pv-line); border-radius: 18px; padding: 16px; box-shadow: var(--pv-shadow); }
 .pg-lab .upi-qr-card, .pg-nurse .upi-qr-card, .pg-lab .upi-app-box, .pg-nurse .upi-app-box { background: var(--pv-surface); border-radius: 14px; }
 .pg-lab .upi-qr-img, .pg-nurse .upi-qr-img { max-width: 240px; }

@@ -49,14 +49,14 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-regular-400.woff2">
     <!-- stylesheets load without blocking first paint; the boot loader covers the page until the 2 big ones are applied -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
-    <link rel="stylesheet" href="user.min.css?v=mf-checkout-repair-20261206b" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
+    <link rel="stylesheet" href="user.min.css?v=mf-gateway-checkout-20261210" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
     <link rel="stylesheet" href="offer.css?v=bc7fa165" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="campaign-page.css?v=1f620f89">
     <link rel="stylesheet" href="btn-loading.css?v=dddee0db" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="ux-final.css?v=482f4e74" media="print" onload="this.media='all'">
     <noscript>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-        <link rel="stylesheet" href="user.min.css?v=mf-checkout-repair-20261206b">
+        <link rel="stylesheet" href="user.min.css?v=mf-gateway-checkout-20261210">
         <link rel="stylesheet" href="offer.css?v=bc7fa165">
         <link rel="stylesheet" href="btn-loading.css?v=dddee0db">
         <link rel="stylesheet" href="ux-final.css?v=482f4e74">
@@ -1954,6 +1954,10 @@
       </div>
 
       <div class="field-group-title">Payment Method</div>
+      <select id="nb_paymentMethod" aria-label="Nurse payment method" style="width:100%;min-height:46px;padding:10px 12px;border:1px solid #d8dce5;border-radius:12px;background:#fff;margin:0 0 12px;">
+        <option value="online">Pay Online with FamGateway</option>
+        <option value="cod">Cash on Service (COD)</option>
+      </select>
       <div class="upi-pay-box" id="nb_upiPayBox">
         <div id="nb_upiStepAmount">
           <div class="upi-amount-label">Amount to Pay</div>
@@ -1987,6 +1991,7 @@
           <button class="upi-confirm-back" id="nb_upiConfirmBack" type="button"><i class="fa-solid fa-arrow-left"></i> Go Back</button>
         </div>
       </div>
+      <button class="confirm-btn" id="nb_confirmBtn" type="button" style="display:none;width:100%;margin-top:12px;">Place COD Booking</button>
     </div>
   </div>
 </div>
@@ -2118,6 +2123,13 @@
     </div>
 
     <div class="fare-box"><span>Estimated Fare</span><b id="ab_fareDisplay">₹0</b></div>
+    <div class="form-field">
+      <label for="ab_paymentMethod">Payment Method</label>
+      <select id="ab_paymentMethod" style="width:100%;min-height:44px;padding:10px 12px;border:1px solid #d8dce5;border-radius:12px;background:#fff;">
+        <option value="cod">Cash on Service (COD)</option>
+        <option value="online">Pay Online with FamGateway</option>
+      </select>
+    </div>
     <button id="ab_confirmBookBtn" class="primary-btn">Confirm &amp; Request Ambulance</button>
     <p id="ab_bookingMsg" class="field-error"></p>
   </div>
@@ -2282,7 +2294,7 @@
     </nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=00ded7fb" defer></script>
-    <script src="user.js?v=44c40ea6149c" defer></script>
+    <script src="user.js?v=mf-gateway-checkout-20261210" defer></script>
     <script src="ux-final.js?v=346553eb" defer></script>
 <script src="offer.js?v=ee17ca87" defer></script>
 <script src="campaign-page.js?v=78f5e57d" defer></script>
