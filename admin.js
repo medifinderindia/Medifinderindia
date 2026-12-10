@@ -2704,7 +2704,7 @@ function codCollectionLabel(row){
   return "Collected by partner · remittance due";
 }
 const PAYV_TABS = [{key:"pending",label:"Pending"},{key:"verified",label:"Verified"},{key:"rejected",label:"Rejected"},{key:"all",label:"All"}];
-const PAYV_KIND = {order:"Order", lab:"Lab", nurse:"Nurse", ambulance:"Ambulance"};
+const PAYV_KIND = {order:"Order", merchant_order:"Merchant COD order", rider_order:"Rider COD order", lab:"Lab", nurse:"Nurse", ambulance:"Ambulance"};
 VIEWS.payment = () => {
   const sub = vs("payment",{tab:"pending"});
   const kindF = vs("paykind",{tab:"all"}).tab;
