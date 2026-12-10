@@ -11914,7 +11914,8 @@ document.getElementById('nb_codSubmitBtn').addEventListener('click',()=>submitNu
 
 function sendWhatsAppNotification(b){
   const fullAddress = [b.addr_house, b.addr_street, b.addr_landmark, b.addr_city, b.addr_state, b.addr_pincode].filter(Boolean).join(", ");
-  const message = `🧑‍⚕️ *MediFinder India — New Nurse Booking Request*\n\n*Patient:* ${b.patient_name} (${b.patient_age} yrs, ${b.gender})\n*Service:* ${b.service_label}\n*Duration:* ${b.duration} ${b.rate_unit}(s)\n*Total Paid:* ₹${b.total_amount} (${b.payment_method.toUpperCase()} — ${b.payment_status})\n\n*Date:* ${b.book_date}\n*Time:* ${b.book_time}\n*Address:* ${fullAddress}\n\n*Contact No:* ${b.contact_no}\n*WhatsApp No:* ${b.whatsapp_no}\n\n*Status:* Pending — please assign a nurse in the admin panel.`;
+  const amountLabel=String(b.payment_method||"").toLowerCase()==="cod"?"Amount Due":"Amount Paid";
+  const message = `🧑‍⚕️ *MediFinder India — New Nurse Booking Request*\n\n*Patient:* ${b.patient_name} (${b.patient_age} yrs, ${b.gender})\n*Service:* ${b.service_label}\n*Duration:* ${b.duration} ${b.rate_unit}(s)\n*${amountLabel}:* ₹${b.total_amount} (${b.payment_method.toUpperCase()} — ${b.payment_status})\n\n*Date:* ${b.book_date}\n*Time:* ${b.book_time}\n*Address:* ${fullAddress}\n\n*Contact No:* ${b.contact_no}\n*WhatsApp No:* ${b.whatsapp_no}\n\n*Status:* Pending — please assign a nurse in the admin panel.`;
   const encoded = encodeURIComponent(message);
   const url = WHATSAPP_NUMBER ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
   window.open(url, "_blank");
