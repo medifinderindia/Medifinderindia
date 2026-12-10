@@ -962,7 +962,7 @@ const NAV = [
   ]},
   {group:"Money", items:[
     {id:"finance", icon:"₹", label:"Finance",
-      children:[{key:"transactions",label:"Transaction"},{key:"refunds",label:"Refund"},{key:"ledger",label:"Settlement Ledger"}]},
+      children:[{key:"transactions",label:"Transactions"},{key:"gateway",label:"FamGateway"},{key:"partner-cod",label:"Partner COD"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}]},
     {id:"payout", icon:"⇪", label:"Pay Out",
       children:[{key:"overview",label:"Overview"},{key:"merchant",label:"Merchant"},{key:"rider",label:"Rider"},{key:"nurse",label:"Nurse"},{key:"collector",label:"Blood Collector"},{key:"ambulance",label:"Ambulance"}]},
     {id:"payment", icon:"▭", label:"Payment", count:()=>DATA.payQueue.filter(r=>r.status==="pending").length},
