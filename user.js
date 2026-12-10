@@ -6741,6 +6741,7 @@ function mfGetHelpIssues(order) {
     if (s === 'cancelled' || s === 'rejected') return [['refund','When will I get my refund?']];
     return [['where','Order status and tracking'],['other','Something else']];
 }
+let mfCourierTrackChannel = null;
 window.openOrderTrackingAction = function(orderId) {
     const order = mfGetHelpOrder(orderId);
     if (!order) return showToast('Order not found.','error');
@@ -6750,31 +6751,54 @@ window.openOrderTrackingAction = function(orderId) {
         return;
     }
     const awb = order.courier_tracking || order.awb_number || order.awb || order.tracking_id || '';
-    const url = order.tracking_url || order.courier_tracking_url || '';
-    if (url && /^https:\/\//i.test(url)) return window.open(url,'_blank','noopener');
     document.getElementById('mf-courier-track-note')?.remove();
     const box = document.createElement('div');
     box.id = 'mf-courier-track-note';
     box.className = 'mf-order-help-overlay';
-    box.innerHTML = '<section class="mf-order-help-sheet"><button type="button" class="mf-sheet-close">Close</button><h3>Courier Tracking</h3><p>Order: '+mfEsc(order.order_id || order.id)+'</p><p>Courier: '+mfEsc(order.courier_name || order.courier_provider || 'NimbusPost')+'</p><p>AWB: '+(awb ? mfEsc(awb) : 'Not generated yet')+'</p><div class="mf-track-events">Loading latest courier scans…</div>'+(awb ? '<a class="mf-nimbus-link" href="https://app.nimbuspost.com/" target="_blank" rel="noopener">Open NimbusPost Tracking Portal</a>' : '<p>Your parcel is being prepared. Tracking appears after shipment booking and AWB generation.</p>')+'<button type="button" class="mf-help-still">Still need help?</button></section>';
+    box.innerHTML = '<section class="mf-order-help-sheet" role="dialog" aria-modal="true"><button type="button" class="mf-sheet-close">Close</button><h3>Standard Courier Tracking</h3><p>Order: '+mfEsc(order.order_id || order.id)+'</p><p>Courier: '+mfEsc(order.courier_name || order.courier_provider || 'NimbusPost')+'</p><p>AWB: '+(awb ? mfEsc(awb) : 'Not generated yet')+'</p><div class="mf-courier-map-note" id="mf-courier-map-note">Waiting for the courier’s latest location update.</div><div id="mf-courier-map" class="mf-courier-map" style="display:none"></div><div class="mf-track-event-list" id="mf-track-event-list">Loading latest courier scans…</div><button type="button" class="mf-help-still">Still need help?</button></section>';
     document.body.appendChild(box);
-    if (supabase && order.order_id) {
-        supabase.from('order_tracking_events')
-            .select('status,location,description,event_time')
-            .eq('order_id', order.order_id)
-            .order('event_time', { ascending: false })
-            .limit(8)
-            .then(({data,error}) => {
-                const target=box.querySelector('.mf-track-events');
-                if(!target || !box.isConnected) return;
-                if(error || !data || !data.length){target.textContent='No courier scan received yet.';return;}
-                target.innerHTML='<b>Latest tracking updates</b>'+data.map(ev=>'<p><strong>'+mfEsc(ev.status)+'</strong><br>'+mfEsc(ev.location||ev.description||'')+'<br><small>'+mfEsc(ev.event_time?new Date(ev.event_time).toLocaleString('en-IN'):'')+'</small></p>').join('');
-            });
+    const close=()=>{box.remove();if(mfCourierTrackChannel&&supabase){supabase.removeChannel(mfCourierTrackChannel);mfCourierTrackChannel=null;}};
+    box.querySelector('.mf-sheet-close').onclick=close;
+    box.addEventListener('click',e=>{if(e.target===box)close();});
+    box.querySelector('.mf-help-still').onclick=()=>{close();window.openOrderHelpSheet(orderId,'where');};
+    let courierMap=null,courierMarker=null;
+    const loadEvents=async()=>{
+        if(!supabase||!order.order_id)return;
+        const {data,error}=await supabase.from('order_tracking_events')
+            .select('status,location,description,event_time,latitude,longitude')
+            .eq('order_id',order.order_id).order('event_time',{ascending:false}).limit(12);
+        if(!box.isConnected)return;
+        const list=box.querySelector('#mf-track-event-list'),note=box.querySelector('#mf-courier-map-note'),mapEl=box.querySelector('#mf-courier-map');
+        if(error||!data){list.textContent='Courier tracking updates are not available yet.';return;}
+        if(!data.length){list.textContent='No courier scan received yet. Tracking will appear after NimbusPost / courier sends the first scan.';note.textContent='No courier GPS location has been received yet.';return;}
+        list.innerHTML=data.map(ev=>'<article class="mf-track-event"><b>'+mfEsc(ev.status||'Shipment update')+'</b><span>'+mfEsc(ev.location||ev.description||'Location not supplied by courier')+'</span><small>'+mfEsc(ev.event_time?new Date(ev.event_time).toLocaleString('en-IN'):'')+'</small></article>').join('');
+        const point=data.find(ev=>Number.isFinite(Number(ev.latitude))&&Number.isFinite(Number(ev.longitude))&&ev.latitude!==null&&ev.longitude!==null);
+        const latest=data[0];
+        note.textContent='Latest courier scan: '+(latest.location||latest.description||latest.status||'Update')+(latest.event_time?' · '+new Date(latest.event_time).toLocaleString('en-IN'):'');
+        if(point&&window.L){
+            mapEl.style.display='block';
+            const ll=[Number(point.latitude),Number(point.longitude)];
+            if(!courierMap){
+                courierMap=L.map(mapEl,{scrollWheelZoom:false}).setView(ll,13);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(courierMap);
+                courierMarker=L.marker(ll).addTo(courierMap);
+            }else{courierMap.setView(ll,13);courierMarker.setLatLng(ll);}
+            courierMarker.bindPopup(mfEsc(latest.location||latest.status||'Latest courier scan'));
+            setTimeout(()=>courierMap&&courierMap.invalidateSize(),100);
+        }else{
+            mapEl.style.display='none';
+            note.textContent+=' · Courier has not supplied GPS coordinates for a map pin yet.';
+        }
+    };
+    loadEvents();
+    if(supabase&&order.order_id){
+        if(mfCourierTrackChannel){supabase.removeChannel(mfCourierTrackChannel);mfCourierTrackChannel=null;}
+        mfCourierTrackChannel=supabase.channel('mf-courier-track-'+String(order.order_id).replace(/[^a-zA-Z0-9_-]/g,''))
+            .on('postgres_changes',{event:'INSERT',schema:'public',table:'order_tracking_events',filter:'order_id=eq.'+order.order_id},loadEvents)
+            .subscribe();
     }
-    box.querySelector('.mf-sheet-close').onclick=()=>box.remove();
-    box.addEventListener('click',e=>{if(e.target===box)box.remove();});
-    box.querySelector('.mf-help-still').onclick=()=>{box.remove();window.openOrderHelpSheet(orderId,'where');};
 };
+
 window.openOrderHelpSheet = function(orderId, initialIssue) {
     const order = mfGetHelpOrder(orderId);
     if (!order) return showToast('Order not found.','error');
@@ -6791,7 +6815,7 @@ window.openOrderHelpSheet = function(orderId, initialIssue) {
     wrap.id = 'mf-order-help-sheet';
     wrap.className = 'mf-order-help-overlay';
     const buttons = issues.map(x=>'<button type="button" class="mf-help-option" data-issue="'+x[0]+'">'+mfEsc(x[1])+' <i class="fa-solid fa-chevron-right"></i></button>').join('');
-    wrap.innerHTML = '<section class="mf-order-help-sheet" role="dialog" aria-modal="true"><div class="mf-help-handle"></div><header class="mf-help-header"><div><h3>How can we help?</h3><p>Order #'+mfEsc(id)+'</p></div><button type="button" class="mf-sheet-close" aria-label="Close">×</button></header><div class="mf-help-order-context"><b>'+mfEsc(product)+'</b><span>Status: '+mfEsc(status)+'</span><small>'+mfEsc(order.pharmacy_name || order.merchant_name || 'MediFinder India')+'</small></div><div class="mf-help-issues"><h4>Choose an issue</h4>'+buttons+'<button type="button" class="mf-help-option" data-issue="payment_no_order">Payment deducted but order not placed? <i class="fa-solid fa-chevron-right"></i></button></div><div class="mf-help-selected" hidden><h4 id="mf-help-selected-title"></h4><div id="mf-help-selected-body"></div></div><div class="mf-help-contact"><h4>Contact Support</h4><a target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone='+wa+'&text='+encodeURIComponent(msg)+'"><i class="fa-brands fa-whatsapp"></i> WhatsApp Chat</a><a href="tel:'+phone+'"><i class="fa-solid fa-phone"></i> Call Support</a><a href="mailto:'+email+'?subject='+encodeURIComponent('Help with order '+id)+'&body='+encodeURIComponent(msg)+'"><i class="fa-solid fa-envelope"></i> Email Support</a><button type="button" class="mf-help-contact-action" data-complaint-open><i class="fa-solid fa-file-circle-exclamation"></i> Raise a Complaint</button><button type="button" class="mf-help-contact-action" data-my-complaints><i class="fa-solid fa-clipboard-list"></i> My Complaints</button></div><p class="mf-help-hours">MediFinder India Help Desk: 24/7. Phone / WhatsApp response times may vary.</p><p class="mf-medical-safety">Medicine খেয়ে অসুবিধা হলে Doctor-এর সঙ্গে যোগাযোগ করুন। Emergency হলে 112-এ Call করুন।</p></section>';
+    wrap.innerHTML = '<section class="mf-order-help-sheet" role="dialog" aria-modal="true"><div class="mf-help-handle"></div><header class="mf-help-header"><div><h3>How can we help?</h3><p>Order #'+mfEsc(id)+'</p></div><button type="button" class="mf-sheet-close" aria-label="Close">×</button></header><div class="mf-help-order-context"><b>'+mfEsc(product)+'</b><span>Status: '+mfEsc(status)+'</span><small>'+mfEsc(order.pharmacy_name || order.merchant_name || 'MediFinder India')+'</small></div><div class="mf-help-issues"><h4>Choose an issue</h4>'+buttons+'<button type="button" class="mf-help-option" data-issue="payment_no_order">Payment deducted but order not placed? <i class="fa-solid fa-chevron-right"></i></button></div><div class="mf-help-selected" hidden><h4 id="mf-help-selected-title"></h4><div id="mf-help-selected-body"></div></div><div class="mf-help-contact"><h4>Contact Support</h4><a target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone='+wa+'&text='+encodeURIComponent(msg)+'"><i class="fa-brands fa-whatsapp"></i> WhatsApp Chat</a><a href="tel:'+phone+'"><i class="fa-solid fa-phone"></i> Call Support</a><a href="mailto:'+email+'?subject='+encodeURIComponent('Help with order '+id)+'&body='+encodeURIComponent(msg)+'"><i class="fa-solid fa-envelope"></i> Email Support</a><button type="button" class="mf-help-contact-action" data-complaint-open><i class="fa-solid fa-file-circle-exclamation"></i> Raise a Complaint</button><button type="button" class="mf-help-contact-action" data-my-complaints><i class="fa-solid fa-clipboard-list"></i> My Complaints</button></div><p class="mf-help-hours">Support hours: Monday–Saturday, 10:00 AM–7:00 PM IST. WhatsApp messages can be sent anytime; replies follow support hours.</p><p class="mf-medical-safety">Medicine খেয়ে অসুবিধা হলে Doctor-এর সঙ্গে যোগাযোগ করুন। Emergency হলে 112-এ Call করুন।</p></section>';
     document.body.appendChild(wrap);
     const close=()=>wrap.remove();
     wrap.querySelector('.mf-sheet-close').onclick=close;
@@ -6806,8 +6830,16 @@ window.openOrderHelpSheet = function(orderId, initialIssue) {
         panel.hidden=false;
         title.textContent=(issues.find(x=>x[0]===issue)||[])[1]||'Order Help';
         if(issue==='where'){
-            body.innerHTML='<p>Current status: <b>'+mfEsc(status)+'</b></p><p>Check the latest available tracking, then contact Support if you still need help.</p><button type="button" class="mf-help-track-again">Track order</button>';
-            body.querySelector('button').onclick=()=>{close();window.openOrderTrackingAction(id);};
+            body.innerHTML='<p>Current status: <b>'+mfEsc(status)+'</b></p><p>Courier: '+mfEsc(order.courier_name||order.courier_provider||'MediFinder delivery')+' · AWB: '+mfEsc(order.courier_tracking||'Not generated yet')+'</p><div class="mf-help-tracking-summary" id="mf-help-tracking-summary">Loading latest tracking…</div><button type="button" class="mf-help-track-again">Track Now</button><button type="button" class="mf-help-detail-btn mf-help-still-inline">Still need help?</button>';
+            const summary=body.querySelector('#mf-help-tracking-summary');
+            if(supabase&&order.order_id&&!['express','sameday','same_day','same-day'].includes(String(order.delivery_speed||'').toLowerCase())){
+                supabase.from('order_tracking_events').select('status,location,description,event_time').eq('order_id',order.order_id).order('event_time',{ascending:false}).limit(3).then(({data,error})=>{
+                    if(!summary||!summary.isConnected)return;
+                    summary.innerHTML=error||!data?.length?'<p>No courier scan received yet.</p>':data.map(ev=>'<p><b>'+mfEsc(ev.status)+'</b> · '+mfEsc(ev.location||ev.description||'')+'<br><small>'+mfEsc(ev.event_time?new Date(ev.event_time).toLocaleString('en-IN'):'')+'</small></p>').join('');
+                });
+            }else if(summary){summary.textContent='Local delivery tracking opens on the live rider map.';}
+            body.querySelector('.mf-help-track-again').onclick=()=>{close();window.openOrderTrackingAction(id);};
+            body.querySelector('.mf-help-still-inline').onclick=()=>window.openOrderComplaintForm(id,'Delivery');
         } else if(['wrong','damaged','expired'].includes(issue)){
             body.innerHTML='<p>Please keep the product and packaging. Clear photos of the item and batch/expiry label are required.</p><button type="button" class="mf-help-detail-btn">Continue to complaint form</button>';
             body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id, issue==='wrong'?'Wrong medicine':issue==='damaged'?'Damaged medicine':'Expired medicine');
@@ -6816,7 +6848,7 @@ window.openOrderHelpSheet = function(orderId, initialIssue) {
             body.querySelector('button').onclick=()=>window.openOrderComplaintForm('', 'Payment');
         } else if(issue==='cancel'){
             body.innerHTML='<p>Cancellation is available only before dispatch, subject to the current order state.</p><button type="button" class="mf-help-detail-btn">Open Order Details</button>';
-            body.querySelector('button').onclick=()=>{close();window.openOrderDetailModal(id);};
+            body.querySelector('button').onclick=()=>{close();window.handleCancelOrderFlow(id,order.status||'pending');};
         } else if(issue==='address'){
             body.innerHTML='<form class="mf-order-change-form"><label>Delivery address<textarea name="address" required rows="3">'+mfEsc(order.customer_address||order.delivery_address||order.address||'')+'</textarea></label><div class="mf-order-change-grid"><label>PIN code<input name="pincode" inputmode="numeric" maxlength="6" required value="'+mfEsc(order.pincode||order.delivery_pincode||'')+'"></label><label>Phone<input name="phone" inputmode="numeric" maxlength="10" value="'+mfEsc(order.customer_phone||order.user_phone||'')+'"></label></div><div class="mf-order-change-grid"><label>City<input name="city" value="'+mfEsc(order.city||'')+'"></label><label>State<input name="state" value="'+mfEsc(order.state||'')+'"></label></div><label>Landmark<input name="landmark" value="'+mfEsc(order.landmark||'')+'"></label><button type="submit" class="mf-help-detail-btn">Submit change request</button></form>';
             body.querySelector('form').addEventListener('submit',async e=>{
