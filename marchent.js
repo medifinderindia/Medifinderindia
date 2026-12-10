@@ -2037,6 +2037,9 @@ console.log("marchent.js v15 loaded");
     if (order.status === 'pending') actions = `<button class="btn btn-primary" data-order-action="accept" data-order-id="${order.id}">Accept order</button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Reject order</button>`;
     else if (order.status === 'accepted') actions = `<button class="btn btn-primary" data-order-action="dispatch" data-order-id="${order.id}">${icon('truck')}<span>Dispatch order</span></button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Cancel order</button>`;
     else if (order.status === 'shipped' && courier) actions = order.courierProvider ? `<p class="cell-muted" style="font-size:12.5px">${esc(order.courierName)} · AWB ${esc(order.courierTracking)} — status updates automatically when the courier delivers.</p>` : (!order.courierTracking && !order.courierShipmentId && !order.courierOrderId ? `<button class="btn btn-primary" data-order-action="reaccept" data-order-id="${order.id}">Accept again for dispatch</button><p class="cell-muted" style="font-size:12px;margin-top:8px">No AWB or shipment ID is saved. Re-accepting will allow a fresh courier booking.</p>` : `<button class="btn btn-primary" data-order-action="delivered" data-order-id="${order.id}">Mark delivered</button><button class="btn btn-outline" data-order-action="courier" data-order-id="${order.id}">Edit tracking</button>`);
+    if (order.status === 'delivered' && order.paymentMode === 'COD') {
+      actions += `<button class="btn btn-primary" data-order-action="cod-remit" data-order-id="${order.id}">Record / submit COD remittance</button>`;
+    }
 
     return `
     <button class="detail-back" data-route="orders">${icon('chevronL')}<span>Back to orders</span></button>
@@ -2093,6 +2096,66 @@ console.log("marchent.js v15 loaded");
     </div>`;
   }
 
+  async function openMerchantCodRemittance(order) {
+    if (!sb || !order || !order.id) throw new Error('Order or merchant session is unavailable.');
+    if (order.status !== 'delivered' || order.paymentMode !== 'COD') throw new Error('COD remittance can be recorded only after a COD order is delivered.');
+    const { data: { user }, error: authError } = await sb.auth.getUser();
+    if (authError || !user) throw new Error('Please sign in again to submit COD remittance.');
+    let { data: row, error } = await sb.from('partner_cod_remittances')
+      .select('*').eq('service_type','merchant_order').eq('booking_id',order.id).maybeSingle();
+    if (error) throw error;
+    if (!row) {
+      const inserted = await sb.from('partner_cod_remittances')
+        .insert({ service_type:'merchant_order', booking_id:order.id, partner_auth_user_id:user.id })
+        .select('*').single();
+      if (inserted.error && inserted.error.code !== '23505') throw inserted.error;
+      if (inserted.data) row = inserted.data;
+      else {
+        const retry = await sb.from('partner_cod_remittances').select('*')
+          .eq('service_type','merchant_order').eq('booking_id',order.id).maybeSingle();
+        if (retry.error || !retry.data) throw retry.error || new Error('COD collection record could not be loaded.');
+        row = retry.data;
+      }
+    }
+    if (row.remittance_status === 'verified') {
+      showToast('MediFinder Admin has verified this COD remittance.', 'success');
+      return;
+    }
+    if (row.remittance_status === 'submitted') {
+      showToast('COD remittance is submitted and waiting for Admin verification.');
+      return;
+    }
+    openSheet('COD remittance to MediFinder', `
+      <p class="cell-muted">Order ${esc(order.code)} · Cash collected ₹${money(row.amount)}</p>
+      <p class="cell-muted">Transfer the full collected amount to MediFinder India, then enter the bank / UPI transfer reference below. Admin will verify the receipt.</p>
+      <form id="merchantCodRemitForm">
+        <label class="field"><span>Bank / UPI transfer reference</span><input name="reference" maxlength="100" required placeholder="Enter transaction reference"></label>
+        <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Later</button><button class="btn btn-primary" type="submit" id="merchantCodRemitSubmit">Submit remittance</button></div>
+      </form>`, {
+      onOpen: (sh) => {
+        const form = sh.el.querySelector('#merchantCodRemitForm');
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const reference = String(form.reference.value || '').trim();
+          if (!reference) return;
+          const button = form.querySelector('#merchantCodRemitSubmit');
+          BtnState.start(button,'Submitting…');
+          const result = await sb.from('partner_cod_remittances')
+            .update({ remittance_status:'submitted', remittance_reference:reference })
+            .eq('id',row.id).in('remittance_status',['due','rejected']).select('id');
+          if (result.error || !result.data?.length) {
+            BtnState.fail(button,'Try again');
+            showToast('Could not submit COD remittance: '+(result.error?.message || 'record changed or no permission'),'error');
+            return;
+          }
+          BtnState.ok(button,'Submitted',500);
+          sh.close();
+          showToast('COD remittance submitted. Admin verification is pending.','success');
+        });
+      }
+    });
+  }
+
   function openCancelSheet(order, onDone) {
     const reasons = ['Out of stock', 'Prescription invalid / unclear', 'Shop is closed', 'Cannot deliver to this address', 'Other'];
     openSheet('Reject order', `
@@ -2139,7 +2202,8 @@ console.log("marchent.js v15 loaded");
       const act = b.dataset.orderAction;
       const done = () => render();
       try {
-        if (act === 'accept') { BtnState.start(b, 'Accepting…'); await DB.acceptOrder(order); await BtnState.ok(b, 'Order Accepted', 500); showToast('Order accepted'); done(); }
+        if (act === 'cod-remit') { await openMerchantCodRemittance(order); }
+        else if (act === 'accept') { BtnState.start(b, 'Accepting…'); await DB.acceptOrder(order); await BtnState.ok(b, 'Order Accepted', 500); showToast('Order accepted'); done(); }
         else if (act === 'reaccept') { const ok = await confirmDialog('Accept this order again?', 'This will only reset the order to Accepted if no courier provider, AWB, order ID, or shipment ID exists. It will not create a courier shipment yet.'); if (ok) { BtnState.start(b, 'Re-opening…'); await DB.reopenCourierOrder(order); await BtnState.ok(b, 'Accepted Again', 500); showToast('Order returned to Accepted — ready for courier dispatch'); done(); } }
         else if (act === 'delivered') { const ok = await confirmDialog('Mark as delivered?', 'The customer will be notified.'); if (ok) { BtnState.start(b, 'Updating…'); await DB.markDelivered(order); await BtnState.ok(b, 'Delivered', 500); showToast('Order delivered'); done(); } }
         else if (act === 'dispatch') {
