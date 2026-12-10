@@ -149,8 +149,8 @@ begin
     v_definition := replace(v_definition,v_old,v_new);
   end if;
 
-  v_old := 'patient_id,patient_name)\n values(d.order_id';
-  v_new := 'patient_id,patient_name,nimbuspost_quote_id,merchant_warehouse_id)\n values(d.order_id';
+  v_old := 'patient_id,patient_name)' || E'\n values(d.order_id';
+  v_new := 'patient_id,patient_name,nimbuspost_quote_id,merchant_warehouse_id)' || E'\n values(d.order_id';
   if position(v_new in v_definition)=0 then
     if position(v_old in v_definition)=0 then raise exception 'Gateway order insert column anchor changed; review this migration.'; end if;
     v_definition := replace(v_definition,v_old,v_new);
@@ -177,7 +177,7 @@ begin
   select pg_get_functiondef('public.create_customer_cod_order_v2(jsonb)'::regprocedure) into v_definition;
 
   v_old := '  v_order_id text;';
-  v_new := '  v_order_id text;\n  v_quote_id uuid := nullif(p_checkout->>''nimbuspost_quote_id'','''')::uuid;\n  v_quote jsonb;';
+  v_new := '  v_order_id text;' || E'\n  v_quote_id uuid := nullif(p_checkout->>''nimbuspost_quote_id'','''')::uuid;\n  v_quote jsonb;';
   if position(v_new in v_definition)=0 then
     if position(v_old in v_definition)=0 then raise exception 'COD declaration anchor changed; review this migration.'; end if;
     v_definition := replace(v_definition,v_old,v_new);
