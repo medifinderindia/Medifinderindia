@@ -245,7 +245,7 @@ async function loadParcel(admin: any, merchant: any, order: any, isReturn: boole
   const weightKg = items.reduce((s: number, i: any) => s + (w[i.id] || 0.5) * i.units, 0) || 0.5;
   const custAddr = order.customer_address || order.delivery_address || order.address || "";
   const { data: whRows, error: whError } = await admin.from("merchant_warehouses")
-    .select("warehouse_name,address,city,state,pincode,status")
+    .select("warehouse_name,address,city,state,pincode,status,nimbus_warehouse_id")
     .eq("merchant_id", merchant.id)
     .eq("status", "verified")
     .order("reviewed_at", { ascending: false })
@@ -267,7 +267,8 @@ async function loadParcel(admin: any, merchant: any, order: any, isReturn: boole
   const cust: Party = { name: order.customer_name || order.user_name || "Customer", phone: String(order.customer_phone || order.user_phone || ""), email: order.user_email || order.customer_email || "", address: custAddr, city: ci.city, state: ci.state, pincode: custPin };
   const shop: Party = { name: wh.warehouse_name || merchant.shop_name || merchant.owner_name || "Pharmacy", phone: String(merchant.phone || ""), email: merchant.email || "", address: wh.address, city: mi.city, state: mi.state, pincode: mPin };
   const value = items.reduce((s: number, i: any) => s + i.price * i.units, 0) || num(order.total_amount);
-  return { ref, weightKg, cod: !isReturn && isCod(order), value, isReturn, pickup: isReturn ? cust : shop, drop: isReturn ? shop : cust, auth, merchant,
+  const dispatchMerchant = { ...merchant, nimbus_warehouse_id: wh.nimbus_warehouse_id || merchant.nimbus_warehouse_id || null };
+  return { ref, weightKg, cod: !isReturn && isCod(order), value, isReturn, pickup: isReturn ? cust : shop, drop: isReturn ? shop : cust, auth, merchant: dispatchMerchant,
     items: items.map((i: any, idx: number) => ({ name: i.name, sku: i.id ? "MED" + i.id : String(order.order_id) + "-" + (idx + 1), units: i.units, price: i.price })) };
 }
 
@@ -290,7 +291,7 @@ Deno.serve(async (req) => {
       // Never quote from the shop/profile address: that can produce a checkout fee for a
       // pickup point that is not actually eligible for dispatch.
       const {data:warehouses,error:whError}=await admin.from("merchant_warehouses")
-        .select("warehouse_name,address,city,state,pincode,status")
+        .select("warehouse_name,address,city,state,pincode,status,nimbus_warehouse_id")
         .eq("merchant_id",mid).eq("status","verified")
         .order("reviewed_at",{ascending:false}).limit(1);
       const wh=warehouses?.[0];
@@ -298,7 +299,7 @@ Deno.serve(async (req) => {
       if(whError||!wh||!/^\\d{6}$/.test(pickupPin)||!wh.address||!wh.city||!wh.state)
         return json({success:false,serviceable:false,error:"A complete Admin-verified merchant warehouse is required before shipping can be quoted."},409);
       const pickup={name:String(wh.warehouse_name||merchant.shop_name||merchant.owner_name||"Pharmacy"),phone:String(merchant.phone||""),email:String(merchant.email||""),address:String(wh.address),city:String(wh.city),state:String(wh.state),pincode:pickupPin};
-      const quoteMerchant={...merchant,pincode:pickupPin};
+      const quoteMerchant={...merchant,pincode:pickupPin,nimbus_warehouse_id:wh.nimbus_warehouse_id||merchant.nimbus_warehouse_id||null};
       const p: Parcel={ref:"QUOTE-"+crypto.randomUUID(),weightKg:weight,cod:false,value,pickup,drop:{name:"Customer",phone:"",email:"",address:"",city:"",state:"",pincode:pin},auth,merchant:quoteMerchant,items:[],isReturn:false};
       try { const qs=await nbQuote(p); const q=qs.sort((a,b)=>a.rate-b.rate)[0]; return json({success:true,serviceable:!!q,rate:q?.rate||null,courier_name:q?.courierName||null,provider:"nimbuspost"}); } catch(e) { return json({success:false,serviceable:false,error:String((e as Error).message||e)},200); }
     }
