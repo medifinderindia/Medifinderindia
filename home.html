@@ -2023,33 +2023,11 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 
       <div class="upi-pay-box" id="lb_upiPayBox">
         <div id="lb_upiStepAmount">
-          <div class="upi-amount-label">Amount to Pay</div>
+          <div class="upi-amount-label">Amount payable</div>
           <div class="upi-amount-value" id="lb_upiAmountValue">₹0.00</div>
-
-          <div class="upi-app-box">
-            <div class="upi-app-label"><i class="fa-solid fa-mobile-screen"></i> Pay via UPI App</div>
-            <a class="upi-pay-now-btn" id="lb_upiPayNowBtn" href="#"><i class="fa-solid fa-bolt"></i> PAY NOW</a>
-          </div>
-
-          <div class="upi-divider"><span>OR</span></div>
-
-          <div class="upi-qr-box">
-            <div class="upi-qr-label"><i class="fa-solid fa-qrcode"></i> Pay via QR Code</div>
-            <div class="upi-qr-card">
-              <div class="upi-qr-merchant">MediFinder India</div>
-              <img src="medifinderqr.jpeg" alt="MediFinder India UPI QR" class="upi-qr-img">
-              <div class="upi-qr-id">9593625498@ibl</div>
-            </div>
-            <div class="upi-qr-hint">Scan this QR code using any UPI app</div>
-          </div>
-
-          <button class="upi-done-btn" id="lb_upiDoneBtn" type="button"><i class="fa-solid fa-check"></i> I've Completed the Payment</button>
-        </div>
-
-        <div id="lb_upiStepConfirm" style="display:none;">
-          <p class="upi-confirm-q">Have you completed the payment?</p>
-          <button class="upi-confirm-yes" id="lb_upiConfirmYes" type="button"><i class="fa-solid fa-check"></i> Payment Completed</button>
-          <button class="upi-confirm-back" id="lb_upiConfirmBack" type="button"><i class="fa-solid fa-arrow-left"></i> Go Back</button>
+          <p style="font-size:13px;color:#64748b;line-height:1.5;margin:10px 0;">Continue to FamGateway's secure checkout to choose a UPI app or scan your order-specific QR. MediFinder verifies the payment automatically; no manual UTR entry.</p>
+          <button type="button" id="lb_famStartBtn" class="upi-done-btn"><i class="fa-solid fa-lock"></i> Continue to secure FamGateway</button>
+          <p id="lb_famStatus" role="status" style="font-size:12px;color:#64748b;margin:10px 0 0;"></p>
         </div>
       </div>
 
