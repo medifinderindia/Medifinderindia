@@ -105,6 +105,22 @@ Deno.serve(async (req: Request) => {
       }
       const { data: active } = await admin.from("sponsored_banner_ads").select("id").eq("product_id", productId).eq("status", "active").gt("expires_at", new Date().toISOString()).limit(1);
       if (active?.length) return json({ error: "This product already has an active sponsored banner" }, 409);
+      const { data: pending } = await admin.from("sponsored_banner_ads").select("*").eq("merchant_id", merchant.id).eq("product_id", productId).in("status", ["pending_payment","gateway_opened"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (pending) {
+        if (pending.status === "gateway_opened" && pending.gateway_order_id && pending.payment_url) {
+          const checked = await verifyGateway(String(pending.gateway_order_id), INR_AMOUNT);
+          if (checked.state === "verified") {
+            const now = new Date();
+            const { error: activateError } = await admin.from("sponsored_banner_ads").update({ status: "active", gateway_amount: checked.amount, verified_at: now.toISOString(), starts_at: now.toISOString(), expires_at: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString() }).eq("id", pending.id).eq("status", "gateway_opened");
+            if (activateError) throw activateError;
+            return json({ id: pending.id, status: "active" });
+          }
+          if (checked.state !== "failed") return json({ id: pending.id, payment_url: pending.payment_url, amount: INR_AMOUNT, status: "gateway_opened", reused: true });
+          await admin.from("sponsored_banner_ads").update({ status: "failed" }).eq("id", pending.id).eq("status", "gateway_opened");
+        } else {
+          return json({ id: pending.id, status: "processing", notice: "A previous banner payment request is being reconciled. Do not pay again or create another payment." }, 202);
+        }
+      }
 
       const phone = String(merchant.phone || "").replace(/\D/g, "").slice(-10);
       if (!/^\d{10}$/.test(phone)) return json({ error: "Add a valid 10-digit merchant phone number before sponsoring a banner" }, 400);
