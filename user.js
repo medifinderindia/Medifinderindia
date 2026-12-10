@@ -6940,9 +6940,12 @@ function renderOrdersUI() {
 
         const itemCount = (order.items_text || '').split(',').map(t => t.trim()).filter(Boolean).length;
         const itemCountLabel = itemCount > 0 ? `${itemCount} item${itemCount > 1 ? 's' : ''}` : '';
-        const inTransit = ['picked_up', 'shipped', 'broadcasted', 'out_for_delivery'].includes(s);
+        const isLocalOrder = ['express','sameday','same_day','same-day'].includes(String(order.delivery_speed || '').toLowerCase());
+        const inTransit = ['picked_up', 'shipped', 'broadcasted', 'out_for_delivery', 'in_transit'].includes(s);
         const etaVal = parseFloat(order.eta_minutes);
-        const etaLabel = (inTransit && !isNaN(etaVal) && etaVal > 0 && etaVal <= 1440) ? `ETA ${Math.max(30, Math.round(etaVal))}+ min` : '';
+        const etaLabel = isLocalOrder
+            ? ((inTransit && !isNaN(etaVal) && etaVal > 0 && etaVal <= 1440) ? `ETA ${Math.max(1, Math.round(etaVal))} min` : (String(order.delivery_speed).toLowerCase().includes('same') ? 'Same-day delivery' : '30-minute delivery'))
+            : (['shipped','in_transit','out_for_delivery'].includes(s) ? 'Standard delivery · 5–7 days' : 'Standard delivery · 5–7 days');
         const showQuickActions = s !== 'cancelled';
         const trackOnclick = isRx
             ? `window.openRxOrderTrackingModal('${(order.rx_id || '').toString().replace(/'/g, "\\'")}','${s}')`
@@ -6969,7 +6972,7 @@ function renderOrdersUI() {
                     </div>
                 </div>
                 <div class="mf-order-card-actions">
-                    <button type="button" class="mf-order-track-btn" data-order-action="track" data-order-id="${id}"><i class="fa-solid fa-location-crosshairs"></i> Track Now</button>
+                    <button type="button" class="mf-order-track-btn" data-order-action="track" data-order-id="${id}"><i class="fa-solid fa-location-crosshairs"></i> ${['cancelled','rejected'].includes(s) ? 'View Details' : (isLocalOrder ? 'Live Track' : 'Track Now')}</button>
                     <button type="button" class="mf-order-help-btn" data-order-action="help" data-order-id="${id}"><i class="fa-solid fa-headset"></i> Help</button>
                 </div>
             </div>
@@ -6984,6 +6987,8 @@ function renderOrdersUI() {
             const order = getUnifiedOrdersList().find(o => String(o.order_id || o.id) === String(orderId));
             if (btn.getAttribute('data-order-action') === 'help') {
                 window.openOrderHelpSheet(orderId);
+            } else if (order && ['cancelled','rejected'].includes(String(order.status || '').toLowerCase())) {
+                window.openOrderDetailModal(orderId);
             } else if (order && order.is_prescription_order) {
                 window.openRxOrderTrackingModal(order.rx_id || String(orderId).replace(/^RX-/, ''), String(order.status || '').toLowerCase());
             } else {
