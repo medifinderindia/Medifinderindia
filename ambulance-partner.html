@@ -885,6 +885,22 @@ function show(title){
 
 document.addEventListener('DOMContentLoaded', init);
 
+async function ensureAmbulanceLegalAcceptance(){
+  if(!driverRow?.is_verified||!driverRow?.id)return true;
+  const terms='SERVICE-PARTNER-TC-2026-12-10-v1',privacy='SERVICE-PARTNER-PP-2026-12-10-v1';
+  const {data,error}=await supabaseClient.from('partner_policy_acceptances').select('id').eq('partner_type','ambulance').eq('partner_id',String(driverRow.id)).eq('terms_version',terms).eq('privacy_version',privacy).limit(1).maybeSingle();
+  if(error){console.error('Ambulance legal acceptance check',error);MedUtils.toast('Could not verify policy acceptance. Please refresh or contact support.','error');return false}
+  if(data)return true;
+  if(document.getElementById('mfPartnerLegalGate'))return false;
+  const gate=document.createElement('div');gate.id='mfPartnerLegalGate';gate.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.72);display:grid;place-items:center;padding:18px;overflow:auto';
+  gate.innerHTML='<div style="width:min(520px,100%);background:#fff;color:#20232b;border-radius:18px;padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.3)"><h2 style="margin:0 0 8px;font-size:22px">Updated Ambulance Partner Policies</h2><p style="font-size:14px;line-height:1.6">Review the updated Ambulance Partner Terms and Privacy Notice. Acceptance is required before continuing in the verified partner portal.</p><p style="margin:14px 0"><a href="/service-partner-legal.html#ambulance" target="_blank" rel="noopener">Read Ambulance Terms</a> · <a href="/service-partner-legal.html#privacy" target="_blank" rel="noopener">Read Privacy Notice</a></p><label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5"><input id="mfLegalGateCheck" type="checkbox" style="margin-top:3px"><span>I have read and agree to the Ambulance Partner Terms and acknowledge the Privacy Notice.</span></label><button id="mfLegalGateAccept" disabled style="width:100%;margin-top:18px;padding:13px;border:0;border-radius:11px;background:#d6334a;color:#fff;font-weight:800;opacity:.55">Accept &amp; Continue</button></div>';
+  document.body.appendChild(gate);document.body.style.overflow='hidden';
+  const check=gate.querySelector('#mfLegalGateCheck'),button=gate.querySelector('#mfLegalGateAccept');
+  check.addEventListener('change',()=>{button.disabled=!check.checked;button.style.opacity=check.checked?'1':'.55'});
+  button.addEventListener('click',async()=>{button.disabled=true;button.textContent='Saving…';const r=await supabaseClient.from('partner_policy_acceptances').insert([{partner_type:'ambulance',partner_id:String(driverRow.id),terms_version:terms,privacy_version:privacy,acceptance_source:'existing_ambulance_policy_gate'}]);if(r.error){console.error(r.error);button.disabled=false;button.textContent='Retry Acceptance';MedUtils.toast('Could not save acceptance. Please retry.','error');return}gate.remove();document.body.style.overflow='';MedUtils.toast('Ambulance partner policies accepted','success')});
+  return false;
+}
+
 async function init(){
   const { data: { session } } = await supabaseClient.auth.getSession();
   if (!session) { window.location.href = 'home.html?panel=login'; return; }
@@ -900,6 +916,7 @@ async function init(){
       return;
     }
     await loadOrCreateDriver(profile);
+    await ensureAmbulanceLegalAcceptance();
   } catch (e) {
     MedUtils.handleError(e, 'Profile load');
   }
