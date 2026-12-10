@@ -3602,6 +3602,8 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 let __sdCurrentMerchantId = null;
+let __sdLoadRequestId = 0;
+let __sdProductsLoadError = null;
 let __sdReturnPage = 'shops';
 let __sdAllProducts = [];   // full product list for the open shop
 let __sdActiveCategory = 'all';
@@ -3632,47 +3634,96 @@ function navigateToShopDetail(merchantId) {
 window.navigateToShopDetail = navigateToShopDetail;
 
 async function loadShopDetail(merchantId) {
+    const requestId = ++__sdLoadRequestId;
+    const shopId = String(merchantId == null ? '' : merchantId).trim();
     const skeleton = document.getElementById('sd-skeleton');
     const errorState = document.getElementById('sd-error-state');
     const content = document.getElementById('sd-content');
+
     if (skeleton) skeleton.style.display = 'block';
     if (errorState) errorState.style.display = 'none';
     if (content) content.style.display = 'none';
+    __sdProductsLoadError = null;
+    __sdAllProducts = [];
 
+    if (!/^\\d+$/.test(shopId)) {
+        if (skeleton) skeleton.style.display = 'none';
+        if (errorState) errorState.style.display = 'block';
+        console.error('[Shop] Invalid merchant id:', merchantId);
+        return;
+    }
     if (!supabase) {
         if (skeleton) skeleton.style.display = 'none';
         if (errorState) errorState.style.display = 'block';
+        console.error('[Shop] Supabase client is not initialized.');
         return;
     }
 
     try {
-        const { data: m, error } = await supabase.from('merchants_public').select('*').eq('id', merchantId).maybeSingle();
-        if (error || !m) throw error || new Error('Shop not found');
+        // merchants_public is a deliberately limited public projection. Its
+        // RLS policy must allow both anon and authenticated customers to read
+        // active, verified shops (the database migration fixes that access).
+        const { data: m, error } = await supabase
+            .from('merchants_public')
+            .select('id, merchant_name, shop_name, merchant_avatar, avatar_url, license_status, pincode, city, district, state, address, resolved_address, latitude, longitude, cod_available, business_category, about_shop, phone, shop_banner_url, owner_name, shop_status, opening_time, closing_time, manual_shop_status, created_at, weekly_hours')
+            .eq('id', shopId)
+            .maybeSingle();
 
-        // Products (products stat + the grid itself use the same query).
-        const { data: products } = await supabase.from('medicines').select('*').eq('merchant_id', merchantId).eq('status', 'Approved');
-        __sdAllProducts = products || [];
+        if (requestId !== __sdLoadRequestId) return;
+        if (error) throw error;
+        if (!m) throw new Error('Shop is not publicly listed or is no longer available.');
 
-        // Total orders stat — best-effort, doesn't block the rest of the page.
+        // Product access is independent of the shop profile. A product-query
+        // error should not hide valid shop details or turn the whole page into
+        // a connection error.
+        const { data: products, error: productsError } = await supabase
+            .from('medicines')
+            .select('*')
+            .eq('merchant_id', shopId)
+            .eq('status', 'Approved');
+
+        if (requestId !== __sdLoadRequestId) return;
+        if (productsError) {
+            __sdProductsLoadError = productsError;
+            __sdAllProducts = [];
+            console.warn('[Shop] Product list could not be loaded:', productsError);
+        } else {
+            __sdAllProducts = Array.isArray(products) ? products : [];
+        }
+
+        // Total orders stat — best-effort, does not block the shop page.
         let totalOrders = null;
         try {
-            const { count } = await supabase.from('orders').select('order_id', { count: 'exact', head: true }).eq('merchant_id', merchantId);
-            totalOrders = typeof count === 'number' ? count : null;
-        } catch (e) { /* stays "Not available" */ }
+            const { count, error: ordersError } = await supabase
+                .from('orders')
+                .select('order_id', { count: 'exact', head: true })
+                .eq('merchant_id', shopId);
+            if (!ordersError && typeof count === 'number') totalOrders = count;
+        } catch (e) {
+            console.warn('[Shop] Order count unavailable:', e);
+        }
 
+        if (requestId !== __sdLoadRequestId) return;
         renderShopDetail(m, totalOrders);
 
-        // Offers/coupons — table may not exist yet in every deployment,
-        // so this is wrapped separately and just hides the section on error
-        // instead of breaking the rest of the page.
+        // Offers are optional and must never block the shop profile/products.
         try {
-            const { data: offers, error: offersErr } = await supabase.from('offers').select('*').eq('merchant_id', merchantId);
-            if (!offersErr && offers && offers.length > 0) renderShopOffers(offers);
-        } catch (e) { /* no offers table yet — section stays hidden */ }
+            const { data: offers, error: offersErr } = await supabase
+                .from('offers')
+                .select('*')
+                .eq('merchant_id', shopId);
+            if (requestId !== __sdLoadRequestId) return;
+            if (!offersErr && Array.isArray(offers) && offers.length > 0) renderShopOffers(offers);
+        } catch (e) {
+            console.warn('[Shop] Offers unavailable:', e);
+        }
 
+        if (requestId !== __sdLoadRequestId) return;
         if (skeleton) skeleton.style.display = 'none';
         if (content) content.style.display = 'block';
     } catch (e) {
+        if (requestId !== __sdLoadRequestId) return;
+        console.error('[Shop] Failed to load shop details:', e);
         if (skeleton) skeleton.style.display = 'none';
         if (errorState) errorState.style.display = 'block';
     }
@@ -3711,7 +3762,7 @@ function renderShopDetail(m, totalOrders) {
     }
 
     const statusBadge = document.getElementById('sd-status-badge');
-    const isActive = ['active', 'approved'].includes(String(m.status || '').toLowerCase());
+    const isActive = ['active', 'approved'].includes(String(m.shop_status || m.status || '').toLowerCase());
     if (statusBadge) {
         statusBadge.textContent = isActive ? 'Open' : 'Closed';
         statusBadge.className = 'sd-status-badge ' + (isActive ? 'sd-open' : 'sd-closed');
@@ -3873,7 +3924,12 @@ function renderShopProducts() {
 
     if (list.length === 0) {
         grid.innerHTML = '';
-        if (noMsg) noMsg.style.display = 'block';
+        if (noMsg) {
+            noMsg.textContent = __sdProductsLoadError
+                ? 'Products could not be loaded right now. Please try again.'
+                : 'No products are currently available from this shop.';
+            noMsg.style.display = 'block';
+        }
         return;
     }
     if (noMsg) noMsg.style.display = 'none';
