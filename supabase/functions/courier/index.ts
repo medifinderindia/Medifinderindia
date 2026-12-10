@@ -284,25 +284,87 @@ Deno.serve(async (req) => {
     _admin = admin;
     const body = await req.json();
     if (body.action === "checkout_quote_nimbus") {
-      const mid = Number(body.merchant_id), pin = String(body.delivery_pincode||"").replace(/\D/g,""), weight = Number(body.weight_kg), value = Number(body.value||0);
-      if (!Number.isSafeInteger(mid)||mid<=0||!/^[0-9]{6}$/.test(pin)||!Number.isFinite(weight)||weight<=0||weight>50) return json({success:false,error:"Invalid quote inputs"},400);
-      const {data:merchant,error:me}=await admin.from("merchants").select("id,shop_name,owner_name,phone,email,nimbus_warehouse_id").eq("id",mid).maybeSingle();
-      if(me||!merchant) return json({success:false,error:"Merchant pickup details unavailable"},409);
-      // Checkout quotes must use the same Admin-verified warehouse that dispatch will use.
-      // Never quote from the shop/profile address: that can produce a checkout fee for a
-      // pickup point that is not actually eligible for dispatch.
-      const {data:warehouses,error:whError}=await admin.from("merchant_warehouses")
+      const pin = String(body.delivery_pincode || "").replace(/\D/g, "");
+      const rawItems = Array.isArray(body.items) ? body.items : [];
+      if (!/^\d{6}$/.test(pin) || !rawItems.length || rawItems.length > 50) {
+        return json({ success: false, error: "Valid delivery PIN and medicine items are required." }, 400);
+      }
+      // Never accept merchant, value or parcel weight from the browser. Derive all
+      // three from live inventory so a customer cannot quote another merchant or
+      // manipulate the carrier's declared parcel value/weight.
+      const quantities = new Map<number, number>();
+      for (const item of rawItems) {
+        const id = Number(item?.medicine_id ?? item?.id);
+        const qty = Number(item?.quantity ?? item?.qty);
+        if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(qty) || qty <= 0 || qty > 100) {
+          return json({ success: false, error: "Invalid medicine ID or quantity." }, 400);
+        }
+        quantities.set(id, (quantities.get(id) || 0) + qty);
+      }
+      const ids = [...quantities.keys()];
+      const { data: meds, error: medsError } = await admin.from("medicines")
+        .select("id,merchant_id,shop_name,selling_price,unit_price,mrp,stock_qty,status,weight_kg,product_name")
+        .in("id", ids);
+      if (medsError || !meds || meds.length !== ids.length) {
+        return json({ success: false, error: "Cart inventory could not be verified." }, 409);
+      }
+      const merchantIds = [...new Set(meds.map((m: any) => Number(m.merchant_id)).filter(Number.isSafeInteger))];
+      if (merchantIds.length !== 1 || meds.some((m: any) => !m.merchant_id)) {
+        return json({ success: false, error: "Standard courier checkout currently requires products from one pharmacy." }, 409);
+      }
+      let weight = 0, value = 0;
+      for (const med of meds as any[]) {
+        const qty = quantities.get(Number(med.id)) || 0;
+        const price = Number(med.selling_price || med.unit_price || med.mrp || 0);
+        const itemWeight = Number(med.weight_kg || 0);
+        if (!["active", "approved"].includes(String(med.status || "").toLowerCase()) ||
+            Number(med.stock_qty || 0) < qty || !Number.isFinite(price) || price <= 0 ||
+            !Number.isFinite(itemWeight) || itemWeight <= 0) {
+          return json({ success: false, error: "A product is unavailable, out of stock, or missing its verified shipping weight." }, 409);
+        }
+        weight += itemWeight * qty;
+        value += price * qty;
+      }
+      if (!Number.isFinite(weight) || weight <= 0 || weight > 50) {
+        return json({ success: false, error: "Verified parcel weight is outside the supported range." }, 400);
+      }
+      const mid = merchantIds[0];
+      const { data: merchant, error: me } = await admin.from("merchants")
+        .select("id,shop_name,owner_name,phone,email,nimbus_warehouse_id")
+        .eq("id", mid).maybeSingle();
+      if (me || !merchant) return json({ success: false, error: "Merchant pickup details unavailable." }, 409);
+      const { data: warehouses, error: whError } = await admin.from("merchant_warehouses")
         .select("warehouse_name,address,city,state,pincode,status,nimbus_warehouse_id")
-        .eq("merchant_id",mid).eq("status","verified")
-        .order("reviewed_at",{ascending:false}).limit(1);
-      const wh=warehouses?.[0];
-      const pickupPin=String(wh?.pincode||"").replace(/\D/g,"");
-      if(whError||!wh||!/^\d{6}$/.test(pickupPin)||!wh.address||!wh.city||!wh.state)
-        return json({success:false,serviceable:false,error:"A complete Admin-verified merchant warehouse is required before shipping can be quoted."},409);
-      const pickup={name:String(wh.warehouse_name||merchant.shop_name||merchant.owner_name||"Pharmacy"),phone:String(merchant.phone||""),email:String(merchant.email||""),address:String(wh.address),city:String(wh.city),state:String(wh.state),pincode:pickupPin};
-      const quoteMerchant={...merchant,pincode:pickupPin,nimbus_warehouse_id:wh.nimbus_warehouse_id||merchant.nimbus_warehouse_id||null};
-      const p: Parcel={ref:"QUOTE-"+crypto.randomUUID(),weightKg:weight,cod:false,value,pickup,drop:{name:"Customer",phone:"",email:"",address:"",city:"",state:"",pincode:pin},auth,merchant:quoteMerchant,items:[],isReturn:false};
-      try { const qs=await nbQuote(p); const q=qs.sort((a,b)=>a.rate-b.rate)[0]; return json({success:true,serviceable:!!q,rate:q?.rate||null,courier_name:q?.courierName||null,provider:"nimbuspost"}); } catch(e) { return json({success:false,serviceable:false,error:String((e as Error).message||e)},200); }
+        .eq("merchant_id", mid).eq("status", "verified")
+        .order("reviewed_at", { ascending: false }).limit(1);
+      const wh = warehouses?.[0];
+      const pickupPin = String(wh?.pincode || "").replace(/\D/g, "");
+      if (whError || !wh || !/^\d{6}$/.test(pickupPin) || !wh.address || !wh.city || !wh.state) {
+        return json({ success: false, serviceable: false, error: "A complete Admin-verified merchant warehouse is required before shipping can be quoted." }, 409);
+      }
+      const pickup = {
+        name: String(wh.warehouse_name || merchant.shop_name || merchant.owner_name || "Pharmacy"),
+        phone: String(merchant.phone || ""), email: String(merchant.email || ""),
+        address: String(wh.address), city: String(wh.city), state: String(wh.state), pincode: pickupPin
+      };
+      const quoteMerchant = { ...merchant, pincode: pickupPin, nimbus_warehouse_id: wh.nimbus_warehouse_id || merchant.nimbus_warehouse_id || null };
+      const p: Parcel = {
+        ref: "QUOTE-" + crypto.randomUUID(), weightKg: weight, cod: false, value,
+        pickup, drop: { name: "Customer", phone: "", email: "", address: "", city: "", state: "", pincode: pin },
+        auth, merchant: quoteMerchant, items: [], isReturn: false
+      };
+      try {
+        const qs = await nbQuote(p);
+        const q = qs.sort((a, b) => a.rate - b.rate)[0];
+        return json({
+          success: true, serviceable: !!q, rate: q?.rate || null,
+          courier_name: q?.courierName || null, provider: "nimbuspost",
+          merchant_id: mid, delivery_pincode: pin, weight_kg: Number(weight.toFixed(3)),
+          subtotal: Number(value.toFixed(2))
+        });
+      } catch (e) {
+        return json({ success: false, serviceable: false, error: String((e as Error).message || e) }, 200);
+      }
     }
     ctx = { action: body.action, order_id: body.order_id || (body.return_id ? "return:" + body.return_id : undefined), merchant_id: null };
 
