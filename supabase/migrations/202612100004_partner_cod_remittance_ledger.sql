@@ -117,7 +117,7 @@ begin
 
     new.partner_id := v_partner_id;
     new.partner_name := v_partner_name;
-    new.booking_ref := coalesce(nullif(trim(new.booking_ref),''), upper(left(new.service_type,3)) || '-' || left(new.booking_id::text,8));
+    new.booking_ref := upper(left(new.service_type,3)) || '-' || left(new.booking_id::text,8);
     new.amount := v_amount;
     new.currency := 'INR';
     new.collection_status := 'collected';
