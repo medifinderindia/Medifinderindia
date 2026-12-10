@@ -118,7 +118,7 @@ Deno.serve(async (req: Request) => {
           if (checked.state !== "failed") return json({ id: pending.id, payment_url: pending.payment_url, amount: INR_AMOUNT, status: "gateway_opened", reused: true });
           await admin.from("sponsored_banner_ads").update({ status: "failed" }).eq("id", pending.id).eq("status", "gateway_opened");
         } else {
-          return json({ id: pending.id, status: "processing", notice: "A previous banner payment request is being reconciled. Do not pay again or create another payment." }, 202);
+          return json({ id: pending.id, status: "processing", reused: true, notice: "A previous banner payment request is being reconciled. Do not pay again or create another payment." }, 202);
         }
       }
 
