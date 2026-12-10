@@ -3768,15 +3768,26 @@ function renderShopDetail(m, totalOrders) {
             bannerImg.style.display = 'none';
         }
     }
+    const logoPlaceholder = document.getElementById('sd-logo-placeholder');
+    const showLogoPlaceholder = () => {
+        if (logoImg) {
+            logoImg.style.display = 'none';
+            logoImg.removeAttribute('src');
+        }
+        if (logoPlaceholder) logoPlaceholder.style.display = 'flex';
+    };
     if (logoImg) {
         if (logoSrc) {
+            if (logoPlaceholder) logoPlaceholder.style.display = 'none';
+            logoImg.onerror = showLogoPlaceholder;
+            logoImg.onload = () => { if (logoPlaceholder) logoPlaceholder.style.display = 'none'; };
             logoImg.src = logoSrc;
             logoImg.style.display = 'block';
-            logoImg.onerror = function () { this.style.display = 'none'; };
         } else {
-            logoImg.removeAttribute('src');
-            logoImg.style.display = 'none';
+            showLogoPlaceholder();
         }
+    } else if (logoPlaceholder) {
+        logoPlaceholder.style.display = 'flex';
     }
 
     const statusBadge = document.getElementById('sd-status-badge');
