@@ -49,14 +49,14 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-regular-400.woff2">
     <!-- stylesheets load without blocking first paint; the boot loader covers the page until the 2 big ones are applied -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
-    <link rel="stylesheet" href="user.min.css?v=mf-checkout-repair-20261206b" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
+    <link rel="stylesheet" href="user.min.css?v=mf-gateway-checkout-20261210" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
     <link rel="stylesheet" href="offer.css?v=bc7fa165" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="campaign-page.css?v=1f620f89">
     <link rel="stylesheet" href="btn-loading.css?v=dddee0db" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="ux-final.css?v=482f4e74" media="print" onload="this.media='all'">
     <noscript>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-        <link rel="stylesheet" href="user.min.css?v=mf-checkout-repair-20261206b">
+        <link rel="stylesheet" href="user.min.css?v=mf-gateway-checkout-20261210">
         <link rel="stylesheet" href="offer.css?v=bc7fa165">
         <link rel="stylesheet" href="btn-loading.css?v=dddee0db">
         <link rel="stylesheet" href="ux-final.css?v=482f4e74">
@@ -638,6 +638,27 @@
                         <div id="pd-more-sentinel" style="height:2px;"></div>
                     </div>
 
+                    <section class="mf-product-assistant" id="pd-product-assistant" aria-label="Ask about this product">
+                        <div class="mf-product-assistant-head">
+                            <span class="mf-product-assistant-icon"><i class="fa-solid fa-comment-medical"></i></span>
+                            <div><h4>Ask about this product</h4><p>Product details and verified FAQs</p></div>
+                        </div>
+                        <div class="mf-product-chat-suggestions" id="mf-product-chat-suggestions">
+                            <button type="button" data-question="What is this product?">Product details</button>
+                            <button type="button" data-question="Is prescription required?">Prescription</button>
+                            <button type="button" data-question="How is it delivered?">Delivery</button>
+                            <button type="button" data-question="Can I return or exchange it?">Return / Exchange</button>
+                        </div>
+                        <div class="mf-product-chat-log" id="mf-product-chat-log" aria-live="polite">
+                            <div class="mf-product-chat-bubble bot">Hello! Ask me about this product’s details, prescription status, delivery or return policy.</div>
+                        </div>
+                        <form class="mf-product-chat-form" id="mf-product-chat-form">
+                            <input type="text" id="mf-product-chat-input" maxlength="240" placeholder="Ask a question about this product…" autocomplete="off" aria-label="Ask a question about this product">
+                            <button type="submit" aria-label="Send question"><i class="fa-solid fa-paper-plane"></i></button>
+                        </form>
+                        <p class="mf-product-chat-disclaimer">For diagnosis, dose, treatment, side effects or medicine safety, consult a doctor or pharmacist. This assistant does not provide medical advice.</p>
+                    </section>
+
                 </div>
             </div>
 
@@ -850,10 +871,26 @@
                     <span class="orders-kicker">YOUR SHOPPING JOURNEY</span>
                     <h2 class="orders-main-title">My Orders</h2>
                 </div>
-                <button type="button" class="orders-help-btn" id="orders-help-btn" aria-label="Help">
-                    <i class="fa-solid fa-headset"></i>
-                </button>
             </div>
+            <div class="mf-order-filters">
+                <input type="search" id="mf-order-search" placeholder="Search Order ID or product" aria-label="Search orders">
+                <select id="mf-order-status-filter" aria-label="Filter orders by status">
+                    <option value="all">All Orders</option>
+                    <option value="pending">Pending</option>
+                    <option value="accepted">Accepted</option>
+                    <option value="processing">Processing</option>
+                    <option value="packed">Packed</option>
+                    <option value="broadcasted">Rider Assigned</option>
+                    <option value="shipped">Shipped</option>
+                    <option value="picked_up">Picked Up</option>
+                    <option value="in_transit">In Transit</option>
+                    <option value="out_for_delivery">Out for Delivery</option>
+                    <option value="delivered">Delivered</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="rejected">Rejected</option>
+                </select>
+            </div>
+            <button type="button" id="mf-no-order-payment-help" class="mf-no-order-payment-help">Payment deducted but order not placed?</button>
             <div id="order-list" class="dynamic-order-list"></div>
         </div>
 
@@ -1370,7 +1407,7 @@
             <div class="menu-card-item premium-menu-item" id="open-delete-account-btn">
                 <div class="menu-icon" style="background:#fff0f0;color:#D6334A;"><i class="fa-solid fa-user-slash"></i></div>
                 <div class="menu-text">
-                    <h3>Delete Account</h3>
+                    <h3>Delete Account <span class="premium-tag"><i class="fa-solid fa-crown"></i> PREMIUM</span></h3>
                     <p>Permanently delete your account and data</p>
                 </div>
                 <i class="fa-solid fa-chevron-right" style="color:#ccc;"></i>
@@ -1714,7 +1751,7 @@
 
       <div class="field-group-title">Payment Method</div>
       <div class="pay-options">
-        <div class="pay-option selected" id="lb_payUPI" data-method="upi"><i class="fa-solid fa-mobile-screen-button"></i><br>Online Payment (UPI)</div>
+        <div class="pay-option selected" id="lb_payUPI" data-method="upi"><i class="fa-solid fa-mobile-screen-button"></i><br>Pay Online (FamGateway)</div>
         <div class="pay-option" id="lb_payCOD" data-method="cod"><i class="fa-solid fa-money-bill-wave"></i><br>Cash on Delivery</div>
       </div>
 
@@ -1954,6 +1991,10 @@
       </div>
 
       <div class="field-group-title">Payment Method</div>
+      <select id="nb_paymentMethod" aria-label="Nurse payment method" style="width:100%;min-height:46px;padding:10px 12px;border:1px solid #d8dce5;border-radius:12px;background:#fff;margin:0 0 12px;">
+        <option value="online">Pay Online with FamGateway</option>
+        <option value="cod">Cash on Service (COD)</option>
+      </select>
       <div class="upi-pay-box" id="nb_upiPayBox">
         <div id="nb_upiStepAmount">
           <div class="upi-amount-label">Amount to Pay</div>
@@ -1987,6 +2028,7 @@
           <button class="upi-confirm-back" id="nb_upiConfirmBack" type="button"><i class="fa-solid fa-arrow-left"></i> Go Back</button>
         </div>
       </div>
+      <button class="confirm-btn" id="nb_confirmBtn" type="button" style="display:none;width:100%;margin-top:12px;">Place COD Booking</button>
     </div>
   </div>
 </div>
@@ -2118,6 +2160,13 @@
     </div>
 
     <div class="fare-box"><span>Estimated Fare</span><b id="ab_fareDisplay">₹0</b></div>
+    <div class="form-field">
+      <label for="ab_paymentMethod">Payment Method</label>
+      <select id="ab_paymentMethod" style="width:100%;min-height:44px;padding:10px 12px;border:1px solid #d8dce5;border-radius:12px;background:#fff;">
+        <option value="cod">Cash on Service (COD)</option>
+        <option value="online">Pay Online with FamGateway</option>
+      </select>
+    </div>
     <button id="ab_confirmBookBtn" class="primary-btn">Confirm &amp; Request Ambulance</button>
     <p id="ab_bookingMsg" class="field-error"></p>
   </div>
@@ -2282,7 +2331,7 @@
     </nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=00ded7fb" defer></script>
-    <script src="user.js?v=44c40ea6149c" defer></script>
+    <script src="user.js?v=mf-gateway-checkout-20261210" defer></script>
     <script src="ux-final.js?v=346553eb" defer></script>
 <script src="offer.js?v=ee17ca87" defer></script>
 <script src="campaign-page.js?v=78f5e57d" defer></script>
