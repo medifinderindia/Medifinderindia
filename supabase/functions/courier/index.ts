@@ -313,7 +313,7 @@ Deno.serve(async (req) => {
       let externalBookingCreated = false;
       try {
         const preference = String(body.provider_preference || "auto").toLowerCase();
-        if (!["auto", "shiprocket", "nimbuspost"].includes(preference)) throw new Error("Invalid courier preference. Choose Auto, Shiprocket or NimbusPost.");
+        if (preference !== "nimbuspost") throw new Error("Standard 5–7 day dispatch is NimbusPost-only. Other courier providers are not permitted.");
         const { booking, quotes, errors } = await bookCheapest(await loadParcel(admin, merchant, order, false, order.order_id, auth), "nimbuspost", true);
         externalBookingCreated = true;
         const { error: saveErr } = await admin.from("orders").update({
