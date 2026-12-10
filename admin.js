@@ -70,7 +70,7 @@ async function loadTicketsFromDB(){
     supabase.from('merchant_complaints').select('*').order('created_at', { ascending:false }).limit(200),
     supabase.from('rider_complaints').select('*').order('created_at', { ascending:false }).limit(200),
   ]);
-  const mk = (t, table, from, name)=>({ id:t.id, _table:table, from, name, subject:t.subject||t.category||t.reason||"(no subject)", category:t.category||t.reason||"", message:t.message||"", priority:String(t.priority||"medium").toLowerCase(), status:normTicketStatus(t.status), reply:t.admin_reply||"", repliedAt:t.replied_at||"", _userId:t.user_id||null, _created:t.created_at||"", date:fmtDateTime(t.created_at), token:t.token||"" });
+  const mk = (t, table, from, name)=>({ id:t.id, _table:table, from, name, subject:t.subject||t.category||t.reason||"(no subject)", category:t.category||t.reason||"", message:t.message||"", orderId:t.order_id||"", attachments:Array.isArray(t.attachments)?t.attachments:[], priority:String(t.priority||"medium").toLowerCase(), status:normTicketStatus(t.status), reply:t.admin_reply||"", repliedAt:t.replied_at||"", _userId:t.user_id||null, _created:t.created_at||"", date:fmtDateTime(t.created_at), token:t.token||"" });
   const rows = [];
   (c.data||[]).forEach(t=>rows.push(mk(t,'complaints',"Customer", t.user_email||"Customer")));
   (mc.data||[]).forEach(t=>rows.push(mk(t,'merchant_complaints',"Merchant", merchantNames[t.merchant_id]||("Shop #"+t.merchant_id))));
@@ -1774,8 +1774,9 @@ VIEWS.support = () => `
   <div class="card"><div class="card-body pad0" id="tablewrap-support">
     ${renderTable("support",[
       {key:"id",label:"Ticket"},{key:"from",label:"From"},{key:"name",label:"Name"},{key:"subject",label:"Subject"},
+      {key:"orderId",label:"Order ID",render:r=>r.orderId?esc(r.orderId):"—"},{key:"attachments",label:"Photos",render:r=>r.attachments?.length?badge(r.attachments.length+" attached","blue"):"—"},
       {key:"priority",label:"Priority",render:r=>statusBadge(r.priority)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},{key:"date",label:"Opened"},
-      {key:"_actions",label:"",sortable:false,render:r=>r.status!=="closed"?`<button class="btn sm primary" data-act="ticket-reply" data-id="${r.id}">Reply & close</button>`:""},
+      {key:"_actions",label:"",sortable:false,render:r=>`<button class="btn sm primary" data-act="ticket-reply" data-id="${r.id}">${r.status!=="closed"?"Reply & close":"View ticket"}</button>`},
     ], DATA.tickets)}
   </div></div>`;
 
@@ -2207,14 +2208,23 @@ const Actions = {
     await logAdminAction(`Set ${el.dataset.key} = ${el.value||"none"}`); render();
   },
 
-  "ticket-reply": (el)=>{ const t=DATA.tickets.find(x=>String(x.id)===el.dataset.id);
-    openModal(`Reply — ${t.subject}`, `<div class="field"><div class="hint">${esc(t.name)} · ${esc(t.subject)}</div></div><div class="field"><label>Reply</label><textarea id="tReply" placeholder="Type your reply..."></textarea></div>`,
-      `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="ticket-close" data-id="${t.id}">Send & close</button>`);
+  "ticket-reply": async (el)=>{ const t=DATA.tickets.find(x=>String(x.id)===el.dataset.id); if(!t) return;
+    let photoLinks="";
+    if(t._table==="complaints"&&Array.isArray(t.attachments)&&t.attachments.length){
+      const signed=await Promise.all(t.attachments.map(async path=>{const r=await supabase.storage.from('customer-prescriptions').createSignedUrl(path,300);return r.data?.signedUrl||"";}));
+      photoLinks=signed.filter(Boolean).map((url,i)=>'<a class="btn sm" target="_blank" rel="noopener" href="'+esc(url)+'">Open photo '+(i+1)+'</a>').join(' ');
+    }
+    const orderLine=t.orderId?'<p class="hint">Order ID: <b>'+esc(t.orderId)+'</b></p>':'';
+    const body='<div class="field"><div class="hint">'+esc(t.from)+' · '+esc(t.name)+' · '+esc(t.token||'')+'</div><h3>'+esc(t.subject)+'</h3>'+orderLine+'<p style="white-space:pre-wrap">'+esc(t.message)+'</p><div>'+photoLinks+'</div></div><div class="field"><label>Support reply</label><textarea id="tReply" maxlength="2500" placeholder="Write a helpful reply to the customer...">'+esc(t.reply||'')+'</textarea></div>';
+    const footer=t.status!=="closed"?'<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="ticket-close" data-id="'+esc(t.id)+'">Send reply & mark Solved</button>':'<button class="btn" data-close-modal>Close</button>';
+    openModal('Ticket — '+t.subject,body,footer);
   },
   "ticket-close": async (el)=>{ const t=DATA.tickets.find(x=>String(x.id)===el.dataset.id); if(!t) return;
-    const { error } = await supabase.from(t._table).update({ status:'closed' }).eq('id', t.id);
+    const reply=$("#tReply")?.value?.trim()||"";
+    if(!reply){toast("Please write a reply before marking this ticket solved.","danger");return;}
+    const { error } = await supabase.from(t._table).update({ status:'closed', admin_reply:reply, replied_at:new Date().toISOString(), updated_at:new Date().toISOString() }).eq('id', t.id);
     if(error){ toast("Failed: "+error.message,"danger"); return; }
-    t.status="closed"; closeModal(); render(); toast("Ticket closed");
+    t.status="closed";t.reply=reply;t.repliedAt=new Date().toISOString();closeModal();render();toast("Reply sent and ticket marked Solved");
   },
 
   "review-hide": async (el)=>{ const r=DATA.reviews.find(x=>String(x.id)===el.dataset.id); if(!r) return;
