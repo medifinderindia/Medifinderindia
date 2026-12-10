@@ -3032,18 +3032,6 @@ button .mf-ico,a .mf-ico{pointer-events:none}
 #notiDropdown .noti-time{font-size:.7rem;color:#94a3b8;font-weight:600}
 #notiDropdown .noti-cross-btn{position:absolute;top:10px;right:10px}
 
-/* Keep Google Translate available for the in-app language setting, but never show its standalone selector/banner. */
-#google_translate_element{position:fixed!important;left:-10000px!important;top:-10000px!important;width:1px!important;height:1px!important;max-width:1px!important;overflow:hidden!important;visibility:hidden!important;pointer-events:none!important}
-#google_translate_element .goog-te-gadget,
-#google_translate_element .goog-te-gadget-simple,
-#google_translate_element select.goog-te-combo,
-select.goog-te-combo{visibility:hidden!important;pointer-events:none!important;height:0!important;min-height:0!important;width:0!important;max-width:0!important;margin:0!important;padding:0!important;border:0!important}
-.goog-te-banner-frame,iframe.skiptranslate,.goog-te-balloon-frame,#goog-gt-tt,.goog-tooltip{display:none!important}
-body{top:0!important;position:static!important}
-.goog-text-highlight{background:none!important;box-shadow:none!important}
-font{vertical-align:baseline}
-
-
 /* MediFinder Rider — dark theme. Loaded after rider.css */
 html[data-theme="dark"]{color-scheme:dark;--light-bg:#0d1117;--card-bg:#161b26;--surface-light:#161b26;--app-bg:#0d1117;--dark:#e8ecf4;--text-main:#e8ecf4;--text-primary:#e8ecf4;--text-muted:#9aa4b5;--border-color:#252d3b;--accent-light:#12301f;--shadow-sm:0 2px 8px rgba(0,0,0,.4);--shadow-md:0 10px 25px rgba(0,0,0,.45);--shadow-lg:0 20px 40px rgba(0,0,0,.5);--mf-ink:#e8ecf4;--mf-ink-2:#c3cad8;--mf-mute:#9aa4b5;--mf-line:#252d3b;--mf-shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.45)}
 html[data-theme="dark"] body{background:#0d1117 !important}
