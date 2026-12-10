@@ -5444,7 +5444,9 @@ async function mfServiceFamGatewayRequest(action,payload){
 }
 async function mfCreateServiceCODBooking(service,payload){
     const storageKey="mf_cod_request_"+service;
-    const fingerprint=JSON.stringify(payload||{});
+    const rawFingerprint=JSON.stringify(payload||{});
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(rawFingerprint));
+    const fingerprint=Array.from(new Uint8Array(digest)).map(byte=>byte.toString(16).padStart(2,"0")).join("");
     let saved=null;
     try{saved=JSON.parse(localStorage.getItem(storageKey)||"null");}catch(e){}
     if(!saved||saved.fingerprint!==fingerprint||!saved.request_id){
