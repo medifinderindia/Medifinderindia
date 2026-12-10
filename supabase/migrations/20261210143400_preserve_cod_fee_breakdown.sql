@@ -2,7 +2,6 @@
 -- The underlying private COD creator already derives delivery/shipping/platform/
 -- processing fees from the approved service zone. The wrapper must not overwrite
 -- those fields or apply a second minimum delivery charge.
-begin;
 
 do $$
 declare
