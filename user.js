@@ -6794,7 +6794,10 @@ async function setupOrdersPageModules() {
     }
     if (filter && filter.dataset.bound !== '1') {
         filter.dataset.bound = '1';
-        filter.addEventListener('change', renderOrdersUI);
+        filter.addEventListener('change', () => {
+            document.querySelectorAll('.mf-orders-stat').forEach(x=>x.classList.toggle('is-active',x.dataset.orderStat==='all'));
+            renderOrdersUI();
+        });
     }
     ['mf-order-sort','mf-order-from-date'].forEach(id=>{
         const el=document.getElementById(id);
@@ -6813,6 +6816,8 @@ async function setupOrdersPageModules() {
         btn.dataset.bound='1';
         btn.addEventListener('click',()=>{
             document.querySelectorAll('.mf-orders-stat').forEach(x=>x.classList.toggle('is-active',x===btn));
+            const statusSelect=document.getElementById('mf-order-status-filter');
+            if(statusSelect)statusSelect.value='all';
             renderOrdersUI();
         });
     });
@@ -6916,7 +6921,7 @@ function mfGetOrderDateValue(order) {
 function mfUpdateOrderOverview(allOrders) {
     const active = allOrders.filter(o => !['delivered','cancelled','rejected'].includes(String(o.status || '').toLowerCase())).length;
     const delivered = allOrders.filter(o => String(o.status || '').toLowerCase() === 'delivered').length;
-    const attention = allOrders.filter(o => ['cancelled','rejected'].includes(String(o.status || '').toLowerCase()) || ['failed','pending','unverified'].includes(String(o.payment_status || '').toLowerCase())).length;
+    const attention = allOrders.filter(o => ['cancelled','rejected'].includes(String(o.status || '').toLowerCase()) || ['failed','verification_failed','refund_failed'].includes(String(o.payment_status || '').toLowerCase())).length;
     const values = {'mf-stat-total':allOrders.length,'mf-stat-active':active,'mf-stat-delivered':delivered,'mf-stat-attention':attention};
     Object.entries(values).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.textContent=String(value);});
 }
@@ -6942,7 +6947,7 @@ function renderOrdersUI() {
         const matchesStatCard = statFilter === 'all'
             || (statFilter === 'active' && !['delivered','cancelled','rejected'].includes(status))
             || (statFilter === 'delivered' && status === 'delivered')
-            || (statFilter === 'attention' && (['cancelled','rejected'].includes(status) || ['failed','pending','unverified'].includes(String(order.payment_status || '').toLowerCase())));
+            || (statFilter === 'attention' && (['cancelled','rejected'].includes(status) || ['failed','verification_failed','refund_failed'].includes(String(order.payment_status || '').toLowerCase())));
         const matchesStatus = matchesStatusSelect && matchesStatCard;
         const matchesType = typeFilter === 'all' || mfGetOrderCategory(order) === typeFilter;
         const orderDate = mfGetOrderDateValue(order);
