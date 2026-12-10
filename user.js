@@ -6482,7 +6482,7 @@ function getOrderDisplayStatus(order) {
     const speed = String(order && order.delivery_speed || 'manual').toLowerCase();
     const isLocal = ['express','sameday','same_day','same-day'].includes(speed);
     const map = {
-        pending:'Pending', accepted:'Accepted', processing:'Processing',
+        pending:'Pending', accepted:'Accepted', dispatching:'Preparing shipment', processing:'Processing',
         arrived_at_store:'Packed', packed:'Packed',
         broadcasted:isLocal ? 'Rider Assigned' : 'Shipped',
         picked_up:isLocal ? 'Picked Up' : 'In Transit',
@@ -6506,7 +6506,7 @@ function buildOrderStatusTimeline(order) {
         ? ['Order Placed','Accepted','Processing','Rider Assigned','Picked Up','Out for Delivery','Delivered']
         : ['Order Placed','Accepted','Packed','Shipped','In Transit','Out for Delivery','Delivered'];
     const stateIndex = local
-        ? {pending:0,accepted:1,processing:2,arrived_at_store:2,packed:2,broadcasted:3,shipped:4,picked_up:4,out_for_delivery:5,delivered:6}
+        ? {pending:0,accepted:1,dispatching:2,processing:2,arrived_at_store:2,packed:2,broadcasted:3,shipped:4,picked_up:4,out_for_delivery:5,delivered:6}
         : {pending:0,accepted:1,processing:2,arrived_at_store:2,packed:2,shipped:3,in_transit:4,picked_up:4,out_for_delivery:5,delivered:6};
     const current = stateIndex[s] == null ? 0 : stateIndex[s];
     return steps.map((label,index)=>({label:label,done:index<=current,active:index===current}));
@@ -7197,7 +7197,7 @@ window.handleCancelOrderFlow = function(orderId, pipelineStatus) {
         return;
     }
     const ps = (pipelineStatus || '').toLowerCase();
-    if (ps === "shipped" || ps === "broadcasted" || ps === "picked_up" || ps === "delivered") {
+    if (ps === "dispatching" || ps === "shipped" || ps === "broadcasted" || ps === "picked_up" || ps === "in_transit" || ps === "out_for_delivery" || ps === "delivered") {
         showToast("This order is out for delivery and cannot be canceled.", "error");
         return;
     }
@@ -7480,7 +7480,7 @@ window.openOrderDetailModal = async function (orderId) {
 
         const shopName = !isRx && order.merchant_id ? await getMerchantNameCached(order.merchant_id) : '';
 
-        const canCancel = isRx ? (s === 'pending') : !['shipped', 'broadcasted', 'picked_up', 'delivered', 'cancelled'].includes(s);
+        const canCancel = isRx ? (s === 'pending') : !['dispatching','shipped', 'broadcasted', 'picked_up', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled'].includes(s);
         // OTP is only for MediFinder rider deliveries (Express / Same-day). Standard (courier) orders have no OTP.
         const showOtp = !['cancelled', 'delivered'].includes(s) && (isRx || __orderIsPersonalRider(order));
         const showTrack = s !== 'cancelled';
