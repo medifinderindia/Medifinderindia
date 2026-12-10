@@ -12197,7 +12197,7 @@ function renderAmbulances(){
   // from verified rate cards and the customer's pickup/destination coordinates.
   items = items.map(d => {
     let dist = null;
-    if (Number.isFinite(userLiveLat) && Number.isFinite(userLiveLng) && Number.isFinite(Number(d.current_lat)) && Number.isFinite(Number(d.current_lon))) {
+    if (Number.isFinite(userLiveLat) && Number.isFinite(userLiveLng) && d.current_lat != null && d.current_lon != null && Number.isFinite(Number(d.current_lat)) && Number.isFinite(Number(d.current_lon))) {
       dist = haversineKm(userLiveLat, userLiveLng, Number(d.current_lat), Number(d.current_lon));
     }
     return { ...d, _dist: dist, _fare: null };
@@ -12222,7 +12222,7 @@ function renderAmbulances(){
       </div>
       <div class="amb-price-book">
         <div class="amb-price">Fare after destination</div>
-        <button class="amb-book-btn" data-id="${d.id}" ${d._dist==null ? "disabled" : ""}>${d._dist==null ? "Set pickup" : "Book"}</button>
+        <button class="amb-book-btn" data-id="${d.id}" ${!Number.isFinite(userLiveLat) || !Number.isFinite(userLiveLng) ? "disabled" : ""}>${!Number.isFinite(userLiveLat) || !Number.isFinite(userLiveLng) ? "Set pickup" : "Book"}</button>
       </div>
     </div>
   `).join("");
