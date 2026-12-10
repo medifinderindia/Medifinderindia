@@ -7811,7 +7811,7 @@ html[data-theme="dark"] picture {
 
 /* Order-card actions and order-specific customer support sheet */
 #page-order .mf-order-card-actions{display:flex;gap:9px;margin:10px 0 0;padding-top:10px;border-top:1px solid #f0f2f5}
-#page-order .mf-order-card-actions button{flex:1;min-width:0;border:0;border-radius:11px;padding:11px 8px;font:700 12px inherit;cursor:pointer}
+#page-order .mf-order-card-actions button{flex:1;min-width:0;border:0;border-radius:11px;padding:11px 8px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer}
 #page-order .mf-order-track-btn{background:#167f9e;color:#fff}
 #page-order .mf-order-help-btn{background:#fff1f1;color:#c62e45}
 .mf-order-help-overlay{position:fixed;inset:0;z-index:100050;background:rgba(13,20,32,.52);display:flex;align-items:flex-end;justify-content:center}
@@ -7824,7 +7824,7 @@ html[data-theme="dark"] picture {
 .mf-help-order-context{display:flex;flex-direction:column;gap:4px;background:#f7f9fc;border-radius:13px;padding:12px;margin:14px 0}
 .mf-help-order-context b{font-size:13px}.mf-help-order-context span,.mf-help-order-context small{font-size:11px;color:#697586}
 .mf-help-issues h4,.mf-help-contact h4,.mf-help-selected h4{font-size:13px;margin:14px 0 8px}
-.mf-help-option{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 4px;border:0;border-bottom:1px solid #edf0f4;background:#fff;text-align:left;font:600 13px inherit;color:#303b4b}
+.mf-help-option{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 4px;border:0;border-bottom:1px solid #edf0f4;background:#fff;text-align:left;font-size:13px;font-weight:600;font-family:inherit;color:#303b4b}
 .mf-help-option i{color:#a1a9b5;font-size:11px}
 .mf-help-selected{background:#f7f9fc;border-radius:13px;padding:12px;margin-top:12px}
 .mf-help-selected[hidden]{display:none}
