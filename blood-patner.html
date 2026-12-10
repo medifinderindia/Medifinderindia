@@ -951,9 +951,80 @@ async function acceptBooking(id){
   toast(data?'Collection accepted':'This request is no longer available',data?'success':'warning');
   closeModal();await refreshBookings();renderAll();
 }
+async function mfRecordPartnerCOD(serviceType, bookingId){
+  try{
+    const {data:{user},error:authError}=await supabaseClient.auth.getUser();
+    if(authError||!user)return false;
+    const {error}=await supabaseClient.from('partner_cod_remittances').insert({service_type:serviceType,booking_id:bookingId,partner_auth_user_id:user.id});
+    if(error&&error.code!=='23505'){console.warn('[MediFinder COD ledger]',error);return false;}
+    await mfMountPartnerCODPanel();
+    return true;
+  }catch(e){console.warn('[MediFinder COD ledger]',e);return false;}
+}
+async function mfMountPartnerCODPanel(){
+  const client=sb;
+  if(!client)return;
+  const host=document.getElementById('page-earnings');
+  if(!host)return;
+  const {data:{user},error:authError}=await client.auth.getUser();
+  if(authError||!user)return;
+  const {data,error}=await client.from('partner_cod_remittances')
+    .select('id,service_type,booking_ref,amount,remittance_status,remittance_reference,collected_at,submitted_at,admin_note')
+    .eq('partner_auth_user_id',user.id).order('collected_at',{ascending:false}).limit(100);
+  if(error){console.warn('[MediFinder COD panel]',error);return;}
+  const rows=data||[];
+  const due=rows.filter(r=>r.remittance_status==='due'||r.remittance_status==='rejected');
+  const submitted=rows.filter(r=>r.remittance_status==='submitted');
+  const verified=rows.filter(r=>r.remittance_status==='verified');
+  const escText=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let panel=document.getElementById('mfPartnerCODPanel');
+  if(!panel){panel=document.createElement('section');panel.id='mfPartnerCODPanel';panel.style.cssText='margin:18px 0;padding:16px;border:1px solid #dce7e4;border-radius:14px;background:#fff;color:#18302c';host.appendChild(panel);}
+  panel.innerHTML=`
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+      <div><strong style="font-size:16px">COD Collection → MediFinder India</strong><div style="font-size:12px;color:#64748b;margin-top:4px">Customer cash collected by you must be remitted to MediFinder. It is not partner earnings.</div></div>
+      <strong style="font-size:20px;color:#b42318">₹${due.reduce((s,r)=>s+Number(r.amount||0),0).toLocaleString('en-IN')}</strong>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;font-size:12px">
+      <span>Due: <b>${due.length}</b></span><span>Submitted: <b>${submitted.length}</b></span><span>Verified: <b>${verified.length}</b></span>
+    </div>
+    ${due.length?due.map(r=>`
+      <div style="border-top:1px solid #edf1f0;padding:12px 0;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center">
+        <div><b>${escText(r.booking_ref||r.id)}</b><div style="font-size:12px;color:#64748b">${escText(r.service_type.replace('_',' '))} · Collected ₹${Number(r.amount||0).toLocaleString('en-IN')}${r.remittance_status==='rejected'?' · Rejected: '+escText(r.admin_note||'Please submit again'):''}</div></div>
+        <div style="min-width:min(240px,100%);display:flex;gap:6px;flex-wrap:wrap">
+          <input data-mf-cod-ref="${escText(r.id)}" maxlength="100" placeholder="Bank / UPI transfer reference" style="flex:1;min-width:140px;padding:9px;border:1px solid #ccd8d5;border-radius:8px">
+          <button type="button" data-mf-cod-submit="${escText(r.id)}" style="padding:9px 12px;border:0;border-radius:8px;background:#0e5c52;color:white;font-weight:700">${r.remittance_status==='rejected'?'Resubmit':'Submit'}</button>
+        </div>
+      </div>`).join(''):'<p style="font-size:13px;color:#64748b;margin:14px 0">No COD amount is currently due for remittance.</p>'}
+    ${submitted.length?'<div style="font-size:12px;color:#946200;margin-top:8px">Submitted remittances are waiting for MediFinder Admin verification.</div>':''}
+    ${verified.length?'<div style="font-size:12px;color:#237044;margin-top:6px">Verified remittances: ₹'+verified.reduce((s,r)=>s+Number(r.amount||0),0).toLocaleString('en-IN')+'</div>':''}
+  `;
+}
+document.addEventListener('click',async function(event){
+  const button=event.target.closest('[data-mf-cod-submit]');
+  if(!button)return;
+  const id=button.getAttribute('data-mf-cod-submit');
+  const input=document.querySelector('[data-mf-cod-ref="'+id+'"]');
+  const reference=(input?.value||'').trim();
+  if(!reference){if(input)input.focus();return;}
+  button.disabled=true;button.textContent='Submitting…';
+  const {error}=await supabaseClient.from('partner_cod_remittances')
+    .update({remittance_status:'submitted',remittance_reference:reference})
+    .eq('id',id).in('remittance_status',['due','rejected']);
+  if(error){button.disabled=false;button.textContent='Submit';alert('Could not submit COD remittance: '+error.message);return;}
+  await mfMountPartnerCODPanel();
+});
+
 async function updateBookingStatus(id,status){
   const r=await bkSetStatus(id,status);
   if(!r.ok){console.error('Collection update',r.err);toast('Could not update: '+bkErrText(r.err),'error');return}
+  if(String(status).toLowerCase()==='completed'){
+    const {data:paymentRow}=await supabaseClient.from('lab_bookings').select('payment_mode,payment_method,payment_status').eq('id',id).maybeSingle();
+    const method=String(paymentRow?.payment_method||paymentRow?.payment_mode||paymentRow?.payment_status||'').toLowerCase();
+    if(/cod|cash|unpaid/.test(method)){
+      const recorded=await mfRecordPartnerCOD('lab_booking',id);
+      if(!recorded)toast('Collection completed, but COD remittance could not be recorded. Contact Admin.','warning');
+    }
+  }
   toast('Collection status updated','success');
   closeModal();await refreshBookings();renderAll();
 }
@@ -1453,6 +1524,8 @@ window.addEventListener('resize',()=>{if(window.innerWidth>760)closeSide()});
 <script src="medifinder-language.js?v=3"></script>
 <section id="sample-collector-legal" style="padding:24px;margin:16px;border:1px solid #ddd;border-radius:12px"><h2>Sample Collection Partner Terms and Privacy</h2><p>Maintain required training, credentials and approvals; work within your competence and law. Identify the patient, explain collection and obtain informed consent. Follow appropriate hygiene, PPE, sharps, labeling, packaging, storage, transport and chain-of-custody requirements and lab protocols. Do not collect if unsafe or outside your scope. The responsible laboratory is responsible for processing, testing, interpretation and reporting. Report spills, injuries, mislabeling, incidents or data breaches promptly. Patient, booking, test, contact, location, report and payout data may be processed for collection, reporting, support and lawful compliance; use it only as necessary, secure it and never reuse it for unrelated purposes. Contact support@medifinderindia.com or +91 9593625498.</section>
 
-<script src="/analytics-consent.js?v=1" defer></script>
+<script src="/analytics-consent.js?v=1" defer>if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>mfMountPartnerCODPanel(),{once:true});
+else mfMountPartnerCODPanel();
+</script>
 </body>
 </html>
