@@ -184,7 +184,9 @@ begin
     raise exception 'Enter the bank or UPI transfer reference';
   end if;
   new.remittance_amount := old.amount;
+  new.remittance_reference := trim(new.remittance_reference);
   new.submitted_at := now();
+  new.admin_note := null;
   new.verified_at := null;
   new.verified_by := null;
   new.updated_at := now();
