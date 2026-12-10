@@ -109,7 +109,9 @@ async function insertBooking(draft:any, paymentStatus:string, utr:string|null) {
   }
   if(draft.service_type==="ambulance") {
     const paid=paymentStatus==="Paid";
-    const row={...p,status:"searching",payment_status:paid?"paid":"unpaid",payment_utr:utr,payment_verification_status:utr?"verified":null,payment_verified_at:utr?new Date().toISOString():null};
+    const random=new Uint32Array(1);crypto.getRandomValues(random);
+    const otp=String((random[0]%900000)+100000);
+    const row={...p,otp,status:"searching",payment_status:paid?"paid":"unpaid",payment_utr:utr,payment_verification_status:utr?"verified":null,payment_verified_at:utr?new Date().toISOString():null};
     const {data,error}=await admin.from("ambulance_bookings").insert(row).select("id").single();
     if(error) throw new Error("Ambulance booking could not be created: "+error.message);
     return data;
