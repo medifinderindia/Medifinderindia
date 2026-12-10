@@ -1595,8 +1595,8 @@ async function updateBookingStatus(id, status){
   const { error } = await supabaseClient.from('ambulance_bookings').update(fields).eq('id', id).eq('driver_id', driverRow.id);
   if (error) { MedUtils.handleError(error, 'Update trip'); return; }
   if(status==='completed'){
-    const {data:paymentRow}=await supabaseClient.from('ambulance_bookings').select('payment_status').eq('id',id).maybeSingle();
-    if(paymentRow&&/cash|cod|unpaid/.test(String(paymentRow.payment_status||'').toLowerCase())){
+    const {data:paymentRow}=await supabaseClient.from('ambulance_bookings').select('payment_method,payment_status').eq('id',id).maybeSingle();
+    if(paymentRow&&String(paymentRow.payment_method||'').toLowerCase()==='cod'){
       const recorded=await mfRecordPartnerCOD('ambulance_booking',id);
       if(!recorded)MedUtils.toast('Trip completed, but COD remittance could not be recorded. Contact Admin.','warning');
     }
