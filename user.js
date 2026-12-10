@@ -7139,12 +7139,14 @@ function renderOrdersUI() {
 
         const itemCount = (order.items_text || '').split(',').map(t => t.trim()).filter(Boolean).length;
         const itemCountLabel = itemCount > 0 ? `${itemCount} item${itemCount > 1 ? 's' : ''}` : '';
-        const isLocalOrder = ['express','sameday','same_day','same-day'].includes(String(order.delivery_speed || '').toLowerCase());
+        const localSpeed = String(order.delivery_speed || '').toLowerCase();
+        const isLocalOrder = ['express','sameday','same_day','same-day'].includes(localSpeed);
+        const isSameDayOrder = /same/.test(localSpeed);
         const inTransit = ['picked_up', 'shipped', 'broadcasted', 'out_for_delivery', 'in_transit'].includes(s);
         const etaVal = parseFloat(order.eta_minutes);
         const etaLabel = isLocalOrder
-            ? ((inTransit && !isNaN(etaVal) && etaVal > 0 && etaVal <= 1440) ? `ETA ${Math.max(1, Math.round(etaVal))} min` : (String(order.delivery_speed).toLowerCase().includes('same') ? 'Same-day delivery' : '30-minute delivery'))
-            : (['shipped','in_transit','out_for_delivery'].includes(s) ? 'Standard delivery · 5–7 days' : 'Standard delivery · 5–7 days');
+            ? (isSameDayOrder ? 'Same-day delivery' : ((inTransit && !isNaN(etaVal) && etaVal > 0 && etaVal <= 1440) ? `ETA ${Math.max(1, Math.round(etaVal))} min` : '30-minute delivery'))
+            : 'Standard delivery · 5–7 days';
         const showQuickActions = s !== 'cancelled';
         const trackOnclick = isRx
             ? `window.openRxOrderTrackingModal('${(order.rx_id || '').toString().replace(/'/g, "\\'")}','${s}')`
