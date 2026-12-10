@@ -1,6 +1,5 @@
-/* MediFinder India — privacy-first Google Analytics consent + GTM loader.
-   Default analytics consent is denied. GTM is loaded only after the default consent
-   state is registered; the GA4 Google tag fires only after the visitor accepts analytics. */
+/* MediFinder India — full-page analytics consent.
+   Analytics remains denied until the visitor explicitly accepts. */
 (function () {
   'use strict';
   var GTM_ID = 'GTM-MX2BL7RS';
@@ -12,9 +11,8 @@
   function gtag(){ window.dataLayer.push(arguments); }
   window.gtag = window.gtag || gtag;
 
-  var accepted = saved === 'accepted';
   gtag('consent', 'default', {
-    analytics_storage: accepted ? 'granted' : 'denied',
+    analytics_storage: saved === 'accepted' ? 'granted' : 'denied',
     ad_storage: 'denied',
     ad_user_data: 'denied',
     ad_personalization: 'denied',
@@ -30,36 +28,54 @@
   if (first && first.parentNode) first.parentNode.insertBefore(loader, first);
   else document.head.appendChild(loader);
 
-  function updateConsent(grant) {
+  function saveChoice(grant) {
+    var choice = grant ? 'accepted' : 'rejected';
+    try { localStorage.setItem(STORAGE_KEY, choice); } catch (e) {}
     gtag('consent', 'update', {
       analytics_storage: grant ? 'granted' : 'denied',
       ad_storage: 'denied',
       ad_user_data: 'denied',
       ad_personalization: 'denied'
     });
-    try { localStorage.setItem(STORAGE_KEY, grant ? 'accepted' : 'rejected'); } catch (e) {}
-    var panel = document.getElementById('mf-analytics-consent');
-    if (panel) panel.remove();
+    saved = choice;
+    var page = document.getElementById('mf-analytics-consent-page');
+    if (page) page.remove();
+    document.body.style.overflow = '';
   }
 
-  function showBanner() {
+  function showConsentPage() {
     if (saved === 'accepted' || saved === 'rejected') return;
-    if (document.getElementById('mf-analytics-consent')) return;
-    var panel = document.createElement('section');
-    panel.id = 'mf-analytics-consent';
-    panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-modal', 'true');
-    panel.setAttribute('aria-labelledby', 'mf-consent-title');
-    panel.style.cssText = 'position:fixed;left:14px;right:14px;bottom:14px;z-index:2147483001;max-width:560px;margin:0 auto;background:#fff;color:#202124;border:1px solid #e5e7eb;border-radius:16px;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.22);font:14px/1.5 Arial,sans-serif;';
-    panel.innerHTML = '<div id="mf-consent-title" style="font-size:17px;font-weight:700;margin-bottom:7px;">Your privacy matters</div><p style="margin:0 0 14px;color:#555;">MediFinder India uses Google Analytics to understand website visits and improve the service. Analytics stays off unless you choose Accept. Your choice will be saved on this device.</p><div style="display:flex;gap:9px;flex-wrap:wrap;"><button type="button" id="mf-consent-reject" style="flex:1;min-width:105px;border:1px solid #d1d5db;border-radius:10px;background:#fff;color:#333;padding:11px 14px;font-weight:700;">Reject</button><button type="button" id="mf-consent-accept" style="flex:1;min-width:130px;border:0;border-radius:10px;background:#d6334a;color:#fff;padding:11px 14px;font-weight:700;">Accept analytics</button></div>';
-    document.body.appendChild(panel);
-    document.getElementById('mf-consent-reject').addEventListener('click', function () { updateConsent(false); });
-    document.getElementById('mf-consent-accept').addEventListener('click', function () { updateConsent(true); });
+    if (document.getElementById('mf-analytics-consent-page')) return;
+
+    var page = document.createElement('main');
+    page.id = 'mf-analytics-consent-page';
+    page.setAttribute('aria-labelledby', 'mf-consent-title');
+    page.style.cssText = 'position:fixed;inset:0;z-index:2147483001;width:100%;height:100%;min-height:100dvh;overflow-y:auto;display:grid;place-items:center;box-sizing:border-box;padding:24px;background:radial-gradient(circle at 85% 10%,rgba(255,255,255,.22),transparent 28%),linear-gradient(145deg,#a9001d 0%,#df0628 54%,#f36b78 100%);font:15px/1.6 Arial,sans-serif;color:#202533;';
+    page.innerHTML = `
+      <section style="width:min(100%,520px);box-sizing:border-box;padding:clamp(24px,6vw,38px);border:1px solid rgba(255,255,255,.65);border-radius:26px;background:#fff;box-shadow:0 24px 70px rgba(60,0,12,.24);">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:28px;">
+          <div style="display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#fff0f2;color:#d90025;font-size:21px;"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i></div>
+          <div style="font-size:15px;font-weight:900;letter-spacing:.3px;color:#202533;">MEDI<span style="color:#d90025;">FINDER</span> <span style="font-size:10px;color:#7c8492;">INDIA</span></div>
+        </div>
+        <div style="display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:30px;background:#fff0f2;color:#c50024;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;"><i class="fa-solid fa-shield-halved"></i> Your privacy choices</div>
+        <h1 id="mf-consent-title" style="margin:15px 0 10px;font-size:clamp(27px,6vw,34px);line-height:1.15;font-weight:800;color:#202533;">Your privacy matters</h1>
+        <p style="margin:0 0 14px;color:#596273;font-size:14px;">MediFinder India would like to use Google Analytics to understand website visits and improve the service.</p>
+        <p style="margin:0 0 24px;padding:13px 14px;border-left:3px solid #d90025;border-radius:0 10px 10px 0;background:#fff7f8;color:#596273;font-size:12px;">Analytics stays off unless you choose <strong>Accept analytics</strong>. If you choose Reject, analytics remains off. Your choice is saved on this device and this page will not appear again.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <button type="button" id="mf-consent-reject" style="min-height:48px;border:1px solid #d9dee7;border-radius:12px;background:#fff;color:#333b49;padding:12px 14px;font-size:13px;font-weight:800;cursor:pointer;">Reject</button>
+          <button type="button" id="mf-consent-accept" style="min-height:48px;border:0;border-radius:12px;background:#d90025;color:#fff;padding:12px 14px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 7px 16px rgba(217,0,37,.2);">Accept analytics</button>
+        </div>
+        <p style="margin:18px 0 0;text-align:center;font-size:11px;color:#8b93a1;">Read our <a href="/privacy.html" style="color:#c50024;font-weight:700;text-decoration:underline;">Privacy Policy</a>.</p>
+      </section>`;
+    document.body.appendChild(page);
+    document.body.style.overflow = 'hidden';
+    document.getElementById('mf-consent-reject').addEventListener('click', function () { saveChoice(false); });
+    document.getElementById('mf-consent-accept').addEventListener('click', function () { saveChoice(true); });
   }
 
   function init() {
     if (saved === 'accepted' || saved === 'rejected') return;
-    showBanner(false);
+    showConsentPage();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
