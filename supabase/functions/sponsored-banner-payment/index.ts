@@ -148,10 +148,10 @@ Deno.serve(async (req: Request) => {
       const raw = await gatewayResponse.text();
       let result: any = {}; try { result = JSON.parse(raw); } catch {}
       const data = result?.data && typeof result.data === "object" ? result.data : result;
-      const gatewayId = String(data?.order_id || "");
+      const gatewayId = String(data?.order_id || data?.id || "");
       const amount = Number(data?.payable_amount ?? data?.amount);
       let checkout: URL | null = null;
-      try { checkout = new URL(String(data?.checkout_url || data?.payment_url || "")); } catch {}
+      try { checkout = new URL(String(data?.checkout_url || data?.payment_url || data?.url || "")); } catch {}
       if (!gatewayResponse.ok || String(result?.status || "").toLowerCase() !== "success" || !gatewayId || !Number.isFinite(amount) || Math.abs(amount - INR_AMOUNT) >= 0.01 || !checkout || checkout.protocol !== "https:" || checkout.hostname !== "famgateway.in" || checkout.pathname !== "/pay.php") {
         await admin.from("sponsored_banner_ads").update({ status: "failed" }).eq("id", row.id);
         return json({ error: "FamGateway did not return a valid ₹20 checkout link. No banner was activated." }, 502);
