@@ -332,18 +332,23 @@ async function loadPrescriptionsFromDB(){
 }
 
 function loadTransactionsFromDB(){
-  // No separate payment-gateway ledger table exists in the schema — orders IS
-  // the real source of truth for payments, so transactions are derived from it.
+  // COD collected by a partner is not the same as money received by MediFinder.
   const statusMap = { delivered:"success", cancelled:"failed", failed:"failed" };
-  DATA.transactions = DATA.orders.map(o=>({
-    id: "TXN-"+String(o.id).slice(-8),
-    order: o.id,
-    type: "Order Payment",
-    amount: o.total,
-    method: o.payment,
-    status: statusMap[o.status] || "pending",
-    date: o.date,
-  }));
+  DATA.transactions = DATA.orders.map(o=>{
+    const cod=String(o.payment||"").toUpperCase()==="COD";
+    const orderStatus=String(o.status||"").toLowerCase();
+    return {
+      id:"TXN-"+String(o.id).slice(-8),
+      order:o.id,
+      type:"Order Payment",
+      amount:o.total,
+      method:o.payment,
+      status:cod
+        ? (["delivered","completed"].includes(orderStatus)?"Collected by partner · remittance due":"COD awaiting collection")
+        : (statusMap[orderStatus]||"pending"),
+      date:o.date,
+    };
+  });
 }
 
 async function loadMerchantPayoutsFromDB(){
