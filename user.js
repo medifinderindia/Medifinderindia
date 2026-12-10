@@ -5736,12 +5736,12 @@ async function processFinalOrderPayloadInternal() {
     if (subtotal > 0 && !freeDeliveryForOrder) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         orderDeliveryFee = getStandardDeliveryFee(tier.delivery);
-        const currentQuote = selectedDeliverySpeed === "manual" ? mfActiveNimbusQuote(addr.pincode) : null;
-        if (currentQuote) orderDeliveryFee = currentQuote.rate;
         orderShippingFee = Number(tier.shipping) || 0;
         orderPlatformFee = Number(tier.platform) || 0;
         orderProcessingFee = Number(tier.processing) || 0;
     }
+    const currentQuote = selectedDeliverySpeed === "manual" ? mfActiveNimbusQuote(addr.pincode) : null;
+    if (currentQuote) orderDeliveryFee = currentQuote.rate;
     const orderCodFee = subtotal > 0 && selectedPaymentMethod === "COD" ? 11 : 0;
     const orderSpeedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
 
