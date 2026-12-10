@@ -7954,7 +7954,7 @@ html[data-theme="dark"] picture {
 .mf-orders-category-heading span{font-size:10px;color:#8b94a2}
 .mf-orders-category-scroll{display:flex;gap:8px;overflow-x:auto;padding:2px 1px 7px;scrollbar-width:none}
 .mf-orders-category-scroll::-webkit-scrollbar{display:none}
-.mf-order-category{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;padding:10px 13px;border:1px solid #e9edf2;border-radius:13px;background:#fff;color:#596475;font:700 11px inherit;cursor:pointer;white-space:nowrap;transition:all .18s}
+.mf-order-category{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;padding:10px 13px;border:1px solid #e9edf2;border-radius:13px;background:#fff;color:#596475;font-size:11px;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;transition:all .18s}
 .mf-order-category i{color:#d51d3b}
 .mf-order-category.is-active{border-color:#d51d3b;background:#fff3f5;color:#b90e2b;box-shadow:0 4px 12px rgba(213,29,59,.08)}
 .mf-orders-toolbar{grid-template-columns:minmax(0,1.5fr) minmax(125px,.7fr) minmax(125px,.7fr) minmax(130px,.7fr)}
