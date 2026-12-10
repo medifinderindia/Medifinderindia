@@ -85,7 +85,12 @@ Deno.serve(async(req:Request)=>{
    if(pe||!promo||promo.type!=="featured"||promo.status!=="pending_payment")return json({error:"Pending featured promotion not found"},404);
    const {data:existing}=await admin.from("featured_promotion_payments").select("*").eq("promotion_id",promo.id).eq("merchant_id",merchant.id).in("status",["pending","gateway_opened"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
    if(existing){
-    if(existing.status==="gateway_opened"&&existing.gateway_order_id&&existing.payment_url){
+    if(existing.status==="pending"&&!existing.gateway_order_id){
+     const startedAt=Date.parse(existing.updated_at||existing.created_at||"");
+     if(Number.isFinite(startedAt)&&Date.now()-startedAt>=6*60*1000){
+      await admin.from("featured_promotion_payments").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",existing.id).eq("status","pending");
+     }else return json({status:"processing",notice:"The previous FamGateway request is still being reconciled. Wait a few minutes before retrying."},202);
+    }else if(existing.status==="gateway_opened"&&existing.gateway_order_id&&existing.payment_url){
      const checked=await check(String(existing.gateway_order_id),Number(existing.amount));
      if(checked.status==="verified"){
       const now=new Date().toISOString();
