@@ -33,6 +33,9 @@ create index if not exists partner_cod_remittances_status_idx
   on public.partner_cod_remittances (remittance_status, collected_at desc);
 create index if not exists partner_cod_remittances_partner_idx
   on public.partner_cod_remittances (partner_auth_user_id, collected_at desc);
+create unique index if not exists partner_cod_remittances_transfer_ref_unique
+  on public.partner_cod_remittances (lower(remittance_reference))
+  where remittance_reference is not null and remittance_status in ('submitted','verified');
 
 alter table public.partner_cod_remittances enable row level security;
 revoke all on public.partner_cod_remittances from anon;
@@ -146,7 +149,16 @@ begin
      or new.booking_id <> old.booking_id
      or new.partner_auth_user_id <> old.partner_auth_user_id
      or new.amount <> old.amount
-     or new.partner_id <> old.partner_id then
+     or new.partner_id <> old.partner_id
+     or new.partner_name <> old.partner_name
+     or new.booking_ref <> old.booking_ref
+     or new.currency <> old.currency
+     or new.collection_status <> old.collection_status
+     or new.collected_at <> old.collected_at
+     or new.created_at <> old.created_at
+     or new.verified_at is distinct from old.verified_at
+     or new.verified_by is distinct from old.verified_by
+     or new.admin_note is distinct from old.admin_note then
     raise exception 'Only a pending COD remittance can be submitted by its assigned partner';
   end if;
   if coalesce(trim(new.remittance_reference),'') = '' then
