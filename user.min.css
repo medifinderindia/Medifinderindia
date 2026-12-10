@@ -7995,3 +7995,11 @@ html[data-theme="dark"] picture {
 #order-detail-body #od-feedback-submit{background:#d71937!important;border-radius:11px!important;font-weight:800!important}
 #order-detail-body .mf-pol-card{border-radius:17px!important;box-shadow:0 5px 17px rgba(25,35,55,.045)}
 @media(max-width:560px){#order-detail-modal{padding:0!important}#order-detail-sheet{width:100%!important;height:100dvh!important;max-height:100dvh!important;border:0;border-radius:0!important}#order-detail-sheet>div:first-child{border-radius:0!important}#order-detail-body{padding:13px!important}}
+
+
+/* Structured payment, shipment and patient details */
+#order-detail-body .mf-order-detail-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 0;border-top:1px solid #f0f2f5;font-size:11px}
+#order-detail-body .mf-order-detail-row:first-of-type{border-top:0}
+#order-detail-body .mf-order-detail-row span{color:#7a8493}
+#order-detail-body .mf-order-detail-row b{max-width:62%;color:#263244;text-align:right;overflow-wrap:anywhere;font-size:11px}
+#order-detail-body #od-report-btn{width:100%;min-height:42px;border:0;border-radius:11px;background:#d71937;color:#fff;font-size:11px;font-weight:800}
