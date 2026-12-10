@@ -6849,18 +6849,29 @@ function renderOrdersUI() {
                         <i class="fa-solid fa-chevron-right" style="color:#ccc;"></i>
                     </div>
                 </div>
-                <!-- ✅ Item 4 fix: removed the Track Order / Invoice quick-action
-                     buttons that used to sit directly on this list card —
-                     they duplicated the same Track / Invoice buttons already
-                     inside the full Order Details sheet opened by tapping the
-                     card (see showTrack/showInvoice below), which is what
-                     "track r invoice bar hoye গেছে" (Track & Invoice showing
-                     up twice) was about. One clear entry point now: tap the
-                     card to see full details, tracking and the invoice. -->
-                ${showQuickActions ? `<p style="margin:8px 0 0;padding-top:8px;border-top:1px solid #f4f6f8;font-size:0.7rem;color:#a4b0be;text-align:center;"><i class="fa-solid fa-hand-pointer"></i> Tap for tracking${!isRx ? ' & invoice' : ''}</p>` : ''}
+                <div class="mf-order-card-actions">
+                    \${showQuickActions ? \`<button type="button" class="mf-order-track-btn" data-order-action="track" data-order-id="\${mfEsc(id)}"><i class="fa-solid fa-location-crosshairs"></i> \${['express','sameday','same_day','same-day'].includes(String(order.delivery_speed || '').toLowerCase()) ? 'Live Track' : 'Track Now'}</button>\` : ''}
+                    <button type="button" class="mf-order-help-btn" data-order-action="help" data-order-id="\${mfEsc(id)}"><i class="fa-solid fa-headset"></i> Help</button>
+                </div>
             </div>
         `;
     }).join('');
+
+    listContainer.querySelectorAll('[data-order-action]').forEach(btn => {
+        btn.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const orderId = btn.getAttribute('data-order-id');
+            const order = getUnifiedOrdersList().find(o => String(o.order_id || o.id) === String(orderId));
+            if (btn.getAttribute('data-order-action') === 'help') {
+                window.openOrderHelpSheet(orderId);
+            } else if (order && order.is_prescription_order) {
+                window.openRxOrderTrackingModal(order.rx_id || String(orderId).replace(/^RX-/, ''), String(order.status || '').toLowerCase());
+            } else {
+                window.openOrderTrackingAction(orderId);
+            }
+        });
+    });
 
     const uniqueMerchantIds = [...new Set(orders.map(o => o.merchant_id).filter(Boolean))];
     uniqueMerchantIds.forEach(async (mid) => {
