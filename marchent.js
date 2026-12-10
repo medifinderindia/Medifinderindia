@@ -897,7 +897,7 @@ console.log("marchent.js v15 loaded");
         await notifyCustomer(order, { title: 'Order on the way', message: `Your order ${order.code} has been handed over to ${who}.`, orderCode: order.code });
         return { ok: true, mode: 'courier', awb: body.awb_code, courier: body.courier_name, cost: body.cost };
       } catch (e) {
-        console.warn('Courier auto-dispatch failed, falling back to manual courier picker', e);
+        console.warn('NimbusPost dispatch failed; order remains Accepted and retryable. No alternate courier or rider fallback is allowed.', e);
         return { ok: false, error: e };
       }
     },
