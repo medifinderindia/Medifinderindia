@@ -11268,8 +11268,8 @@ async function finalizeBooking(paymentStatus, popup){
   };
   let result;
   if(selectedPaymentMethod==='cod'){
-    result=await mfServiceFamGatewayRequest("cod",{service_type:"lab",booking_payload:payload});
-    if(result.status!=="booked"||!result.booking_id)throw new Error("COD lab booking could not be confirmed.");
+    result=await mfCreateServiceCODBooking("lab",payload);
+    if(result.status!=="booked"||!result.booking_id){showToast("COD booking is still processing. Do not submit again; check My Bookings shortly.","info");return false;}
     payload.payment_method="cod";payload.payment_status="unpaid";
   }else{
     result=await mfStartServiceFamGatewayCheckout("lab",payload,patientPhone.value,document.getElementById("lb_famStatus"),popup);
@@ -11881,8 +11881,8 @@ async function submitNurseBooking(method,popup){
   try{
     let result;
     if(method==='cod'){
-      result=await mfServiceFamGatewayRequest('cod',{service_type:'nurse',booking_payload:payload});
-      if(result.status!=='booked'||!result.booking_id)throw new Error('COD nurse booking could not be confirmed.');
+      result=await mfCreateServiceCODBooking('nurse',payload);
+      if(result.status!=='booked'||!result.booking_id){showToast('COD booking is still processing. Do not submit again; check My Bookings shortly.','info');return false;}
       payload.payment_method='cod';payload.payment_status='unpaid';
     }else{
       result=await mfStartServiceFamGatewayCheckout('nurse',payload,contactNo.value,document.getElementById('nb_famStatus'),popup);
@@ -12255,8 +12255,8 @@ $("ab_confirmBookBtn").addEventListener("click",async()=>{
     };
     let result;
     if(method==="cod"){
-      result=await mfServiceFamGatewayRequest("cod",{service_type:"ambulance",booking_payload:payload});
-      if(result.status!=="booked"||!result.booking_id)throw new Error("COD ambulance booking could not be confirmed.");
+      result=await mfCreateServiceCODBooking("ambulance",payload);
+      if(result.status!=="booked"||!result.booking_id){$("ab_bookingMsg").textContent="COD booking is still processing. Do not submit again; refresh My Bookings shortly.";return;}
     }else{
       result=await mfStartServiceFamGatewayCheckout("ambulance",payload,phone,$("ab_paymentStatus"),popup);
       if(result.status!=="booked")return;
