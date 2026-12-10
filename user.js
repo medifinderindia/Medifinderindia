@@ -6730,7 +6730,24 @@ window.openOrderHelpSheet = function(orderId, initialIssue) {
             body.innerHTML='<p>Cancellation is available only before dispatch, subject to the current order state.</p><button type="button" class="mf-help-detail-btn">Open Order Details</button>';
             body.querySelector('button').onclick=()=>{close();window.openOrderDetailModal(id);};
         } else if(issue==='address'){
-            body.textContent='Address or phone changes are requests, not guaranteed after processing starts. Contact Support immediately before dispatch.';
+            body.innerHTML='<form class="mf-order-change-form"><label>Delivery address<textarea name="address" required rows="3">'+mfEsc(order.customer_address||order.delivery_address||order.address||'')+'</textarea></label><div class="mf-order-change-grid"><label>PIN code<input name="pincode" inputmode="numeric" maxlength="6" required value="'+mfEsc(order.pincode||order.delivery_pincode||'')+'"></label><label>Phone<input name="phone" inputmode="numeric" maxlength="10" value="'+mfEsc(order.customer_phone||order.user_phone||'')+'"></label></div><div class="mf-order-change-grid"><label>City<input name="city" value="'+mfEsc(order.city||'')+'"></label><label>State<input name="state" value="'+mfEsc(order.state||'')+'"></label></div><label>Landmark<input name="landmark" value="'+mfEsc(order.landmark||'')+'"></label><button type="submit" class="mf-help-detail-btn">Submit change request</button></form>';
+            body.querySelector('form').addEventListener('submit',async e=>{
+                e.preventDefault();
+                const f=e.currentTarget, fd=new FormData(f), btn=f.querySelector('button');
+                const addressPayload={order_id:id,action:'address',address:String(fd.get('address')||'').trim(),pincode:String(fd.get('pincode')||'').trim(),city:String(fd.get('city')||'').trim(),state:String(fd.get('state')||'').trim(),landmark:String(fd.get('landmark')||'').trim()};
+                btn.disabled=true;btn.textContent='Sending…';
+                try{
+                    const {data,error}=await supabase.functions.invoke('order-help',{body:addressPayload});
+                    if(error||!data?.success)throw new Error(data?.error||error?.message||'Address request failed');
+                    const phone=String(fd.get('phone')||'').replace(/\\D/g,'');
+                    if(phone && phone!==String(order.customer_phone||order.user_phone||'').replace(/\\D/g,'')){
+                        const contact=await supabase.functions.invoke('order-help',{body:{order_id:id,action:'contact',phone}});
+                        if(contact.error||!contact.data?.success)throw new Error(contact.data?.error||contact.error?.message||'Address saved, but phone change is still pending');
+                    }
+                    showToast(data.message||'Your change request has been received.','success');
+                    window.openOrderHelpSheet(id);
+                }catch(err){showToast(err.message||'Could not submit the change request.','error');btn.disabled=false;btn.textContent='Submit change request';}
+            });
         } else if(issue==='refund'){
             body.textContent='Refund timing depends on the payment method and payment provider. Check Order Details or contact Support with your transaction reference.';
         } else {
