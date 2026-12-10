@@ -68,7 +68,7 @@ async function quote(service:string,p:any,userId:string,userClient:any) {
       ||pickupLon < -180||pickupLon > 180||dropLon < -180||dropLon > 180) {
       throw new Error("Choose valid pickup and destination map locations before booking an ambulance.");
     }
-    if(!["non_ac","ac","icu"].includes(vehicle)) throw new Error("Select a valid ambulance type.");
+    if(!vehicle) throw new Error("Select an ambulance type.");
     if(!cleanText(p.patient_name,120)||!validPhone(p.contact_phone||p.phone)) throw new Error("Enter patient name and a valid 10-digit contact number.");
     if(!userClient) throw new Error("Authentication required for ambulance fare verification.");
     const {data:q,error}=await userClient.rpc("quote_customer_ambulance",{
