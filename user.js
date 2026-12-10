@@ -6842,8 +6842,8 @@ function renderOrdersUI() {
                     </div>
                 </div>
                 <div class="mf-order-card-actions">
-                    \${showQuickActions ? \`<button type="button" class="mf-order-track-btn" data-order-action="track" data-order-id="\${mfEsc(id)}"><i class="fa-solid fa-location-crosshairs"></i> \${['express','sameday','same_day','same-day'].includes(String(order.delivery_speed || '').toLowerCase()) ? 'Live Track' : 'Track Now'}</button>\` : ''}
-                    <button type="button" class="mf-order-help-btn" data-order-action="help" data-order-id="\${mfEsc(id)}"><i class="fa-solid fa-headset"></i> Help</button>
+                    <button type="button" class="mf-order-track-btn" data-order-action="track" data-order-id="${id}"><i class="fa-solid fa-location-crosshairs"></i> Track Now</button>
+                    <button type="button" class="mf-order-help-btn" data-order-action="help" data-order-id="\${id}"><i class="fa-solid fa-headset"></i> Help</button>
                 </div>
             </div>
         `;
