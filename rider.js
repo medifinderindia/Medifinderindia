@@ -3308,6 +3308,23 @@ async function uploadKycFile(inputId, folder) {
     return filePath;
 }
 
+const RIDER_TERMS_VERSION = 'RIDER-TC-2026-12-10-v1';
+const RIDER_PRIVACY_VERSION = 'RIDER-PP-2026-12-10-v1';
+
+async function recordRiderLegalAcceptance(riderId) {
+    const { data: authData, error: authError } = await supabaseClient.auth.getUser();
+    if (authError || !authData || !authData.user) {
+        throw new Error('Please sign in again before accepting the rider policies.');
+    }
+    const { error } = await supabaseClient.from('rider_legal_acceptances').insert([{
+        rider_id: riderId,
+        terms_version: RIDER_TERMS_VERSION,
+        privacy_version: RIDER_PRIVACY_VERSION,
+        acceptance_source: 'rider_kyc_submission'
+    }]);
+    if (error) throw error;
+}
+
 async function submitKycApplication() {
     if (!supabaseClient) return;
     const btn = document.getElementById('kycSubmitBtn');
@@ -3324,10 +3341,17 @@ async function submitKycApplication() {
             if (vErr) { showKycStep(st); showToast(vErr, 'error'); return; }
         }
 
+        const legalAcceptance = document.getElementById('riderLegalAcceptance');
+        if (!legalAcceptance || !legalAcceptance.checked) {
+            showKycStep(6);
+            showToast('Please read and accept the Rider Terms & Conditions and Privacy Policy before submitting KYC.', 'error');
+            return;
+        }
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
             showToast('No internet connection. Please connect to Wi-Fi/mobile data and try again.', 'error');
             return;
         }
+        await recordRiderLegalAcceptance(riderId);
         showToast('Uploading documents...', 'info');
         // একটা একটা করে আপলোড — ফোনে memory/network চাপ কম
         const up = {};
