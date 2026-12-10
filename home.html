@@ -1168,18 +1168,55 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
     </div>
 
     <div id="page-order" class="app-page" data-page="order">
-        <div class="order-screen premium-orders-screen">
-            <div class="orders-title-row">
-                <div>
-                    <span class="orders-kicker">YOUR SHOPPING JOURNEY</span>
-                    <h2 class="orders-main-title">My Orders</h2>
+        <main class="mf-orders-page">
+            <section class="mf-orders-hero">
+                <div class="mf-orders-hero-copy">
+                    <span class="mf-orders-eyebrow"><i class="fa-solid fa-shield-heart"></i> MEDIFINDER INDIA</span>
+                    <h1>My Orders</h1>
+                    <p>All your orders in one place. Track deliveries, view updates and get help whenever you need it.</p>
                 </div>
-                <button type="button" class="orders-help-btn" id="orders-help-btn" aria-label="Help">
-                    <i class="fa-solid fa-headset"></i>
-                </button>
-            </div>
-            <div id="order-list" class="dynamic-order-list"></div>
-        </div>
+                <div class="mf-orders-hero-art" aria-hidden="true"><i class="fa-solid fa-box-open"></i><span class="mf-orders-art-dot"></span></div>
+            </section>
+
+            <section class="mf-orders-toolbar" aria-label="Find an order">
+                <label class="mf-orders-search">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <input type="search" id="mf-order-search" placeholder="Search by Order ID or product" aria-label="Search orders">
+                </label>
+                <label class="mf-orders-filter">
+                    <span>Order status</span>
+                    <select id="mf-order-status-filter" aria-label="Filter orders by status">
+                        <option value="all">All Orders</option>
+                        <option value="pending">Pending</option>
+                        <option value="accepted">Accepted</option>
+                        <option value="processing">Processing</option>
+                        <option value="packed">Packed</option>
+                        <option value="broadcasted">Rider Assigned</option>
+                        <option value="shipped">Shipped</option>
+                        <option value="picked_up">Picked Up</option>
+                        <option value="in_transit">In Transit</option>
+                        <option value="out_for_delivery">Out for Delivery</option>
+                        <option value="delivered">Delivered</option>
+                        <option value="cancelled">Cancelled</option>
+                        <option value="rejected">Rejected</option>
+                    </select>
+                </label>
+            </section>
+
+            <section class="mf-orders-list-section">
+                <div class="mf-orders-section-heading">
+                    <div><span>YOUR ACTIVITY</span><h2>Recent orders</h2></div>
+                    <span class="mf-orders-live"><i></i> Live updates</span>
+                </div>
+                <div id="order-list" class="dynamic-order-list"></div>
+            </section>
+
+            <button type="button" id="mf-no-order-payment-help" class="mf-no-order-payment-help">
+                <span class="mf-payment-help-icon"><i class="fa-solid fa-circle-question"></i></span>
+                <span><strong>Payment deducted but no order?</strong><small>Tell our support team and we’ll help you check it.</small></span>
+                <i class="fa-solid fa-chevron-right mf-payment-help-arrow"></i>
+            </button>
+        </main>
 
         <div id="tracking-modal" class="modal">
             <div class="modal-content tracking-premium-modal">
@@ -2887,6 +2924,6 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 })();
 </script>
 
-<script src="/analytics-consent.js?v=1" defer></script>
+<script src="/analytics-consent.js?v=3" defer></script>
 </body>
 </html>
