@@ -1,7 +1,6 @@
 -- Keep the database COD surcharge aligned with the customer checkout.
 -- The frontend and displayed order breakdown use INR 11; the existing
 -- security-definer RPC had a stale INR 10 constant.
-begin;
 
 do $$
 declare
