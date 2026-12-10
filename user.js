@@ -2405,10 +2405,10 @@ function mfRenderProductAssistant(data) {
     if(!root)return;
     const productId=String(data?.id??data?.product_id??data?.productId??data?.medicine_id??'');
     const name=mfProductText(data,['name','product_name','title'])||'this product';
+    if(root.dataset.bound==='1'){if(root._mfSetProductData)root._mfSetProductData(data);return;}
     root.dataset.productId=productId;root.dataset.productName=name;
     const log=root.querySelector('#mf-product-chat-log');
     if(log)log.innerHTML='<div class="mf-product-chat-bubble bot">Hello! Ask me about '+mfEsc(name)+' — product details, prescription status, delivery or returns.</div>';
-    if(root.dataset.bound==='1'){if(root._mfSetProductData)root._mfSetProductData(data);return;}
     root.dataset.bound='1';
     let activeData=data,faqRows=[];
     const addBubble=(text,who)=>{
