@@ -59,7 +59,7 @@ create or replace function public.guard_partner_cod_remittance()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := auth.uid();
@@ -159,6 +159,7 @@ begin
      or new.booking_ref <> old.booking_ref
      or new.currency <> old.currency
      or new.collection_status <> old.collection_status
+     or new.remittance_proof_path is distinct from old.remittance_proof_path
      or new.collected_at <> old.collected_at
      or new.created_at <> old.created_at
      or new.verified_at is distinct from old.verified_at
@@ -184,6 +185,9 @@ drop trigger if exists partner_cod_remittance_guard on public.partner_cod_remitt
 create trigger partner_cod_remittance_guard
 before insert or update on public.partner_cod_remittances
 for each row execute function public.guard_partner_cod_remittance();
+
+-- Trigger execution does not require client EXECUTE privileges; keep the definer function private.
+revoke all on function public.guard_partner_cod_remittance() from public, anon, authenticated;
 
 comment on table public.partner_cod_remittances is
   'Cash collected by assigned delivery/service partners from customers and later remitted to MediFinder India. This is company receivable, not partner earnings.';
