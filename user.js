@@ -6892,7 +6892,7 @@ window.openOrderComplaintForm = function(orderId, initialCategory) {
     const overlay = document.createElement('div');
     overlay.id = 'mf-order-complaint-form';
     overlay.className = 'mf-order-help-overlay';
-    overlay.innerHTML = '<section class="mf-order-help-sheet" role="dialog" aria-modal="true"><div class="mf-help-handle"></div><header class="mf-help-header"><div><h3>Raise a Complaint</h3><p>'+(orderId?'Order #'+mfEsc(orderId):'Payment / order issue')+'</p></div><button type="button" class="mf-sheet-close">×</button></header><form id="mf-complaint-form"><label class="mf-complaint-label">Category<select id="mf-complaint-category" required><option value="Delivery">Delivery</option><option value="Wrong medicine">Wrong medicine</option><option value="Damaged medicine">Damaged medicine</option><option value="Expired medicine">Expired medicine</option><option value="Payment">Payment deducted / order not created</option><option value="Other">Other</option></select></label><label class="mf-complaint-label">Subject<input id="mf-complaint-subject" required maxlength="120" placeholder="Briefly describe the issue"></label><label class="mf-complaint-label">Details<textarea id="mf-complaint-message" required maxlength="2500" rows="4" placeholder="Explain what happened"></textarea></label><label class="mf-complaint-label">Photos (required for wrong, damaged or expired medicine)<input id="mf-complaint-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="mf-help-photo-note">Maximum 5 images, 5 MB each. Never share a UPI PIN, password or OTP.</p><button type="submit" id="mf-complaint-submit" class="mf-help-detail-btn">Submit Complaint</button></form></section>';
+    overlay.innerHTML = '<section class="mf-order-help-sheet" role="dialog" aria-modal="true"><div class="mf-help-handle"></div><header class="mf-help-header"><div><h3>Raise a Complaint</h3><p>'+(orderId?'Order #'+mfEsc(orderId):'Payment / order issue')+'</p></div><button type="button" class="mf-sheet-close">×</button></header><form id="mf-complaint-form"><label class="mf-complaint-label">Category<select id="mf-complaint-category" required><option value="Delivery">Delivery</option><option value="Wrong medicine">Wrong medicine</option><option value="Damaged medicine">Damaged medicine</option><option value="Expired medicine">Expired medicine</option><option value="Payment">Payment deducted / order not created</option><option value="Other">Other</option></select></label><label class="mf-complaint-label">Subject<input id="mf-complaint-subject" required maxlength="120" placeholder="Briefly describe the issue"></label><label class="mf-complaint-label">Details<textarea id="mf-complaint-message" required maxlength="2500" rows="4" placeholder="Explain what happened"></textarea></label><div class="mf-help-payment-fields" id="mf-help-payment-fields" hidden><b>Payment information</b><label class="mf-complaint-label">Amount deducted (₹)<input id="mf-complaint-amount" type="number" min="1" step="0.01" placeholder="Amount"></label><label class="mf-complaint-label">UPI / transaction reference ID<input id="mf-complaint-reference" maxlength="80" placeholder="Transaction reference / UTR"></label><label class="mf-complaint-label">Payment date and approximate time<input id="mf-complaint-paid-at" type="datetime-local"></label></div><label class="mf-complaint-label">Photos (required for wrong, damaged or expired medicine)<input id="mf-complaint-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="mf-help-photo-note">Maximum 5 images, 5 MB each. Never share a UPI PIN, password or OTP.</p><button type="submit" id="mf-complaint-submit" class="mf-help-detail-btn">Submit Complaint</button></form></section>';
     document.body.appendChild(overlay);
     const close=()=>overlay.remove();
     overlay.querySelector('.mf-sheet-close').onclick=close;
@@ -6906,7 +6906,10 @@ window.openOrderComplaintForm = function(orderId, initialCategory) {
         subject.value=String(initialCategory)+' complaint';
     }
     if(order) message.value='Order ID: '+orderId+'\nProduct: '+(order.items_text||order.product_name||'')+'\nCurrent status: '+getOrderDisplayStatus(order)+'\n\n';
-    category.addEventListener('change',()=>{if(!subject.value)subject.value=category.value+' complaint';});
+    const paymentFields=overlay.querySelector('#mf-help-payment-fields');
+    const togglePaymentFields=()=>{if(paymentFields)paymentFields.hidden=category.value!=='Payment';};
+    category.addEventListener('change',()=>{if(!subject.value)subject.value=category.value+' complaint';togglePaymentFields();});
+    togglePaymentFields();
     overlay.querySelector('#mf-complaint-form').addEventListener('submit',async e=>{
         e.preventDefault();
         const btn=overlay.querySelector('#mf-complaint-submit');
@@ -6927,9 +6930,14 @@ window.openOrderComplaintForm = function(orderId, initialCategory) {
                 if(up.error)throw up.error;
                 paths.push(path);
             }
-            const details=message.value.trim()+'\nOrder ID: '+(orderId||'Not available')+'\nEvidence files: '+(paths.length?paths.join('\n'):'None');
+            const amount=overlay.querySelector('#mf-complaint-amount')?.value||'';
+            const reference=overlay.querySelector('#mf-complaint-reference')?.value?.trim()||'';
+            const paidAt=overlay.querySelector('#mf-complaint-paid-at')?.value||'';
+            if(cat==='Payment'&&(!amount||!reference)){throw new Error('For a payment complaint, enter the amount and transaction reference ID.');}
+            const paymentDetails=cat==='Payment'?'\nAmount deducted: ₹'+amount+'\nTransaction reference: '+reference+'\nPayment time: '+(paidAt||'Not provided'):'';
+            const details=message.value.trim()+paymentDetails+'\nOrder ID: '+(orderId||'Not available')+'\nEvidence files: '+(paths.length?paths.join('\n'):'None');
             const {data,error}=await supabase.from('complaints').insert({
-                token,user_id:currentAuthUserId,user_email:currentUserEmail||'',
+                token,user_id:currentAuthUserId,user_email:currentUserEmail||'',order_id:orderId||null,attachments:paths,
                 category:cat,subject:subject.value.trim(),message:details,status:'open',priority:photoRequired?'high':'medium'
             }).select('token,status').single();
             if(error)throw error;
@@ -6954,10 +6962,10 @@ window.openMyComplaintsSheet = async function() {
     wrap.querySelector('.mf-sheet-close').onclick=close;
     wrap.addEventListener('click',e=>{if(e.target===wrap)close();});
     try{
-        const {data,error}=await supabase.from('complaints').select('token,category,subject,status,created_at,admin_reply,replied_at').eq('user_id',currentAuthUserId).order('created_at',{ascending:false}).limit(30);
+        const {data,error}=await supabase.from('complaints').select('token,category,subject,status,created_at,admin_reply,replied_at,order_id,attachments').eq('user_id',currentAuthUserId).order('created_at',{ascending:false}).limit(30);
         if(error)throw error;
         const list=wrap.querySelector('.mf-my-complaints-list');
-        list.innerHTML=data&&data.length?data.map(x=>'<article class="mf-complaint-history-card"><b>'+mfEsc(x.subject)+'</b><span>'+mfEsc(x.token)+' · '+mfEsc(x.category)+'</span><span class="mf-complaint-status">'+mfEsc(x.status||'open')+'</span><small>'+mfEsc(x.created_at?new Date(x.created_at).toLocaleString('en-IN'):'')+'</small>'+(x.admin_reply?'<p>Support reply: '+mfEsc(x.admin_reply)+'</p>':'')+'</article>').join(''):'<p class="mf-help-hours">No complaints submitted yet.</p>';
+        list.innerHTML=data&&data.length?data.map(x=>{const raw=String(x.status||'open').toLowerCase();const label=['closed','resolved','solved','done'].includes(raw)?'Solved':raw==='in_progress'?'In Progress':'Open';const count=Array.isArray(x.attachments)?x.attachments.length:0;return '<article class="mf-complaint-history-card"><b>'+mfEsc(x.subject)+'</b><span>'+mfEsc(x.token)+' · '+mfEsc(x.category)+(x.order_id?' · Order '+mfEsc(x.order_id):'')+'</span><span class="mf-complaint-status">'+label+'</span><small>'+mfEsc(x.created_at?new Date(x.created_at).toLocaleString('en-IN'):'')+(count?' · '+count+' photo(s) attached':'')+'</small>'+(x.admin_reply?'<p>Support reply: '+mfEsc(x.admin_reply)+'</p>':'')+'</article>';}).join(''):'<p class="mf-help-hours">No complaints submitted yet.</p>';
     }catch(err){
         console.error('[MyComplaints]',err);
         wrap.querySelector('.mf-my-complaints-list').textContent='Could not load complaints. Please try again.';
