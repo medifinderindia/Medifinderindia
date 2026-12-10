@@ -1,4 +1,4 @@
-// courier: compares Shiprocket vs NimbusPost (Partner API v2) and books the cheaper one.
+// Standard 5–7 day forward shipments use NimbusPost only; express/same-day stays on MediFinder riders.
 // { action:'dispatch', order_id } | { action:'return', return_id } | { action:'label', order_id }
 // Secrets: SHIPROCKET_EMAIL/PASSWORD, NIMBUS_API_KEY, NIMBUS_API_SECRET, [NIMBUS_BASE]
 // Every provider failure is also saved to public.system_error_logs (shown in Admin > Error Logs).
@@ -181,7 +181,7 @@ async function fetchLabelPdf(order: any): Promise<{ base64: string; contentType:
 }
 
 async function bookCheapestInner(p: Parcel, errors: string[], preferredProvider?: string, nimbusOnly = false) {
-  // Forward merchant dispatch is temporarily NimbusPost-only; Shiprocket stays disabled there.
+  // Forward merchant dispatch is NimbusPost-only; no Shiprocket fallback is permitted.
   // Return pickups retain their existing provider path until NimbusPost returns support is configured.
   const settled = nimbusOnly ? await Promise.allSettled([nbQuote(p)]) : await Promise.allSettled([srQuote(p), nbQuote(p)]);
   settled.forEach(s => { if (s.status === "rejected") errors.push(String((s.reason as any)?.message || s.reason)); });
@@ -284,9 +284,22 @@ Deno.serve(async (req) => {
     if (body.action === "checkout_quote_nimbus") {
       const mid = Number(body.merchant_id), pin = String(body.delivery_pincode||"").replace(/\\D/g,""), weight = Number(body.weight_kg), value = Number(body.value||0);
       if (!Number.isSafeInteger(mid)||mid<=0||!/^[0-9]{6}$/.test(pin)||!Number.isFinite(weight)||weight<=0||weight>50) return json({success:false,error:"Invalid quote inputs"},400);
-      const {data:merchant,error:me}=await admin.from("merchants").select("*").eq("id",mid).maybeSingle();
-      if(me||!merchant||!/^\\d{6}$/.test(String(merchant.pincode||""))) return json({success:false,error:"Merchant pickup details unavailable"},409);
-      const p: Parcel={ref:"QUOTE-"+crypto.randomUUID(),weightKg:weight,cod:false,value,pickup:{name:String(merchant.shop_name||merchant.owner_name||"Pharmacy"),phone:String(merchant.phone||""),email:String(merchant.email||""),address:String(merchant.address||merchant.resolved_address||""),city:String(merchant.city||""),state:String(merchant.state||""),pincode:String(merchant.pincode)},drop:{name:"Customer",phone:"",email:"",address:"",city:"",state:"",pincode:pin},auth,merchant,items:[],isReturn:false};
+      const {data:merchant,error:me}=await admin.from("merchants").select("id,shop_name,owner_name,phone,email,nimbus_warehouse_id").eq("id",mid).maybeSingle();
+      if(me||!merchant) return json({success:false,error:"Merchant pickup details unavailable"},409);
+      // Checkout quotes must use the same Admin-verified warehouse that dispatch will use.
+      // Never quote from the shop/profile address: that can produce a checkout fee for a
+      // pickup point that is not actually eligible for dispatch.
+      const {data:warehouses,error:whError}=await admin.from("merchant_warehouses")
+        .select("warehouse_name,address,city,state,pincode,status")
+        .eq("merchant_id",mid).eq("status","verified")
+        .order("reviewed_at",{ascending:false}).limit(1);
+      const wh=warehouses?.[0];
+      const pickupPin=String(wh?.pincode||"").replace(/\\D/g,"");
+      if(whError||!wh||!/^\\d{6}$/.test(pickupPin)||!wh.address||!wh.city||!wh.state)
+        return json({success:false,serviceable:false,error:"A complete Admin-verified merchant warehouse is required before shipping can be quoted."},409);
+      const pickup={name:String(wh.warehouse_name||merchant.shop_name||merchant.owner_name||"Pharmacy"),phone:String(merchant.phone||""),email:String(merchant.email||""),address:String(wh.address),city:String(wh.city),state:String(wh.state),pincode:pickupPin};
+      const quoteMerchant={...merchant,pincode:pickupPin};
+      const p: Parcel={ref:"QUOTE-"+crypto.randomUUID(),weightKg:weight,cod:false,value,pickup,drop:{name:"Customer",phone:"",email:"",address:"",city:"",state:"",pincode:pin},auth,merchant:quoteMerchant,items:[],isReturn:false};
       try { const qs=await nbQuote(p); const q=qs.sort((a,b)=>a.rate-b.rate)[0]; return json({success:true,serviceable:!!q,rate:q?.rate||null,courier_name:q?.courierName||null,provider:"nimbuspost"}); } catch(e) { return json({success:false,serviceable:false,error:String((e as Error).message||e)},200); }
     }
     ctx = { action: body.action, order_id: body.order_id || (body.return_id ? "return:" + body.return_id : undefined), merchant_id: null };
