@@ -7087,9 +7087,15 @@ function renderOrdersUI() {
         const isSameDayOrder = /same/.test(localSpeed);
         const inTransit = ['picked_up', 'shipped', 'broadcasted', 'out_for_delivery', 'in_transit'].includes(s);
         const etaVal = parseFloat(order.eta_minutes);
-        const etaLabel = isLocalOrder
-            ? (isSameDayOrder ? 'Same-day delivery' : ((inTransit && !isNaN(etaVal) && etaVal > 0 && etaVal <= 1440) ? `ETA ${Math.max(1, Math.round(etaVal))} min` : '30-minute delivery'))
-            : 'Standard delivery · 5–7 days';
+        const etaLabel = order.is_lab_booking
+            ? ('Lab appointment' + (order.book_date ? ' · ' + order.book_date : '') + (order.book_time ? ' · ' + order.book_time : ''))
+            : order.is_nurse_booking
+                ? ('Nurse visit' + (order.book_date ? ' · ' + order.book_date : '') + (order.book_time ? ' · ' + order.book_time : ''))
+                : order.is_ambulance_booking
+                    ? 'Ambulance service booking'
+                    : isLocalOrder
+                        ? (isSameDayOrder ? 'Same-day delivery' : ((inTransit && !isNaN(etaVal) && etaVal > 0 && etaVal <= 1440) ? `ETA ${Math.max(1, Math.round(etaVal))} min` : '30-minute delivery'))
+                        : 'Standard delivery · 5–7 days';
         const showQuickActions = s !== 'cancelled';
         const trackOnclick = isRx
             ? `window.openRxOrderTrackingModal('${(order.rx_id || '').toString().replace(/'/g, "\\'")}','${s}')`
@@ -7116,7 +7122,7 @@ function renderOrdersUI() {
                     </div>
                 </div>
                 <div class="mf-order-card-actions">
-                    <button type="button" class="mf-order-track-btn" data-order-action="track" data-order-id="${id}"><i class="fa-solid fa-location-crosshairs"></i> ${['cancelled','rejected'].includes(s) ? 'View Details' : (isLocalOrder ? 'Live Track' : 'Track Now')}</button>
+                    <button type="button" class="mf-order-track-btn" data-order-action="track" data-order-id="${id}"><i class="fa-solid fa-location-crosshairs"></i> ${['cancelled','rejected'].includes(s) ? 'View Details' : (order.is_ambulance_booking ? 'Live Ambulance' : order.is_service_booking ? 'View Booking' : (isLocalOrder ? 'Live Track' : 'Track Now'))}</button>
                     <button type="button" class="mf-order-help-btn" data-order-action="help" data-order-id="${id}"><i class="fa-solid fa-headset"></i> Help</button>
                 </div>
             </div>
@@ -7135,6 +7141,10 @@ function renderOrdersUI() {
                 window.openOrderDetailModal(orderId);
             } else if (order && order.is_prescription_order) {
                 window.openRxOrderTrackingModal(order.rx_id || String(orderId).replace(/^RX-/, ''), String(order.status || '').toLowerCase());
+            } else if (order && order.is_ambulance_booking && typeof window.mfShowAmbulanceBooking === 'function') {
+                window.mfShowAmbulanceBooking(order.source_record_id);
+            } else if (order && order.is_service_booking) {
+                window.openOrderDetailModal(orderId);
             } else {
                 window.openOrderTrackingAction(orderId);
             }
@@ -7461,9 +7471,9 @@ window.openOrderDetailModal = async function (orderId) {
         const paymentRaw = String(order.payment_status || order.payment_state || (order.payment_verified ? 'verified' : '')).toLowerCase();
         const paymentStatusLabel = ['paid','success','successful','verified','captured'].includes(paymentRaw) ? 'Payment verified' : (['failed','failure'].includes(paymentRaw) ? 'Payment failed' : (/cod|cash/.test(paymentMethodLabel) ? 'Pay on delivery' : (paymentRaw ? paymentRaw.replace(/_/g,' ') : 'Awaiting confirmation')));
         const localDelivery = ['express','sameday','same_day','same-day'].includes(String(order.delivery_speed || '').toLowerCase());
-        const deliveryModeLabel = localDelivery ? (/same/.test(String(order.delivery_speed || '').toLowerCase()) ? 'MediFinder same-day delivery' : 'MediFinder express delivery') : 'Standard courier delivery · NimbusPost';
+        const deliveryModeLabel = order.is_lab_booking ? 'Lab sample collection / diagnostic service' : order.is_nurse_booking ? 'Home nurse service' : order.is_ambulance_booking ? 'Ambulance transport service' : (localDelivery ? (/same/.test(String(order.delivery_speed || '').toLowerCase()) ? 'MediFinder same-day delivery' : 'MediFinder express delivery') : 'Standard courier delivery · NimbusPost');
         const shipmentAwb = order.courier_tracking || order.awb_number || order.awb || order.tracking_id || '';
-        const shipmentPartner = order.courier_name || order.courier_provider || order.delivery_partner || (localDelivery ? 'MediFinder Rider' : 'NimbusPost');
+        const shipmentPartner = order.is_lab_booking ? (order.collector_name || 'Lab service partner') : order.is_nurse_booking ? (order.nurse_name || 'Assigned nurse pending') : order.is_ambulance_booking ? 'Assigned ambulance driver' : (order.courier_name || order.courier_provider || order.delivery_partner || (localDelivery ? 'MediFinder Rider' : 'NimbusPost'));
         const patientName = order.patient_name || order.patient_full_name || order.booking_patient_name || '';
         const patientAge = order.patient_age || order.age || '';
         const patientPhone = order.patient_phone || '';
@@ -7471,10 +7481,10 @@ window.openOrderDetailModal = async function (orderId) {
 
         const shopName = !isRx && order.merchant_id ? await getMerchantNameCached(order.merchant_id) : '';
 
-        const canCancel = isRx ? (s === 'pending') : !['dispatching','shipped', 'broadcasted', 'picked_up', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled'].includes(s);
-        // OTP is only for MediFinder rider deliveries (Express / Same-day). Standard (courier) orders have no OTP.
-        const showOtp = !['cancelled', 'delivered'].includes(s) && (isRx || __orderIsPersonalRider(order));
-        const showTrack = s !== 'cancelled';
+        const canCancel = (order.is_service_booking || isRx) ? (s === 'pending') : !['dispatching','shipped', 'broadcasted', 'picked_up', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled'].includes(s);
+        // OTP is only for MediFinder rider deliveries (Express / Same-day). Standard courier and service bookings do not use this OTP.
+        const showOtp = !order.is_service_booking && !['cancelled', 'delivered'].includes(s) && (isRx || __orderIsPersonalRider(order));
+        const showTrack = s !== 'cancelled' && !order.is_lab_booking && !order.is_nurse_booking;
         const showInvoice = !isRx;
         const showFeedback = s === 'delivered';
 
@@ -7576,6 +7586,17 @@ window.openOrderDetailModal = async function (orderId) {
             <h4 style="margin:0 0 8px;font-size:0.85rem;color:#2f3542;"><i class="fa-solid fa-file-medical"></i> Lab report</h4>
             <p style="margin:0 0 10px;font-size:0.75rem;color:#747d8c;">Your report is available for this booking.</p>
             <button type="button" id="od-report-btn">View / Download Report</button>
+          </div>` : ''}
+
+          ${order.is_service_booking ? `<div class="mf-order-detail-service" style="background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;">
+            <h4 style="margin:0 0 10px;font-size:0.85rem;color:#2f3542;"><i class="fa-solid fa-heart-pulse"></i> Service booking details</h4>
+            <div class="mf-order-detail-row"><span>Service</span><b>${mfEsc(order.service_name || order.items_text || 'Healthcare service')}</b></div>
+            ${order.book_date ? `<div class="mf-order-detail-row"><span>Scheduled date</span><b>${mfEsc(order.book_date)}</b></div>` : ''}
+            ${order.book_time ? `<div class="mf-order-detail-row"><span>Scheduled time</span><b>${mfEsc(order.book_time)}</b></div>` : ''}
+            ${order.is_ambulance_booking ? `<div class="mf-order-detail-row"><span>Pickup</span><b>${mfEsc(order.pickup_address || 'Not available')}</b></div><div class="mf-order-detail-row"><span>Destination</span><b>${mfEsc(order.drop_address || 'Not available')}</b></div>` : ''}
+            ${order.is_nurse_booking && order.nurse_name ? `<div class="mf-order-detail-row"><span>Assigned nurse</span><b>${mfEsc(order.nurse_name)}</b></div>` : ''}
+            ${order.is_nurse_booking && order.nurse_qualification ? `<div class="mf-order-detail-row"><span>Qualification</span><b>${mfEsc(order.nurse_qualification)}</b></div>` : ''}
+            ${order.booking_status ? `<div class="mf-order-detail-row"><span>Provider status</span><b>${mfEsc(order.booking_status)}</b></div>` : ''}
           </div>` : ''}
 
           ${shopName ? `<div style="background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:14px;display:flex;align-items:center;gap:10px;">
