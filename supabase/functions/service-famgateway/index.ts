@@ -77,14 +77,14 @@ async function insertBooking(draft:any, paymentStatus:string, utr:string|null) {
   const p=draft.booking_payload;
   if(draft.service_type==="lab") {
     const bookingId="LAB-"+crypto.randomUUID().replaceAll("-","").slice(0,16).toUpperCase();
-    const row={booking_id:bookingId,test_id:p.test_id,collector_id:p.collector_id,test_name:p.test_name,test_price:p.test_price,fasting:p.fasting,user_id:draft.user_id,patient_name:p.patient_name,patient_phone:p.patient_phone,addr_house:p.addr_house,addr_street:p.addr_street,addr_landmark:p.addr_landmark,addr_city:p.addr_city,addr_pincode:p.addr_pincode,addr_state:p.addr_state,lat:p.lat,lng:p.lng,book_date:p.book_date,book_time:p.book_time,prescription_url:p.prescription_url,payment_method:draft.payment_method,payment_mode:draft.payment_method,payment_status:paymentStatus,payment_utr:utr,payment_verification_status:utr?"verified":null,status:"Pending"};
+    const row={booking_id:bookingId,test_id:p.test_id,collector_id:p.collector_id,test_name:p.test_name,test_price:p.test_price,fasting:p.fasting,user_id:draft.user_id,patient_name:p.patient_name,patient_phone:p.patient_phone,addr_house:p.addr_house,addr_street:p.addr_street,addr_landmark:p.addr_landmark,addr_city:p.addr_city,addr_pincode:p.addr_pincode,addr_state:p.addr_state,lat:p.lat,lng:p.lng,book_date:p.book_date,book_time:p.book_time,prescription_url:p.prescription_url,payment_method:draft.payment_method,payment_mode:draft.payment_method,payment_status:paymentStatus,payment_utr:utr,payment_verification_status:utr?"verified":null,service_payment_draft_id:draft.id||null,client_request_id:draft.client_request_id||null,status:"Pending"};
     const {data,error}=await admin.from("lab_bookings").insert(row).select("id,booking_id").single();
     if(error) throw new Error("Lab booking could not be created: "+error.message);
     return data;
   }
   if(draft.service_type==="nurse") {
     const isCod=draft.payment_method==="cod";
-    const row={...p,payment_method:isCod?"cod":"online",payment_status:isCod?"pending":"paid",payment_utr:utr,utr_number:utr,payment_verification_status:utr?"verified":null,payment_verified_at:utr?new Date().toISOString():null,status:"pending"};
+    const row={...p,payment_method:isCod?"cod":"online",payment_status:isCod?"pending":"paid",payment_utr:utr,utr_number:utr,payment_verification_status:utr?"verified":null,payment_verified_at:utr?new Date().toISOString():null,service_payment_draft_id:draft.id||null,client_request_id:draft.client_request_id||null,status:"pending"};
     const {data,error}=await admin.from("nurse_bookings").insert(row).select("id").single();
     if(error) throw new Error("Nurse booking could not be created: "+error.message);
     return data;
@@ -92,12 +92,24 @@ async function insertBooking(draft:any, paymentStatus:string, utr:string|null) {
   if(draft.service_type==="ambulance") {
     const pOtp=String(crypto.getRandomValues(new Uint32Array(1))[0]%900000+100000);
     const isCod=draft.payment_method==="cod";
-    const row={...p,driver_id:null,otp:pOtp,status:"searching",payment_method:isCod?"cod":"online",payment_status:isCod?"unpaid":"paid",payment_utr:utr,payment_verification_status:utr?"verified":null,payment_verified_at:utr?new Date().toISOString():null};
+    const row={...p,driver_id:null,otp:pOtp,status:"searching",payment_method:isCod?"cod":"online",payment_status:isCod?"unpaid":"paid",payment_utr:utr,payment_verification_status:utr?"verified":null,payment_verified_at:utr?new Date().toISOString():null,service_payment_draft_id:draft.id||null,client_request_id:draft.client_request_id||null};
     const {data,error}=await admin.from("ambulance_bookings").insert(row).select("id").single();
     if(error) throw new Error("Ambulance booking could not be created: "+error.message);
     return data;
   }
   throw new Error("Unsupported service booking.");
+}
+
+async function findExistingBooking(service:string,draft:any) {
+  const table=service==="lab"?"lab_bookings":service==="nurse"?"nurse_bookings":service==="ambulance"?"ambulance_bookings":"";
+  if(!table) throw new Error("Unsupported service booking.");
+  let query=admin.from(table).select("id");
+  if(draft.service_payment_draft_id) query=query.eq("service_payment_draft_id",draft.service_payment_draft_id);
+  else if(draft.client_request_id) query=query.eq("user_id",draft.user_id).eq("client_request_id",draft.client_request_id);
+  else return null;
+  const {data,error}=await query.maybeSingle();
+  if(error) throw new Error("Could not check for an existing service booking.");
+  return data||null;
 }
 
 async function checkGateway(orderId:string) {
@@ -147,7 +159,8 @@ async function settle(draft:any) {
   if(claimError) throw new Error("Could not claim service booking finalization.");
   if(!claim) return {status:"verified",notice:"Payment is verified; booking confirmation is retrying."};
   try {
-    const booking=await insertBooking(claim,"Paid",claim.utr);
+    const existing=await findExistingBooking(claim.service_type,{...claim,service_payment_draft_id:claim.id});
+    const booking=existing||await insertBooking({...claim,service_payment_draft_id:claim.id},"Paid",claim.utr);
     const {data:saved,error:saveError}=await admin.from("service_payment_drafts").update({status:"booked",booking_id:booking.id}).eq("id",claim.id).eq("status","verified").select("id").maybeSingle();
     if(saveError||!saved) throw new Error("Booking created but draft confirmation needs reconciliation.");
     return {status:"booked",booking_id:booking.id,amount:claim.gateway_amount};
@@ -227,9 +240,21 @@ Deno.serve(async(req:Request)=>{
     if(action==="cod") {
       const service=cleanText(body.service_type,20);
       if(!["lab","nurse","ambulance"].includes(service)) return json({error:"COD is not available for this service."},400);
+      const requestId=cleanText(body.client_request_id,36);
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) return json({error:"Invalid booking request. Please retry."},400);
+      const request={user_id:user.id,client_request_id:requestId};
+      const existing=await findExistingBooking(service,request);
+      if(existing) return json({status:"booked",booking_id:existing.id,reused:true,payment_status:service==="ambulance"?"unpaid":service==="nurse"?"pending":"Unpaid",service_type:service});
       const q=await quote(service,body.booking_payload||{},user.id,userClient);
-      const draft={user_id:user.id,service_type:service,payment_method:"cod",booking_payload:q.payload};
-      const booking=await insertBooking(draft,service==="nurse"?"pending":"Unpaid",null);
+      const draft={user_id:user.id,service_type:service,payment_method:"cod",booking_payload:q.payload,client_request_id:requestId};
+      let booking;
+      try {
+        booking=await insertBooking(draft,service==="nurse"?"pending":"Unpaid",null);
+      } catch(error) {
+        const duplicate=await findExistingBooking(service,request);
+        if(duplicate) return json({status:"booked",booking_id:duplicate.id,reused:true,payment_status:service==="ambulance"?"unpaid":service==="nurse"?"pending":"Unpaid",service_type:service});
+        throw error;
+      }
       return json({status:"booked",booking_id:booking.id,payment_status:service==="ambulance"?"unpaid":service==="nurse"?"pending":"Unpaid",service_type:service,amount:q.amount});
     }
     return json({error:"Unknown action"},400);
