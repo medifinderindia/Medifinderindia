@@ -7368,6 +7368,17 @@ window.openOrderDetailModal = async function (orderId) {
         const custName = order.customer_name || localStorage.getItem('medi_profile_name') || 'Customer';
         const custPhone = order.customer_phone || (typeof getAutoUserPhone === 'function' ? getAutoUserPhone() : '') || '';
         const custAddress = order.customer_address || order.delivery_address || order.address || localStorage.getItem('medi_verified_address') || 'Address not available';
+        const paymentMethodLabel = String(order.payment_method || order.payment_mode || order.payment_type || 'Not available').replace(/_/g,' ').toUpperCase();
+        const paymentRaw = String(order.payment_status || order.payment_state || (order.payment_verified ? 'verified' : '')).toLowerCase();
+        const paymentStatusLabel = ['paid','success','successful','verified','captured'].includes(paymentRaw) ? 'Payment verified' : (['failed','failure'].includes(paymentRaw) ? 'Payment failed' : (/cod|cash/.test(paymentMethodLabel) ? 'Pay on delivery' : (paymentRaw ? paymentRaw.replace(/_/g,' ') : 'Awaiting confirmation')));
+        const localDelivery = ['express','sameday','same_day','same-day'].includes(String(order.delivery_speed || '').toLowerCase());
+        const deliveryModeLabel = localDelivery ? (/same/.test(String(order.delivery_speed || '').toLowerCase()) ? 'MediFinder same-day delivery' : 'MediFinder express delivery') : 'Standard courier delivery · NimbusPost';
+        const shipmentAwb = order.courier_tracking || order.awb_number || order.awb || order.tracking_id || '';
+        const shipmentPartner = order.courier_name || order.courier_provider || order.delivery_partner || (localDelivery ? 'MediFinder Rider' : 'NimbusPost');
+        const patientName = order.patient_name || order.patient_full_name || order.booking_patient_name || '';
+        const patientAge = order.patient_age || order.age || '';
+        const patientPhone = order.patient_phone || '';
+        const reportUrl = order.lab_report_url || order.report_url || order.report_pdf_url || '';
 
         const shopName = !isRx && order.merchant_id ? await getMerchantNameCached(order.merchant_id) : '';
 
@@ -7456,6 +7467,28 @@ window.openOrderDetailModal = async function (orderId) {
             ${timelineHtml}
           </div>
 
+          <div class="mf-order-detail-payment" style="background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;">
+            <h4 style="margin:0 0 10px;font-size:0.85rem;color:#2f3542;"><i class="fa-solid fa-shield-halved"></i> Payment &amp; delivery</h4>
+            <div class="mf-order-detail-row"><span>Payment method</span><b>${mfEsc(paymentMethodLabel)}</b></div>
+            <div class="mf-order-detail-row"><span>Payment status</span><b>${mfEsc(paymentStatusLabel)}</b></div>
+            <div class="mf-order-detail-row"><span>Delivery method</span><b>${mfEsc(deliveryModeLabel)}</b></div>
+            <div class="mf-order-detail-row"><span>Delivery partner</span><b>${mfEsc(shipmentPartner)}</b></div>
+            ${shipmentAwb && !localDelivery ? `<div class="mf-order-detail-row"><span>AWB / Tracking ID</span><b>${mfEsc(shipmentAwb)}</b></div>` : ''}
+          </div>
+
+          ${patientName || patientAge || patientPhone ? `<div class="mf-order-detail-patient" style="background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;">
+            <h4 style="margin:0 0 10px;font-size:0.85rem;color:#2f3542;"><i class="fa-solid fa-user-injured"></i> Patient details</h4>
+            ${patientName ? `<div class="mf-order-detail-row"><span>Patient</span><b>${mfEsc(patientName)}</b></div>` : ''}
+            ${patientAge ? `<div class="mf-order-detail-row"><span>Age</span><b>${mfEsc(patientAge)}</b></div>` : ''}
+            ${patientPhone ? `<div class="mf-order-detail-row"><span>Contact</span><b>${mfEsc(patientPhone)}</b></div>` : ''}
+          </div>` : ''}
+
+          ${reportUrl ? `<div class="mf-order-detail-report" style="background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;">
+            <h4 style="margin:0 0 8px;font-size:0.85rem;color:#2f3542;"><i class="fa-solid fa-file-medical"></i> Lab report</h4>
+            <p style="margin:0 0 10px;font-size:0.75rem;color:#747d8c;">Your report is available for this booking.</p>
+            <button type="button" id="od-report-btn">View / Download Report</button>
+          </div>` : ''}
+
           ${shopName ? `<div style="background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:14px;display:flex;align-items:center;gap:10px;">
             <i class="fa-solid fa-shop" style="color:#1c82aa;font-size:1rem;"></i>
             <div><p style="margin:0;font-size:0.7rem;color:#a4b0be;">Pharmacy</p><p style="margin:1px 0 0;font-size:0.85rem;font-weight:700;color:#2f3542;">${shopName}</p></div>
@@ -7519,6 +7552,16 @@ window.openOrderDetailModal = async function (orderId) {
         if (showInvoice) {
             const invoiceBtn = document.getElementById('od-invoice-btn');
             if (invoiceBtn) invoiceBtn.addEventListener('click', () => window.openOrderInvoice(id, order.merchant_id || ''));
+        }
+        if (reportUrl) {
+            const reportBtn=document.getElementById('od-report-btn');
+            if(reportBtn)reportBtn.addEventListener('click',()=>{
+                try {
+                    const u=new URL(reportUrl,window.location.origin);
+                    if(!['https:','http:'].includes(u.protocol))throw new Error('Invalid report URL');
+                    window.open(u.href,'_blank','noopener,noreferrer');
+                } catch(e) { showToast('The lab report link is not valid yet. Please contact support.','error'); }
+            });
         }
         if (showOtp) {
             const otpBtn = document.getElementById('od-otp-btn');
