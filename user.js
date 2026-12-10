@@ -12193,14 +12193,14 @@ function renderAmbulances(){
 
   if (activeTypeFilter !== "all") items = items.filter(d => d.vehicle_type === activeTypeFilter);
 
-  // attach distance + fare if we have user's location
+  // Show driver proximity only. The final fare is calculated server-side
+  // from verified rate cards and the customer's pickup/destination coordinates.
   items = items.map(d => {
-    let dist = null, fare = null;
-    if (userLiveLat && d.current_lat && d.current_lon) {
-      dist = haversineKm(userLiveLat, userLiveLng, d.current_lat, d.current_lon);
-      fare = calcFare(d.vehicle_type, dist);
+    let dist = null;
+    if (Number.isFinite(userLiveLat) && Number.isFinite(userLiveLng) && Number.isFinite(Number(d.current_lat)) && Number.isFinite(Number(d.current_lon))) {
+      dist = haversineKm(userLiveLat, userLiveLng, Number(d.current_lat), Number(d.current_lon));
     }
-    return { ...d, _dist: dist, _fare: fare };
+    return { ...d, _dist: dist, _fare: null };
   });
   items.sort((a,b) => (a._dist ?? 999) - (b._dist ?? 999));
 
@@ -12221,8 +12221,8 @@ function renderAmbulances(){
         <div class="amb-meta"><i class="fa-solid fa-star" style="color:#f5b301;"></i> ${(d.rating||5).toFixed(1)} · ${d.total_rides||0} rides</div>
       </div>
       <div class="amb-price-book">
-        <div class="amb-price">${d._fare != null ? "₹"+d._fare : "Fare after pickup"}</div>
-        <button class="amb-book-btn" data-id="${d.id}" ${d._fare==null ? "disabled" : ""}>${d._fare==null ? "Set pickup" : "Book"}</button>
+        <div class="amb-price">Fare after destination</div>
+        <button class="amb-book-btn" data-id="${d.id}" ${d._dist==null ? "disabled" : ""}>${d._dist==null ? "Set pickup" : "Book"}</button>
       </div>
     </div>
   `).join("");
