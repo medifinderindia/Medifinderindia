@@ -2187,18 +2187,30 @@ console.log("marchent.js v15 loaded");
         else if (act === 'reaccept') { const ok = await confirmDialog('Accept this order again?', 'This will only reset the order to Accepted if no courier provider, AWB, order ID, or shipment ID exists. It will not create a courier shipment yet.'); if (ok) { BtnState.start(b, 'Re-opening…'); await DB.reopenCourierOrder(order); await BtnState.ok(b, 'Accepted Again', 500); showToast('Order returned to Accepted — ready for courier dispatch'); done(); } }
         else if (act === 'delivered') { const ok = await confirmDialog('Mark as delivered?', 'The customer will be notified.'); if (ok) { BtnState.start(b, 'Updating…'); await DB.markDelivered(order); await BtnState.ok(b, 'Delivered', 500); showToast('Order delivered'); done(); } }
         else if (act === 'dispatch') {
-          if (order.deliverySpeed && order.deliverySpeed !== 'manual') {
-            BtnState.start(b, 'Dispatching…');
-            const r = await DB.autoDispatch(order);
-            if (r.ok) { await BtnState.ok(b, 'Sent to Riders', 500); showToast('Sent to MediFinder India riders'); done(); }
-            else { BtnState.fail(b, 'Failed — Retry'); showToast('Could not dispatch this order', 'error'); }
+          const isStandardCourier = String(order.deliverySpeed || 'manual').toLowerCase() === 'manual';
+          if (!isStandardCourier) {
+            // Express / same-day orders stay on MediFinder's own rider network.
+            // Never send these orders to NimbusPost or Shiprocket.
+            BtnState.start(b, 'Sending to riders…');
+            await DB.dispatchOrder(order, 'medifinder');
+            await BtnState.ok(b, 'Sent to Riders', 500);
+            showToast('Order sent to MediFinder India riders');
+            done();
           } else {
-            if (!COURIER_AUTO) { openDispatchSheet(order, done); return; }
-            BtnState.start(b, 'Finding courier…');
-            showToast('Finding the cheapest courier…');
-            const r = await DB.autoDispatch(order);
-            if (r.ok) { await BtnState.ok(b, 'Courier Booked', 600); showToast(`Booked with ${r.courier} (AWB ${r.awb})`); done(); }
-            else { BtnState.fail(b, 'Booking Failed — Retry'); const why = r.error && r.error.message ? String(r.error.message).slice(0, 140) : ''; showToast('Courier booking failed' + (why ? ': ' + why : '') + ' — choose delivery manually', 'error'); openDispatchSheet(order, done); }
+            // Standard 5–7 day orders are fulfilled only through NimbusPost.
+            // Do not fall back to MediFinder riders or Shiprocket if NimbusPost fails.
+            BtnState.start(b, 'Booking NimbusPost…');
+            showToast('Booking Standard Shipping with NimbusPost…');
+            const r = await DB.autoDispatch(order, 'nimbuspost');
+            if (r.ok && r.mode === 'courier' && r.awb) {
+              await BtnState.ok(b, 'NimbusPost Booked', 600);
+              showToast(`NimbusPost booked · AWB ${r.awb}`);
+              done();
+            } else {
+              BtnState.fail(b, 'NimbusPost Failed — Retry');
+              const why = r.error && r.error.message ? String(r.error.message).slice(0, 180) : 'NimbusPost could not create this shipment';
+              showToast('Standard Shipping needs NimbusPost. No alternate courier or MediFinder rider was selected. ' + why, 'error');
+            }
           }
         }
         else if (act === 'cancel') openCancelSheet(order, done);
