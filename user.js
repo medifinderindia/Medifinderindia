@@ -6749,7 +6749,14 @@ window.openOrderHelpSheet = function(orderId, initialIssue) {
                 }catch(err){showToast(err.message||'Could not submit the change request.','error');btn.disabled=false;btn.textContent='Submit change request';}
             });
         } else if(issue==='refund'){
-            body.textContent='Refund timing depends on the payment method and payment provider. Check Order Details or contact Support with your transaction reference.';
+            body.innerHTML='<p>Refund progress and reference are shown in your order details when the refund has been initiated. If it is still pending, contact Support with your payment reference.</p><button type="button" class="mf-help-detail-btn">View refund details</button>';
+            body.querySelector('button').onclick=()=>{close();window.openOrderDetailModal(id);};
+        } else if(issue==='return'){
+            body.innerHTML='<p>Return or replacement depends on the medicine category, delivery condition and applicable policy. Open the order details to check eligibility.</p><button type="button" class="mf-help-detail-btn">Check return eligibility</button>';
+            body.querySelector('button').onclick=()=>{close();window.openOrderDetailModal(id);};
+        } else if(['not_received','delay','pickup','delivery_boy'].includes(issue)){
+            body.innerHTML='<p>We will review the delivery scan and contact the courier / delivery partner.</p><button type="button" class="mf-help-detail-btn">Raise delivery complaint</button>';
+            body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id,'Delivery');
         } else {
             body.textContent='Contact Support using WhatsApp, phone or email below. Your Order ID is included in the message.';
         }
