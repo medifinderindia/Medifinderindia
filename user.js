@@ -6241,6 +6241,9 @@ function getUnifiedOrdersList() {
 
 function getOrderDisplayStatus(order) {
     const s = String(order && order.status || '').toLowerCase();
+    if (order?.is_lab_booking) return ({pending:'Booking Pending',accepted:'Confirmed',picked_up:'Sample Collected',processing:'Report Processing',delivered:'Report Ready',cancelled:'Cancelled'})[s] || s;
+    if (order?.is_nurse_booking) return ({pending:'Request Pending',accepted:'Nurse Assigned',delivered:'Service Completed',cancelled:'Cancelled'})[s] || s;
+    if (order?.is_ambulance_booking) return ({pending:'Finding Driver',accepted:'Driver Assigned',in_transit:'Driver Arriving',out_for_delivery:'Patient En Route',delivered:'Ride Completed',cancelled:'Ride Cancelled'})[s] || s;
     const speed = String(order && order.delivery_speed || 'manual').toLowerCase();
     const isLocal = ['express','sameday','same_day','same-day'].includes(speed);
     const map = {
@@ -6259,6 +6262,24 @@ function getOrderDisplayStatus(order) {
 
 function buildOrderStatusTimeline(order) {
     const s = String(order && order.status || '').toLowerCase();
+    if (order?.is_lab_booking) {
+        const steps=['Booking Placed','Confirmed','Sample Collected','Report Processing','Report Ready'];
+        const map={pending:0,accepted:1,picked_up:2,processing:3,delivered:4};
+        if(s==='cancelled')return [{label:'Booking Placed',done:true},{label:'Cancelled',done:true,isCancelled:true}];
+        return steps.map((label,i)=>({label,done:i<=(map[s]??0),active:i===(map[s]??0)}));
+    }
+    if (order?.is_nurse_booking) {
+        const steps=['Request Submitted','Request Accepted','Nurse Assigned','Service Completed'];
+        const map={pending:0,accepted:2,delivered:3};
+        if(s==='cancelled')return [{label:'Request Submitted',done:true},{label:'Cancelled',done:true,isCancelled:true}];
+        return steps.map((label,i)=>({label,done:i<=(map[s]??0),active:i===(map[s]??0)}));
+    }
+    if (order?.is_ambulance_booking) {
+        const steps=['Request Received','Driver Assigned','Driver Arriving','Patient En Route','Ride Completed'];
+        const map={pending:0,accepted:1,in_transit:2,out_for_delivery:3,delivered:4};
+        if(s==='cancelled')return [{label:'Request Received',done:true},{label:'Ride Cancelled',done:true,isCancelled:true}];
+        return steps.map((label,i)=>({label,done:i<=(map[s]??0),active:i===(map[s]??0)}));
+    }
     const local = ['express','sameday','same_day','same-day'].includes(String(order && order.delivery_speed || '').toLowerCase());
     if (s === 'cancelled' || s === 'rejected') return [
         {label:'Order Placed',done:true},
@@ -6448,6 +6469,53 @@ function mapPrescriptionOrderToCard(rx) {
     };
 }
 
+function mfBookingAddress(row, fields) {
+    return fields.map(k=>row?.[k]).filter(Boolean).join(', ');
+}
+function mfMapLabBooking(row) {
+    const raw=String(row.status||'Pending').toLowerCase();
+    const statusMap={pending:'pending',confirmed:'accepted','sample collected':'picked_up',sample_collected:'picked_up',processing:'processing',completed:'delivered',cancelled:'cancelled'};
+    return {
+        ...row, id:row.id, order_id:row.booking_id||('LAB-'+row.id), source_table:'lab_bookings', source_record_id:row.id,
+        is_service_booking:true, is_lab_booking:true, service_type:'lab', order_type:'lab', service_name:row.test_name||'Lab test',
+        product_name:row.test_name||'Lab test', items_text:row.test_name||'Lab test booking', total_amount:Number(row.test_price||0), total_bill:'',
+        status:statusMap[raw]||raw, booking_status:row.status, date_string:row.created_at?new Date(row.created_at).toLocaleDateString('en-GB'):'',
+        customer_name:row.patient_name||'', patient_name:row.patient_name||'', patient_phone:row.patient_phone||'',
+        customer_address:mfBookingAddress(row,['addr_house','addr_street','addr_landmark','addr_city','addr_state','addr_pincode']),
+        book_date:row.book_date||'', book_time:row.book_time||'', payment_method:row.payment_method||'', payment_status:row.payment_status||'',
+        prescription_url:row.prescription_url||'', report_url:row.report_url||row.lab_report_url||''
+    };
+}
+function mfMapNurseBooking(row) {
+    const raw=String(row.status||'pending').toLowerCase();
+    const statusMap={pending:'pending',approved:'accepted',accepted:'accepted',assigned:'accepted',completed:'delivered',cancelled:'cancelled'};
+    return {
+        ...row, id:row.id, order_id:row.booking_id||('NUR-'+row.id), source_table:'nurse_bookings', source_record_id:row.id,
+        is_service_booking:true, is_nurse_booking:true, service_type:'nurse', order_type:'nurse',
+        service_name:row.service_label||'Nurse booking', product_name:row.service_label||'Nurse booking',
+        items_text:row.service_label||'Home nurse service', total_amount:Number(row.total_amount||0), total_bill:'',
+        status:statusMap[raw]||raw, booking_status:row.status, date_string:row.created_at?new Date(row.created_at).toLocaleDateString('en-GB'):'',
+        customer_name:row.patient_name||'', patient_name:row.patient_name||'', patient_age:row.patient_age||'', patient_phone:row.contact_no||row.whatsapp_no||'',
+        customer_address:mfBookingAddress(row,['addr_house','addr_street','addr_landmark','addr_city','addr_state','addr_pincode']),
+        book_date:row.book_date||'', book_time:row.book_time||'', payment_method:row.payment_method||'', payment_status:row.payment_status||'',
+        nurse_name:row.nurse_name||'', nurse_qualification:row.nurse_qualification||''
+    };
+}
+function mfMapAmbulanceBooking(row) {
+    const raw=String(row.status||'searching').toLowerCase();
+    const statusMap={searching:'pending',accepted:'accepted',arriving:'in_transit',picked_up:'out_for_delivery',completed:'delivered',cancelled:'cancelled'};
+    const vehicle=row.vehicle_type||row.ambulance_type||'Ambulance';
+    return {
+        ...row, id:row.id, order_id:'AMB-'+row.id, source_table:'ambulance_bookings', source_record_id:row.id,
+        is_service_booking:true, is_ambulance_booking:true, service_type:'ambulance', order_type:'ambulance',
+        service_name:vehicle+' booking', product_name:vehicle+' booking', items_text:vehicle+' · '+(row.pickup_address||'Ambulance request'),
+        total_amount:Number(row.amount||row.total_amount||row.fare||0), total_bill:'',
+        status:statusMap[raw]||raw, booking_status:row.status, date_string:row.created_at?new Date(row.created_at).toLocaleDateString('en-GB'):'',
+        customer_address:row.pickup_address||'', pickup_address:row.pickup_address||'', drop_address:row.drop_address||'',
+        payment_method:row.payment_method||'COD', payment_status:row.payment_status||'', delivery_speed:'service'
+    };
+}
+
 async function refreshOrdersFromServer() {
     // Keep the data cache fresh even when this function is called before the
     // Orders page is mounted (for example, immediately after gateway success).
@@ -6467,12 +6535,25 @@ async function refreshOrdersFromServer() {
                     .order('created_at', { ascending: false })
                     .limit(20);
                 if (rxOrdersError) throw rxOrdersError;
+                const safeBookingRows = async (table) => {
+                    try {
+                        const { data, error } = await supabase.from(table).select('*').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(20);
+                        if (error) { console.warn('[Orders] Optional '+table+' history unavailable:', error.message); return []; }
+                        return data || [];
+                    } catch (err) { console.warn('[Orders] Optional '+table+' history unavailable:', err); return []; }
+                };
+                const [labRows,nurseRows,ambulanceRows] = await Promise.all([
+                    safeBookingRows('lab_bookings'), safeBookingRows('nurse_bookings'), safeBookingRows('ambulance_bookings')
+                ]);
                 const allOrders = [
                     ...(dbOrders || []),
-                    ...((dbRxOrders || []).map(mapPrescriptionOrderToCard))
+                    ...((dbRxOrders || []).map(mapPrescriptionOrderToCard)),
+                    ...labRows.map(mfMapLabBooking),
+                    ...nurseRows.map(mfMapNurseBooking),
+                    ...ambulanceRows.map(mfMapAmbulanceBooking)
                 ];
-                const active = allOrders.filter(o => !['delivered', 'cancelled'].includes((o.status || '').toLowerCase()));
-                const completed = allOrders.filter(o => ['delivered', 'cancelled'].includes((o.status || '').toLowerCase()));
+                const active = allOrders.filter(o => !['delivered', 'cancelled', 'rejected'].includes((o.status || '').toLowerCase()));
+                const completed = allOrders.filter(o => ['delivered', 'cancelled', 'rejected'].includes((o.status || '').toLowerCase()));
                 localStorage.setItem('medi_active_orders', JSON.stringify(active));
                 localStorage.setItem('medi_completed_orders', JSON.stringify(completed));
             }
@@ -6832,6 +6913,7 @@ async function setupOrdersPageModules() {
 
 let userOrdersChannel = null;
 let userRxOrdersChannel = null;
+let userServiceOrdersChannel = null;
 function listenToUserOrders() {
     if (!supabase) return;
     if (!userOrdersChannel) {
@@ -6896,18 +6978,25 @@ function listenToUserOrders() {
             })
             .subscribe();
     }
+    if (!userServiceOrdersChannel) {
+        userServiceOrdersChannel = supabase.channel('user-service-orders-realtime')
+            .on('postgres_changes',{event:'*',schema:'public',table:'lab_bookings',filter:'user_id=eq.'+currentAuthUserId},()=>refreshOrdersFromServer())
+            .on('postgres_changes',{event:'*',schema:'public',table:'nurse_bookings',filter:'user_id=eq.'+currentAuthUserId},()=>refreshOrdersFromServer())
+            .on('postgres_changes',{event:'*',schema:'public',table:'ambulance_bookings',filter:'user_id=eq.'+currentAuthUserId},()=>refreshOrdersFromServer())
+            .subscribe();
+    }
 }
 
 function mfGetOrderCategory(order) {
     const raw = [order?.service_type, order?.order_type, order?.category, order?.service, order?.booking_type, order?.product_category].filter(Boolean).join(' ').toLowerCase();
     const text = [raw, order?.items_text, order?.product_name, order?.service_name].filter(Boolean).join(' ').toLowerCase();
+    if (order?.is_lab_booking || /lab|diagnostic|pathology|blood test|sample collection|test report/.test(text)) return 'lab';
+    if (order?.is_nurse_booking || /nurse|nursing|caregiver|home care/.test(text)) return 'nurse';
+    if (order?.is_ambulance_booking || /ambulance|emergency vehicle/.test(text)) return 'ambulance';
     if (order?.is_prescription_order || /medicine|medicin|pharmacy|prescription|tablet|capsule|syrup/.test(text)) return 'medicine';
-    if (/lab|diagnostic|pathology|blood test|sample collection|test report/.test(text)) return 'lab';
-    if (/nurse|nursing|caregiver|home care/.test(text)) return 'nurse';
     if (/doctor|consultation|teleconsult/.test(text)) return 'doctor';
     if (/checkup|health package|full body/.test(text)) return 'checkup';
     if (/instrument|medical device|equipment/.test(text)) return 'instrument';
-    if (/ambulance|emergency vehicle/.test(text)) return 'ambulance';
     return 'other';
 }
 function mfGetOrderAmount(order) {
