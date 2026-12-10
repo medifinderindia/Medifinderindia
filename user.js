@@ -13552,8 +13552,16 @@ window.addEventListener("load", () => {
   const $=id=>document.getElementById(id);
   const val=id=>($(id)?.value||"").trim();
   const setBusy=(btn,busy,label)=>{if(!btn)return;btn.disabled=busy;if(label)btn.textContent=label;};
-  const codRequestId=btn=>{if(!btn)return crypto.randomUUID();if(!btn.dataset.mfCodRequestId)btn.dataset.mfCodRequestId=crypto.randomUUID();return btn.dataset.mfCodRequestId;};
-  const clearCodRequestId=btn=>{if(btn)delete btn.dataset.mfCodRequestId;};
+  const codRequestId=(btn,payload)=>{
+    if(!btn)return crypto.randomUUID();
+    const fingerprint=JSON.stringify(payload||{});
+    if(!btn.dataset.mfCodRequestId||btn.dataset.mfCodPayload!==fingerprint){
+      btn.dataset.mfCodRequestId=crypto.randomUUID();
+      btn.dataset.mfCodPayload=fingerprint;
+    }
+    return btn.dataset.mfCodRequestId;
+  };
+  const clearCodRequestId=btn=>{if(btn){delete btn.dataset.mfCodRequestId;delete btn.dataset.mfCodPayload;}};
   async function uploadFile(inputId,folder,userId){
     const file=$(inputId)?.files?.[0]; if(!file)return null;
     const ext=(file.name.split(".").pop()||"jpg").replace(/[^a-z0-9]/gi,"").slice(0,8)||"jpg";
@@ -13599,7 +13607,7 @@ window.addEventListener("load", () => {
     const payload=await labPayload();
     if(method==="cod"){
       setBusy(button,true,"Submitting booking…");
-      const result=await call("cod",{service_type:"lab",payment_method:"cod",booking_payload:payload,client_request_id:codRequestId(button)});
+      const result=await call("cod",{service_type:"lab",payment_method:"cod",booking_payload:payload,client_request_id:codRequestId(button,payload)});
       if(result.status!=="booked")throw new Error("Lab COD booking was not confirmed.");
       alert("Lab booking received. Payment is due on collection (COD).");
       if(typeof loadMyBookings==="function")loadMyBookings();
@@ -13634,7 +13642,7 @@ window.addEventListener("load", () => {
         if(!/^[6-9][0-9]{9}$/.test(payload.contact_no)||!/^[6-9][0-9]{9}$/.test(payload.whatsapp_no))throw new Error("Enter valid 10-digit contact and WhatsApp numbers.");
         if(nurseCod){
           setBusy(button,true,"Submitting booking…");
-          const result=await call("cod",{service_type:"nurse",payment_method:"cod",booking_payload:payload,client_request_id:codRequestId(button)});
+          const result=await call("cod",{service_type:"nurse",payment_method:"cod",booking_payload:payload,client_request_id:codRequestId(button,payload)});
           if(result.status!=="booked")throw new Error("Nurse COD booking was not confirmed.");
           alert("Nurse booking received. Payment is due to the service partner (COD).");
           if(typeof closeSheetUI==="function")closeSheetUI();
@@ -13664,7 +13672,7 @@ window.addEventListener("load", () => {
   window.mfStartServiceBooking=async function(service,payload,method,button){
     if(String(method||"").toLowerCase()==="cod"){
       setBusy(button,true,"Submitting booking…");
-      const result=await call("cod",{service_type:service,payment_method:"cod",booking_payload:payload,client_request_id:codRequestId(button)});
+      const result=await call("cod",{service_type:service,payment_method:"cod",booking_payload:payload,client_request_id:codRequestId(button,payload)});
       if(service==="ambulance"&&$("ab_fareDisplay")&&Number.isFinite(Number(result.amount)))$("ab_fareDisplay").textContent="₹"+Number(result.amount).toFixed(0);
       if(result.status==="booked")clearCodRequestId(button);
       return result;
