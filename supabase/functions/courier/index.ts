@@ -283,7 +283,7 @@ Deno.serve(async (req) => {
     _admin = admin;
     const body = await req.json();
     if (body.action === "checkout_quote_nimbus") {
-      const mid = Number(body.merchant_id), pin = String(body.delivery_pincode||"").replace(/\\D/g,""), weight = Number(body.weight_kg), value = Number(body.value||0);
+      const mid = Number(body.merchant_id), pin = String(body.delivery_pincode||"").replace(/\D/g,""), weight = Number(body.weight_kg), value = Number(body.value||0);
       if (!Number.isSafeInteger(mid)||mid<=0||!/^[0-9]{6}$/.test(pin)||!Number.isFinite(weight)||weight<=0||weight>50) return json({success:false,error:"Invalid quote inputs"},400);
       const {data:merchant,error:me}=await admin.from("merchants").select("id,shop_name,owner_name,phone,email,nimbus_warehouse_id").eq("id",mid).maybeSingle();
       if(me||!merchant) return json({success:false,error:"Merchant pickup details unavailable"},409);
@@ -295,8 +295,8 @@ Deno.serve(async (req) => {
         .eq("merchant_id",mid).eq("status","verified")
         .order("reviewed_at",{ascending:false}).limit(1);
       const wh=warehouses?.[0];
-      const pickupPin=String(wh?.pincode||"").replace(/\\D/g,"");
-      if(whError||!wh||!/^\\d{6}$/.test(pickupPin)||!wh.address||!wh.city||!wh.state)
+      const pickupPin=String(wh?.pincode||"").replace(/\D/g,"");
+      if(whError||!wh||!/^\d{6}$/.test(pickupPin)||!wh.address||!wh.city||!wh.state)
         return json({success:false,serviceable:false,error:"A complete Admin-verified merchant warehouse is required before shipping can be quoted."},409);
       const pickup={name:String(wh.warehouse_name||merchant.shop_name||merchant.owner_name||"Pharmacy"),phone:String(merchant.phone||""),email:String(merchant.email||""),address:String(wh.address),city:String(wh.city),state:String(wh.state),pincode:pickupPin};
       const quoteMerchant={...merchant,pincode:pickupPin,nimbus_warehouse_id:wh.nimbus_warehouse_id||merchant.nimbus_warehouse_id||null};
