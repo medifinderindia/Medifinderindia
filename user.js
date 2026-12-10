@@ -7485,8 +7485,8 @@ window.openOrderDetailModal = async function (orderId) {
         // OTP is only for MediFinder rider deliveries (Express / Same-day). Standard courier and service bookings do not use this OTP.
         const showOtp = !order.is_service_booking && !['cancelled', 'delivered'].includes(s) && (isRx || __orderIsPersonalRider(order));
         const showTrack = s !== 'cancelled' && !order.is_lab_booking && !order.is_nurse_booking;
-        const showInvoice = !isRx;
-        const showFeedback = s === 'delivered';
+        const showInvoice = !isRx && !order.is_service_booking;
+        const showFeedback = s === 'delivered' && !order.is_service_booking;
 
         const timelineHtml = timeline.map((t, idx) => {
             const dotColor = t.isCancelled ? '#D6334A' : (t.done ? '#1E9E6B' : '#ccd3da');
@@ -7650,7 +7650,9 @@ window.openOrderDetailModal = async function (orderId) {
                 document.getElementById('order-detail-modal')?.remove();
                 if (isRx && typeof window.openRxOrderTrackingModal === 'function') {
                     window.openRxOrderTrackingModal(order.rx_id, order.status);
-                } else if (typeof window.openOrderTrackingAction === 'function') {
+                } else if (order.is_ambulance_booking && typeof window.mfShowAmbulanceBooking === 'function') {
+                    window.mfShowAmbulanceBooking(order.source_record_id);
+                } else if (!order.is_service_booking && typeof window.openOrderTrackingAction === 'function') {
                     window.openOrderTrackingAction(id);
                 }
             });
