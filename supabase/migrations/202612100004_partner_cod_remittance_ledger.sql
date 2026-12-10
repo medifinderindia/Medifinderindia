@@ -95,8 +95,8 @@ begin
 
     if new.service_type = 'rider_order' then
       select r.auth_user_id, r.id::text, coalesce(r.full_name,r.name,'Rider'), 
-             coalesce(o.total_amount,o.total,o.final_amount,0)::numeric,
-             lower(coalesce(o.payment_mode,o.payment_method,'')), lower(coalesce(o.status,''))
+             coalesce(nullif(o.total_amount,0),nullif(o.total,0),nullif(o.final_amount,0),0)::numeric,
+             lower(coalesce(nullif(o.payment_mode,''),o.payment_method,'')), lower(coalesce(o.status,''))
         into v_owner,v_partner_id,v_partner_name,v_amount,v_method,v_booking_status
         from public.orders o join public.riders r on r.id=o.rider_id
        where o.id=new.booking_id;
@@ -108,13 +108,13 @@ begin
        where b.id=new.booking_id;
     elsif new.service_type = 'ambulance_booking' then
       select d.auth_user_id, d.id::text, coalesce(d.driver_name,'Ambulance Partner'),
-             coalesce(b.fare_final,b.fare_estimate,0)::numeric, lower(coalesce(b.payment_method,'')), lower(coalesce(b.status,''))
+             coalesce(nullif(b.fare_final,0),b.fare_estimate,0)::numeric, lower(coalesce(b.payment_method,'')), lower(coalesce(b.status,''))
         into v_owner,v_partner_id,v_partner_name,v_amount,v_method,v_booking_status
         from public.ambulance_bookings b join public.ambulance_drivers d on d.id=b.driver_id
        where b.id=new.booking_id;
     elsif new.service_type = 'lab_booking' then
       select c.auth_user_id, c.id::text, coalesce(c.full_name,'Lab Partner'),
-             coalesce(b.test_price,0)::numeric, lower(coalesce(b.payment_method,b.payment_mode,'')), lower(coalesce(b.status,''))
+             coalesce(b.test_price,0)::numeric, lower(coalesce(nullif(b.payment_method,''),b.payment_mode,'')), lower(coalesce(b.status,''))
         into v_owner,v_partner_id,v_partner_name,v_amount,v_method,v_booking_status
         from public.lab_bookings b join public.sample_collectors c on c.id=b.collector_id
        where b.id=new.booking_id;
