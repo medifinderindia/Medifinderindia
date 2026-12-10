@@ -215,7 +215,14 @@ Deno.serve(async(req:Request)=>{
       const {data:draft,error}=await admin.from("service_payment_drafts").select("*").eq("id",id).eq("user_id",user.id).single();
       if(error||!draft) return json({error:"Payment draft not found."},404);
       if(draft.status==="gateway_opened"&&draft.payment_url) return json({payment_url:draft.payment_url,gateway_order_id:draft.gateway_order_id,amount:draft.gateway_amount,reused:true});
-      if(draft.status==="gateway_opened"&&!draft.payment_url) return json({status:"processing",notice:"This checkout request is still being reconciled. Do not create another payment."},202);
+      if(draft.status==="gateway_opened"&&!draft.payment_url) {
+        const startedAt=Date.parse(draft.updated_at||draft.created_at||"");
+        if(Number.isFinite(startedAt)&&Date.now()-startedAt>=6*60*1000) {
+          await admin.from("service_payment_drafts").update({status:"failed"}).eq("id",draft.id).eq("status","gateway_opened").is("gateway_order_id",null);
+          return json({status:"expired",notice:"The previous FamGateway session has expired. Start a fresh checkout; no booking was created."},409);
+        }
+        return json({status:"processing",notice:"This checkout request is still being reconciled. Do not create another payment yet."},202);
+      }
       if(draft.status!=="created"||new Date(draft.expires_at).getTime()<Date.now()) return json({error:"Draft expired or already used."},409);
       const {data:claimed,error:claimError}=await admin.from("service_payment_drafts").update({status:"gateway_opened"}).eq("id",id).eq("status","created").select("*").single();
       if(claimError||!claimed) return json({error:"Checkout already started; check status."},409);
@@ -239,7 +246,14 @@ Deno.serve(async(req:Request)=>{
       if(error||!draft) return json({error:"Payment draft not found."},404);
       if(draft.status==="booked") return json({status:"booked",booking_id:draft.booking_id,service_type:draft.service_type});
       if(draft.status==="verified") return json({...await settle(draft),service_type:draft.service_type});
-      if(draft.status==="gateway_opened"&&!draft.gateway_order_id) return json({status:"processing",service_type:draft.service_type,notice:"The gateway session is being reconciled. Do not pay again."},202);
+      if(draft.status==="gateway_opened"&&!draft.gateway_order_id) {
+        const startedAt=Date.parse(draft.updated_at||draft.created_at||"");
+        if(Number.isFinite(startedAt)&&Date.now()-startedAt>=6*60*1000) {
+          await admin.from("service_payment_drafts").update({status:"failed"}).eq("id",draft.id).eq("status","gateway_opened").is("gateway_order_id",null);
+          return json({status:"failed",service_type:draft.service_type,notice:"The previous gateway session expired. You can start a new checkout."});
+        }
+        return json({status:"processing",service_type:draft.service_type,notice:"The gateway session is being reconciled. Do not pay again yet."},202);
+      }
       if(draft.status!=="gateway_opened"||!draft.gateway_order_id) return json({status:draft.status,service_type:draft.service_type});
       return json({...await settle(draft),service_type:draft.service_type});
     }
