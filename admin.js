@@ -1389,7 +1389,7 @@ VIEWS.finance = () => {
   const gatewayVerified = gatewayRows.filter(r=>["verified","booked","finalized","success","paid","active"].includes(String(r.status).toLowerCase()));
   const gatewayPending = gatewayRows.filter(r=>!["verified","booked","finalized","success","paid","active","failed","expired","cancelled","rejected"].includes(String(r.status).toLowerCase()));
   const codRows = DATA.partnerCodRemittances||[];
-  const codDue = codRows.filter(r=>r.remittance_status==="due");
+  const codDue = codRows.filter(r=>r.remittance_status==="due"||r.remittance_status==="rejected");
   const codSubmitted = codRows.filter(r=>r.remittance_status==="submitted");
   let table;
   if(state.tab==="gateway"){
