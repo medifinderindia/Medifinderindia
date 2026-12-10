@@ -24,6 +24,7 @@ let selectedDeliverySpeed = "manual"; // 'express' (30min, +20), 'sameday' (+10)
 let selectedDeliverySpeedFee = 0;
 let checkoutZoneBaseFee = 0; // authoritative base fee returned by the approved service-zone RPC
 let checkoutZoneFeeVerified = false; // true only after the active destination PIN has been checked
+let nimbusCheckoutQuote = null; // server-issued quote bound to cart, PIN, merchant and verified warehouse
 let cartActivePatientId = localStorage.getItem('medi_cart_patient_id') || 'self';
 let pendingOnlineOrderId = (() => { try { const p = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null"); return p && p.orderId && Date.now() - Number(p.time || 0) < 1800000 ? String(p.orderId) : null; } catch (e) { return null; } })();
 
@@ -4228,7 +4229,7 @@ function initCartCheckoutSteps(){
  const paint=()=>{parts.forEach((p,i)=>p.nodes.forEach(n=>{n.hidden=i!==active;n.style.display=i===active?(original.get(n)||''):'none'}));nav.querySelectorAll('.mf-cart-step').forEach((n,i)=>{n.classList.toggle('is-active',i===active);n.classList.toggle('is-complete',i<active);n.setAttribute('aria-current',i===active?'step':'false')});const back=nav.querySelector('#mf-cart-back'),next=nav.querySelector('#mf-cart-next');if(back)back.style.visibility=active===0?'hidden':'visible';if(next)next.textContent=active===2?'Place Order':active===1?'Continue to Payment':'Continue to Summary';if(sticky)sticky.style.display=active===2&&currentCart.length?'flex':'none';screen.dataset.checkoutStep=String(active+1)};
  window.mfSetCartCheckoutStep=step=>{active=Math.max(0,Math.min(2,Number(step)||0));paint()};
  nav.querySelector('#mf-cart-back').addEventListener('click',()=>{if(active>0){active--;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})}});
- nav.querySelector('#mf-cart-next').addEventListener('click',async()=>{if(active===0){const a=JSON.parse(localStorage.getItem('medi_delivery_address')||'null'),phone=String(a?.phone||'').replace(/\D/g,'');if(!a||!a.house||!a.name||!/^[6-9][0-9]{9}$/.test(phone)){showToast('Please select or save a complete delivery address with a valid 10-digit mobile number.','error');if(!a||!a.house)document.getElementById('cart-write-address-btn')?.click();else document.getElementById('address-form')?.scrollIntoView({behavior:'smooth',block:'center'});return}const zoneCheck=await checkPincodeServiceability(a.pincode);checkoutZoneBaseFee=zoneCheck.available?Number(zoneCheck.delivery_fee||0):0;checkoutZoneFeeVerified=!!zoneCheck.available;recalculateBill();if(!zoneCheck.available){showToast(zoneCheck.reason||'Delivery is not available for this PIN code.','error');return}}else if(active===1){if(!currentCart.length){showToast('Your cart is empty.','error');return}const rx=currentCart.find(i=>(i.isRx===true||i.isRx==='true')&&!i.rxVerified);if(rx){showToast('Upload and verify the prescription for '+rx.name+' before continuing.','error');return}}else{document.getElementById('place-order-final-btn')?.click();return}active++;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})});
+ nav.querySelector('#mf-cart-next').addEventListener('click',async()=>{if(active===0){const a=JSON.parse(localStorage.getItem('medi_delivery_address')||'null'),phone=String(a?.phone||'').replace(/\D/g,'');if(!a||!a.house||!a.name||!/^[6-9][0-9]{9}$/.test(phone)){showToast('Please select or save a complete delivery address with a valid 10-digit mobile number.','error');if(!a||!a.house)document.getElementById('cart-write-address-btn')?.click();else document.getElementById('address-form')?.scrollIntoView({behavior:'smooth',block:'center'});return}const zoneCheck=await checkPincodeServiceability(a.pincode);checkoutZoneBaseFee=zoneCheck.available?Number(zoneCheck.delivery_fee||0):0;checkoutZoneFeeVerified=!!zoneCheck.available;if(!zoneCheck.available){showToast(zoneCheck.reason||'Delivery is not available for this PIN code.','error');return}if(selectedDeliverySpeed==='manual'){try{await mfRefreshNimbusPostQuote(a.pincode)}catch(e){nimbusCheckoutQuote=null;showToast(e.message||'NimbusPost delivery quote failed.','error');return}}recalculateBill();}else if(active===1){if(!currentCart.length){showToast('Your cart is empty.','error');return}const rx=currentCart.find(i=>(i.isRx===true||i.isRx==='true')&&!i.rxVerified);if(rx){showToast('Upload and verify the prescription for '+rx.name+' before continuing.','error');return}}else{document.getElementById('place-order-final-btn')?.click();return}active++;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})});
  const checked=document.querySelector('input[name="payment_method"]:checked');if(checked)selectedPaymentMethod=checked.value;recalculateBill();
  paint();
 }
@@ -4693,6 +4694,38 @@ function showSavedAddress(addr) {
     setVal('addr-landmark', addr.landmark);
     const editingIdEl = document.getElementById('cart-editing-address-id');
     if (editingIdEl) editingIdEl.value = addr.id || '';
+}
+
+function mfNimbusQuoteSignature(pin) {
+    const items = (currentCart || []).map(item => [String(item.id), Number(item.qty)]).sort((a, b) => a[0].localeCompare(b[0]));
+    return JSON.stringify([String(pin || ""), items]);
+}
+async function mfRefreshNimbusPostQuote(pin) {
+    if (selectedDeliverySpeed !== "manual") { nimbusCheckoutQuote = null; return { skipped: true }; }
+    if (!supabase) throw new Error("Secure NimbusPost quote service is unavailable.");
+    const items = (currentCart || []).map(item => ({ medicine_id: Number(item.id), quantity: Number(item.qty) }));
+    if (!items.length || items.some(item => !Number.isSafeInteger(item.medicine_id) || item.medicine_id <= 0 || !Number.isSafeInteger(item.quantity) || item.quantity <= 0)) {
+        throw new Error("Cart items are invalid. Refresh your cart and try again.");
+    }
+    const { data, error } = await supabase.functions.invoke("courier", {
+        body: { action: "checkout_quote_nimbus", delivery_pincode: String(pin || ""), items }
+    });
+    if (error) throw new Error(error.message || "NimbusPost could not calculate the delivery charge.");
+    if (!data?.success || data.serviceable !== true || !data.quote_id || !Number.isFinite(Number(data.rate)) || Number(data.rate) < 0) {
+        throw new Error(data?.error || "NimbusPost delivery is unavailable for this PIN code. Standard checkout is blocked until a valid quote is available.");
+    }
+    nimbusCheckoutQuote = {
+        quote_id: String(data.quote_id), rate: Number(data.rate), expires_at: data.expires_at,
+        merchant_id: String(data.merchant_id), warehouse_id: String(data.warehouse_id),
+        pincode: String(pin), signature: mfNimbusQuoteSignature(pin)
+    };
+    recalculateBill();
+    return nimbusCheckoutQuote;
+}
+function mfActiveNimbusQuote(pin) {
+    const q = nimbusCheckoutQuote;
+    return q && q.signature === mfNimbusQuoteSignature(pin) && q.pincode === String(pin) &&
+        q.quote_id && Number.isFinite(q.rate) && q.expires_at && new Date(q.expires_at).getTime() > Date.now() ? q : null;
 }
 
 async function checkPincodeServiceability(pincode) {
@@ -5202,6 +5235,8 @@ function recalculateBill() {
         dynamicPlatformFee = Number(tier.platform) || 0;
         dynamicProcessingCharge = Number(tier.processing) || 0;
     }
+    const activeQuote = selectedDeliverySpeed === "manual" ? mfActiveNimbusQuote(JSON.parse(localStorage.getItem("medi_delivery_address") || "null")?.pincode) : null;
+    if (subtotal > 0 && activeQuote) delivery = activeQuote.rate;
     // COD is exactly ₹11 above the same online bill.
     const cod = subtotal > 0 && selectedPaymentMethod === "COD" ? 11 : 0;
     let speedFee = subtotal > 0 ? (selectedDeliverySpeedFee || 0) : 0;
@@ -5368,6 +5403,8 @@ async function startFamGatewayCheckout() {
     checkoutZoneBaseFee = onlineZone.available ? Number(onlineZone.delivery_fee || 0) : 0;
     checkoutZoneFeeVerified = !!onlineZone.available;
     if (!onlineZone.available) { showToast(onlineZone.reason || "Delivery is not available for this PIN code.", "error"); return; }
+    if (selectedDeliverySpeed === "manual") { try { await mfRefreshNimbusPostQuote(addr.pincode); } catch (e) { nimbusCheckoutQuote = null; showToast(e.message || "NimbusPost quote failed.", "error"); return; } }
+    else nimbusCheckoutQuote = null;
     recalculateBill();
     if (!/^[0-9]{10}$/.test(phone)) { showToast("Please add a valid 10-digit mobile number to your delivery address.", "error"); return; }
     const blockedRx = currentCart.find(item => (item.isRx === true || item.isRx === "true") && !item.rxVerified);
@@ -5436,7 +5473,8 @@ async function startFamGatewayCheckout() {
         patient: (cartActivePatientId && cartActivePatientId !== "self")
             ? { id: String(cartActivePatientId), name: String(patientsData.find(p => String(p.id) === String(cartActivePatientId))?.name || "") }
             : null,
-        delivery_speed: selectedDeliverySpeed || "manual"
+        delivery_speed: selectedDeliverySpeed || "manual",
+        nimbuspost_quote_id: selectedDeliverySpeed === "manual" ? mfActiveNimbusQuote(addr.pincode)?.quote_id || null : null
     };
     const btn = document.getElementById("mf-fg-start-btn");
     const oldText = btn ? btn.innerHTML : "";
@@ -5595,6 +5633,8 @@ async function processFinalOrderPayloadInternal() {
     checkoutZoneBaseFee = codZone.available ? Number(codZone.delivery_fee || 0) : 0;
     checkoutZoneFeeVerified = !!codZone.available;
     if (!codZone.available) { showToast(codZone.reason || "Delivery is not available for this PIN code.", "error"); return; }
+    if (selectedDeliverySpeed === "manual") { try { await mfRefreshNimbusPostQuote(addr.pincode); } catch (e) { nimbusCheckoutQuote = null; showToast(e.message || "NimbusPost quote failed.", "error"); return; } }
+    else nimbusCheckoutQuote = null;
     recalculateBill();
     const unverifiedRxItem = currentCart.find(item => (item.isRx === true || item.isRx === 'true') && !item.rxVerified);
     if (unverifiedRxItem) {
@@ -5696,6 +5736,8 @@ async function processFinalOrderPayloadInternal() {
     if (subtotal > 0 && !freeDeliveryForOrder) {
         const tier = getDeliveryFeeTierByDistance(cartDeliveryDistanceKm, subtotal);
         orderDeliveryFee = getStandardDeliveryFee(tier.delivery);
+        const currentQuote = selectedDeliverySpeed === "manual" ? mfActiveNimbusQuote(addr.pincode) : null;
+        if (currentQuote) orderDeliveryFee = currentQuote.rate;
         orderShippingFee = Number(tier.shipping) || 0;
         orderPlatformFee = Number(tier.platform) || 0;
         orderProcessingFee = Number(tier.processing) || 0;
@@ -5823,6 +5865,7 @@ async function processFinalOrderPayloadInternal() {
                 user_lon: orderPayload.user_lon ?? null,
                 delivery_speed: selectedDeliverySpeed || "manual",
                 speed_fee: Number(selectedDeliverySpeedFee || 0),
+                nimbuspost_quote_id: selectedDeliverySpeed === "manual" ? mfActiveNimbusQuote(addr.pincode)?.quote_id || null : null,
                 coupon_id: appliedCouponInfo?.id || null,
                 coupon_code: appliedCouponInfo?.code || null,
                 coupon_source: appliedCouponInfo?.source || null,
