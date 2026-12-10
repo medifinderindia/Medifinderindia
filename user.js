@@ -690,11 +690,10 @@ function detectLiveUserGPSCoordinates() {
         if (document.getElementById('order-list')) {
             setupOrdersPageModules();
         }
-        // Real GPS fix just landed — recompute the cart's distance-based
-        // delivery fee against it instead of the fallback coordinates.
+        // Real GPS fix just landed — refresh the cart distance/ETA display.
+        // Checkout fee bands are based on the verified service-zone quote, not GPS.
         if (document.getElementById('cart-items-container') && typeof refreshDeliveryDistanceAndBill === 'function') {
             refreshDeliveryDistanceAndBill();
-            if (typeof refreshShiprocketRateAndBill === 'function') 
         }
         // Same idea for the home page's "20 Min" express badges — they were
         // first computed against the fallback coords, so recheck them now.
