@@ -11909,8 +11909,11 @@ document.getElementById('nb_famStartBtn').addEventListener('click',async()=>{
   const popup=window.open('about:blank','_blank');
   if(!popup){alert('Please allow pop-ups so FamGateway can open its secure payment page.');return;}
   const pendingBefore=localStorage.getItem("mf_service_payment_pending");
-  const completed=await submitNurseBooking('upi',popup);
-  if(!completed&&localStorage.getItem("mf_service_payment_pending")===pendingBefore){try{if(!popup.closed)popup.close();}catch(e){}}
+  const button=document.getElementById('nb_famStartBtn');button.disabled=true;
+  try{
+    const completed=await submitNurseBooking('upi',popup);
+    if(!completed&&localStorage.getItem("mf_service_payment_pending")===pendingBefore){try{if(!popup.closed)popup.close();}catch(e){}}
+  }finally{button.disabled=false;}
 });
 document.getElementById('nb_codSubmitBtn').addEventListener('click',()=>submitNurseBooking('cod',null));
 
