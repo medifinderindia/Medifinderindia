@@ -12355,34 +12355,27 @@ $("ab_cancelRideBtn").addEventListener("click", async () => {
 });
 
 function maybeShowPayment(booking){
-  const v = booking.payment_verification_status;
-  if (booking.payment_status === "paid" || v === "pending" || v === "verified") return;
-  if (document.getElementById("ab_payOverlay")) return;
-  const amount = Number(booking.fare_final || booking.fare_estimate || 0).toFixed(2);
-  const o = document.createElement("div");
-  o.id = "ab_payOverlay";
-  o.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;";
-  o.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:18px;text-align:center;font-family:inherit;">
-    <h3 style="margin:0 0 6px;">Pay for your ride</h3>
-    <p style="margin:0 0 10px;font-size:13px;color:#64748b;">Pay <b>\u20B9${amount}</b> to MediFinder India by UPI, then enter the UTR.</p>
-    <img src="medifinderqr.jpeg" alt="UPI QR" style="width:170px;max-width:60%;border-radius:10px;">
-    <div style="font-size:13px;margin:4px 0 10px;">9593625498@ibl</div>
-    <input id="ab_utrInput" inputmode="numeric" maxlength="12" placeholder="12-digit UTR / Ref. No." style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #dcdde1;border-radius:10px;text-align:center;letter-spacing:2px;margin-bottom:10px;">
-    <button id="ab_utrSubmit" style="width:100%;padding:12px;border:none;border-radius:10px;background:#1E9E6B;color:#fff;font-weight:800;cursor:pointer;margin-bottom:8px;">Payment Completed</button>
-    <button id="ab_utrLater" style="width:100%;padding:10px;border:1px solid #dcdde1;border-radius:10px;background:#fff;cursor:pointer;">Pay later</button>
+  if(!booking)return;
+  const verification=String(booking.payment_verification_status||"").toLowerCase();
+  const payment=String(booking.payment_status||"").toLowerCase();
+  if(payment==="paid"||verification==="verified"||verification==="pending")return;
+  if(payment!=="unpaid"){
+    showToast("Payment status needs review. Please contact MediFinder support before making another payment.");
+    return;
+  }
+  if(document.getElementById("ab_payOverlay"))return;
+  const amount=Number(booking.fare_final||booking.fare_estimate||0).toFixed(2);
+  const overlay=document.createElement("div");
+  overlay.id="ab_payOverlay";
+  overlay.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;";
+  overlay.innerHTML=`<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:20px;text-align:center;font-family:inherit;">
+    <h3 style="margin:0 0 8px;">Cash payment to your driver</h3>
+    <p style="margin:0 0 12px;font-size:14px;color:#475569;">Please pay <b>₹${amount}</b> in cash to the assigned ambulance driver after the ride. The partner records the collection and remits it to MediFinder India.</p>
+    <p style="font-size:12px;color:#64748b;margin:0 0 14px;">No manual UTR or static QR payment is needed for COD.</p>
+    <button id="ab_codPaymentAcknowledge" style="width:100%;padding:12px;border:0;border-radius:10px;background:#e10600;color:#fff;font-weight:800;">Understood</button>
   </div>`;
-  document.body.appendChild(o);
-  document.getElementById("ab_utrLater").onclick = () => o.remove();
-  document.getElementById("ab_utrSubmit").onclick = async () => {
-    const utr = mfReadUtr("ab_utrInput");
-    if (!utr) { showToast("Enter the 12-digit UTR from your payment app", "error"); return; }
-    const btn = document.getElementById("ab_utrSubmit"); btn.disabled = true; btn.textContent = "Submitting...";
-    const { error } = await supabase.rpc("submit_ambulance_payment", { p_booking: booking.id, p_utr: utr });
-    if (error) { btn.disabled = false; btn.textContent = "Payment Completed"; showToast(error.message, "error"); return; }
-    o.remove();
-    showToast("Payment submitted \u2014 admin will verify it shortly");
-    refreshHistory();
-  };
+  document.body.appendChild(overlay);
+  document.getElementById("ab_codPaymentAcknowledge").onclick=()=>overlay.remove();
 }
 
 $("ab_historyFab").addEventListener("click", () => { openHistory(); refreshHistory(); });
