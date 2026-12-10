@@ -6844,9 +6844,10 @@ input:focus, select:focus, textarea:focus {
 .pg-lab .overlay .gps-status, .pg-lab .overlay .pin-note, .pg-nurse .overlay .pin-note { border-radius: 12px; background: var(--pv-tint); color: var(--pv-red-deep); }
 .pg-lab .overlay .lb-gps-btn { height: 46px; border-radius: 12px; }
 
-/* Online payment: amount, UPI app, QR and the UTR field all visible on one page */
-#lb_upiStepAmount, #lb_upiStepConfirm, #nb_upiStepAmount, #nb_upiStepConfirm { display: block !important; }
-#lb_upiDoneBtn, #nb_upiDoneBtn { display: block !important; } #lb_upiConfirmBack, #nb_upiConfirmBack { display: none !important; }
+/* FamGateway-only online checkout: hide manual UPI, QR, UTR and self-confirmation. */
+#lb_upiStepAmount, #nb_upiStepAmount { display: block !important; }
+#lb_upiStepConfirm, #nb_upiStepConfirm, #lb_upiConfirmYes, #nb_upiConfirmYes, #lb_upiConfirmBack, #nb_upiConfirmBack, #lb_utrInput, #nb_utrInput, .pg-lab .upi-qr-box, .pg-nurse .upi-qr-box, .pg-lab .upi-divider, .pg-nurse .upi-divider, .pg-lab .upi-app-box, .pg-nurse .upi-app-box, #lb_upiPayNowBtn, #nb_upiPayNowBtn { display: none !important; }
+#lb_upiDoneBtn, #nb_upiDoneBtn { display: block !important; }
 .pg-lab .upi-pay-box, .pg-nurse .upi-pay-box { background: #fff; border: 1.5px solid var(--pv-line); border-radius: 18px; padding: 16px; box-shadow: var(--pv-shadow); }
 .pg-lab .upi-qr-card, .pg-nurse .upi-qr-card, .pg-lab .upi-app-box, .pg-nurse .upi-app-box { background: var(--pv-surface); border-radius: 14px; }
 .pg-lab .upi-qr-img, .pg-nurse .upi-qr-img { max-width: 240px; }
