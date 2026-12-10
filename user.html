@@ -851,6 +851,21 @@
                     <h2 class="orders-main-title">My Orders</h2>
                 </div>
             </div>
+            <div class="mf-order-filters">
+                <input type="search" id="mf-order-search" placeholder="Search Order ID or product" aria-label="Search orders">
+                <select id="mf-order-status-filter" aria-label="Filter orders by status">
+                    <option value="all">All Orders</option>
+                    <option value="pending">Pending</option>
+                    <option value="accepted">Accepted</option>
+                    <option value="processing">Processing</option>
+                    <option value="shipped">Shipped</option>
+                    <option value="in_transit">In Transit</option>
+                    <option value="out_for_delivery">Out for Delivery</option>
+                    <option value="delivered">Delivered</option>
+                    <option value="cancelled">Cancelled</option>
+                </select>
+            </div>
+            <button type="button" id="mf-no-order-payment-help" class="mf-no-order-payment-help">Payment deducted but order not placed?</button>
             <div id="order-list" class="dynamic-order-list"></div>
         </div>
 
