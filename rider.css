@@ -3032,8 +3032,12 @@ button .mf-ico,a .mf-ico{pointer-events:none}
 #notiDropdown .noti-time{font-size:.7rem;color:#94a3b8;font-weight:600}
 #notiDropdown .noti-cross-btn{position:absolute;top:10px;right:10px}
 
-/* Google Translate: hide its banner / widget, keep layout intact */
-#google_translate_element{position:absolute;left:-9999px;top:0;width:1px;height:1px;overflow:hidden}
+/* Keep Google Translate available for the in-app language setting, but never show its standalone selector/banner. */
+#google_translate_element{position:fixed!important;left:-10000px!important;top:-10000px!important;width:1px!important;height:1px!important;max-width:1px!important;overflow:hidden!important;visibility:hidden!important;pointer-events:none!important}
+#google_translate_element .goog-te-gadget,
+#google_translate_element .goog-te-gadget-simple,
+#google_translate_element select.goog-te-combo,
+select.goog-te-combo{visibility:hidden!important;pointer-events:none!important;height:0!important;min-height:0!important;width:0!important;max-width:0!important;margin:0!important;padding:0!important;border:0!important}
 .goog-te-banner-frame,iframe.skiptranslate,.goog-te-balloon-frame,#goog-gt-tt,.goog-tooltip{display:none!important}
 body{top:0!important;position:static!important}
 .goog-text-highlight{background:none!important;box-shadow:none!important}
