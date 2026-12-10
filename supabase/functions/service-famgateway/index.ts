@@ -32,7 +32,7 @@ function cleanText(v:any,max=500){return String(v??"").trim().slice(0,max);}
 function validPhone(v:any){return /^[6-9][0-9]{9}$/.test(String(v??"").replace(/\D/g,""));}
 function paymentMode(v:any){return String(v||"").toLowerCase()==="cod"?"cod":"online";}
 
-async function quote(service:string,p:any,userId:string) {
+async function quote(service:string,p:any,userId:string,userClient:any) {
   if(service==="lab") {
     const {data:t,error}=await admin.from("lab_tests").select("*").eq("id",p.test_id).eq("active",true).eq("approval_status","approved").maybeSingle();
     if(error||!t||!t.collector_id) throw new Error("This lab test is not currently bookable.");
@@ -56,23 +56,18 @@ async function quote(service:string,p:any,userId:string) {
     return {amount:Number(total.toFixed(2)),payload};
   }
   if(service==="ambulance") {
-    const driverId=cleanText(p.driver_id,80);
     const phone=String(p.contact_phone||"").replace(/\D/g,"");
-    const pickupLat=Number(p.pickup_lat),pickupLon=Number(p.pickup_lon);
-    if(!driverId||!validPhone(phone)||!Number.isFinite(pickupLat)||!Number.isFinite(pickupLon)||Math.abs(pickupLat)>90||Math.abs(pickupLon)>180) throw new Error("Enter a valid phone number and confirm your pickup location.");
-    const {data:driver,error}=await admin.from("ambulance_drivers").select("id,driver_name,vehicle_type,current_lat,current_lon,is_verified,is_online,is_on_ride").eq("id",driverId).maybeSingle();
-    if(error||!driver||driver.is_verified!==true||driver.is_online!==true||driver.is_on_ride===true) throw new Error("This ambulance is no longer available. Please refresh and select another driver.");
-    const dLat=Number(driver.current_lat),dLon=Number(driver.current_lon);
-    if(!Number.isFinite(dLat)||!Number.isFinite(dLon)||Math.abs(dLat)>90||Math.abs(dLon)>180) throw new Error("The selected ambulance location is not available. Please choose another driver.");
-    const rad=Math.PI/180,R=6371,deltaLat=(dLat-pickupLat)*rad,deltaLon=(dLon-pickupLon)*rad;
-    const a=Math.sin(deltaLat/2)**2+Math.cos(pickupLat*rad)*Math.cos(dLat*rad)*Math.sin(deltaLon/2)**2;
-    const distance=R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
-    const rules:Record<string,{base:number,baseKm:number,perKm:number}>={non_ac:{base:500,baseKm:10,perKm:15},ac:{base:1200,baseKm:10,perKm:25},icu:{base:1500,baseKm:10,perKm:50}};
-    const rule=rules[String(driver.vehicle_type||"")];
-    if(!rule||distance>100) throw new Error("The selected ambulance cannot be booked from this pickup location.");
-    const fare=Math.round(rule.base+Math.max(0,distance-rule.baseKm)*rule.perKm);
-    const payload={user_id:userId,driver_id:driver.id,patient_name:cleanText(p.patient_name,120)||null,contact_phone:phone,pickup_address:cleanText(p.pickup_address,500),pickup_lat:pickupLat,pickup_lon:pickupLon,drop_address:cleanText(p.drop_address,500)||"To be confirmed",vehicle_type:driver.vehicle_type,distance_km:Number(distance.toFixed(2)),fare_estimate:fare};
-    if(!payload.pickup_address) throw new Error("Enter the pickup address.");
+    const pickupLat=Number(p.pickup_lat),pickupLon=Number(p.pickup_lon),dropLat=Number(p.drop_lat),dropLon=Number(p.drop_lon);
+    const vehicleType=cleanText(p.vehicle_type,30);
+    const pickupAddress=cleanText(p.pickup_address,500),dropAddress=cleanText(p.drop_address,500);
+    if(!validPhone(phone)||!pickupAddress||!dropAddress||!Number.isFinite(pickupLat)||!Number.isFinite(pickupLon)||!Number.isFinite(dropLat)||!Number.isFinite(dropLon)||Math.abs(pickupLat)>90||Math.abs(pickupLon)>180||Math.abs(dropLat)>90||Math.abs(dropLon)>180) throw new Error("Enter a valid phone number and confirm both pickup and destination locations.");
+    if(!["non_ac","ac","icu"].includes(vehicleType)) throw new Error("Select a valid ambulance type.");
+    const {data:quoteResult,error:quoteError}=await userClient.rpc("quote_customer_ambulance",{p_pickup_lat:pickupLat,pickup_lon:pickupLon,p_drop_lat:dropLat,p_drop_lon:dropLon,p_vehicle_type:vehicleType});
+    if(quoteError) throw new Error("Could not verify the ambulance fare. Please refresh and try again.");
+    if(!quoteResult?.available) throw new Error(quoteResult?.reason||"No verified ambulance is currently available for this route.");
+    const fare=Number(quoteResult.fare_estimate),distance=Number(quoteResult.distance_km);
+    if(!Number.isFinite(fare)||fare<=0||!Number.isFinite(distance)||distance<=0) throw new Error("The verified ambulance fare is invalid. Please contact support.");
+    const payload={user_id:userId,patient_name:cleanText(p.patient_name,120)||null,contact_phone:phone,pickup_address:pickupAddress,pickup_lat:pickupLat,pickup_lon:pickupLon,drop_address:dropAddress,drop_lat:dropLat,drop_lon:dropLon,vehicle_type:vehicleType,distance_km:Number(distance.toFixed(2)),fare_estimate:Number(fare.toFixed(2))};
     return {amount:Number(fare.toFixed(2)),payload};
   }
   throw new Error("Unsupported service.");
@@ -97,7 +92,7 @@ async function insertBooking(draft:any, paymentStatus:string, utr:string|null) {
   if(draft.service_type==="ambulance") {
     const pOtp=String(crypto.getRandomValues(new Uint32Array(1))[0]%900000+100000);
     const isCod=draft.payment_method==="cod";
-    const row={...p,otp:pOtp,status:"searching",payment_method:isCod?"cod":"online",payment_status:isCod?"unpaid":"paid",payment_utr:utr,payment_verification_status:utr?"verified":null,payment_verified_at:utr?new Date().toISOString():null};
+    const row={...p,driver_id:null,otp:pOtp,status:"searching",payment_method:isCod?"cod":"online",payment_status:isCod?"unpaid":"paid",payment_utr:utr,payment_verification_status:utr?"verified":null,payment_verified_at:utr?new Date().toISOString():null};
     const {data,error}=await admin.from("ambulance_bookings").insert(row).select("id").single();
     if(error) throw new Error("Ambulance booking could not be created: "+error.message);
     return data;
@@ -183,12 +178,14 @@ Deno.serve(async(req:Request)=>{
     if(req.method!=="POST") return json({error:"POST only"},405);
     const user=await userFrom(req);
     if(!user) return json({error:"Authentication required"},401);
+    const authorization=req.headers.get("Authorization")||"";
+    const userClient=createClient(supabaseUrl,env("SUPABASE_ANON_KEY"),{global:{headers:{Authorization:authorization}},auth:{persistSession:false}});
     const body=await req.json().catch(()=>({}));
     if(action==="draft") {
       const service=cleanText(body.service_type,20), method=paymentMode(body.payment_method);
 
       if(!["lab","nurse","ambulance"].includes(service)) return json({error:"Unsupported service."},400);
-      const q=await quote(service,body.booking_payload||{},user.id);
+      const q=await quote(service,body.booking_payload||{},user.id,userClient);
       const id="MFS-"+crypto.randomUUID();
       const {data,error}=await admin.from("service_payment_drafts").insert({id,user_id:user.id,service_type:service,payment_method:method,amount:q.amount,status:"created",booking_payload:q.payload}).select("id,amount,expires_at").single();
       if(error||!data) return json({error:"Could not create service payment draft."},500);
