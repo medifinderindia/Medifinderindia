@@ -12215,7 +12215,7 @@ $("ab_confirmBookBtn").addEventListener("click",async()=>{
     $("ab_confirmBookBtn").textContent=method==="online"?"Creating secure checkout…":"Creating COD booking…";
     $("ab_paymentStatus").textContent="Verifying pickup, destination, vehicle type and server fare…";
     const destination=await geocodeDestination();
-    if(!destination){$("ab_bookingMsg").textContent="Could not locate the destination. Enter a more complete address and try again.";return;}
+    if(!destination){$("ab_bookingMsg").textContent="Could not locate the destination. Enter a more complete address and try again.";try{if(popup&&!popup.closed)popup.close();}catch(e){}return;}
     const payload={
       patient_name:patient,
       contact_phone:phone,
