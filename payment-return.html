@@ -27,8 +27,10 @@
     (function(){
       var params=new URLSearchParams(location.search);
       var draftId=params.get("draft_id")||"";
+      var serviceDraftId=params.get("service_draft_id")||"";
       var link=document.getElementById("return-link");
       if(draftId) link.href="/user.html?mf_payment_return=1&draft_id="+encodeURIComponent(draftId);
+      if(serviceDraftId) link.href="/user.html?mf_service_payment_return=1&service_draft_id="+encodeURIComponent(serviceDraftId);
       if(draftId && "BroadcastChannel" in window){
         try{
           var channel=new BroadcastChannel("mf-famgateway-return");
@@ -36,8 +38,18 @@
           channel.close();
         }catch(e){}
       }
+      if(serviceDraftId && "BroadcastChannel" in window){
+        try{
+          var serviceChannel=new BroadcastChannel("mf-service-famgateway-return");
+          serviceChannel.postMessage({type:"service-payment-return",service_draft_id:serviceDraftId});
+          serviceChannel.close();
+        }catch(e){}
+      }
       if(draftId && window.opener){
         try{window.opener.postMessage({type:"MF_FAMGATEWAY_RETURN",draft_id:draftId},location.origin);}catch(e){}
+      }
+      if(serviceDraftId && window.opener){
+        try{window.opener.postMessage({type:"MF_SERVICE_FAMGATEWAY_RETURN",service_draft_id:serviceDraftId},location.origin);}catch(e){}
       }
       setTimeout(function(){try{window.close();}catch(e){}},1200);
     })();
