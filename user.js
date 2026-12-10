@@ -3758,15 +3758,26 @@ function renderShopDetail(m, totalOrders) {
     // If a merchant has uploaded a shop cover but has not set a separate logo,
     // reuse the cover as the square shop avatar instead of showing a blank tile.
     const logoSrc = String(m.merchant_avatar || m.avatar_url || m.shop_banner_url || '').trim();
+    const bannerPlaceholder = document.getElementById('sd-banner-placeholder');
+    const showBannerPlaceholder = () => {
+        if (bannerImg) {
+            bannerImg.style.display = 'none';
+            bannerImg.removeAttribute('src');
+        }
+        if (bannerPlaceholder) bannerPlaceholder.style.display = 'flex';
+    };
     if (bannerImg) {
         if (bannerSrc) {
+            if (bannerPlaceholder) bannerPlaceholder.style.display = 'none';
+            bannerImg.onerror = showBannerPlaceholder;
+            bannerImg.onload = () => { if (bannerPlaceholder) bannerPlaceholder.style.display = 'none'; };
             bannerImg.src = bannerSrc;
             bannerImg.style.display = 'block';
-            bannerImg.onerror = function () { this.style.display = 'none'; };
         } else {
-            bannerImg.removeAttribute('src');
-            bannerImg.style.display = 'none';
+            showBannerPlaceholder();
         }
+    } else if (bannerPlaceholder) {
+        bannerPlaceholder.style.display = 'flex';
     }
     const logoPlaceholder = document.getElementById('sd-logo-placeholder');
     const showLogoPlaceholder = () => {
