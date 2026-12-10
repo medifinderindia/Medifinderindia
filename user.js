@@ -7027,6 +7027,10 @@ function listenToUserOrders() {
                 localStorage.setItem('medi_active_orders', JSON.stringify(active));
                 localStorage.setItem('medi_completed_orders', JSON.stringify(completed));
                 renderOrdersUI();
+                const openDetail = document.getElementById('order-detail-modal');
+                if (openDetail && openDetail.dataset.orderId === String(id) && typeof window.openOrderDetailModal === 'function') {
+                    window.openOrderDetailModal(String(id));
+                }
                 const statusText = (updated.status || '').toLowerCase();
                 const statusMap = { pending: 'Order Placed', accepted: 'Accepted by pharmacy', arrived_at_store: 'Rider at pharmacy', picked_up: 'Picked up by rider', shipped: 'Order shipped', in_transit: 'Courier in transit', out_for_delivery: 'Out for delivery', delivered: 'Delivered!', broadcasted: 'Rider search active', cancelled: 'Order cancelled' };
                 showToast(statusMap[statusText] || `Order status: ${updated.status}`, statusText === 'delivered' ? 'success' : statusText === 'cancelled' ? 'error' : 'info');
@@ -7450,6 +7454,7 @@ window.openOrderDetailModal = async function (orderId) {
 
         const modal = document.createElement('div');
         modal.id = 'order-detail-modal';
+        modal.dataset.orderId = String(id);
         modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:#f8f9fb;z-index:9999;display:flex;align-items:stretch;justify-content:center;';
         modal.innerHTML = `<div id="order-detail-sheet" style="background:#f8f9fb;border-radius:0;width:100%;max-width:none;height:100%;max-height:none;overflow-y:auto;box-sizing:border-box;padding:0 0 24px;">
            <div style="position:sticky;top:0;background:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eef2f5;border-radius:20px 20px 0 0;z-index:2;">
