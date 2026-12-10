@@ -1539,6 +1539,7 @@ async function mfRecordPartnerCOD(serviceType, bookingId){
     }
     const {error}=await supabaseClient.from('partner_cod_remittances').insert({service_type:serviceType,booking_id:sourceBookingId,partner_auth_user_id:user.id});
     if(error&&error.code!=='23505'){console.warn('[MediFinder COD ledger]',error);return false;}
+    await mfMountPartnerCODPanel();
     return true;
   }catch(e){console.warn('[MediFinder COD ledger]',e);return false;}
 }
