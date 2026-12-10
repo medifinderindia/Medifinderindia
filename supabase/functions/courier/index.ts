@@ -89,7 +89,8 @@ async function srBook(p: Parcel, qt: Quote): Promise<Booking> {
 /* ---- NimbusPost Partner API v2 ----
    Base https://api-v2.nimbuspost.com, headers x-api-key / x-api-secret (admin key), envelope {success,data,meta}.
    Forward shipments only (returns go to Shiprocket). Needs a warehouse_id: merchants.nimbus_warehouse_id if set,
-   otherwise GET /v2/warehouses matched by pickup pincode. No match -> error -> Shiprocket is used. */
+   otherwise GET /v2/warehouses matched by pickup pincode. A missing warehouse blocks
+   forward dispatch; it must never trigger a Shiprocket fallback. */
 const NB = () => env("NIMBUS_BASE") || "https://api-v2.nimbuspost.com";
 // Pull every useful bit out of a NimbusPost error body (message / title / detail / errors[] ...)
 function nbErrText(j: any): string {
@@ -185,8 +186,8 @@ async function bookCheapestInner(p: Parcel, errors: string[], preferredProvider?
   // Return pickups retain their existing provider path until NimbusPost returns support is configured.
   const settled = nimbusOnly ? await Promise.allSettled([nbQuote(p)]) : await Promise.allSettled([srQuote(p), nbQuote(p)]);
   settled.forEach(s => { if (s.status === "rejected") errors.push(String((s.reason as any)?.message || s.reason)); });
-  // Keep one cheapest quote per provider so Nimbus courier variants cannot consume
-  // the retry limit before Shiprocket gets its fallback attempt.
+  // Keep one cheapest quote per provider. Forward dispatch passes nimbusOnly=true;
+  // reverse/return paths may still compare providers under their separate policy.
   const allQuotes: Quote[] = settled.flatMap(s => s.status === "fulfilled" ? s.value : []);
   const cheapestByProvider = new Map<string, Quote>();
   for (const q of allQuotes) {
