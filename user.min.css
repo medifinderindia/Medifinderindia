@@ -7851,3 +7851,8 @@ html[data-theme="dark"] picture {
 .mf-complaint-history-card span,.mf-complaint-history-card small{font-size:10px;color:#718096}
 .mf-complaint-history-card .mf-complaint-status{align-self:flex-start;padding:4px 8px;border-radius:20px;background:#edf8f2;color:#167b4c;font-weight:800;text-transform:capitalize}
 .mf-complaint-history-card p{font-size:12px;line-height:1.5;color:#4b5563;margin:4px 0 0}
+
+#page-order .mf-order-filters{display:grid;grid-template-columns:minmax(0,1fr) 142px;gap:8px;margin:12px 0 8px}
+#page-order .mf-order-filters input,#page-order .mf-order-filters select{width:100%;min-width:0;padding:11px 12px;border:1px solid #e4e8ee;border-radius:11px;background:#fff;color:#344054;font-size:12px;font-weight:500;font-family:inherit;box-sizing:border-box}
+#page-order .mf-no-order-payment-help{width:100%;text-align:left;padding:10px 12px;margin:0 0 12px;border:1px solid #f4d6d9;border-radius:10px;background:#fff7f7;color:#b52b42;font-size:11px;font-weight:700}
+@media(max-width:360px){#page-order .mf-order-filters{grid-template-columns:1fr} }
