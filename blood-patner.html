@@ -1009,7 +1009,7 @@ document.addEventListener('click',async function(event){
   if(!reference){if(input)input.focus();return;}
   button.disabled=true;button.textContent='Submitting…';
   const {error}=await supabaseClient.from('partner_cod_remittances')
-    .update({remittance_status:'submitted',remittance_reference:reference})
+    .update({remittance_reference:reference})
     .eq('id',id).eq('remittance_status','due');
   if(error){button.disabled=false;button.textContent='Submit';alert('Could not submit COD remittance: '+error.message);return;}
   await mfMountPartnerCODPanel();
