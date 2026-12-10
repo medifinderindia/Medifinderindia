@@ -921,6 +921,8 @@ function checkIfOrdersEmpty() {
 
 async function acceptOrder(orderId, orderObj) {
     if (!supabaseClient) return;
+    const legalRiderId = await ensureRiderBigIntId();
+    if (!await ensureRiderLegalAcceptanceForExisting(legalRiderId)) return;
     if (window._riderLicenseVerified !== true) {
         showKycRequiredPopup();
         return;
@@ -3323,6 +3325,29 @@ async function recordRiderLegalAcceptance(riderId) {
         acceptance_source: 'rider_kyc_submission'
     }]);
     if (error) throw error;
+}
+
+async function ensureRiderLegalAcceptanceForExisting(riderId) {
+    if (!riderId || !supabaseClient) return false;
+    const { data, error } = await supabaseClient.from('rider_legal_acceptances').select('id')
+        .eq('rider_id', riderId).eq('terms_version', RIDER_TERMS_VERSION)
+        .eq('privacy_version', RIDER_PRIVACY_VERSION).limit(1).maybeSingle();
+    if (error) { console.error('Rider legal acceptance check', error); showToast('Could not verify policy acceptance. Please refresh and try again.', 'error'); return false; }
+    if (data) return true;
+    if (document.getElementById('mfRiderLegalGate')) return false;
+    const gate = document.createElement('div');
+    gate.id = 'mfRiderLegalGate';
+    gate.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.76);display:grid;place-items:center;padding:18px;overflow:auto';
+    gate.innerHTML = '<div style="width:min(520px,100%);background:#fff;color:#20232b;border-radius:18px;padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.3)"><h2 style="margin:0 0 8px;font-size:22px">Updated Rider Policies</h2><p style="font-size:14px;line-height:1.6">Please review the Rider Delivery Partner Terms and Privacy Policy. Acceptance is required before accepting new delivery requests.</p><p style="margin:14px 0"><a href="/dboyt%26c.html#terms" target="_blank" rel="noopener">Read Rider Terms</a> · <a href="/dboyt%26c.html#privacy" target="_blank" rel="noopener">Read Rider Privacy Policy</a></p><label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5"><input id="mfRiderLegalGateCheck" type="checkbox" style="margin-top:3px"><span>I have read and agree to the Rider Terms and acknowledge the Privacy Policy.</span></label><button id="mfRiderLegalGateAccept" disabled style="width:100%;margin-top:18px;padding:13px;border:0;border-radius:11px;background:#d6334a;color:#fff;font-weight:800;opacity:.55">Accept &amp; Continue</button></div>';
+    document.body.appendChild(gate);
+    const check = gate.querySelector('#mfRiderLegalGateCheck'), button = gate.querySelector('#mfRiderLegalGateAccept');
+    check.addEventListener('change', () => { button.disabled = !check.checked; button.style.opacity = check.checked ? '1' : '.55'; });
+    button.addEventListener('click', async () => {
+        button.disabled = true; button.textContent = 'Saving…';
+        try { await recordRiderLegalAcceptance(riderId); gate.remove(); showToast('Rider policies accepted', 'success'); }
+        catch (e) { console.error(e); button.disabled = false; button.textContent = 'Retry Acceptance'; showToast('Could not save acceptance. Please retry.', 'error'); }
+    });
+    return false;
 }
 
 async function submitKycApplication() {
