@@ -7861,3 +7861,9 @@ html[data-theme="dark"] picture {
 .mf-track-events p{padding:8px 0;margin:0;border-top:1px solid #e6ebf1;line-height:1.45}
 .mf-track-events small{color:#8a94a3}
 .mf-nimbus-link{display:block;margin:10px 0;padding:11px 12px;border-radius:10px;background:#167f9e;color:#fff;text-align:center;text-decoration:none;font-size:12px;font-weight:800}
+
+.mf-order-change-form{display:flex;flex-direction:column;gap:10px}
+.mf-order-change-form label{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;color:#465365}
+.mf-order-change-form input,.mf-order-change-form textarea{width:100%;box-sizing:border-box;border:1px solid #dfe4eb;border-radius:9px;padding:10px;font-size:12px;font-family:inherit;background:#fff;color:#263142}
+.mf-order-change-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.mf-order-change-form button{align-self:stretch}
