@@ -6738,6 +6738,9 @@ function mfGetHelpIssues(order) {
     if (['pending','accepted','processing','packed','arrived_at_store'].includes(s)) return [
         ['cancel','Cancel this order'],['address','Change address / phone'],['delay','Order preparation delayed']
     ];
+    if (s === 'dispatching') return [
+        ['delay','Courier booking is taking longer'],['where','Check shipment status']
+    ];
     if (['shipped','in_transit','picked_up','broadcasted'].includes(s)) return [
         ['where','Where is my order?'],['delay','Delivery is delayed'],['pickup','Courier has not picked up']
     ];
