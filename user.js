@@ -11110,8 +11110,11 @@ if(lbFamStartBtn)lbFamStartBtn.addEventListener('click',async()=>{
   const popup=window.open("about:blank","_blank");
   if(!popup){alert("Please allow pop-ups so FamGateway can open its secure payment page.");return;}
   lbFamStartBtn.disabled=true;lbFamStartBtn.textContent="Creating secure checkout…";
-  try{await finalizeBooking("Paid",popup);}
-  catch(e){alert(e.message||"Could not start FamGateway checkout.");}
+  const pendingBefore=localStorage.getItem("mf_service_payment_pending");
+  try{
+    const completed=await finalizeBooking("Paid",popup);
+    if(!completed&&localStorage.getItem("mf_service_payment_pending")===pendingBefore){try{if(!popup.closed)popup.close();}catch(e){}}
+  }catch(e){alert(e.message||"Could not start FamGateway checkout.");}
   finally{lbFamStartBtn.disabled=false;lbFamStartBtn.textContent="Continue to secure FamGateway";}
 });
 
