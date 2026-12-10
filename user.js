@@ -11037,14 +11037,16 @@ const upiAmountValue = document.getElementById('lb_upiAmountValue');
 const upiPayNowBtn = document.getElementById('lb_upiPayNowBtn');
 
 function updateUpiAmount(amount){
-  upiAmountValue.textContent = "₹" + Number(amount).toFixed(2);
-  const link = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&am=${Number(amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent('Lab Test Booking')}`;
-  upiPayNowBtn.href = link;
+  if(upiAmountValue)upiAmountValue.textContent = "₹" + Number(amount).toFixed(2);
+  if(upiPayNowBtn){
+    const link = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&am=${Number(amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent('Lab Test Booking')}`;
+    upiPayNowBtn.href = link;
+  }
 }
 
 function resetUpiSteps(){
-  upiStepAmount.style.display = "";
-  upiStepConfirm.style.display = "none";
+  if(upiStepAmount)upiStepAmount.style.display = "";
+  if(upiStepConfirm)upiStepConfirm.style.display = "none";
 }
 
 async function startBooking(id){
@@ -11100,25 +11102,16 @@ function selectPaymentMethod(method){
   resetUpiSteps();
 }
 
-document.getElementById('lb_upiDoneBtn').addEventListener('click', ()=>{
-  if(!patientName.value.trim()){ alert("Please enter the patient's full name"); patientName.focus(); return; }
-  if(!validateLabAddress()) return;
-  upiStepAmount.style.display = "none";
-  upiStepConfirm.style.display = "";
-});
-document.getElementById('lb_upiConfirmBack').addEventListener('click', resetUpiSteps);
-document.getElementById('lb_upiConfirmYes').addEventListener('click', async ()=>{
-  const name = patientName.value.trim();
-  if(!name){ resetUpiSteps(); patientName.focus(); return; }
-  if(!validateLabAddress()){ resetUpiSteps(); return; }
-
-  const utr = mfReadUtr('lb_utrInput');
-  if(!utr){ alert("Enter the 12-digit UTR / reference number from your payment app."); return; }
-
-  const btn = document.getElementById('lb_upiConfirmYes');
-  btn.disabled = true; btn.textContent = "Submitting...";
-  await finalizeBooking('Paid', utr);
-  btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirm & Submit Booking';
+const lbFamStartBtn=document.getElementById('lb_famStartBtn');
+if(lbFamStartBtn)lbFamStartBtn.addEventListener('click',async()=>{
+  if(!patientName.value.trim()){alert("Please enter the patient's full name");patientName.focus();return;}
+  if(!validateLabAddress())return;
+  const popup=window.open("about:blank","_blank");
+  if(!popup){alert("Please allow pop-ups so FamGateway can open its secure payment page.");return;}
+  lbFamStartBtn.disabled=true;lbFamStartBtn.textContent="Creating secure checkout…";
+  try{await finalizeBooking("Paid",popup);}
+  catch(e){alert(e.message||"Could not start FamGateway checkout.");}
+  finally{lbFamStartBtn.disabled=false;lbFamStartBtn.textContent="Continue to secure FamGateway";}
 });
 
 document.getElementById('lb_rxUploadBox').addEventListener('click', ()=> document.getElementById('lb_rxFileInput').click());
@@ -11220,59 +11213,56 @@ async function uploadPrescription(file, userId){
 // Shared submit path for both payment methods: Cash on Delivery calls this
 // straight from "Submit Booking"; UPI calls this only after the user taps
 // "Payment Completed" on the confirm step (self-declared UPI payment).
-async function finalizeBooking(paymentStatus, utr){
+async function finalizeBooking(paymentStatus, popup){
   const name = patientName.value.trim();
-
+  if(!name){patientName.focus();return false;}
+  if(!validateLabAddress())return false;
   let prescriptionUrl = null;
   if(selectedRxFile){
     prescriptionUrl = await uploadPrescription(selectedRxFile, currentUser?.id);
+    if(!prescriptionUrl){alert("Prescription upload failed. Please retry before booking.");return false;}
   }
-
   const payload = {
-    booking_id: `LAB-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
     test_id: currentTest.id,
-    collector_id: currentTest.collector_id || null, // goes straight to the partner who published this test
+    collector_id: currentTest.collector_id || null,
     test_name: currentTest.name,
     test_price: currentTest.price,
     fasting: currentTest.fasting,
-    user_id: currentUser?.id || null,
     patient_name: name,
     patient_phone: patientPhone.value.trim() || null,
-    addr_house: addrHouse.value.trim() || null,
-    addr_street: addrStreet.value.trim() || null,
+    addr_house: addrHouse.value.trim(),
+    addr_street: addrStreet.value.trim(),
     addr_landmark: addrLandmark.value.trim() || null,
-    addr_city: addrCity.value.trim() || null,
+    addr_city: addrCity.value.trim(),
     addr_pincode: addrPincode.value.trim(),
     addr_state: addrState.value,
     lat: currentCoords ? parseFloat(currentCoords.lat) : null,
     lng: currentCoords ? parseFloat(currentCoords.lng) : null,
     book_date: bookDate.value,
     book_time: bookTime.value,
-    prescription_url: prescriptionUrl,
-    payment_method: selectedPaymentMethod,
-    payment_status: paymentStatus,
-    payment_utr: selectedPaymentMethod === 'upi' ? (utr || null) : null,
-    razorpay_payment_id: null,
-    status: 'Pending'
+    prescription_url: prescriptionUrl
   };
-
-  const { error } = await supabaseClient.from('lab_bookings').insert(payload);
-  if(error){
-    alert("Could not submit booking: " + error.message);
-    return;
+  let result;
+  if(selectedPaymentMethod==='cod'){
+    result=await mfServiceFamGatewayRequest("cod",{service_type:"lab",booking_payload:payload});
+    if(result.status!=="booked"||!result.booking_id)throw new Error("COD lab booking could not be confirmed.");
+    payload.payment_method="cod";payload.payment_status="unpaid";
+  }else{
+    result=await mfStartServiceFamGatewayCheckout("lab",payload,patientPhone.value,document.getElementById("lb_famStatus"),popup);
+    if(result.status!=="booked")return false;
+    payload.payment_method="online";payload.payment_status="paid";
   }
-
-  // Optional WhatsApp copy to the admin/team, same as before.
   const addressParts = [addrHouse.value.trim(), addrStreet.value.trim(), addrLandmark.value.trim(), addrCity.value.trim(), addrState.value, addrPincode.value.trim()].filter(Boolean);
   const fullAddress = addressParts.length ? addressParts.join(", ") : "(not provided)";
   const mapsLink = currentCoords ? `https://maps.google.com/?q=${currentCoords.lat},${currentCoords.lng}` : "";
-  const message = `🩺 *MediFinder India — New Test Booking*\n\n*Test:* ${currentTest.name}\n*Price:* ₹${currentTest.price}\n*Payment:* ${selectedPaymentMethod.toUpperCase()} (${paymentStatus})\n\n*Patient Name:* ${name}\n*Phone:* ${patientPhone.value.trim() || "(not provided)"}\n*Address:* ${fullAddress}\n\n*Date:* ${bookDate.value}\n*Time:* ${bookTime.value}${currentCoords ? `\n\n*Live Location:* ${currentCoords.lat}, ${currentCoords.lng}\n${mapsLink}` : ""}`;
+  const message = `🩺 *MediFinder India — New Test Booking*\\n\\n*Test:* ${currentTest.name}\\n*Price:* ₹${currentTest.price}\\n*Payment:* ${payload.payment_method.toUpperCase()} (${payload.payment_status})\\n\\n*Patient Name:* ${name}\\n*Phone:* ${patientPhone.value.trim() || "(not provided)"}\\n*Address:* ${fullAddress}\\n\\n*Date:* ${bookDate.value}\\n*Time:* ${bookTime.value}${currentCoords ? `\\n\\n*Live Location:* ${currentCoords.lat}, ${currentCoords.lng}\\n${mapsLink}` : ""}`;
   const encoded = encodeURIComponent(message);
   const url = WHATSAPP_NUMBER ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
   window.open(url, "_blank");
-
-  if(sheetOpenViaHistory){ history.back(); } else { closeSheetUI(); }
+  if(sheetOpenViaHistory){history.back();}else{closeSheetUI();}
   loadMyBookings();
+  showToast(selectedPaymentMethod==='cod'?"Lab booking confirmed. Pay cash to the assigned collection partner.":"FamGateway payment verified. Lab booking confirmed.","success");
+  return true;
 }
 
 confirmBtn.addEventListener("click", async ()=>{
