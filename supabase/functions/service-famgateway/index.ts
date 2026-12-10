@@ -206,7 +206,10 @@ Deno.serve(async(req:Request)=>{
       const gatewayId=String(data?.order_id||data?.id||"");
       const amount=Number(data?.payable_amount??data?.amount);
       let payUrl="";try{const u=new URL(String(data?.payment_url||data?.checkout_url||data?.url||""));if(u.protocol==="https:"&&u.hostname==="famgateway.in"&&u.pathname==="/pay.php")payUrl=u.toString();}catch{}
-      if(!response.ok||String(result?.status||"").toLowerCase()!=="success"||!gatewayId||!Number.isFinite(amount)||Math.abs(amount-Number(claimed.amount))>=0.01||!payUrl) return json({error:"FamGateway did not return a valid service checkout link. Do not pay."},502);
+      if(!response.ok||String(result?.status||"").toLowerCase()!=="success"||!gatewayId||!Number.isFinite(amount)||Math.abs(amount-Number(claimed.amount))>=0.01||!payUrl){
+        await admin.from("service_payment_drafts").update({status:"failed"}).eq("id",id).eq("status","gateway_opened");
+        return json({error:"FamGateway did not return a valid service checkout link. No booking was created."},502);
+      }
       const {error:saveError}=await admin.from("service_payment_drafts").update({gateway_order_id:gatewayId,gateway_amount:amount,payment_url:payUrl}).eq("id",id).eq("status","gateway_opened");
       if(saveError) return json({error:"Gateway session could not be saved. Do not pay again."},202);
       return json({payment_url:payUrl,gateway_order_id:gatewayId,amount,status:"gateway_opened"});
