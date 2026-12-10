@@ -6390,26 +6390,21 @@ function getUnifiedOrdersList() {
 }
 
 function getOrderDisplayStatus(order) {
-    const s = (order?.status || '').toLowerCase();
+    const s = String(order && order.status || '').toLowerCase();
+    const speed = String(order && order.delivery_speed || 'manual').toLowerCase();
+    const isLocal = ['express','sameday','same_day','same-day'].includes(speed);
     const map = {
-        pending: 'Pending',
-        accepted: 'Accepted',
-        arrived_at_store: 'Packed',
-        packed: 'Packed',
-        broadcasted: 'Broadcasted',
-        picked_up: 'Out for Delivery',
-        shipped: 'Shipped',
-        out_for_delivery: 'Out for Delivery',
-        delivered: 'Delivered',
-        cancelled: 'Cancelled'
+        pending:'Pending', accepted:'Accepted', processing:'Processing',
+        arrived_at_store:'Packed', packed:'Packed',
+        broadcasted:isLocal ? 'Rider Assigned' : 'Shipped',
+        picked_up:isLocal ? 'Picked Up' : 'In Transit',
+        shipped:'Shipped', in_transit:'In Transit',
+        out_for_delivery:'Out for Delivery', delivered:'Delivered',
+        cancelled:'Cancelled', rejected:'Rejected'
     };
-    const inTransitStatuses = ['picked_up', 'shipped', 'broadcasted'];
-    if (inTransitStatuses.includes(s)) {
-        const eta = parseFloat(order?.eta_minutes);
-        if (!isNaN(eta) && eta > 1440) return 'Shipped'; // more than 1 day out
-        if (!isNaN(eta)) return 'Out for Delivery'; // local/short leg, currently moving
-    }
-    return map[s] || (order?.is_prescription_order ? (s === 'accepted' ? 'Accepted' : 'Pending') : (order?.status || 'Pending'));
+    // ETA is informational only. Never infer Out for Delivery from ETA.
+    if (s === 'shipped' && isLocal && order && order.rider_id) return 'Picked Up';
+    return map[s] || (order && order.is_prescription_order ? (s === 'accepted' ? 'Accepted' : 'Pending') : (order && order.status || 'Pending'));
 }
 
 function buildOrderStatusTimeline(order) {
@@ -6646,71 +6641,94 @@ async function refreshOrdersFromServer() {
     if (document.getElementById('order-list')) renderOrdersUI();
 }
 
-let _ordersHelpButtonBound = false;
-async function setupOrdersPageModules() {
-    const listContainer = document.getElementById('order-list');
-    if (!listContainer) return;
-
-    await refreshOrdersFromServer();
-
-    const tabBtnsWrapper = document.querySelector('.order-tabs, .tabs, .tab-btn')?.closest?.('div') || null;
-    document.querySelectorAll('.tab-btn').forEach(btn => { btn.style.display = 'none'; });
-    if (tabBtnsWrapper && tabBtnsWrapper.querySelectorAll('.tab-btn').length === tabBtnsWrapper.children.length) {
-        tabBtnsWrapper.style.display = 'none';
+function mfGetHelpOrder(orderId) {
+    return getUnifiedOrdersList().find(o => String(o.order_id || o.id) === String(orderId)) || null;
+}
+function mfGetHelpIssues(order) {
+    const s = String(order && order.status || '').toLowerCase();
+    if (['pending','accepted','processing','packed','arrived_at_store'].includes(s)) return [
+        ['cancel','Cancel this order'],['address','Change address / phone'],['delay','Order preparation delayed']
+    ];
+    if (['shipped','in_transit','picked_up','broadcasted'].includes(s)) return [
+        ['where','Where is my order?'],['delay','Delivery is delayed'],['pickup','Courier has not picked up']
+    ];
+    if (s === 'out_for_delivery') return [
+        ['where','Where is my order?'],['delay','Delivery is delayed'],['delivery_boy','Delivery person has not arrived']
+    ];
+    if (s === 'delivered') return [
+        ['not_received','I did not receive this order'],['wrong','Wrong item received'],['damaged','Damaged item'],['expired','Expired medicine'],['return','Return / refund request']
+    ];
+    if (s === 'cancelled' || s === 'rejected') return [['refund','When will I get my refund?']];
+    return [['where','Order status and tracking'],['other','Something else']];
+}
+window.openOrderTrackingAction = function(orderId) {
+    const order = mfGetHelpOrder(orderId);
+    if (!order) return showToast('Order not found.','error');
+    const local = ['express','sameday','same_day','same-day'].includes(String(order.delivery_speed || '').toLowerCase());
+    if (local) {
+        window.openLiveTrackingModal(orderId,order.transit_mode || 'Bike',order.shop_lat || 22.578,order.shop_lng || 88.365,order.eta_minutes || 30,order.status || 'pending',order.rider_id || null);
+        return;
     }
-
-    renderOrdersUI();
-    listenToUserOrders();
-    setupOrdersHelpButton();
-}
-
-function setupOrdersHelpButton() {
-    const ordersPage = document.getElementById('page-order') || document.getElementById('order-list')?.closest('.app-page');
-    if (!ordersPage) return;
-    if (document.getElementById('orders-help-btn')) { _ordersHelpButtonBound = true; return; }
-
-    // Make sure the page can host an absolutely-positioned corner button
-    // without disturbing its existing layout.
-    const computedPos = window.getComputedStyle(ordersPage).position;
-    if (computedPos === 'static') ordersPage.style.position = 'relative';
-
-    const helpBtn = document.createElement('button');
-    helpBtn.id = 'orders-help-btn';
-    helpBtn.type = 'button';
-    helpBtn.setAttribute('aria-label', 'Help');
-    helpBtn.innerHTML = '<i class="fa-solid fa-circle-question"></i>';
-    helpBtn.style.cssText = 'position:absolute;top:14px;right:14px;z-index:40;width:38px;height:38px;border-radius:50%;border:none;background:#1c82aa;color:#fff;font-size:1rem;box-shadow:0 3px 10px rgba(28,130,170,0.35);cursor:pointer;display:flex;align-items:center;justify-content:center;';
-    ordersPage.insertBefore(helpBtn, ordersPage.firstChild);
-
-    if (!_ordersHelpButtonBound) {
-        helpBtn.addEventListener('click', openOrdersHelpSheet);
-        _ordersHelpButtonBound = true;
-    }
-}
-
-function openOrdersHelpSheet() {
-    document.getElementById('orders-help-modal')?.remove();
-    const whatsappMsg = encodeURIComponent("Hi, I am medifinderina's user\nI need help\nProblem: ");
-    const modal = document.createElement('div');
-    modal.id = 'orders-help-modal';
-    modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:10000;display:flex;align-items:flex-end;justify-content:center;';
-    modal.innerHTML = `
-        <div style="background:#fff;border-radius:20px 20px 0 0;padding:22px 20px 26px;width:100%;max-width:420px;box-sizing:border-box;">
-            <h3 style="margin:0 0 4px;font-size:1.05rem;color:#2f3542;"><i class="fa-solid fa-headset" style="color:#1c82aa;"></i> Need help with an order?</h3>
-            <p style="margin:0 0 16px;font-size:0.8rem;color:#747d8c;">Reach out to MediFinder India support any time.</p>
-            <a href="mailto:medifinderindia@gmail.com" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #eef2f5;border-radius:12px;margin-bottom:10px;text-decoration:none;color:#2f3542;font-weight:600;font-size:0.85rem;">
-                <i class="fa-solid fa-envelope" style="color:#1c82aa;width:20px;text-align:center;"></i> medifinderindia@gmail.com
-            </a>
-            <a href="https://api.whatsapp.com/send?phone=919382262825&text=${whatsappMsg}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #eef2f5;border-radius:12px;margin-bottom:16px;text-decoration:none;color:#2f3542;font-weight:600;font-size:0.85rem;">
-                <i class="fa-brands fa-whatsapp" style="color:#25D366;width:20px;text-align:center;"></i> Chat on WhatsApp
-            </a>
-            <button type="button" id="orders-help-close" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;background:#fff;font-weight:600;cursor:pointer;">Close</button>
-        </div>`;
-    document.body.appendChild(modal);
-    const close = () => modal.remove();
-    modal.querySelector('#orders-help-close').addEventListener('click', close);
-    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
-}
+    const awb = order.awb_number || order.awb || order.tracking_id || '';
+    const url = order.tracking_url || order.courier_tracking_url || '';
+    if (url && /^https:\/\//i.test(url)) return window.open(url,'_blank','noopener');
+    document.getElementById('mf-courier-track-note')?.remove();
+    const box = document.createElement('div');
+    box.id = 'mf-courier-track-note';
+    box.className = 'mf-order-help-overlay';
+    box.innerHTML = '<section class="mf-order-help-sheet"><button type="button" class="mf-sheet-close">Close</button><h3>Courier Tracking</h3><p>Order: '+mfEsc(order.order_id || order.id)+'</p><p>Courier: '+mfEsc(order.courier_name || order.courier_provider || 'NimbusPost')+'</p><p>AWB: '+(awb ? mfEsc(awb) : 'Not generated yet')+'</p><p>'+(awb ? 'Latest courier scan will appear when received.' : 'Your parcel is being prepared. Tracking appears after shipment booking and AWB generation.')+'</p><button type="button" class="mf-help-still">Still need help?</button></section>';
+    document.body.appendChild(box);
+    box.querySelector('.mf-sheet-close').onclick=()=>box.remove();
+    box.addEventListener('click',e=>{if(e.target===box)box.remove();});
+    box.querySelector('.mf-help-still').onclick=()=>{box.remove();window.openOrderHelpSheet(orderId,'where');};
+};
+window.openOrderHelpSheet = function(orderId, initialIssue) {
+    const order = mfGetHelpOrder(orderId);
+    if (!order) return showToast('Order not found.','error');
+    document.getElementById('mf-order-help-sheet')?.remove();
+    const id = String(order.order_id || order.id || '');
+    const status = getOrderDisplayStatus(order);
+    const product = order.items_text || order.product_name || 'Your order';
+    const email = 'support@medifinderindia.com';
+    const phone = '+919593625498';
+    const wa = '919382262825';
+    const msg = 'Hello MediFinder Support\nOrder ID: '+id+'\nProduct: '+product+'\nCurrent Status: '+status+'\nIssue: ';
+    const issues = mfGetHelpIssues(order);
+    const wrap = document.createElement('div');
+    wrap.id = 'mf-order-help-sheet';
+    wrap.className = 'mf-order-help-overlay';
+    const buttons = issues.map(x=>'<button type="button" class="mf-help-option" data-issue="'+x[0]+'">'+mfEsc(x[1])+' <i class="fa-solid fa-chevron-right"></i></button>').join('');
+    wrap.innerHTML = '<section class="mf-order-help-sheet" role="dialog" aria-modal="true"><div class="mf-help-handle"></div><header class="mf-help-header"><div><h3>How can we help?</h3><p>Order #'+mfEsc(id)+'</p></div><button type="button" class="mf-sheet-close" aria-label="Close">×</button></header><div class="mf-help-order-context"><b>'+mfEsc(product)+'</b><span>Status: '+mfEsc(status)+'</span><small>'+mfEsc(order.pharmacy_name || order.merchant_name || 'MediFinder India')+'</small></div><div class="mf-help-issues"><h4>Choose an issue</h4>'+buttons+'</div><div class="mf-help-selected" hidden><h4 id="mf-help-selected-title"></h4><div id="mf-help-selected-body"></div></div><div class="mf-help-contact"><h4>Contact Support</h4><a target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone='+wa+'&text='+encodeURIComponent(msg)+'"><i class="fa-brands fa-whatsapp"></i> WhatsApp Chat</a><a href="tel:'+phone+'"><i class="fa-solid fa-phone"></i> Call Support</a><a href="mailto:'+email+'?subject='+encodeURIComponent('Help with order '+id)+'&body='+encodeURIComponent(msg)+'"><i class="fa-solid fa-envelope"></i> Email Support</a><a href="mailto:'+email+'?subject='+encodeURIComponent('Complaint for order '+id)+'&body='+encodeURIComponent(msg)+'"><i class="fa-solid fa-file-circle-exclamation"></i> Raise a Complaint</a><a href="mailto:'+email+'?subject='+encodeURIComponent('My complaints - '+id)+'&body='+encodeURIComponent(msg)+'"><i class="fa-solid fa-clipboard-list"></i> My Complaints</a></div><p class="mf-help-hours">Support hours: Please check the latest hours with MediFinder Support.</p><p class="mf-medical-safety">Medicine খেয়ে অসুবিধা হলে Doctor-এর সঙ্গে যোগাযোগ করুন। Emergency হলে 112-এ Call করুন।</p></section>';
+    document.body.appendChild(wrap);
+    const close=()=>wrap.remove();
+    wrap.querySelector('.mf-sheet-close').onclick=close;
+    wrap.addEventListener('click',e=>{if(e.target===wrap)close();});
+    wrap.querySelectorAll('[data-issue]').forEach(btn=>btn.addEventListener('click',()=>{
+        const issue=btn.getAttribute('data-issue');
+        const panel=wrap.querySelector('.mf-help-selected');
+        const title=wrap.querySelector('#mf-help-selected-title');
+        const body=wrap.querySelector('#mf-help-selected-body');
+        panel.hidden=false;
+        title.textContent=(issues.find(x=>x[0]===issue)||[])[1]||'Order Help';
+        if(issue==='where'){
+            body.innerHTML='<p>Current status: <b>'+mfEsc(status)+'</b></p><p>Check the latest available tracking, then contact Support if you still need help.</p><button type="button" class="mf-help-track-again">Track order</button>';
+            body.querySelector('button').onclick=()=>{close();window.openOrderTrackingAction(id);};
+        } else if(['wrong','damaged','expired'].includes(issue)){
+            body.innerHTML='<p>Please keep the product and packaging. Add clear photos of the item and batch/expiry label when contacting Support.</p><label class="mf-help-photo-label">Upload photos (required) <input type="file" accept="image/*" multiple required></label><p class="mf-help-photo-note">Photo upload is shown here; secure complaint submission will be connected after the support-ticket storage schema is verified.</p>';
+        } else if(issue==='cancel'){
+            body.innerHTML='<p>Cancellation is available only before dispatch, subject to the current order state.</p><button type="button" class="mf-help-detail-btn">Open Order Details</button>';
+            body.querySelector('button').onclick=()=>{close();window.openOrderDetailModal(id);};
+        } else if(issue==='address'){
+            body.textContent='Address or phone changes are requests, not guaranteed after processing starts. Contact Support immediately before dispatch.';
+        } else if(issue==='refund'){
+            body.textContent='Refund timing depends on the payment method and payment provider. Check Order Details or contact Support with your transaction reference.';
+        } else {
+            body.textContent='Contact Support using WhatsApp, phone or email below. Your Order ID is included in the message.';
+        }
+        panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+    }));
+    if(initialIssue){const b=wrap.querySelector('[data-issue="'+initialIssue+'"]');if(b)b.click();}
+};
 
 let userOrdersChannel = null;
 let userRxOrdersChannel = null;
@@ -6738,7 +6756,7 @@ function listenToUserOrders() {
                 localStorage.setItem('medi_completed_orders', JSON.stringify(completed));
                 renderOrdersUI();
                 const statusText = (updated.status || '').toLowerCase();
-                const statusMap = { pending: 'Order Placed', accepted: 'Accepted by pharmacy', arrived_at_store: 'Rider at pharmacy', picked_up: 'Picked up by rider', shipped: 'Out for delivery', delivered: 'Delivered!', broadcasted: 'Rider search active', cancelled: 'Order cancelled' };
+                const statusMap = { pending: 'Order Placed', accepted: 'Accepted by pharmacy', arrived_at_store: 'Rider at pharmacy', picked_up: 'Picked up by rider', shipped: 'Order shipped', out_for_delivery: 'Out for delivery', delivered: 'Delivered!', broadcasted: 'Rider search active', cancelled: 'Order cancelled' };
                 showToast(statusMap[statusText] || `Order status: ${updated.status}`, statusText === 'delivered' ? 'success' : statusText === 'cancelled' ? 'error' : 'info');
 
                 const trackingModal = document.getElementById('tracking-modal');
