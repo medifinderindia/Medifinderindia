@@ -85,7 +85,11 @@ Deno.serve(async (req: Request) => {
     if (authError || !user) return json({ error: "Merchant login required" }, 401);
     const body: any = await req.json().catch(() => ({}));
 
-    const { data: merchant, error: merchantError } = await admin.from("merchants").select("id,phone,merchant_name,shop_name").or("auth_user_id.eq." + user.id + (user.email ? ',email.eq."' + user.email.replace(/"/g, '\\"') + '"' : "")).order("id", { ascending: true }).limit(1).maybeSingle();
+    let { data: merchant, error: merchantError } = await admin.from("merchants").select("id,phone,merchant_name,shop_name").eq("auth_user_id", user.id).order("id", { ascending: true }).limit(1).maybeSingle();
+    if ((merchantError || !merchant) && user.email) {
+      const fallback = await admin.from("merchants").select("id,phone,merchant_name,shop_name").eq("email", user.email).order("id", { ascending: true }).limit(1).maybeSingle();
+      if (!fallback.error && fallback.data) { merchant = fallback.data; merchantError = null; }
+    }
     if (merchantError || !merchant) return json({ error: "Merchant account not found" }, 403);
 
     if (action === "create") {
@@ -101,6 +105,29 @@ Deno.serve(async (req: Request) => {
       }
       const { data: active } = await admin.from("sponsored_banner_ads").select("id").eq("product_id", productId).eq("status", "active").gt("expires_at", new Date().toISOString()).limit(1);
       if (active?.length) return json({ error: "This product already has an active sponsored banner" }, 409);
+      const { data: pending } = await admin.from("sponsored_banner_ads").select("*").eq("merchant_id", merchant.id).eq("product_id", productId).in("status", ["pending_payment","gateway_opened"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (pending) {
+        if (pending.status === "pending_payment" && !pending.gateway_order_id) {
+          const startedAt = Date.parse(pending.updated_at || pending.created_at || "");
+          if (Number.isFinite(startedAt) && Date.now() - startedAt >= 6 * 60 * 1000) {
+            await admin.from("sponsored_banner_ads").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", pending.id).eq("status", "pending_payment");
+          } else {
+            return json({ id: pending.id, status: "processing", reused: true, notice: "The previous FamGateway request is still being reconciled. Wait a few minutes before retrying." }, 202);
+          }
+        } else if (pending.status === "gateway_opened" && pending.gateway_order_id && pending.payment_url) {
+          const checked = await verifyGateway(String(pending.gateway_order_id), INR_AMOUNT);
+          if (checked.state === "verified") {
+            const now = new Date();
+            const { error: activateError } = await admin.from("sponsored_banner_ads").update({ status: "active", gateway_amount: checked.amount, verified_at: now.toISOString(), starts_at: now.toISOString(), expires_at: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString() }).eq("id", pending.id).eq("status", "gateway_opened");
+            if (activateError) throw activateError;
+            return json({ id: pending.id, status: "active", reused: true });
+          }
+          if (checked.state !== "failed") return json({ id: pending.id, payment_url: pending.payment_url, amount: INR_AMOUNT, status: "gateway_opened", reused: true });
+          await admin.from("sponsored_banner_ads").update({ status: "failed" }).eq("id", pending.id).eq("status", "gateway_opened");
+        } else {
+          return json({ id: pending.id, status: "processing", reused: true, notice: "A previous banner payment request is being reconciled. Do not pay again or create another payment." }, 202);
+        }
+      }
 
       const phone = String(merchant.phone || "").replace(/\D/g, "").slice(-10);
       if (!/^\d{10}$/.test(phone)) return json({ error: "Add a valid 10-digit merchant phone number before sponsoring a banner" }, 400);
@@ -124,14 +151,14 @@ Deno.serve(async (req: Request) => {
         method: "POST", headers: { "Content-Type": "application/json", "X-Api-Key": env("FAMGATEWAY_API_KEY"), Accept: "application/json" },
         body: JSON.stringify(payload), signal: AbortSignal.timeout(15000)
       }).catch(() => null);
-      if (!gatewayResponse) return json({ error: "FamGateway timed out. Check this banner's payment status before retrying." }, 202);
+      if (!gatewayResponse) return json({ id: row.id, status: "processing", notice: "FamGateway timed out. The banner payment is being reconciled; check status before retrying." }, 202);
       const raw = await gatewayResponse.text();
       let result: any = {}; try { result = JSON.parse(raw); } catch {}
       const data = result?.data && typeof result.data === "object" ? result.data : result;
-      const gatewayId = String(data?.order_id || "");
+      const gatewayId = String(data?.order_id || data?.id || "");
       const amount = Number(data?.payable_amount ?? data?.amount);
       let checkout: URL | null = null;
-      try { checkout = new URL(String(data?.checkout_url || data?.payment_url || "")); } catch {}
+      try { checkout = new URL(String(data?.checkout_url || data?.payment_url || data?.url || "")); } catch {}
       if (!gatewayResponse.ok || String(result?.status || "").toLowerCase() !== "success" || !gatewayId || !Number.isFinite(amount) || Math.abs(amount - INR_AMOUNT) >= 0.01 || !checkout || checkout.protocol !== "https:" || checkout.hostname !== "famgateway.in" || checkout.pathname !== "/pay.php") {
         await admin.from("sponsored_banner_ads").update({ status: "failed" }).eq("id", row.id);
         return json({ error: "FamGateway did not return a valid ₹20 checkout link. No banner was activated." }, 502);
