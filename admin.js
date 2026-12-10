@@ -2526,7 +2526,7 @@ async function loadCentralPaymentSources(){
     supabase.from("partner_cod_remittances").select("id,service_type,booking_id,booking_ref,partner_id,partner_auth_user_id,partner_name,amount,remittance_status,remittance_reference,remittance_amount,submitted_at,verified_at,verified_by,admin_note,collected_at").order("collected_at",{ascending:false}).limit(1000),
     supabase.from("lab_bookings").select("id,booking_id,test_name,test_price,payment_method,payment_mode,payment_status,status,collector_id,created_at"),
     supabase.from("nurse_bookings").select("id,service_type,service_label,total_amount,payment_method,payment_status,status,nurse_id,created_at"),
-    supabase.from("ambulance_bookings").select("id,fare_estimate,fare_final,payment_status,status,driver_id,created_at")
+    supabase.from("ambulance_bookings").select("id,fare_estimate,fare_final,payment_method,payment_status,status,driver_id,created_at")
   ]);
   const rows=[];
   (medicine.data||[]).forEach(r=>rows.push({id:"medicine:"+r.id,sourceId:r.id,source:"Medicine Order",ref:r.order_id||r.gateway_order_id||r.id,amount:Number(r.gateway_amount??r.amount??0),method:"FamGateway",status:String(r.status||"unknown"),gatewayId:r.gateway_order_id||"",utr:r.utr||"",createdAt:r.created_at,verifiedAt:r.verified_at}));
@@ -2550,7 +2550,7 @@ async function loadCentralPaymentSources(){
     const ledger=ledgerByKey.get("nurse_booking:"+String(r.id));
     codRows.push({id:"nurse_booking:"+r.id,service:"Nurse Booking",ref:r.id,amount:Number(r.total_amount||0),booking_status:r.status||"pending",created_at:r.created_at,collection:ledger?codCollectionLabel(ledger):"Cash collection not yet recorded",partner:ledger?.partner_name||"—"});
   });
-  (ambulance.data||[]).filter(r=>String(r.payment_status||"").toLowerCase()==="unpaid").forEach(r=>{
+  (ambulance.data||[]).filter(r=>String(r.payment_method||"").toLowerCase()==="cod").forEach(r=>{
     const ledger=ledgerByKey.get("ambulance_booking:"+String(r.id));
     codRows.push({id:"ambulance_booking:"+r.id,service:"Ambulance Booking",ref:r.id,amount:Number(r.fare_final??r.fare_estimate??0),booking_status:r.status||"pending",created_at:r.created_at,collection:ledger?codCollectionLabel(ledger):"Cash collection not yet recorded",partner:ledger?.partner_name||"—"});
   });
