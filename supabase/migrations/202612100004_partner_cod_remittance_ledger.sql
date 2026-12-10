@@ -3,6 +3,22 @@
 -- The amount and partner ownership are re-derived from the source booking in the trigger;
 -- clients cannot choose an arbitrary amount or another partner's booking.
 
+-- Distinguish COD from legacy unpaid ambulance payments.
+alter table public.ambulance_bookings
+  add column if not exists payment_method text;
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.ambulance_bookings'::regclass
+      and conname='ambulance_bookings_payment_method_check'
+  ) then
+    alter table public.ambulance_bookings
+      add constraint ambulance_bookings_payment_method_check
+      check (payment_method is null or payment_method in ('cod','online'));
+  end if;
+end $;
+
 create table if not exists public.partner_cod_remittances (
   id uuid primary key default gen_random_uuid(),
   service_type text not null check (service_type in ('rider_order','nurse_booking','ambulance_booking','lab_booking')),
@@ -92,7 +108,7 @@ begin
        where b.id=new.booking_id;
     elsif new.service_type = 'ambulance_booking' then
       select d.auth_user_id, d.id::text, coalesce(d.driver_name,'Ambulance Partner'),
-             coalesce(b.fare_final,b.fare_estimate,0)::numeric, lower(coalesce(b.payment_status,'')), lower(coalesce(b.status,''))
+             coalesce(b.fare_final,b.fare_estimate,0)::numeric, lower(coalesce(b.payment_method,'')), lower(coalesce(b.status,''))
         into v_owner,v_partner_id,v_partner_name,v_amount,v_method,v_booking_status
         from public.ambulance_bookings b join public.ambulance_drivers d on d.id=b.driver_id
        where b.id=new.booking_id;
@@ -109,7 +125,7 @@ begin
     if v_owner is null or v_owner <> v_uid then raise exception 'You are not assigned to this booking'; end if;
     if v_booking_status not in ('delivered','completed') then raise exception 'COD can be recorded only after the booking is completed'; end if;
     if new.service_type = 'ambulance_booking' then
-      if v_method not in ('cash','cod','unpaid') then raise exception 'This ambulance booking is not marked for cash collection'; end if;
+      if v_method <> 'cod' then raise exception 'This ambulance booking is not marked for COD collection'; end if;
     elsif v_method not in ('cod','cash','cash on delivery') then
       raise exception 'This booking is not COD';
     end if;
