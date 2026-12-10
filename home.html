@@ -49,7 +49,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <link rel="stylesheet" href="user.min.css?v=cf1c1307">
+    <link rel="stylesheet" href="user.min.css?v=mf-gateway-checkout-20261210">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
     <script src="supabase-constants.js"></script>
     <style id="mf-public-extra-css">
@@ -2223,6 +2223,10 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
       </div>
 
       <div class="field-group-title">Payment Method</div>
+      <select id="nb_paymentMethod" aria-label="Nurse payment method" style="width:100%;min-height:46px;padding:10px 12px;border:1px solid #d8dce5;border-radius:12px;background:#fff;margin:0 0 12px;">
+        <option value="online">Pay Online with FamGateway</option>
+        <option value="cod">Cash on Service (COD)</option>
+      </select>
       <div class="upi-pay-box" id="nb_upiPayBox">
         <div id="nb_upiStepAmount">
           <div class="upi-amount-label">Amount to Pay</div>
@@ -2255,6 +2259,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
           <button class="upi-confirm-back" id="nb_upiConfirmBack" type="button"><i class="fa-solid fa-arrow-left"></i> Go Back</button>
         </div>
       </div>
+      <button class="confirm-btn" id="nb_confirmBtn" type="button" style="display:none;width:100%;margin-top:12px;">Place COD Booking</button>
     </div>
   </div>
 </div>
@@ -2374,6 +2379,13 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
     </div>
 
     <div class="fare-box"><span>Estimated Fare</span><b id="ab_fareDisplay">₹0</b></div>
+    <div class="form-field">
+      <label for="ab_paymentMethod">Payment Method</label>
+      <select id="ab_paymentMethod" style="width:100%;min-height:44px;padding:10px 12px;border:1px solid #d8dce5;border-radius:12px;background:#fff;">
+        <option value="cod">Cash on Service (COD)</option>
+        <option value="online">Pay Online with FamGateway</option>
+      </select>
+    </div>
     <button id="ab_confirmBookBtn" class="primary-btn">Confirm &amp; Request Ambulance</button>
     <p id="ab_bookingMsg" class="field-error"></p>
   </div>
@@ -2552,7 +2564,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 <script src="push-notifications.js?v=81cb258c" defer></script>
     <script async src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" onload="window.dispatchEvent(new Event('mf:leaflet-ready'))"></script>
     <script src="prod-utils.js?v=20261130-loadingfix"></script>
-    <script src="user.js?v=20261205-home-products-retry"></script>
+    <script src="user.js?v=mf-gateway-checkout-20261210"></script>
     <script>
     function mfScrollToSection(id) {
         var el = document.getElementById(id);
