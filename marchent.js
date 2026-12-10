@@ -2093,50 +2093,6 @@ console.log("marchent.js v15 loaded");
     </div>`;
   }
 
-  /* Merchant dispatch: own MediFinder riders OR automatic cheapest courier booking. */
-  const COURIER_AUTO = true;
-  function openDispatchSheet(order, onDone) {
-    openSheet('Dispatch order', `
-      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · choose who will deliver it.</p>
-      <form id="dispatchForm">
-        <label class="radio-card"><input type="radio" name="partner" value="medifinder">
-          <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
-        <label class="radio-card"><input type="radio" name="partner" value="courier" checked>
-          <span class="radio-card-body"><b>Automatic Courier Booking</b><small>Choose Auto for the lowest available price, or prefer NimbusPost / Shiprocket. If your preferred courier is unavailable or booking fails, the other provider is tried automatically. AWB and tracking are saved automatically.</small></span></label>
-        <label class="field"><span>Courier preference</span><select name="courierPreference"><option value="auto">Automatic — lowest available price</option><option value="nimbuspost">Prefer NimbusPost</option><option value="shiprocket">Prefer Shiprocket</option></select><small class="cell-muted">If your preferred courier is unavailable or booking fails, the other available courier will be tried automatically.</small></label>
-        <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="dispatchGo">Dispatch order</button></div>
-      </form>`, {
-      onOpen: (sh) => {
-        const form = sh.el.querySelector('#dispatchForm');
-        form.addEventListener('submit', async (e) => {
-          e.preventDefault();
-          const partner = form.partner.value;
-          const btn = form.querySelector('#dispatchGo'); BtnState.start(btn, 'Dispatching…');
-          try {
-            if (partner === 'medifinder') {
-              await DB.dispatchOrder(order, 'medifinder');
-              await BtnState.ok(btn, 'Dispatched');
-              sh.close(); showToast('Order sent to MediFinder India riders'); onDone(); return;
-            }
-            const result = await DB.autoDispatch(order, form.courierPreference.value);
-            if (!result || !result.ok || result.mode !== 'courier' || !result.awb) {
-              const reason = result?.error?.message || result?.error || 'Neither courier provider could complete the booking.';
-              throw new Error(typeof reason === 'string' ? reason : JSON.stringify(reason));
-            }
-            await BtnState.ok(btn, 'Booked');
-            sh.close();
-            showToast(`Booked via ${result.courier}. AWB: ${result.awb}`);
-            onDone();
-          } catch (err) {
-            console.error('Merchant courier dispatch failed', err);
-            BtnState.fail(btn, 'Failed — Retry');
-            showToast(err?.message || 'Could not dispatch this order. Check courier serviceability and pickup setup.', 'error');
-          }
-        });
-      }
-    });
-  }
-
   function openCancelSheet(order, onDone) {
     const reasons = ['Out of stock', 'Prescription invalid / unclear', 'Shop is closed', 'Cannot deliver to this address', 'Other'];
     openSheet('Reject order', `
