@@ -2354,7 +2354,15 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
       <input id="ab_bkDestination" type="text" placeholder="Hospital / address">
     </div>
 
-    <div class="fare-box"><span>Estimated Fare</span><b id="ab_fareDisplay">₹0</b></div>
+    <div class="fare-box"><span>Server-verified fare estimate</span><b id="ab_fareDisplay">₹0</b></div>
+    <div class="form-field">
+      <label>Payment Method</label>
+      <div class="pay-options" style="display:flex;gap:8px;flex-wrap:wrap;">
+        <label class="pay-option selected" style="flex:1;min-width:120px;"><input type="radio" name="ab_payment_method" value="cod" checked> Cash on Delivery</label>
+        <label class="pay-option" style="flex:1;min-width:120px;"><input type="radio" name="ab_payment_method" value="online"> FamGateway UPI / QR</label>
+      </div>
+      <p id="ab_paymentStatus" style="font-size:12px;color:#64748b;margin:8px 0 0;">COD: pay the assigned driver after the ride. FamGateway: pay securely before booking confirmation.</p>
+    </div>
     <button id="ab_confirmBookBtn" class="primary-btn">Confirm &amp; Request Ambulance</button>
     <p id="ab_bookingMsg" class="field-error"></p>
   </div>
