@@ -3359,19 +3359,19 @@ async function kycWithRetry(label, fn, tries = 3) {
 async function uploadKycFile(inputId, folder) {
     const blob = window._kycFiles && window._kycFiles[inputId];
     if (!blob) return null;
-    if (_kycUploadedUrls.has(blob)) return _kycUploadedUrls.get(blob); // আগের attempt-এ upload হয়ে গেছে
-    const riderId = currentRiderId || 'rider';
+    if (_kycUploadedUrls.has(blob)) return _kycUploadedUrls.get(blob); // stored private path from a successful earlier attempt
+    const riderId = parseInt(currentRiderId || localStorage.getItem('riderId') || localStorage.getItem('rider_id'), 10);
+    if (!Number.isInteger(riderId) || riderId <= 0) throw new Error('Invalid rider session. Please sign in again.');
     const extMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif' };
     const ext = extMap[blob.type] || 'jpg';
     const filePath = `rider_docs/${riderId}/kyc/${folder}_${Date.now()}.${ext}`;
     await kycWithRetry(`upload (${folder})`, async () => {
-        const { error } = await supabaseClient.storage.from('media').upload(filePath, blob, { contentType: blob.type || 'image/jpeg', upsert: true });
+        const { error } = await supabaseClient.storage.from('rider-documents').upload(filePath, blob, { contentType: blob.type || 'image/jpeg', upsert: true });
         if (error) throw error;
     });
-    const { data } = supabaseClient.storage.from('media').getPublicUrl(filePath);
-    const url = data?.publicUrl || null;
-    if (url) _kycUploadedUrls.set(blob, url);
-    return url;
+    // Store only the private object path in Postgres. Admin creates a short-lived signed URL when reviewing.
+    _kycUploadedUrls.set(blob, filePath);
+    return filePath;
 }
 
 async function submitKycApplication() {
