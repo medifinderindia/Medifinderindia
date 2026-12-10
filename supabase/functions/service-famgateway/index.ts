@@ -103,13 +103,19 @@ async function insertBooking(draft:any, paymentStatus:string, utr:string|null) {
 async function findExistingBooking(service:string,draft:any) {
   const table=service==="lab"?"lab_bookings":service==="nurse"?"nurse_bookings":service==="ambulance"?"ambulance_bookings":"";
   if(!table) throw new Error("Unsupported service booking.");
-  let query=admin.from(table).select("id");
+  let query=admin.from(table).select("*");
   if(draft.service_payment_draft_id) query=query.eq("service_payment_draft_id",draft.service_payment_draft_id);
   else if(draft.client_request_id) query=query.eq("user_id",draft.user_id).eq("client_request_id",draft.client_request_id);
   else return null;
   const {data,error}=await query.maybeSingle();
   if(error) throw new Error("Could not check for an existing service booking.");
   return data||null;
+}
+function existingBookingAmount(service:string,row:any) {
+  if(!row)return 0;
+  const amount=service==="lab"?row.test_price:service==="nurse"?row.total_amount:(row.fare_final??row.fare_estimate);
+  const n=Number(amount);
+  return Number.isFinite(n)?n:0;
 }
 
 async function checkGateway(orderId:string) {
@@ -244,7 +250,7 @@ Deno.serve(async(req:Request)=>{
       if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) return json({error:"Invalid booking request. Please retry."},400);
       const request={user_id:user.id,client_request_id:requestId};
       const existing=await findExistingBooking(service,request);
-      if(existing) return json({status:"booked",booking_id:existing.id,reused:true,payment_status:service==="ambulance"?"unpaid":service==="nurse"?"pending":"Unpaid",service_type:service});
+      if(existing) return json({status:"booked",booking_id:existing.id,amount:existingBookingAmount(service,existing),reused:true,payment_status:service==="ambulance"?"unpaid":service==="nurse"?"pending":"Unpaid",service_type:service});
       const q=await quote(service,body.booking_payload||{},user.id,userClient);
       const draft={user_id:user.id,service_type:service,payment_method:"cod",booking_payload:q.payload,client_request_id:requestId};
       let booking;
@@ -252,7 +258,7 @@ Deno.serve(async(req:Request)=>{
         booking=await insertBooking(draft,service==="nurse"?"pending":"Unpaid",null);
       } catch(error) {
         const duplicate=await findExistingBooking(service,request);
-        if(duplicate) return json({status:"booked",booking_id:duplicate.id,reused:true,payment_status:service==="ambulance"?"unpaid":service==="nurse"?"pending":"Unpaid",service_type:service});
+        if(duplicate) return json({status:"booked",booking_id:duplicate.id,amount:existingBookingAmount(service,duplicate),reused:true,payment_status:service==="ambulance"?"unpaid":service==="nurse"?"pending":"Unpaid",service_type:service});
         throw error;
       }
       return json({status:"booked",booking_id:booking.id,payment_status:service==="ambulance"?"unpaid":service==="nurse"?"pending":"Unpaid",service_type:service,amount:q.amount});
