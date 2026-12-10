@@ -410,6 +410,9 @@ Deno.serve(async (req) => {
       if (String(order.delivery_speed || "manual").toLowerCase() !== "manual") {
         return json({ success: false, error: "This order uses MediFinder Express/Same-day delivery. Dispatch it through MediFinder India riders, not NimbusPost." }, 409);
       }
+      if (!order.nimbuspost_quote_id || !order.merchant_warehouse_id) {
+        return json({ success: false, error: "Dispatch blocked: this standard order has no verified NimbusPost checkout quote and linked Admin-verified pickup warehouse. Reconcile the order before dispatch." }, 409);
+      }
       if (order.courier_tracking && order.courier_provider) return json({ success: true, already: true, awb_code: order.courier_tracking, courier_name: order.courier_name, provider: order.courier_provider });
       if (order.status !== "accepted") return json({ success: false, error: "Order must be accepted before dispatch" }, 409);
       if (!merchant.signature_url || String(merchant.signature_status || "").toLowerCase() !== "verified") return json({ success: false, error: "Dispatch blocked: your uploaded signature must be verified by Admin first." }, 409);
