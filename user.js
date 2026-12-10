@@ -694,7 +694,7 @@ function detectLiveUserGPSCoordinates() {
         // delivery fee against it instead of the fallback coordinates.
         if (document.getElementById('cart-items-container') && typeof refreshDeliveryDistanceAndBill === 'function') {
             refreshDeliveryDistanceAndBill();
-            if (typeof refreshShiprocketRateAndBill === 'function') refreshShiprocketRateAndBill();
+            if (typeof refreshShiprocketRateAndBill === 'function') 
         }
         // Same idea for the home page's "20 Min" express badges — they were
         // first computed against the fallback coords, so recheck them now.
@@ -4316,7 +4316,7 @@ function setupCartPageModules() {
             selectedDeliverySpeed = card.dataset.speed;
             selectedDeliverySpeedFee = parseFloat(card.dataset.fee) || 0;
             recalculateBill();
-            refreshShiprocketRateAndBill();
+            
         });
     });
 
@@ -4361,7 +4361,7 @@ function setupCartPageModules() {
             }
 
             recalculateBill();
-            refreshShiprocketRateAndBill();
+            
 
             if (e.target.value === 'ONLINE') {
                 const amtEl = document.getElementById('upi-drawer-amount');
@@ -4462,7 +4462,7 @@ async function loadCartDeliveryAddress() {
 
     renderCartAddressList(allAddresses, addr ? addr.id : null);
     refreshDeliverySpeedAvailability(addr ? addr.pincode : null);
-    refreshShiprocketRateAndBill();
+    
     refreshDeliveryDistanceAndBill();
 }
 
@@ -4562,7 +4562,7 @@ window.deleteCartSavedAddress = function(id) {
                 const nextAddr = { id: next.id, name: next.name, phone: next.phone, house: next.address1, area: next.address2 || '', city: next.city, pincode: next.pincode, landmark: next.landmark || '', tag: next.tag || 'Home', isDefault: !!next.is_default };
                 showSavedAddress(nextAddr);
                 refreshDeliverySpeedAvailability(next.pincode);
-                refreshShiprocketRateAndBill();
+                
                 refreshDeliveryDistanceAndBill();
             } else {
                 localStorage.removeItem('medi_delivery_address');
@@ -4658,7 +4658,7 @@ window.selectCartSavedAddress = async function(id) {
         showSavedAddress({ id: a.id, name: a.name, phone: a.phone, house: a.address1, area: a.address2 || '', city: a.city, pincode: a.pincode, landmark: a.landmark || '', tag: a.tag || 'Home', isDefault: !!a.is_default });
         renderCartAddressList(savedAddresses, a.id);
         refreshDeliverySpeedAvailability(a.pincode);
-        refreshShiprocketRateAndBill();
+        
         refreshDeliveryDistanceAndBill();
     }
 };
@@ -4780,7 +4780,7 @@ async function saveDeliveryAddress() {
         if (statusMsg) { statusMsg.style.color = '#1E9E6B'; statusMsg.innerText = 'Address saved to your MediFinder account.'; }
         recalculateBill();
         await refreshDeliverySpeedAvailability(pincode);
-        await refreshShiprocketRateAndBill();
+        await 
         refreshDeliveryDistanceAndBill();
     } catch (e) {
         console.error('[checkout] address save failed', e);
@@ -4945,7 +4945,7 @@ function renderCartPage() {
     // shop-to-customer distance comes back (merchant location + live GPS).
     recalculateBill();
     refreshDeliveryDistanceAndBill();
-    refreshShiprocketRateAndBill();
+    
     updateCartNavBadge();
 }
 
@@ -5169,97 +5169,10 @@ async function refreshDeliveryDistanceAndBill() {
     }
 }
 
-let cartShiprocketRate = null;           // cached total Standard-delivery ₹ from Shiprocket, or null when not available/applicable
-let cartShiprocketUnserviceable = false; // true only when Shiprocket explicitly reported no courier for this pincode pair
-
-async function fetchShiprocketRateForMerchant(pickupPincode, deliveryPincode, weightKg, isCOD) {
-    if (!supabase || !pickupPincode || !deliveryPincode) return null;
-    try {
-        const { data, error } = await supabase.functions.invoke('shiprocket', {
-            body: {
-                pickup_postcode: pickupPincode,
-                delivery_postcode: deliveryPincode,
-                weight: Math.max(0.1, weightKg || 0.5),
-                cod: isCOD ? 1 : 0
-            }
-        });
-        if (error || !data || data.success !== true) return null;
-        if (data.serviceable === false) return { unserviceable: true };
-        return { rate: Number(data.rate) || 0 };
-    } catch (e) {
-        return null;
-    }
-}
-
-async function refreshShiprocketRateAndBill() {
-    if (selectedDeliverySpeed !== 'manual') {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-        return;
-    }
-    const deliveryPincode = document.getElementById('addr-pincode')?.value?.trim();
-    if (!supabase || !deliveryPincode || currentCart.length === 0) {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-        return;
-    }
-
-    try {
-        const merchantIds = [...new Set(currentCart.map(i => i.merchantId).filter(Boolean))];
-        if (merchantIds.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
-        const { data: merchants, error } = await supabase.from('merchants_public').select('id, pincode').in('id', merchantIds);
-        if (error || !merchants || merchants.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
-
-        const pincodeByMerchant = {};
-        merchants.forEach(m => { if (m.pincode) pincodeByMerchant[m.id] = m.pincode; });
-
-        const weightByMerchant = {};
-        currentCart.forEach(item => {
-            const mId = item.merchantId;
-            if (!mId) return;
-            const itemWeight = (parseFloat(item.weight) || 0.5) * (item.qty || 1);
-            weightByMerchant[mId] = (weightByMerchant[mId] || 0) + itemWeight;
-        });
-
-        const isCOD = selectedPaymentMethod === 'COD';
-        const results = await Promise.all(Object.keys(weightByMerchant).map(mId =>
-            fetchShiprocketRateForMerchant(pincodeByMerchant[mId], deliveryPincode, weightByMerchant[mId], isCOD)
-        ));
-
-        // Any merchant that couldn't be rated (missing pincode, network
-        // issue, Shiprocket error) → fail open to the distance table rather
-        // than show a broken/partial total.
-        if (results.some(r => r === null)) {
-            cartShiprocketRate = null;
-            cartShiprocketUnserviceable = false;
-            recalculateBill();
-            return;
-        }
-
-        if (results.some(r => r.unserviceable)) {
-            cartShiprocketRate = null;
-            cartShiprocketUnserviceable = true;
-            recalculateBill();
-            return;
-        }
-
-        cartShiprocketRate = results.reduce((sum, r) => sum + (r.rate || 0), 0);
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-    } catch (e) {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-    }
-}
-
 function getStandardDeliveryFee(tierDeliveryFee) {
-    // The server finalizer validates the published distance/subtotal fee table.
-    // Do not substitute a client-only Shiprocket quote here: it can differ from
-    // the approved checkout fee and leave a verified payment without an order.
-    // Shiprocket remains a fulfilment/rate source, not the customer bill authority.
+    // Until a server-issued NimbusPost quote is bound to both COD and FamGateway
+    // finalization, keep the approved service-zone fee schedule authoritative.
+    // Never call Shiprocket for Standard checkout or silently fall back to it.
     return Number(tierDeliveryFee) || 0;
 }
 
