@@ -5442,6 +5442,26 @@ async function mfServiceFamGatewayRequest(action,payload){
     if(!response.ok)throw new Error(result.error||"FamGateway service checkout failed ("+response.status+").");
     return result;
 }
+async function mfCreateServiceCODBooking(service,payload){
+    const storageKey="mf_cod_request_"+service;
+    const fingerprint=JSON.stringify(payload||{});
+    let saved=null;
+    try{saved=JSON.parse(localStorage.getItem(storageKey)||"null");}catch(e){}
+    if(!saved||saved.fingerprint!==fingerprint||!saved.request_id){
+        saved={request_id:crypto.randomUUID(),fingerprint};
+        localStorage.setItem(storageKey,JSON.stringify(saved));
+    }
+    for(let attempt=0;attempt<40;attempt++){
+        const result=await mfServiceFamGatewayRequest("cod",{service_type:service,booking_payload:payload,request_id:saved.request_id});
+        if(result.status==="booked"&&result.booking_id){
+            localStorage.removeItem(storageKey);
+            return result;
+        }
+        if(result.status!=="processing")throw new Error(result.error||"COD booking could not be confirmed.");
+        await new Promise(resolve=>setTimeout(resolve,1500));
+    }
+    return {status:"processing",request_id:saved.request_id};
+}
 async function mfStartServiceFamGatewayCheckout(service,payload,mobile,statusEl,popup){
     if(!popup||popup.closed)throw new Error("Allow pop-ups to open the secure FamGateway payment page.");
     let draft=null;
