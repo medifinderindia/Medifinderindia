@@ -26,7 +26,10 @@
   <script>
     (function(){
       var params=new URLSearchParams(location.search);
-      var draftId=params.get("draft_id")||"";\n      var serviceDraftId=params.get("service_draft_id")||"";\n      var isService=!!serviceDraftId;\n      var returnId=serviceDraftId||draftId;
+      var draftId=params.get("draft_id")||"";
+      var serviceDraftId=params.get("service_draft_id")||"";
+      var isService=!!serviceDraftId;
+      var returnId=serviceDraftId||draftId;
       var link=document.getElementById("return-link");
       if(returnId) link.href="/user.html?mf_payment_return=1&"+(isService?"service_draft_id=":"draft_id=")+encodeURIComponent(returnId);
       if(returnId && "BroadcastChannel" in window){
@@ -38,9 +41,9 @@
       }
       // Return to this same MediFinder origin with the exact pending draft.
       // The checkout then performs authenticated server-side payment verification.
-      if(draftId){
+      if(returnId){
         setTimeout(function(){
-          location.replace("/user.html?mf_payment_return=1&draft_id="+encodeURIComponent(draftId));
+          location.replace("/user.html?mf_payment_return=1&"+(isService?"service_draft_id=":"draft_id=")+encodeURIComponent(returnId));
         },650);
       }
     })();
