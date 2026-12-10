@@ -82,6 +82,8 @@
   window.MFGetLanguage = read;
   function makePicker() {
     // Language is selected from each panel's own Settings; do not inject a header dropdown.
+    // Admin header stays clean: do not inject the language dropdown into its top bar.
+    if (/\/admin(?:\.html)?\/?$/i.test(location.pathname)) return;
     if (document.getElementById('language-select') || document.querySelector('[data-mf-language-picker]')) return;
     if (document.querySelector('.sidebar-merchant-info') || /marchent/i.test(location.pathname)) return;
     const host = document.querySelector('.topbar-actions') || document.querySelector('.sidebar-foot') || document.body;
