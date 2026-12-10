@@ -6244,6 +6244,7 @@ function getOrderDisplayStatus(order) {
     if (order?.is_lab_booking) return ({pending:'Booking Pending',accepted:'Confirmed',picked_up:'Sample Collected',processing:'Report Processing',delivered:'Report Ready',cancelled:'Cancelled'})[s] || s;
     if (order?.is_nurse_booking) return ({pending:'Request Pending',accepted:'Nurse Assigned',delivered:'Service Completed',cancelled:'Cancelled'})[s] || s;
     if (order?.is_ambulance_booking) return ({pending:'Finding Driver',accepted:'Driver Assigned',in_transit:'Driver Arriving',out_for_delivery:'Patient En Route',delivered:'Ride Completed',cancelled:'Ride Cancelled'})[s] || s;
+    if (order?.is_checkup_booking) return ({pending:'Request Submitted',accepted:'Appointment Confirmed',delivered:'Checkup Completed',cancelled:'Request Cancelled'})[s] || s;
     const speed = String(order && order.delivery_speed || 'manual').toLowerCase();
     const isLocal = ['express','sameday','same_day','same-day'].includes(speed);
     const map = {
@@ -6272,6 +6273,12 @@ function buildOrderStatusTimeline(order) {
         const steps=['Request Submitted','Request Accepted','Nurse Assigned','Service Completed'];
         const map={pending:0,accepted:2,delivered:3};
         if(s==='cancelled')return [{label:'Request Submitted',done:true},{label:'Cancelled',done:true,isCancelled:true}];
+        return steps.map((label,i)=>({label,done:i<=(map[s]??0),active:i===(map[s]??0)}));
+    }
+    if (order?.is_checkup_booking) {
+        const steps=['Request Submitted','Team Review','Appointment Confirmed','Checkup Completed'];
+        const map={pending:0,accepted:2,delivered:3};
+        if(s==='cancelled')return [{label:'Request Submitted',done:true},{label:'Request Cancelled',done:true,isCancelled:true}];
         return steps.map((label,i)=>({label,done:i<=(map[s]??0),active:i===(map[s]??0)}));
     }
     if (order?.is_ambulance_booking) {
@@ -6501,6 +6508,20 @@ function mfMapNurseBooking(row) {
         nurse_name:row.nurse_name||'', nurse_qualification:row.nurse_qualification||''
     };
 }
+function mfMapCheckupBooking(row) {
+    const raw=String(row.status||'pending').toLowerCase();
+    const statusMap={pending:'pending',requested:'pending',confirmed:'accepted',approved:'accepted',completed:'delivered',cancelled:'cancelled'};
+    return {
+        ...row, id:row.id, order_id:'CHK-'+row.id, source_table:'checkups', source_record_id:row.id,
+        is_service_booking:true, is_checkup_booking:true, service_type:'checkup', order_type:'checkup',
+        service_name:row.topic||'Health checkup request', product_name:row.topic||'Health checkup request',
+        items_text:row.topic||'Health checkup booking', total_amount:Number(row.amount||row.total_amount||0), total_bill:'',
+        status:statusMap[raw]||raw, booking_status:row.status||'Request submitted',
+        date_string:row.created_at?new Date(row.created_at).toLocaleDateString('en-GB'):'',
+        customer_name:row.name||'', patient_name:row.name||'', patient_phone:row.phone||'',
+        book_date:row.date||'', payment_method:row.payment_method||'', payment_status:row.payment_status||''
+    };
+}
 function mfMapAmbulanceBooking(row) {
     const raw=String(row.status||'searching').toLowerCase();
     const statusMap={searching:'pending',accepted:'accepted',arriving:'in_transit',picked_up:'out_for_delivery',completed:'delivered',cancelled:'cancelled'};
@@ -6542,15 +6563,17 @@ async function refreshOrdersFromServer() {
                         return data || [];
                     } catch (err) { console.warn('[Orders] Optional '+table+' history unavailable:', err); return []; }
                 };
-                const [labRows,nurseRows,ambulanceRows] = await Promise.all([
-                    safeBookingRows('lab_bookings'), safeBookingRows('nurse_bookings'), safeBookingRows('ambulance_bookings')
+                const [labRows,nurseRows,ambulanceRows,checkupRows] = await Promise.all([
+                    safeBookingRows('lab_bookings'), safeBookingRows('nurse_bookings'), safeBookingRows('ambulance_bookings'),
+                    (async()=>{try{if(!session.user.phone)return[];const {data,error}=await supabase.from('checkups').select('*').eq('phone',session.user.phone).order('created_at',{ascending:false}).limit(20);if(error){console.warn('[Orders] Checkup history unavailable:',error.message);return[];}return data||[];}catch(err){console.warn('[Orders] Checkup history unavailable:',err);return[];}})()
                 ]);
                 const allOrders = [
                     ...(dbOrders || []),
                     ...((dbRxOrders || []).map(mapPrescriptionOrderToCard)),
                     ...labRows.map(mfMapLabBooking),
                     ...nurseRows.map(mfMapNurseBooking),
-                    ...ambulanceRows.map(mfMapAmbulanceBooking)
+                    ...ambulanceRows.map(mfMapAmbulanceBooking),
+                    ...checkupRows.map(mfMapCheckupBooking)
                 ];
                 const active = allOrders.filter(o => !['delivered', 'cancelled', 'rejected'].includes((o.status || '').toLowerCase()));
                 const completed = allOrders.filter(o => ['delivered', 'cancelled', 'rejected'].includes((o.status || '').toLowerCase()));
@@ -6993,6 +7016,7 @@ function mfGetOrderCategory(order) {
     if (order?.is_lab_booking || /lab|diagnostic|pathology|blood test|sample collection|test report/.test(text)) return 'lab';
     if (order?.is_nurse_booking || /nurse|nursing|caregiver|home care/.test(text)) return 'nurse';
     if (order?.is_ambulance_booking || /ambulance|emergency vehicle/.test(text)) return 'ambulance';
+    if (order?.is_checkup_booking || /checkup|health package|full body/.test(text)) return 'checkup';
     if (order?.is_prescription_order || /medicine|medicin|pharmacy|prescription|tablet|capsule|syrup/.test(text)) return 'medicine';
     if (/doctor|consultation|teleconsult/.test(text)) return 'doctor';
     if (/checkup|health package|full body/.test(text)) return 'checkup';
@@ -7095,7 +7119,9 @@ function renderOrdersUI() {
                 ? ('Nurse visit' + (order.book_date ? ' · ' + order.book_date : '') + (order.book_time ? ' · ' + order.book_time : ''))
                 : order.is_ambulance_booking
                     ? 'Ambulance service booking'
-                    : isLocalOrder
+                    : order.is_checkup_booking
+                        ? ('Health checkup' + (order.book_date ? ' · ' + order.book_date : ''))
+                        : isLocalOrder
                         ? (isSameDayOrder ? 'Same-day delivery' : ((inTransit && !isNaN(etaVal) && etaVal > 0 && etaVal <= 1440) ? `ETA ${Math.max(1, Math.round(etaVal))} min` : '30-minute delivery'))
                         : 'Standard delivery · 5–7 days';
         const showQuickActions = s !== 'cancelled';
@@ -7473,9 +7499,9 @@ window.openOrderDetailModal = async function (orderId) {
         const paymentRaw = String(order.payment_status || order.payment_state || (order.payment_verified ? 'verified' : '')).toLowerCase();
         const paymentStatusLabel = ['paid','success','successful','verified','captured'].includes(paymentRaw) ? 'Payment verified' : (['failed','failure'].includes(paymentRaw) ? 'Payment failed' : (/cod|cash/.test(paymentMethodLabel) ? 'Pay on delivery' : (paymentRaw ? paymentRaw.replace(/_/g,' ') : 'Awaiting confirmation')));
         const localDelivery = ['express','sameday','same_day','same-day'].includes(String(order.delivery_speed || '').toLowerCase());
-        const deliveryModeLabel = order.is_lab_booking ? 'Lab sample collection / diagnostic service' : order.is_nurse_booking ? 'Home nurse service' : order.is_ambulance_booking ? 'Ambulance transport service' : (localDelivery ? (/same/.test(String(order.delivery_speed || '').toLowerCase()) ? 'MediFinder same-day delivery' : 'MediFinder express delivery') : 'Standard courier delivery · NimbusPost');
+        const deliveryModeLabel = order.is_lab_booking ? 'Lab sample collection / diagnostic service' : order.is_nurse_booking ? 'Home nurse service' : order.is_ambulance_booking ? 'Ambulance transport service' : order.is_checkup_booking ? 'Health checkup service' : (localDelivery ? (/same/.test(String(order.delivery_speed || '').toLowerCase()) ? 'MediFinder same-day delivery' : 'MediFinder express delivery') : 'Standard courier delivery · NimbusPost');
         const shipmentAwb = order.courier_tracking || order.awb_number || order.awb || order.tracking_id || '';
-        const shipmentPartner = order.is_lab_booking ? (order.collector_name || 'Lab service partner') : order.is_nurse_booking ? (order.nurse_name || 'Assigned nurse pending') : order.is_ambulance_booking ? 'Assigned ambulance driver' : (order.courier_name || order.courier_provider || order.delivery_partner || (localDelivery ? 'MediFinder Rider' : 'NimbusPost'));
+        const shipmentPartner = order.is_lab_booking ? (order.collector_name || 'Lab service partner') : order.is_nurse_booking ? (order.nurse_name || 'Assigned nurse pending') : order.is_ambulance_booking ? 'Assigned ambulance driver' : order.is_checkup_booking ? 'MediFinder healthcare team' : (order.courier_name || order.courier_provider || order.delivery_partner || (localDelivery ? 'MediFinder Rider' : 'NimbusPost'));
         const patientName = order.patient_name || order.patient_full_name || order.booking_patient_name || '';
         const patientAge = order.patient_age || order.age || '';
         const patientPhone = order.patient_phone || '';
