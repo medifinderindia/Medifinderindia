@@ -3395,6 +3395,23 @@ async function submitKycApplication() {
 function kycReadRow(label, value) {
     return `<div class="kyc-preview-row"><span>${escapeHtml(label)}</span><span>${escapeHtml(value || '—')}</span></div>`;
 }
+async function riderKycDocUrl(ref) {
+    if (!ref) return '';
+    const value = String(ref).trim();
+    // Older applications stored public media URLs; keep those readable.
+    if (/^https?:\/\//i.test(value)) return value;
+    try {
+        const { data, error } = await supabaseClient.storage
+            .from('rider-documents')
+            .createSignedUrl(value, 3600);
+        if (error || !data?.signedUrl) throw error || new Error('Signed URL unavailable');
+        return data.signedUrl;
+    } catch (err) {
+        console.warn('Rider KYC document preview failed:', err);
+        return '';
+    }
+}
+
 function kycReadImg(url, label) {
     if (!url) return '';
     const u = escapeHtml(url), l = escapeHtml(label || 'Document');
@@ -3425,7 +3442,7 @@ document.addEventListener('click', function (e) {
     if (f && !f.classList.contains('failed') && f.dataset.full) openKycImageViewer(f.dataset.full, f.dataset.label);
 });
 
-function openKycReadonly(section) {
+async function openKycReadonly(section) {
     const app = window._kycApplicationCache;
     if (!app) { showToast('No KYC data found.', 'error'); return; }
     const titleEl = document.getElementById('kycReadonlyTitle');
@@ -3460,9 +3477,10 @@ function openKycReadonly(section) {
         if (skipDoc) {
             html += `<p class="kyc-note">Not required for this vehicle type.</p>`;
         } else {
-            html += `<div class="kyc-preview-section">${kycReadRow('License No.', app.license_no)}</div>${kycReadImg(app.license_img, 'Driving License')}`;
+            const licenseDocUrl = await riderKycDocUrl(app.license_img);
+            html += `<div class="kyc-preview-section">${kycReadRow('License No.', app.license_no)}</div>${kycReadImg(licenseDocUrl, 'Driving License')}`;
         }
-        if (app.insurance_img) html += kycReadImg(app.insurance_img, 'Insurance');
+        if (app.insurance_img) html += kycReadImg(await riderKycDocUrl(app.insurance_img), 'Insurance');
     } else if (section === 'identity') {
         titleEl.innerText = 'Identity';
         html += `<div class="kyc-preview-section">
@@ -3476,7 +3494,7 @@ function openKycReadonly(section) {
             ${kycReadRow('IFSC', app.ifsc_code)}
             ${kycReadRow('Branch', app.branch)}
             ${kycReadRow('UPI ID', app.upi_id)}
-        </div>${kycReadImg(app.bank_doc_img, 'Passbook / Bank Document')}${kycReadImg(app.qr_code_img, 'UPI QR Code')}`;
+        </div>${kycReadImg(await riderKycDocUrl(app.bank_doc_img), 'Passbook / Bank Document')}${kycReadImg(await riderKycDocUrl(app.qr_code_img), 'UPI QR Code')}`;
     }
 
     bodyEl.innerHTML = html;
