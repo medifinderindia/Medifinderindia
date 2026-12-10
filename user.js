@@ -2348,6 +2348,92 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
 })();
 /* ===== /PRODUCT DETAILS deep link ===== */
 ;
+
+// Product-scoped, approved-FAQ assistant. It answers only from product fields and
+// the reviewed product_faqs table; it never diagnoses or recommends a dose.
+function mfProductFaqCategory(data) {
+    const t=String(data?.productType||data?.product_type||data?.category||'medicine').toLowerCase();
+    if(/instrument|device|equipment/.test(t))return 'instrument';
+    if(/personal|skin|hygiene|cosmetic/.test(t))return 'personal_care';
+    if(/baby|mother|infant/.test(t))return 'baby_mother';
+    if(/nutrition|supplement|vitamin/.test(t))return 'nutrition';
+    return 'medicine';
+}
+function mfProductText(data, keys) {
+    for(const k of keys){const v=data?.[k];if(v!==undefined&&v!==null&&String(v).trim())return String(v).trim();}
+    return '';
+}
+function mfAnswerProductQuestion(question,data,faqRows) {
+    const q=String(question||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
+    const name=mfProductText(data,['name','product_name','title'])||'This product';
+    const manufacturer=mfProductText(data,['manufacturer','brand','manufacturer_name','mfg_name']);
+    const composition=mfProductText(data,['composition','salt','generic','generic_name','ingredients']);
+    const strength=mfProductText(data,['strength','product_strength']);
+    const pack=mfProductText(data,['packSize','pack_size','pack','unitType','unit_type']);
+    const expiry=mfProductText(data,['expiry','expiry_date','expiration_date']);
+    const storage=mfProductText(data,['storage','storage_instructions']);
+    const price=mfProductText(data,['price','selling_price','unit_price']);
+    const rx=String(data?.isRx??data?.prescription_required??data?.prescription_req??data?.prescriptionReq??'').toLowerCase();
+    const stock=String(data?.stock??data?.stock_qty??'').toLowerCase();
+    if(/what is this|product details|about this|tell me about|name of/.test(q))return name+(composition?'\nComposition: '+composition:'')+(strength?'\nStrength: '+strength:'')+(pack?'\nPack: '+pack:'')+(manufacturer?'\nManufacturer: '+manufacturer:'');
+    if(/manufacturer|made by|brand|company/.test(q))return manufacturer?'Manufacturer / brand: '+manufacturer+'.':'Manufacturer details are not available on this product listing yet.';
+    if(/composition|salt|ingredient|generic/.test(q))return composition?'Listed composition / ingredients: '+composition+'. Please verify the printed label on the pack before use.':'Composition details are not available on this listing. Please ask the pharmacy before ordering.';
+    if(/strength/.test(q))return strength?'Listed strength: '+strength+'.':'Strength is not listed for this product.';
+    if(/pack|quantity|how many|size/.test(q))return pack?'Pack / unit information: '+pack+'.':'Pack-size information is not available on this listing.';
+    if(/expiry|expire|expiration/.test(q))return expiry?'Listed expiry: '+expiry+'. Please check the printed expiry on the delivered pack before use.':'Please check the expiry printed on the actual pack. Contact support if it is missing or unclear.';
+    if(/price|cost|mrp|discount/.test(q))return price?'Current listed price: ₹'+price+'. The final total and applicable fees are shown at checkout.':'The current price is shown on the product page and final total at checkout.';
+    if(/prescription|rx/.test(q))return /true|yes|required/.test(rx)?'This product is marked as prescription-required. Upload a valid doctor’s prescription during checkout.':'Check the Prescription Required field on this page. If it is marked required, upload a valid prescription before placing the order.';
+    if(/stock|available|in stock/.test(q))return /out|0|false/.test(stock)?'This product currently appears unavailable. Please check again later.':'Stock availability can change. The latest availability is shown on this product page and at checkout.';
+    if(/storage|store|temperature|refrigerat/.test(q))return storage?'Listed storage information: '+storage+'. Follow the original pack instructions.':'Follow the storage instructions printed on the original pack or leaflet.';
+    if(/dose|dosage|how to take|how should i take|how to use|directions|side effect|pregnan|breastfeed|child|children|baby|safe for|interact|missed dose/.test(q))return 'For dose, directions, side effects, pregnancy, children, interactions or personal safety, please follow the doctor’s prescription and original product leaflet and consult a doctor or pharmacist. This assistant cannot give medical advice.';
+    if(/delivery|shipping|track|awb/.test(q))return 'Delivery type and estimated time are shown at checkout. Local orders use MediFinder delivery; Standard orders are shipped through the courier and tracking appears in My Orders after the courier shares its scans.';
+    if(/return|exchange|refund|replace/.test(q))return 'Return / exchange eligibility depends on this product and order. After delivery, open My Orders → select the order → Return / Exchange to see eligible items and the request window.';
+    const pid=String(data?.id??data?.product_id??data?.productId??'');
+    const category=mfProductFaqCategory(data);
+    const candidates=(faqRows||[]).filter(r=>(!r.product_id||String(r.product_id)===pid)&&(r.category==='all'||r.category===category||r.product_type==='all'));
+    let best=null,bestScore=0;
+    for(const row of candidates){
+        const words=[row.question,...(Array.isArray(row.keywords)?row.keywords:[])].join(' ').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>2);
+        const score=[...new Set(words)].reduce((n,w)=>n+(q.includes(w)?1:0),0);
+        if(score>bestScore){bestScore=score;best=row;}
+    }
+    if(best&&bestScore>0)return String(best.answer||'');
+    return 'I can help with '+name+' product details, composition, strength, pack size, expiry, prescription status, delivery and return eligibility. For medical advice, please contact a doctor or pharmacist.';
+}
+function mfRenderProductAssistant(data) {
+    const root=document.getElementById('pd-product-assistant');
+    if(!root)return;
+    const productId=String(data?.id??data?.product_id??data?.productId??data?.medicine_id??'');
+    const name=mfProductText(data,['name','product_name','title'])||'this product';
+    root.dataset.productId=productId;root.dataset.productName=name;
+    const log=root.querySelector('#mf-product-chat-log');
+    if(log)log.innerHTML='<div class="mf-product-chat-bubble bot">Hello! Ask me about '+mfEsc(name)+' — product details, prescription status, delivery or returns.</div>';
+    if(root.dataset.bound==='1'){if(root._mfSetProductData)root._mfSetProductData(data);return;}
+    root.dataset.bound='1';
+    let activeData=data,faqRows=[];
+    const addBubble=(text,who)=>{
+        const el=document.createElement('div');el.className='mf-product-chat-bubble '+who;el.textContent=text;
+        log.appendChild(el);log.scrollTop=log.scrollHeight;
+    };
+    const refreshFaqs=async()=>{
+        if(!supabase)return;
+        try{
+            const {data:rows,error}=await supabase.from('product_faqs').select('product_id,category,product_type,question,answer,keywords,answer_scope,sort_order').eq('is_active',true).order('sort_order',{ascending:true}).limit(120);
+            if(!error&&Array.isArray(rows))faqRows=rows;
+        }catch(e){console.warn('[Product FAQ] FAQ database is not available yet.',e);}
+    };
+    const ask=question=>{
+        const q=String(question||'').trim();if(!q)return;
+        addBubble(q,'user');
+        addBubble(mfAnswerProductQuestion(q,activeData,faqRows),'bot');
+    };
+    const form=root.querySelector('#mf-product-chat-form'),input=root.querySelector('#mf-product-chat-input');
+    form?.addEventListener('submit',e=>{e.preventDefault();const q=input.value;input.value='';ask(q);});
+    root.querySelectorAll('[data-question]').forEach(btn=>btn.addEventListener('click',()=>ask(btn.dataset.question)));
+    root._mfSetProductData=next=>{activeData=next||activeData;root.dataset.productId=String(activeData?.id??activeData?.product_id??activeData?.productId??'');root.dataset.productName=mfProductText(activeData,['name','product_name','title'])||'this product';};
+    refreshFaqs();
+}
+
 function navigateToProductDetail(data) {
     try {
         localStorage.setItem('currentProduct', JSON.stringify(data));
@@ -2384,6 +2470,7 @@ function navigateToProductDetail(data) {
         if (pdBody0) pdBody0.scrollTop = 0;
 
         paintProductDetail(data);
+        mfRenderProductAssistant(data);
 
         if (skeleton) skeleton.style.display = 'none';
         if (content) content.style.display = 'block';
@@ -2881,6 +2968,7 @@ async function loadPdAuthoritativeData(originalData) {
         __pdCurrentData = merged;
         localStorage.setItem('currentProduct', JSON.stringify(merged));
         paintProductDetail(merged);
+        if (typeof mfRenderProductAssistant === 'function') { const a=document.getElementById('pd-product-assistant'); if(a?._mfSetProductData)a._mfSetProductData(merged); else mfRenderProductAssistant(merged); }
         // Now the real category / sub-category / type are known — rank the endless list by them.
         merged.productType = row.product_type || merged.productType;
         if (typeof pdMoreReset === 'function') pdMoreReset(merged);
