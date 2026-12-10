@@ -790,6 +790,10 @@ console.log("marchent.js v15 loaded");
         if (warehouseInsertError) throw warehouseInsertError;
       }
       if (String(cur.bank_status || '').toLowerCase() !== 'verified') patch.bank_status = 'pending';
+      const { data: authData, error: authError } = await sb.auth.getUser();
+      if (authError || !authData?.user?.id) throw new Error('Please sign in again before accepting merchant policies.');
+      const { error: legalError } = await sb.from('partner_policy_acceptances').insert([{ partner_type: 'merchant', partner_id: String(mid), terms_version: 'MERCHANT-TC-2026-12-10-v1', privacy_version: 'MERCHANT-PP-2026-12-10-v1', acceptance_source: 'merchant_kyc_submission' }]);
+      if (legalError) throw legalError;
       const { error } = await sb.from('merchants').update(patch).eq('id', mid);
       if (error) throw error;
       // keep the admin review queue (merchant_kyc) in step
@@ -1791,9 +1795,27 @@ console.log("marchent.js v15 loaded");
         <button class="btn btn-primary" id="loginBtn" style="width:100%">Sign in</button>
       </form></div>`;
   }
+  async function ensureMerchantLegalAcceptance() {
+    if (!state.merchant || String(state.merchant.kyc?.status || '').toLowerCase() !== 'verified') return true;
+    const mid = await requireMerchantId();
+    const terms = 'MERCHANT-TC-2026-12-10-v1', privacy = 'MERCHANT-PP-2026-12-10-v1';
+    const { data, error } = await sb.from('partner_policy_acceptances').select('id').eq('partner_type','merchant').eq('partner_id',String(mid)).eq('terms_version',terms).eq('privacy_version',privacy).limit(1).maybeSingle();
+    if (error) { console.error('Merchant legal acceptance check',error); showToast('Could not verify policy acceptance. Please refresh or contact support.','error'); return false; }
+    if (data) return true;
+    if (document.getElementById('mfPartnerLegalGate')) return false;
+    const gate=document.createElement('div');gate.id='mfPartnerLegalGate';gate.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.72);display:grid;place-items:center;padding:18px;overflow:auto';
+    gate.innerHTML='<div style="width:min(520px,100%);background:#fff;color:#20232b;border-radius:18px;padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.3)"><h2 style="margin:0 0 8px;font-size:22px">Updated Merchant Policies</h2><p style="font-size:14px;line-height:1.6">Please review the updated Merchant Terms &amp; Conditions and Privacy Policy. You must accept them before continuing to use the verified merchant portal.</p><p style="margin:14px 0"><a href="/marchentt_c.html#terms" target="_blank" rel="noopener">Read Merchant Terms</a> · <a href="/marchentt_c.html#privacy" target="_blank" rel="noopener">Read Merchant Privacy Policy</a></p><label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5"><input id="mfLegalGateCheck" type="checkbox" style="margin-top:3px"><span>I have read and agree to the Merchant Terms and acknowledge the Privacy Policy.</span></label><button id="mfLegalGateAccept" disabled style="width:100%;margin-top:18px;padding:13px;border:0;border-radius:11px;background:#d6334a;color:#fff;font-weight:800;opacity:.55">Accept &amp; Continue</button></div>';
+    document.body.appendChild(gate);document.body.style.overflow='hidden';
+    const check=gate.querySelector('#mfLegalGateCheck'),button=gate.querySelector('#mfLegalGateAccept');
+    check.addEventListener('change',()=>{button.disabled=!check.checked;button.style.opacity=check.checked?'1':'.55'});
+    button.addEventListener('click',async()=>{button.disabled=true;button.textContent='Saving…';const r=await sb.from('partner_policy_acceptances').insert([{partner_type:'merchant',partner_id:String(mid),terms_version:terms,privacy_version:privacy,acceptance_source:'existing_merchant_policy_gate'}]);if(r.error){console.error(r.error);button.disabled=false;button.textContent='Retry Acceptance';showToast('Could not save acceptance. Please retry.','error');return}gate.remove();document.body.style.overflow='';showToast('Merchant policies accepted','success')});
+    return false;
+  }
+
   async function bootSession() {
     merchantIdCache = null; merchantRowCache = null; productsCache = null; invalidateOrders();
     state.merchant = await DB.getMerchant();
+    await ensureMerchantLegalAcceptance();
     refreshMerchantChrome();
     await refreshBadges();
     startRealtime();
@@ -4915,6 +4937,7 @@ console.log("marchent.js v15 loaded");
       <div class="profile-row card" data-profile-action="support">${icon('help')}<span class="profile-row-label">Help &amp; Support</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <a class="profile-row card" href="${esc(TERMS_URL)}">${icon('doc2')}<span class="profile-row-label">Terms &amp; Conditions</span><span class="profile-row-chevron">${icon('chevronR')}</span></a>
       <a class="profile-row card" href="${esc(PRIVACY_URL)}">${icon('lock')}<span class="profile-row-label">Privacy Policy</span><span class="profile-row-chevron">${icon('chevronR')}</span></a>
+      <a class="profile-row card" href="/legal-center.html">${icon('doc2')}<span class="profile-row-label">All Legal &amp; Policies</span><span class="profile-row-chevron">${icon('chevronR')}</span></a>
       <div class="profile-row card" data-profile-action="logout">${icon('logout')}<span class="profile-row-label">Logout</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="delete-account" style="color:var(--red-600)">${icon('trash')}<span class="profile-row-label">Delete Account</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
     </div>`;
@@ -5358,7 +5381,7 @@ console.log("marchent.js v15 loaded");
         <div class="review-row"><span>Account / IFSC</span><span>${esc(d.bank.accountNumber)} / ${esc(d.bank.ifsc)}</span></div>${docRow('Document', 'bank', d.bank.doc)}
       </div>
       <p style="font-size:12.5px;color:var(--ink-500)">By submitting, your business details are locked until our team completes verification.</p>
-      <p style="font-size:12.5px;color:var(--ink-500);margin-top:6px">By submitting you agree to our <a href="${esc(TERMS_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Terms &amp; Conditions</a> and <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Privacy Policy</a>.</p>`;
+      <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:13px;color:var(--ink-700);line-height:1.5"><input type="checkbox" id="merchantLegalAcceptance" style="margin-top:3px;accent-color:var(--red-600)"> <span>I have read and agree to the <a href="${esc(TERMS_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Merchant Terms &amp; Conditions</a> and acknowledge the <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Merchant Privacy Policy</a>. My acceptance date and policy versions will be recorded.</span></label>`;
   }
 
   function validateIdNumber(type, num) {
@@ -5565,6 +5588,8 @@ console.log("marchent.js v15 loaded");
       const d = state.wizard.draft;
       const missing = WIZARD_STEPS.findIndex(s => s.key !== 'review' && !stepComplete(s.key, d));
       if (missing !== -1) { showToast(`Complete "${WIZARD_STEPS[missing].title}" first`, 'error'); state.wizard.step = missing; redraw(); return; }
+      const legalTick = document.getElementById('merchantLegalAcceptance');
+      if (!legalTick || !legalTick.checked) { showToast('Please accept the Merchant Terms & Conditions and Privacy Policy before submitting.', 'error'); return; }
       BtnState.start(btn, 'Submitting…');
       try {
         state.merchant = await DB.submitKyc(d, state.wizard.files);

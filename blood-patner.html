@@ -753,6 +753,22 @@ function openForm(title,html){$('formTitle').textContent=title;$('formBody').inn
 function closeForm(){$('formOverlay').style.display='none'}
 async function mfBeforeLogout(){if(collectorRow)await sb.from('sample_collectors').update({online:false,updated_at:new Date().toISOString()}).eq('id',collectorRow.id)}
 
+async function ensureSampleCollectorLegalAcceptance(){
+  if(!isVerified()||!collectorRow?.id)return true;
+  const terms='SERVICE-PARTNER-TC-2026-12-10-v1',privacy='SERVICE-PARTNER-PP-2026-12-10-v1';
+  const {data,error}=await sb.from('partner_policy_acceptances').select('id').eq('partner_type','sample_collector').eq('partner_id',String(collectorRow.id)).eq('terms_version',terms).eq('privacy_version',privacy).limit(1).maybeSingle();
+  if(error){console.error('Sample collector legal acceptance check',error);toast('Could not verify policy acceptance. Please refresh or contact support.','error');return false}
+  if(data)return true;
+  if($('mfPartnerLegalGate'))return false;
+  const gate=document.createElement('div');gate.id='mfPartnerLegalGate';gate.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.72);display:grid;place-items:center;padding:18px;overflow:auto';
+  gate.innerHTML='<div style="width:min(520px,100%);background:#fff;color:#20232b;border-radius:18px;padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.3)"><h2 style="margin:0 0 8px;font-size:22px">Updated Sample Collection Policies</h2><p style="font-size:14px;line-height:1.6">Review the Sample Collection Partner Terms and Privacy Notice. Acceptance is required before continuing in the verified partner portal.</p><p style="margin:14px 0"><a href="/service-partner-legal.html#sample" target="_blank" rel="noopener">Read Sample Collection Terms</a> · <a href="/service-partner-legal.html#privacy" target="_blank" rel="noopener">Read Privacy Notice</a></p><label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5"><input id="mfLegalGateCheck" type="checkbox" style="margin-top:3px"><span>I have read and agree to the Sample Collection Partner Terms and acknowledge the Privacy Notice.</span></label><button id="mfLegalGateAccept" disabled style="width:100%;margin-top:18px;padding:13px;border:0;border-radius:11px;background:#087f5b;color:#fff;font-weight:800;opacity:.55">Accept &amp; Continue</button></div>';
+  document.body.appendChild(gate);document.body.style.overflow='hidden';
+  const check=gate.querySelector('#mfLegalGateCheck'),button=gate.querySelector('#mfLegalGateAccept');
+  check.addEventListener('change',()=>{button.disabled=!check.checked;button.style.opacity=check.checked?'1':'.55'});
+  button.addEventListener('click',async()=>{button.disabled=true;button.textContent='Saving…';const r=await sb.from('partner_policy_acceptances').insert([{partner_type:'sample_collector',partner_id:String(collectorRow.id),terms_version:terms,privacy_version:privacy,acceptance_source:'existing_sample_collector_policy_gate'}]);if(r.error){console.error(r.error);button.disabled=false;button.textContent='Retry Acceptance';toast('Could not save acceptance. Please retry.','error');return}gate.remove();document.body.style.overflow='';toast('Sample collection policies accepted','success')});
+  return false;
+}
+
 async function init(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){window.location.href='home.html?panel=login';return}
@@ -765,6 +781,7 @@ async function init(){
   }catch(e){fail(e,'Profile load')}
   await loadOrCreateCollector(profile);
   if(!collectorRow){document.querySelector('.content').innerHTML='<div class="empty">Could not load your collector account. Please log out and log in again.</div>';return}
+  await ensureSampleCollectorLegalAcceptance();
   await refreshAll();
   lastDueKey=dueKey();
   subscribeRealtime();
@@ -1103,6 +1120,7 @@ function kycPreviewHTML(){
   <div class="form-card"><h3>Address</h3><div class="detail">${box('Address',v.address)}${box('City',v.city)}${box('State',v.state)}${box('Pincode',v.pincode)}</div></div>
   <div class="form-card"><h3>Identity &amp; address proof</h3><div class="detail">${box('ID type',v.id_type)}${box('ID number',v.id_number)}${doc('ID document','id_file')}${box('Address proof type',v.addr_type)}${box('Address proof number',v.addr_number)}${doc('Address proof','addr_file')}</div></div>
   <div class="form-card"><h3>Bank</h3><div class="detail">${box('Account holder',v.bank_holder)}${box('Account number',v.account_no)}${box('IFSC',v.ifsc)}${box('UPI ID',v.upi)}${doc('Passbook','passbook')}</div></div>
+  <label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0;font-size:13px;line-height:1.5"><input type="checkbox" id="collectorLegalAcceptance" style="margin-top:3px;accent-color:var(--kg)"><span>I have read and agree to the <a href="/service-partner-legal.html#sample" target="_blank" rel="noopener">Sample Collection Partner Terms</a> and acknowledge the <a href="/service-partner-legal.html#privacy" target="_blank" rel="noopener">Privacy Notice</a>. My acceptance date and policy versions will be recorded.</span></label>
   <div class="kyc-actions"><button class="btn light" style="flex:1;padding:14px" onclick="kycEdit()">← Edit</button><button class="btn primary" style="flex:2;padding:14px" id="kycSubmitBtn" onclick="kycSubmit()">Confirm &amp; Submit</button></div>`;
 }
 function kycEdit(){kycState.step='form';renderKyc(true);window.scrollTo({top:0,behavior:'smooth'})}
@@ -1113,11 +1131,14 @@ async function kycUpload(name){
   if(error)throw error;return path;
 }
 async function kycSubmit(){
+  if(!$('collectorLegalAcceptance')?.checked){toast('Please accept the Sample Collection Partner Terms and Privacy Notice.','warning');return}
   const btn=$('kycSubmitBtn');btn.disabled=true;btn.textContent='Submitting…';
   try{
     const v=kycState.vals,payload={collector_id:collectorRow.id};
     for(const n of Object.keys(KMAP))payload[KMAP[n]]=v[n];
     for(const n of Object.keys(FMAP))payload[FMAP[n]]=await kycUpload(n);
+    const {error:legalError}=await sb.from('partner_policy_acceptances').insert([{partner_type:'sample_collector',partner_id:String(collectorRow.id),terms_version:'SERVICE-PARTNER-TC-2026-12-10-v1',privacy_version:'SERVICE-PARTNER-PP-2026-12-10-v1',acceptance_source:'sample_collector_kyc_submission'}]);
+    if(legalError)throw legalError;
     const res=kycRow?await sb.from('collector_kyc').update(payload).eq('id',kycRow.id):await sb.from('collector_kyc').insert([payload]);
     if(res.error)throw res.error;
     kycState={step:'form',vals:{},files:{}};

@@ -375,10 +375,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         // Don't redirect on errors - let the page load with limited functionality
     }
 
-    const savedLang = localStorage.getItem("app_language") || "en";
-    if (window.MFSetLanguage) window.MFSetLanguage(savedLang);
-    else applyInstantTranslation(savedLang);
-
     await loadCurrentRiderProfileStatus();
 
     initDutyToggleUI();
@@ -925,6 +921,8 @@ function checkIfOrdersEmpty() {
 
 async function acceptOrder(orderId, orderObj) {
     if (!supabaseClient) return;
+    const legalRiderId = await ensureRiderBigIntId();
+    if (!await ensureRiderLegalAcceptanceForExisting(legalRiderId)) return;
     if (window._riderLicenseVerified !== true) {
         showKycRequiredPopup();
         return;
@@ -2179,64 +2177,6 @@ async function saveRiderProfileToDatabase() {
     }
 }
 
-const MF_LANG_NAMES = { en: 'English', bn: 'বাংলা', hi: 'हिंदी', ne: 'नेपाली', sat: 'Santali', rjb: 'Rajbanshi', or: 'ଓଡ଼ିଆ', te: 'తెలుగు', mr: 'मराठी', ta: 'தமிழ்', gu: 'ગુજરાતી', kn: 'ಕನ್ನಡ', ml: 'മലയാളം', pa: 'ਪੰਜਾਬੀ', ur: 'اردو' };
-
-function mfSetGoogCookie(lang) {
-    const val = lang === 'en' ? '' : '/en/' + lang;
-    const exp = lang === 'en' ? '; expires=Thu, 01 Jan 1970 00:00:00 GMT' : '';
-    document.cookie = 'googtrans=' + val + '; path=/' + exp;
-    try { document.cookie = 'googtrans=' + val + '; path=/; domain=' + location.hostname + exp; } catch (e) {}
-}
-
-function mfLoadGoogleTranslate() {
-    if (window._mfGT) return;
-    window._mfGT = true;
-    if (!document.getElementById('google_translate_element')) {
-        const d = document.createElement('div');
-        d.id = 'google_translate_element';
-        document.body.appendChild(d);
-    }
-    window.googleTranslateElementInit = function () {
-        new google.translate.TranslateElement({ pageLanguage: 'en', includedLanguages: 'en,bn,hi,ne,sat,ur', autoDisplay: false }, 'google_translate_element');
-    };
-    const s = document.createElement('script');
-    s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
-    s.async = true;
-    document.head.appendChild(s);
-}
-
-function mfApplyGoogle(lang, tries) {
-    const sel = document.querySelector('select.goog-te-combo');
-    if (!sel) { if ((tries || 0) < 40) setTimeout(() => mfApplyGoogle(lang, (tries || 0) + 1), 250); return; }
-    if (sel.value !== lang) { sel.value = lang; sel.dispatchEvent(new Event('change')); }
-}
-
-function setAppLanguage(lang) {
-    localStorage.setItem("app_language", lang);
-    if (window.MFSetLanguage) window.MFSetLanguage(lang);
-    else applyInstantTranslation(lang);
-    showToast(`Language changed to ${MF_LANG_NAMES[lang] || lang}`, "info");
-    closeSubPage('languagePage');
-}
-
-function applyInstantTranslation(lang) {
-    // 1) hand-written strings (en / bn / hi) switch instantly
-    document.querySelectorAll(".tr-text").forEach(element => {
-        const translatedText = element.getAttribute(`data-${lang}`);
-        if (translatedText) element.innerText = translatedText;
-    });
-    // 2) the WHOLE page (every screen, order cards, notifications, KYC...) via Google Translate
-    const translated = document.documentElement.classList.contains('translated-ltr') || document.documentElement.classList.contains('translated-rtl');
-    if (lang === 'en') {
-        mfSetGoogCookie('en');
-        if (translated) location.reload();
-        return;
-    }
-    mfSetGoogCookie(lang);
-    mfLoadGoogleTranslate();
-    mfApplyGoogle(lang);
-}
-
 // Global safe closeSubPage function
 function closeSubPage(pageId) {
     const pageElement = document.getElementById(pageId);
@@ -2254,6 +2194,7 @@ function closeSubPage(pageId) {
 
     }
 }
+
 
 function toggleNotifications() {
     const notiDropdown = document.getElementById('notiDropdown');
@@ -2643,10 +2584,7 @@ async function loadCurrentRiderProfileStatus() {
         const kycStatus = kycApp ? kycApp.status : 'not_submitted';
         window._riderLicenseVerified = (kycStatus === 'approved');
 
-        renderKycStatusUI(kycApp, kycStatus, riderProfile);
-
-        // Avatar: custom upload always wins; once approved, the verified selfie becomes
-        // the profile picture unless the rider has since uploaded their own custom avatar.
+        // Avatar: custom upload always wins; private KYC selfie paths need a short-lived URL.
         if (riderProfile.avatar_url) {
             localStorage.setItem("rider_avatar", riderProfile.avatar_url);
             if (document.getElementById("avatarDisplayImage")) {
@@ -2654,8 +2592,10 @@ async function loadCurrentRiderProfileStatus() {
             }
         }
         if (kycStatus === 'approved' && kycApp && kycApp.selfie_img && !riderProfile.avatar_url && document.getElementById("avatarDisplayImage")) {
-            document.getElementById("avatarDisplayImage").src = kycApp.selfie_img;
+            const selfieUrl = await riderKycDocUrl(kycApp.selfie_img);
+            if (selfieUrl) document.getElementById("avatarDisplayImage").src = selfieUrl;
         }
+        await renderKycStatusUI(kycApp, kycStatus, riderProfile);
 
         if (document.getElementById('profileDisplayName')) {
             const googleName = currentSession?.user?.user_metadata?.full_name || currentSession?.user?.user_metadata?.name || "";
@@ -2690,7 +2630,7 @@ async function loadCurrentRiderProfileStatus() {
     }
 }
 
-function renderKycStatusUI(kycApp, status, riderProfile) {
+async function renderKycStatusUI(kycApp, status, riderProfile) {
     const banner = document.getElementById('kycVerifyBanner');
     const approvedSection = document.getElementById('kycApprovedSection');
     const ringFill = document.getElementById('kycRingFill');
@@ -2714,7 +2654,8 @@ function renderKycStatusUI(kycApp, status, riderProfile) {
         if (avatarWrapper) avatarWrapper.classList.add('kyc-approved');
         if (vehicleBadge) {
             if (kycApp && kycApp.vehicle_img) {
-                vehicleBadge.src = kycApp.vehicle_img;
+                const vehicleDocUrl = await riderKycDocUrl(kycApp.vehicle_img);
+                if (vehicleDocUrl) vehicleBadge.src = vehicleDocUrl;
                 vehicleBadge.classList.remove('hidden');
             } else {
                 vehicleBadge.classList.add('hidden');
@@ -3359,19 +3300,59 @@ async function kycWithRetry(label, fn, tries = 3) {
 async function uploadKycFile(inputId, folder) {
     const blob = window._kycFiles && window._kycFiles[inputId];
     if (!blob) return null;
-    if (_kycUploadedUrls.has(blob)) return _kycUploadedUrls.get(blob); // আগের attempt-এ upload হয়ে গেছে
-    const riderId = currentRiderId || 'rider';
+    if (_kycUploadedUrls.has(blob)) return _kycUploadedUrls.get(blob); // stored private path from a successful earlier attempt
+    const riderId = parseInt(currentRiderId || localStorage.getItem('riderId') || localStorage.getItem('rider_id'), 10);
+    if (!Number.isInteger(riderId) || riderId <= 0) throw new Error('Invalid rider session. Please sign in again.');
     const extMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif' };
     const ext = extMap[blob.type] || 'jpg';
     const filePath = `rider_docs/${riderId}/kyc/${folder}_${Date.now()}.${ext}`;
     await kycWithRetry(`upload (${folder})`, async () => {
-        const { error } = await supabaseClient.storage.from('media').upload(filePath, blob, { contentType: blob.type || 'image/jpeg', upsert: true });
+        const { error } = await supabaseClient.storage.from('rider-documents').upload(filePath, blob, { contentType: blob.type || 'image/jpeg', upsert: true });
         if (error) throw error;
     });
-    const { data } = supabaseClient.storage.from('media').getPublicUrl(filePath);
-    const url = data?.publicUrl || null;
-    if (url) _kycUploadedUrls.set(blob, url);
-    return url;
+    // Store only the private object path in Postgres. Admin creates a short-lived signed URL when reviewing.
+    _kycUploadedUrls.set(blob, filePath);
+    return filePath;
+}
+
+const RIDER_TERMS_VERSION = 'RIDER-TC-2026-12-10-v1';
+const RIDER_PRIVACY_VERSION = 'RIDER-PP-2026-12-10-v1';
+
+async function recordRiderLegalAcceptance(riderId) {
+    const { data: authData, error: authError } = await supabaseClient.auth.getUser();
+    if (authError || !authData || !authData.user) {
+        throw new Error('Please sign in again before accepting the rider policies.');
+    }
+    const { error } = await supabaseClient.from('rider_legal_acceptances').insert([{
+        rider_id: riderId,
+        terms_version: RIDER_TERMS_VERSION,
+        privacy_version: RIDER_PRIVACY_VERSION,
+        acceptance_source: 'rider_kyc_submission'
+    }]);
+    if (error) throw error;
+}
+
+async function ensureRiderLegalAcceptanceForExisting(riderId) {
+    if (!riderId || !supabaseClient) return false;
+    const { data, error } = await supabaseClient.from('rider_legal_acceptances').select('id')
+        .eq('rider_id', riderId).eq('terms_version', RIDER_TERMS_VERSION)
+        .eq('privacy_version', RIDER_PRIVACY_VERSION).limit(1).maybeSingle();
+    if (error) { console.error('Rider legal acceptance check', error); showToast('Could not verify policy acceptance. Please refresh and try again.', 'error'); return false; }
+    if (data) return true;
+    if (document.getElementById('mfRiderLegalGate')) return false;
+    const gate = document.createElement('div');
+    gate.id = 'mfRiderLegalGate';
+    gate.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.76);display:grid;place-items:center;padding:18px;overflow:auto';
+    gate.innerHTML = '<div style="width:min(520px,100%);background:#fff;color:#20232b;border-radius:18px;padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.3)"><h2 style="margin:0 0 8px;font-size:22px">Updated Rider Policies</h2><p style="font-size:14px;line-height:1.6">Please review the Rider Delivery Partner Terms and Privacy Policy. Acceptance is required before accepting new delivery requests.</p><p style="margin:14px 0"><a href="/dboyt%26c.html#terms" target="_blank" rel="noopener">Read Rider Terms</a> · <a href="/dboyt%26c.html#privacy" target="_blank" rel="noopener">Read Rider Privacy Policy</a></p><label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5"><input id="mfRiderLegalGateCheck" type="checkbox" style="margin-top:3px"><span>I have read and agree to the Rider Terms and acknowledge the Privacy Policy.</span></label><button id="mfRiderLegalGateAccept" disabled style="width:100%;margin-top:18px;padding:13px;border:0;border-radius:11px;background:#d6334a;color:#fff;font-weight:800;opacity:.55">Accept &amp; Continue</button></div>';
+    document.body.appendChild(gate);
+    const check = gate.querySelector('#mfRiderLegalGateCheck'), button = gate.querySelector('#mfRiderLegalGateAccept');
+    check.addEventListener('change', () => { button.disabled = !check.checked; button.style.opacity = check.checked ? '1' : '.55'; });
+    button.addEventListener('click', async () => {
+        button.disabled = true; button.textContent = 'Saving…';
+        try { await recordRiderLegalAcceptance(riderId); gate.remove(); showToast('Rider policies accepted', 'success'); }
+        catch (e) { console.error(e); button.disabled = false; button.textContent = 'Retry Acceptance'; showToast('Could not save acceptance. Please retry.', 'error'); }
+    });
+    return false;
 }
 
 async function submitKycApplication() {
@@ -3390,10 +3371,17 @@ async function submitKycApplication() {
             if (vErr) { showKycStep(st); showToast(vErr, 'error'); return; }
         }
 
+        const legalAcceptance = document.getElementById('riderLegalAcceptance');
+        if (!legalAcceptance || !legalAcceptance.checked) {
+            showKycStep(6);
+            showToast('Please read and accept the Rider Terms & Conditions and Privacy Policy before submitting KYC.', 'error');
+            return;
+        }
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
             showToast('No internet connection. Please connect to Wi-Fi/mobile data and try again.', 'error');
             return;
         }
+        await recordRiderLegalAcceptance(riderId);
         showToast('Uploading documents...', 'info');
         // একটা একটা করে আপলোড — ফোনে memory/network চাপ কম
         const up = {};
@@ -3461,6 +3449,23 @@ async function submitKycApplication() {
 function kycReadRow(label, value) {
     return `<div class="kyc-preview-row"><span>${escapeHtml(label)}</span><span>${escapeHtml(value || '—')}</span></div>`;
 }
+async function riderKycDocUrl(ref) {
+    if (!ref) return '';
+    const value = String(ref).trim();
+    // Older applications stored public media URLs; keep those readable.
+    if (/^https?:\/\//i.test(value)) return value;
+    try {
+        const { data, error } = await supabaseClient.storage
+            .from('rider-documents')
+            .createSignedUrl(value, 3600);
+        if (error || !data?.signedUrl) throw error || new Error('Signed URL unavailable');
+        return data.signedUrl;
+    } catch (err) {
+        console.warn('Rider KYC document preview failed:', err);
+        return '';
+    }
+}
+
 function kycReadImg(url, label) {
     if (!url) return '';
     const u = escapeHtml(url), l = escapeHtml(label || 'Document');
@@ -3491,7 +3496,7 @@ document.addEventListener('click', function (e) {
     if (f && !f.classList.contains('failed') && f.dataset.full) openKycImageViewer(f.dataset.full, f.dataset.label);
 });
 
-function openKycReadonly(section) {
+async function openKycReadonly(section) {
     const app = window._kycApplicationCache;
     if (!app) { showToast('No KYC data found.', 'error'); return; }
     const titleEl = document.getElementById('kycReadonlyTitle');
@@ -3517,24 +3522,26 @@ function openKycReadonly(section) {
         </div>`;
     } else if (section === 'vehicle') {
         titleEl.innerText = 'Vehicle Details';
+        const vehicleDocUrl = await riderKycDocUrl(app.vehicle_img);
         html += `<div class="kyc-preview-section">
             ${kycReadRow('Type', app.vehicle_type)}
             ${skipDoc ? '' : kycReadRow('Vehicle No.', app.vehicle_no)}
-        </div>${kycReadImg(app.vehicle_img, 'Vehicle Photo')}`;
+        </div>${kycReadImg(vehicleDocUrl, 'Vehicle Photo')}`;
     } else if (section === 'license') {
         titleEl.innerText = 'License & Insurance';
         if (skipDoc) {
             html += `<p class="kyc-note">Not required for this vehicle type.</p>`;
         } else {
-            html += `<div class="kyc-preview-section">${kycReadRow('License No.', app.license_no)}</div>${kycReadImg(app.license_img, 'Driving License')}`;
+            const licenseDocUrl = await riderKycDocUrl(app.license_img);
+            html += `<div class="kyc-preview-section">${kycReadRow('License No.', app.license_no)}</div>${kycReadImg(licenseDocUrl, 'Driving License')}`;
         }
-        if (app.insurance_img) html += kycReadImg(app.insurance_img, 'Insurance');
+        if (app.insurance_img) html += kycReadImg(await riderKycDocUrl(app.insurance_img), 'Insurance');
     } else if (section === 'identity') {
         titleEl.innerText = 'Identity';
         html += `<div class="kyc-preview-section">
             ${kycReadRow('ID Type', app.id_type)}
             ${kycReadRow('ID No.', app.id_no)}
-        </div>${kycReadImg(app.selfie_img, 'Selfie')}${kycReadImg(app.id_img, 'ID Proof')}`;
+        </div>${kycReadImg(await riderKycDocUrl(app.selfie_img), 'Selfie')}${kycReadImg(await riderKycDocUrl(app.id_img), 'ID Proof')}`;
     } else if (section === 'banking') {
         titleEl.innerText = 'Bank & Payment';
         html += `<div class="kyc-preview-section">
@@ -3542,7 +3549,7 @@ function openKycReadonly(section) {
             ${kycReadRow('IFSC', app.ifsc_code)}
             ${kycReadRow('Branch', app.branch)}
             ${kycReadRow('UPI ID', app.upi_id)}
-        </div>${kycReadImg(app.bank_doc_img, 'Passbook / Bank Document')}${kycReadImg(app.qr_code_img, 'UPI QR Code')}`;
+        </div>${kycReadImg(await riderKycDocUrl(app.bank_doc_img), 'Passbook / Bank Document')}${kycReadImg(await riderKycDocUrl(app.qr_code_img), 'UPI QR Code')}`;
     }
 
     bodyEl.innerHTML = html;

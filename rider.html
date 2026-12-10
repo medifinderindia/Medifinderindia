@@ -334,20 +334,12 @@
                         </div>
                     </div>
 
-                    <h3 class="menu-group-title tr-text" data-en="Help & Legal Architecture" data-bn="সহায়তা ও আইনি নীতি" data-hi="सहायता और कानूनी नीतियां">Help & Legal Architecture</h3>
+                    <h3 class="menu-group-title tr-text" data-en="Help & Legal" data-bn="সহায়তা ও আইনি নীতি" data-hi="सहायता और कानूनी नीतियां">Help & Legal</h3>
 
                     <div class="menu-item-button" onclick="openSubPage('themePage')">
                         <div class="menu-item-left">
                             <div class="icon-box language-icon"><svg class="mf-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></div>
                             <span class="tr-text" data-en="Light / Dark Mode" data-bn="থিম (লাইট / ডার্ক)" data-hi="थीम (लाइट / डार्क)">Light / Dark Mode</span>
-                        </div>
-                        <svg class="mf-ico arrow-icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
-                    </div>
-
-                    <div class="menu-item-button" onclick="openSubPage('languagePage')">
-                        <div class="menu-item-left">
-                            <div class="icon-box language-icon"><svg class="mf-ico" aria-hidden="true"><use href="#i-language"/></svg></div>
-                            <span class="tr-text" data-en="App Language" data-bn="অ্যাপের ভাষা পরিবর্তন" data-hi="ऐप की भाषा">App Language</span>
                         </div>
                         <svg class="mf-ico arrow-icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
                     </div>
@@ -388,6 +380,14 @@
                         <div class="menu-item-left">
                             <div class="icon-box history-icon" style="background:#fef3c7; color:#d97706;"><svg class="mf-ico" aria-hidden="true"><use href="#i-file-contract"/></svg></div>
                             <span class="tr-text" data-en="Terms & Conditions" data-bn="নিয়ম ও শর্তাবলী" data-hi="নियम और शर्तें">Terms & Conditions</span>
+                        </div>
+                        <svg class="mf-ico arrow-icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                    </div>
+
+                    <div class="menu-item-button" onclick="navigateWithFade('/legal-center.html')">
+                        <div class="menu-item-left">
+                            <div class="icon-box legal-icon"><svg class="mf-ico" aria-hidden="true"><use href="#i-file-contract"/></svg></div>
+                            <span class="tr-text" data-en="All Legal & Policies" data-bn="সব আইনি নীতি ও শর্তাবলী" data-hi="सभी कानूनी नीतियां और शर्तें">All Legal & Policies</span>
                         </div>
                         <svg class="mf-ico arrow-icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
                     </div>
@@ -701,6 +701,13 @@
                     <h4 class="kyc-step-heading">Review &amp; Submit</h4>
                     <p class="kyc-step-subtext">Check everything before sending it for approval.</p>
                     <div id="kycPreviewBody" class="kyc-preview-body"></div>
+                    <div class="rider-legal-consent" style="margin-top:18px;padding:14px;border:1px solid #f3c6cc;border-radius:14px;background:#fff8f9;">
+                        <label for="riderLegalAcceptance" style="display:flex;align-items:flex-start;gap:10px;font-size:13px;line-height:1.55;color:var(--text-main);cursor:pointer;">
+                            <input type="checkbox" id="riderLegalAcceptance" style="width:18px;height:18px;flex:0 0 18px;margin-top:2px;accent-color:#D6334A;">
+                            <span>I have read and agree to the <a href="dboyt&amp;c.html#terms" target="_blank" rel="noopener">Rider Terms &amp; Conditions</a> and acknowledge the <a href="dboyt&amp;c.html#privacy" target="_blank" rel="noopener">Rider Privacy Policy</a>.</span>
+                        </label>
+                        <small style="display:block;margin:9px 0 0 28px;color:var(--text-muted);">Your acceptance date and document versions will be recorded with your rider account.</small>
+                    </div>
                 </div>
             </div>
 
@@ -803,34 +810,6 @@
         </div>
     </div>
 
-    <div id="languagePage" class="sub-page-overlay hidden">
-        <div class="sub-page-content">
-            <div class="sub-page-header">
-                <button class="back-overlay-btn" onclick="closeSubPage('languagePage')"><svg class="mf-ico" aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
-                <h3>App Language</h3>
-            </div>
-            <div class="sub-page-body">
-                <div class="input-element-row-premium" style="display:flex; flex-direction:column; gap:10px;">
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('en')">🇬🇧 <span>English</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('bn')">🅱️ <span>বাংলা (Bengali)</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('hi')">🕉️ <span>हिंदी (Hindi)</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('sat')">🌾 <span>Santali</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('rjb')">🌿 <span>Rajbanshi</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('or')">🪷 <span>ଓଡ଼ିଆ (Odia)</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('te')">🌺 <span>తెలుగు (Telugu)</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('mr')">🌼 <span>मराठी (Marathi)</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('ta')">🌸 <span>தமிழ் (Tamil)</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('gu')">🌻 <span>ગુજરાતી (Gujarati)</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('kn')">🌱 <span>ಕನ್ನಡ (Kannada)</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('ml')">🌴 <span>മലയാളം (Malayalam)</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('pa')">🌾 <span>ਪੰਜਾਬੀ (Punjabi)</span></button>
-                    <button class="menu-item-button" style="justify-content:flex-start; gap:12px;" onclick="setAppLanguage('ur')">🕌 <span>اردو (Urdu)</span></button>
-                </div>
-                <p style="font-size:0.78rem; color:var(--text-muted); margin-top:14px;">The whole app changes language, including orders, notifications and forms. Translation is done automatically by Google Translate, so some words may look different from what you expect.</p>
-            </div>
-        </div>
-    </div>
-
     <!-- Support Desk: ONLY Call / WhatsApp / Email (FAQ is its own page now) -->
     <div id="supportPage" class="sub-page-overlay hidden">
         <div class="sub-page-content">
@@ -928,8 +907,7 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
     <script src="prod-utils.js?v=00ded7fb"></script>
-    <script src="medifinder-language.js?v=3"></script>
-    <script src="rider.js?v=language-v1"></script>
+    <script src="rider.js?v=rider-legal-v1"></script>
 <script src="push-notifications.js?v=81cb258c" defer></script>
 
 <script src="/analytics-consent.js?v=1" defer></script>

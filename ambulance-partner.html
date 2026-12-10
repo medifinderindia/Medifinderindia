@@ -885,6 +885,22 @@ function show(title){
 
 document.addEventListener('DOMContentLoaded', init);
 
+async function ensureAmbulanceLegalAcceptance(){
+  if(!driverRow?.is_verified||!driverRow?.id)return true;
+  const terms='SERVICE-PARTNER-TC-2026-12-10-v1',privacy='SERVICE-PARTNER-PP-2026-12-10-v1';
+  const {data,error}=await supabaseClient.from('partner_policy_acceptances').select('id').eq('partner_type','ambulance').eq('partner_id',String(driverRow.id)).eq('terms_version',terms).eq('privacy_version',privacy).limit(1).maybeSingle();
+  if(error){console.error('Ambulance legal acceptance check',error);MedUtils.toast('Could not verify policy acceptance. Please refresh or contact support.','error');return false}
+  if(data)return true;
+  if(document.getElementById('mfPartnerLegalGate'))return false;
+  const gate=document.createElement('div');gate.id='mfPartnerLegalGate';gate.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.72);display:grid;place-items:center;padding:18px;overflow:auto';
+  gate.innerHTML='<div style="width:min(520px,100%);background:#fff;color:#20232b;border-radius:18px;padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.3)"><h2 style="margin:0 0 8px;font-size:22px">Updated Ambulance Partner Policies</h2><p style="font-size:14px;line-height:1.6">Review the updated Ambulance Partner Terms and Privacy Notice. Acceptance is required before continuing in the verified partner portal.</p><p style="margin:14px 0"><a href="/service-partner-legal.html#ambulance" target="_blank" rel="noopener">Read Ambulance Terms</a> · <a href="/service-partner-legal.html#privacy" target="_blank" rel="noopener">Read Privacy Notice</a></p><label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5"><input id="mfLegalGateCheck" type="checkbox" style="margin-top:3px"><span>I have read and agree to the Ambulance Partner Terms and acknowledge the Privacy Notice.</span></label><button id="mfLegalGateAccept" disabled style="width:100%;margin-top:18px;padding:13px;border:0;border-radius:11px;background:#d6334a;color:#fff;font-weight:800;opacity:.55">Accept &amp; Continue</button></div>';
+  document.body.appendChild(gate);document.body.style.overflow='hidden';
+  const check=gate.querySelector('#mfLegalGateCheck'),button=gate.querySelector('#mfLegalGateAccept');
+  check.addEventListener('change',()=>{button.disabled=!check.checked;button.style.opacity=check.checked?'1':'.55'});
+  button.addEventListener('click',async()=>{button.disabled=true;button.textContent='Saving…';const r=await supabaseClient.from('partner_policy_acceptances').insert([{partner_type:'ambulance',partner_id:String(driverRow.id),terms_version:terms,privacy_version:privacy,acceptance_source:'existing_ambulance_policy_gate'}]);if(r.error){console.error(r.error);button.disabled=false;button.textContent='Retry Acceptance';MedUtils.toast('Could not save acceptance. Please retry.','error');return}gate.remove();document.body.style.overflow='';MedUtils.toast('Ambulance partner policies accepted','success')});
+  return false;
+}
+
 async function init(){
   const { data: { session } } = await supabaseClient.auth.getSession();
   if (!session) { window.location.href = 'home.html?panel=login'; return; }
@@ -900,6 +916,7 @@ async function init(){
       return;
     }
     await loadOrCreateDriver(profile);
+    await ensureAmbulanceLegalAcceptance();
   } catch (e) {
     MedUtils.handleError(e, 'Profile load');
   }
@@ -1380,7 +1397,7 @@ function renderVehicleKycView(){
   if(!kycStep)kycStep=(step1Missing().length||!plateSet()||!perKmOk())?1:(step2Missing().length||personalMissing().length)?2:!bankLocked()?3:4;
   const names=['Vehicle','Driver ID','Bank','Review'];
   const stp=`<div class="stepper">${names.map((n,i)=>`<div class="stp ${kycStep===i+1?'on':kycStep>i+1?'done':''}"><span>${kycStep>i+1?'✓':i+1}</span>${n}</div>`).join('')}</div>`;
-  const body=kycStep===1?vehicleFormHtml():kycStep===2?personalFormHtml()+`<div class="req-card"><div class="head" style="padding:0 0 6px;border:0"><h3>📄 Driver Identity</h3></div><p style="font-size:12px;color:var(--muted)">Upload all documents to continue.</p>${KYC_DOCS.map(x=>docRowHtml('kyc',x,false)).join('')}</div>`:kycStep===3?bankFormHtml('kb'):kycSummaryHtml()+`<label class="vf-check" style="margin-bottom:14px"><input type="checkbox" id="kycConfirm"> I confirm all details are correct. I understand I cannot edit anything after submitting.</label>`;
+  const body=kycStep===1?vehicleFormHtml():kycStep===2?personalFormHtml()+`<div class="req-card"><div class="head" style="padding:0 0 6px;border:0"><h3>📄 Driver Identity</h3></div><p style="font-size:12px;color:var(--muted)">Upload all documents to continue.</p>${KYC_DOCS.map(x=>docRowHtml('kyc',x,false)).join('')}</div>`:kycStep===3?bankFormHtml('kb'):kycSummaryHtml()+`<label class="vf-check" style="margin-bottom:10px"><input type="checkbox" id="kycConfirm"> I confirm all details are correct. I understand I cannot edit anything after submitting.</label><label class="vf-check" style="margin-bottom:14px"><input type="checkbox" id="ambulanceLegalAcceptance"> I have read and agree to the <a href="/service-partner-legal.html#ambulance" target="_blank" rel="noopener">Ambulance Partner Terms</a> and acknowledge the <a href="/service-partner-legal.html#privacy" target="_blank" rel="noopener">Privacy Notice</a>. My acceptance date and policy versions will be recorded.</label>`;
   const nav=`<div class="kyc-nav">${kycStep>1?'<button class="btn light" onclick="kycBack()">← Back</button>':''}${kycStep<4?'<button class="btn primary" onclick="kycNext()">Continue →</button>':'<button class="btn primary" onclick="submitKyc()">Submit to Admin</button>'}</div>`;
   c.innerHTML=ban+stp+body+nav;
 }
@@ -1418,10 +1435,13 @@ async function submitKyc(){
   const w=m=>MedUtils.toast(m,'warning');
   if(step1Missing().length||step2Missing().length||personalMissing().length||!bankLocked()||!plateSet()||!perKmOk())return w('Complete all steps first');
   if(!document.getElementById('kycConfirm')?.checked)return w('Please tick the confirmation');
+  if(!document.getElementById('ambulanceLegalAcceptance')?.checked)return w('Please accept the Ambulance Partner Terms and Privacy Notice');
   if(!confirm('Submit KYC to admin? You cannot edit anything after submitting.'))return;
   const fin=o=>Object.fromEntries(Object.entries(o||{}).map(([k,v])=>[k,{...v,status:'pending',rejection_reason:null}]));
   const f={kyc_documents:fin(driverRow.kyc_documents),vehicle_documents:fin(driverRow.vehicle_documents),kyc_status:'pending',kyc_submitted_at:new Date().toISOString(),kyc_rejection_reason:null};
   if(!driverRow.photo_url)f.photo_url=driverRow.kyc_documents.photo.url;
+  const {error:legalError}=await supabaseClient.from('partner_policy_acceptances').insert([{partner_type:'ambulance',partner_id:String(driverRow.id),terms_version:'SERVICE-PARTNER-TC-2026-12-10-v1',privacy_version:'SERVICE-PARTNER-PP-2026-12-10-v1',acceptance_source:'ambulance_kyc_submission'}]);
+  if(legalError){console.error('Ambulance legal acceptance',legalError);return w('Could not record your policy acceptance. Please retry or contact support.');}
   if(await saveDriver(f)){kycStep=0;addNotif('kyc','KYC submitted','Your documents were sent to admin for verification.');MedUtils.toast('KYC submitted — pending admin verification','success');renderAllKyc();renderDriverHeader()}
 }
 function renderKycBanner(){
@@ -2353,7 +2373,7 @@ async function submitTicket(){
 })();
 </script>
 <script src="medifinder-language.js?v=3"></script>
-<section id="ambulance-legal" style="padding:24px;margin:16px;border:1px solid #ddd;border-radius:12px"><h2>Ambulance Partner Terms, Safety and Privacy</h2><p>Maintain valid driving, vehicle, permit, insurance, fitness, equipment and service credentials required by law. Keep the vehicle and equipment fit for service, follow traffic and patient-handling protocols and accept tasks within training and lawful scope. Respect patient dignity and consent where feasible. Use trip and patient information only for dispatch, navigation, care coordination, billing, safety and lawful compliance; do not photograph or disclose it for unrelated purposes. Location sharing should relate to availability, active trip, navigation or safety as explained by the interface. Report incidents and privacy breaches promptly; call 112 in emergencies. Fare, payout and cancellation terms follow displayed terms and applicable law. Contact support@medifinderindia.com or +91 9593625498.</section>
+<section id="ambulance-legal" style="padding:24px;margin:16px;border:1px solid #ddd;border-radius:12px"><h2>Ambulance Partner Terms, Safety and Privacy</h2><p>This section gives a short summary of the rules for this service. The complete agreement, role-specific operating requirements, patient-safety rules, privacy notice, incident reporting and complaint process are available in the MediFinder India Legal & Policy Centre.</p><p><a href="/service-partner-legal.html#ambulance" style="display:inline-block;padding:10px 14px;border-radius:10px;background:#D6334A;color:#fff;text-decoration:none;font-weight:700">Open full Ambulance Partner Agreement, Emergency Safety Policy and Privacy Notice</a></p><p>Maintain truthful and current credentials, work only within your training and lawful scope, obtain patient consent where required, protect patient information, follow the applicable safety SOP and report incidents promptly. No term removes any right or protection that cannot legally be waived.</p><p>For support or privacy requests, contact <a href="mailto:support@medifinderindia.com">support@medifinderindia.com</a>. In an immediate emergency, contact local emergency services (112 in India where applicable).</p></section>
 
 <script src="/analytics-consent.js?v=1" defer></script>
 </body>
