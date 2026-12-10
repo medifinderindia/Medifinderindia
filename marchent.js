@@ -4010,6 +4010,7 @@ console.log("marchent.js v15 loaded");
           const { error: uploadError } = await sb.storage.from('sponsored-banners').upload(uploadedPath, file, { contentType: file.type, upsert: false }); if (uploadError) throw uploadError;
           const imageUrl = sb.storage.from('sponsored-banners').getPublicUrl(uploadedPath).data.publicUrl; BtnState.start(btn, 'Creating secure payment…');
           const created = await sponsoredBannerCall('create', { product_id: Number(productId), image_url: imageUrl });
+          if (created.status === 'active') { if (created.reused && uploadedPath) { try { await sb.storage.from('sponsored-banners').remove([uploadedPath]); } catch (_) {} } uploadedPath = ''; showToast('This sponsored banner is already active.'); await renderSponsoredBannerRows(); return; }
           if (created.status === 'processing' || !created.payment_url) { if (created.reused && uploadedPath) { try { await sb.storage.from('sponsored-banners').remove([uploadedPath]); } catch (_) {} } uploadedPath = ''; showToast(created.notice || 'Payment session is being checked. Refresh the banner list before retrying.'); await renderSponsoredBannerRows(); return; }
           if (created.reused && uploadedPath) { try { await sb.storage.from('sponsored-banners').remove([uploadedPath]); } catch (_) {} uploadedPath = ''; }
           if (!/^https:\/\/famgateway\.in\/pay\.php(?:\?|$)/i.test(created.payment_url)) throw new Error('FamGateway did not return a valid payment page.');
