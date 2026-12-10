@@ -7807,3 +7807,35 @@ html[data-theme="dark"] picture {
 .address-tag-row label{font-size:12px;font-weight:600;color:var(--text,#1a1a1a)}
 .address-tag-row select{width:100%;min-height:42px;padding:9px 12px;border:1px solid var(--border,#eee);border-radius:9px;background:#fff;color:var(--text,#1a1a1a);font:inherit}
 @media(max-width:480px){.cart-address-actions button{flex:1 1 auto;min-height:38px}}
+
+
+/* Order-card actions and order-specific customer support sheet */
+#page-order .mf-order-card-actions{display:flex;gap:9px;margin:10px 0 0;padding-top:10px;border-top:1px solid #f0f2f5}
+#page-order .mf-order-card-actions button{flex:1;min-width:0;border:0;border-radius:11px;padding:11px 8px;font:700 12px inherit;cursor:pointer}
+#page-order .mf-order-track-btn{background:#167f9e;color:#fff}
+#page-order .mf-order-help-btn{background:#fff1f1;color:#c62e45}
+.mf-order-help-overlay{position:fixed;inset:0;z-index:100050;background:rgba(13,20,32,.52);display:flex;align-items:flex-end;justify-content:center}
+.mf-order-help-sheet{width:100%;max-width:520px;max-height:88dvh;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:12px 18px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(0,0,0,.16);color:#263142}
+.mf-help-handle{width:42px;height:4px;border-radius:9px;background:#d8dde4;margin:0 auto 15px}
+.mf-help-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mf-help-header h3{margin:0;font-size:19px;font-weight:800}
+.mf-help-header p{margin:4px 0 0;font-size:11px;color:#7b8492}
+.mf-help-header .mf-sheet-close{width:34px;height:34px;border:0;border-radius:50%;background:#f1f3f6;color:#4b5563;font-size:18px}
+.mf-help-order-context{display:flex;flex-direction:column;gap:4px;background:#f7f9fc;border-radius:13px;padding:12px;margin:14px 0}
+.mf-help-order-context b{font-size:13px}.mf-help-order-context span,.mf-help-order-context small{font-size:11px;color:#697586}
+.mf-help-issues h4,.mf-help-contact h4,.mf-help-selected h4{font-size:13px;margin:14px 0 8px}
+.mf-help-option{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 4px;border:0;border-bottom:1px solid #edf0f4;background:#fff;text-align:left;font:600 13px inherit;color:#303b4b}
+.mf-help-option i{color:#a1a9b5;font-size:11px}
+.mf-help-selected{background:#f7f9fc;border-radius:13px;padding:12px;margin-top:12px}
+.mf-help-selected[hidden]{display:none}
+.mf-help-selected p{font-size:12px;line-height:1.55;color:#566273}
+.mf-help-track-again,.mf-help-detail-btn{border:0;border-radius:10px;background:#D6334A;color:#fff;font-weight:700;padding:10px 13px}
+.mf-help-contact{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mf-help-contact h4{grid-column:1/-1}
+.mf-help-contact a{display:flex;align-items:center;gap:8px;min-height:42px;padding:10px;border:1px solid #e9edf2;border-radius:11px;background:#fff;color:#344054;text-decoration:none;font-size:11px;font-weight:700}
+.mf-help-contact a i{color:#D6334A}
+.mf-help-hours,.mf-medical-safety{font-size:10px;line-height:1.5;color:#7b8492;margin:12px 0 0}
+.mf-medical-safety{padding:10px;border-radius:10px;background:#fff5f5;color:#9b2839}
+.mf-help-photo-label{display:block;padding:10px;border:1px dashed #cbd5e1;border-radius:10px;font-size:12px}
+.mf-help-photo-note{font-size:11px;color:#9b2839}
+@media(max-width:380px){.mf-help-contact{grid-template-columns:1fr}}
