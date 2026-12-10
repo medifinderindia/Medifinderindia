@@ -1381,7 +1381,7 @@ VIEWS.prescriptions = () => {
 
 /* ---- Finance ---- */
 
-const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"gateway",label:"FamGateway"},{key:"partner-cod",label:"Partner COD"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
+const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"cod-bookings",label:"COD Bookings"},{key:"gateway",label:"FamGateway"},{key:"partner-cod",label:"Partner COD"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
 VIEWS.finance = () => {
   const state = vs("finance",{tab:"transactions"});
   const gmv = DATA.orders.reduce((sum,o)=>sum+Number(o.total||0),0);
