@@ -2577,10 +2577,7 @@ async function loadCurrentRiderProfileStatus() {
         const kycStatus = kycApp ? kycApp.status : 'not_submitted';
         window._riderLicenseVerified = (kycStatus === 'approved');
 
-        renderKycStatusUI(kycApp, kycStatus, riderProfile);
-
-        // Avatar: custom upload always wins; once approved, the verified selfie becomes
-        // the profile picture unless the rider has since uploaded their own custom avatar.
+        // Avatar: custom upload always wins; private KYC selfie paths need a short-lived URL.
         if (riderProfile.avatar_url) {
             localStorage.setItem("rider_avatar", riderProfile.avatar_url);
             if (document.getElementById("avatarDisplayImage")) {
@@ -2588,8 +2585,10 @@ async function loadCurrentRiderProfileStatus() {
             }
         }
         if (kycStatus === 'approved' && kycApp && kycApp.selfie_img && !riderProfile.avatar_url && document.getElementById("avatarDisplayImage")) {
-            document.getElementById("avatarDisplayImage").src = kycApp.selfie_img;
+            const selfieUrl = await riderKycDocUrl(kycApp.selfie_img);
+            if (selfieUrl) document.getElementById("avatarDisplayImage").src = selfieUrl;
         }
+        await renderKycStatusUI(kycApp, kycStatus, riderProfile);
 
         if (document.getElementById('profileDisplayName')) {
             const googleName = currentSession?.user?.user_metadata?.full_name || currentSession?.user?.user_metadata?.name || "";
@@ -2624,7 +2623,7 @@ async function loadCurrentRiderProfileStatus() {
     }
 }
 
-function renderKycStatusUI(kycApp, status, riderProfile) {
+async function renderKycStatusUI(kycApp, status, riderProfile) {
     const banner = document.getElementById('kycVerifyBanner');
     const approvedSection = document.getElementById('kycApprovedSection');
     const ringFill = document.getElementById('kycRingFill');
@@ -2648,7 +2647,8 @@ function renderKycStatusUI(kycApp, status, riderProfile) {
         if (avatarWrapper) avatarWrapper.classList.add('kyc-approved');
         if (vehicleBadge) {
             if (kycApp && kycApp.vehicle_img) {
-                vehicleBadge.src = kycApp.vehicle_img;
+                const vehicleDocUrl = await riderKycDocUrl(kycApp.vehicle_img);
+                if (vehicleDocUrl) vehicleBadge.src = vehicleDocUrl;
                 vehicleBadge.classList.remove('hidden');
             } else {
                 vehicleBadge.classList.add('hidden');
