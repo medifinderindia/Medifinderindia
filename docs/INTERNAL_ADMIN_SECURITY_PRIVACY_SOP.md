@@ -68,3 +68,20 @@ Violations may result in access suspension, investigation, retraining or termina
 - Confirm gateway webhook signature and amount/order verification.
 - Confirm private Storage policies and signed URL expiry.
 - Confirm DPDP Act/Rules commencement dates and current obligations with Indian counsel.
+
+
+## 12. E-commerce Amendment readiness — 1 January 2027
+The Consumer Protection (E-Commerce) (Amendment) Rules, 2026 are scheduled to take effect on 1 January 2027. Before that date, the product/compliance owner must coordinate and evidence:
+- Public display of the platform's exact legal name, principal address, website details and grievance/customer-care email and phone.
+- Seller business details and purchase-stage disclosures; a written post-purchase process to provide seller details needed for dispute resolution.
+- Plain-language public explanation of product/seller ranking parameters and their relative importance.
+- Clear sponsored labels for paid product/service placements.
+- Price-reduction display with the lowest price during the prior 30 days.
+- Seller name in invoices at the same font size as the marketplace entity name.
+- Dark Patterns Guidelines, 2023 review, annual self-audit and prominent certificate.
+- National Consumer Helpline convergence/partnership workflow.
+- Grievance acknowledgement within 48 hours, recorded complaint copy as required from 1 January 2027, and redress within one month.
+Do not mark an item complete until the production UI/process and evidence have been reviewed.
+
+## 13. DPDP Act phased commencement
+Do not describe the Digital Personal Data Protection Act, 2023 and Rules, 2025 as wholly effective at once. Track the commencement notification and phased dates with Indian counsel. The core processing, notice, consent, rights and fiduciary duties are scheduled in phases; update notices and operational controls ahead of each applicable commencement date.
