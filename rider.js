@@ -1636,7 +1636,7 @@ async function verifyOtpCode() {
 
         const paymentMode=String(activeOrderData.payment_mode||activeOrderData.payment_method||'').toLowerCase();
         if(/cod|cash/.test(paymentMode)){
-            const recorded=await mfRecordPartnerCOD('rider_order',activeOrderData.id);
+            const recorded=await mfRecordPartnerCOD('rider_order',activeOrderData.id||activeOrderData.order_id);
             if(!recorded)showToast('Delivery completed, but COD remittance could not be recorded. Please contact Admin.','error');
         }
         const amount = Number(res && res.amount) || 0;
