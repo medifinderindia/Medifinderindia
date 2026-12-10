@@ -5235,7 +5235,8 @@ function recalculateBill() {
         dynamicPlatformFee = Number(tier.platform) || 0;
         dynamicProcessingCharge = Number(tier.processing) || 0;
     }
-    const activeQuote = selectedDeliverySpeed === "manual" ? mfActiveNimbusQuote(JSON.parse(localStorage.getItem("medi_delivery_address") || "null")?.pincode) : null;
+    const activeQuote = selectedDeliverySpeed === "manual" && nimbusCheckoutQuote
+        ? mfActiveNimbusQuote(nimbusCheckoutQuote.pincode) : null;
     if (subtotal > 0 && activeQuote) delivery = activeQuote.rate;
     // COD is exactly ₹11 above the same online bill.
     const cod = subtotal > 0 && selectedPaymentMethod === "COD" ? 11 : 0;
