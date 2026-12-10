@@ -1795,9 +1795,27 @@ console.log("marchent.js v15 loaded");
         <button class="btn btn-primary" id="loginBtn" style="width:100%">Sign in</button>
       </form></div>`;
   }
+  async function ensureMerchantLegalAcceptance() {
+    if (!state.merchant || String(state.merchant.kyc?.status || '').toLowerCase() !== 'verified') return true;
+    const mid = await requireMerchantId();
+    const terms = 'MERCHANT-TC-2026-12-10-v1', privacy = 'MERCHANT-PP-2026-12-10-v1';
+    const { data, error } = await sb.from('partner_policy_acceptances').select('id').eq('partner_type','merchant').eq('partner_id',String(mid)).eq('terms_version',terms).eq('privacy_version',privacy).limit(1).maybeSingle();
+    if (error) { console.error('Merchant legal acceptance check',error); showToast('Could not verify policy acceptance. Please refresh or contact support.','error'); return false; }
+    if (data) return true;
+    if (document.getElementById('mfPartnerLegalGate')) return false;
+    const gate=document.createElement('div');gate.id='mfPartnerLegalGate';gate.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.72);display:grid;place-items:center;padding:18px;overflow:auto';
+    gate.innerHTML='<div style="width:min(520px,100%);background:#fff;color:#20232b;border-radius:18px;padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.3)"><h2 style="margin:0 0 8px;font-size:22px">Updated Merchant Policies</h2><p style="font-size:14px;line-height:1.6">Please review the updated Merchant Terms &amp; Conditions and Privacy Policy. You must accept them before continuing to use the verified merchant portal.</p><p style="margin:14px 0"><a href="/marchentt_c.html#terms" target="_blank" rel="noopener">Read Merchant Terms</a> · <a href="/marchentt_c.html#privacy" target="_blank" rel="noopener">Read Merchant Privacy Policy</a></p><label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5"><input id="mfLegalGateCheck" type="checkbox" style="margin-top:3px"><span>I have read and agree to the Merchant Terms and acknowledge the Privacy Policy.</span></label><button id="mfLegalGateAccept" disabled style="width:100%;margin-top:18px;padding:13px;border:0;border-radius:11px;background:#d6334a;color:#fff;font-weight:800;opacity:.55">Accept &amp; Continue</button></div>';
+    document.body.appendChild(gate);document.body.style.overflow='hidden';
+    const check=gate.querySelector('#mfLegalGateCheck'),button=gate.querySelector('#mfLegalGateAccept');
+    check.addEventListener('change',()=>{button.disabled=!check.checked;button.style.opacity=check.checked?'1':'.55'});
+    button.addEventListener('click',async()=>{button.disabled=true;button.textContent='Saving…';const r=await sb.from('partner_policy_acceptances').insert([{partner_type:'merchant',partner_id:String(mid),terms_version:terms,privacy_version:privacy,acceptance_source:'existing_merchant_policy_gate'}]);if(r.error){console.error(r.error);button.disabled=false;button.textContent='Retry Acceptance';showToast('Could not save acceptance. Please retry.','error');return}gate.remove();document.body.style.overflow='';showToast('Merchant policies accepted','success')});
+    return false;
+  }
+
   async function bootSession() {
     merchantIdCache = null; merchantRowCache = null; productsCache = null; invalidateOrders();
     state.merchant = await DB.getMerchant();
+    await ensureMerchantLegalAcceptance();
     refreshMerchantChrome();
     await refreshBadges();
     startRealtime();
