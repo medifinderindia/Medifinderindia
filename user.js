@@ -11800,89 +11800,92 @@ function validateBookingForm(){
 
 // Tapping "I've Completed the Payment" first re-checks the required fields
 // (so nobody pays before the form is valid), then reveals the confirm step.
-document.getElementById('nb_upiDoneBtn').addEventListener('click', async ()=>{
+let selectedNursePaymentMethod='upi';
+function selectNursePaymentMethod(method){
+  selectedNursePaymentMethod=method;
+  document.getElementById('nb_payUPI').classList.toggle('selected',method==='upi');
+  document.getElementById('nb_payCOD').classList.toggle('selected',method==='cod');
+  document.getElementById('nb_upiPayBox').style.display=method==='upi'?'':'none';
+  document.getElementById('nb_codSubmitBtn').style.display=method==='cod'?'':'none';
+  resetUpiSteps();
+}
+document.getElementById('nb_payUPI').addEventListener('click',()=>selectNursePaymentMethod('upi'));
+document.getElementById('nb_payCOD').addEventListener('click',()=>selectNursePaymentMethod('cod'));
+
+async function submitNurseBooking(method,popup){
   await checkPincodeAvailability();
-  if(!validateBookingForm()) return;
-  document.getElementById('nb_upiStepAmount').style.display = "none";
-  document.getElementById('nb_upiStepConfirm').style.display = "";
-});
-document.getElementById('nb_upiConfirmBack').addEventListener('click', resetUpiSteps);
-
-document.getElementById('nb_upiConfirmYes').addEventListener('click', async ()=>{
-  if(!validateBookingForm()){ resetUpiSteps(); return; }
-  const utr = mfReadUtr('nb_utrInput');
-  if(!utr){ alert("Enter the 12-digit UTR / reference number from your payment app."); return; }
-  if(!currentUser){ const { data:_u } = await supabaseClient.auth.getUser(); currentUser = _u?.user || null; }
-  if(!currentUser){ alert('Please log in to book a nurse.'); resetUpiSteps(); return; }
-
-  const days = Math.max(1, parseInt(durationInput.value)||1);
-  const subtotal = selectedService.rate * days;
-  const charge = Math.round(subtotal * SERVICE_CHARGE_PCT);
-  const total = subtotal + charge;
-
-  const btn = document.getElementById('nb_upiConfirmYes');
-  btn.disabled = true; btn.textContent = "Submitting...";
-
+  if(!validateBookingForm())return false;
+  if(!currentUser){const {data:_u}=await supabaseClient.auth.getUser();currentUser=_u?.user||null;}
+  if(!currentUser){alert('Please log in to book a nurse.');return false;}
+  const days=Math.max(1,parseInt(durationInput.value)||1);
+  const subtotal=selectedService.rate*days;
+  const charge=Math.round(subtotal*SERVICE_CHARGE_PCT);
+  const total=subtotal+charge;
   if(!nbGeo){
-    try{ await nbCaptureGps(true); }catch(e){}
-    if(!nbGeo && !confirm('Your exact GPS location is not pinned. The nurse will only get the written address, which may be hard to find. Continue without GPS pin?')){
-      btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirm & Submit Booking'; resetUpiSteps(); return;
-    }
+    try{await nbCaptureGps(true);}catch(e){}
+    if(!nbGeo&&!confirm('Your exact GPS location is not pinned. The nurse will only get the written address, which may be hard to find. Continue without GPS pin?'))return false;
   }
-
-  let prescriptionUrl = null;
-  if(selectedRxFile) prescriptionUrl = await uploadToMedia(selectedRxFile, 'nurse-prescriptions');
-
-  const payload = {
-    user_id: currentUser?.id || null,
-    patient_name: patientName.value.trim(),
-    patient_age: parseInt(patientAge.value) || null,
-    patient_religion: patientReligion.value.trim() || null,
-    gender: selectedGender,
-    service_type: selectedService.key,
-    service_label: selectedService.label,
-    scope_of_work: selectedService.scope,
-    rate: selectedService.rate,
-    rate_unit: selectedService.unit,
-    duration: days,
-    subtotal, service_charge: charge, total_amount: total,
-    doctor_name: doctorName.value.trim() || null,
-    prescription_url: prescriptionUrl,
-    book_date: bookDate.value,
-    book_time: bookTime.value,
-    addr_house: addrHouse.value.trim(), addr_street: addrStreet.value.trim(),
-    addr_landmark: addrLandmark.value.trim() || null, addr_city: addrCity.value.trim(),
-    addr_pincode: addrPincode.value.trim(), addr_state: addrState.value,
-    addr_lat: nbGeo ? nbGeo.lat : null, addr_lng: nbGeo ? nbGeo.lng : null, addr_accuracy_m: nbGeo ? Math.round(nbGeo.acc || 0) : null,
-    contact_no: contactNo.value.trim(), whatsapp_no: whatsappNo.value.trim(),
-    payment_method: 'upi', payment_status: 'pending', payment_utr: utr, razorpay_payment_id: null,
-    status: 'pending'
+  let prescriptionUrl=null;
+  if(selectedRxFile){
+    prescriptionUrl=await uploadToMedia(selectedRxFile,'nurse-prescriptions');
+    if(!prescriptionUrl){alert('Prescription upload failed. Please try again.');return false;}
+  }
+  const payload={
+    user_id:currentUser.id,
+    patient_name:patientName.value.trim(),
+    patient_age:parseInt(patientAge.value)||null,
+    patient_religion:patientReligion.value.trim()||null,
+    gender:selectedGender,
+    service_type:selectedService.key,
+    service_label:selectedService.label,
+    scope_of_work:selectedService.scope,
+    rate:selectedService.rate,
+    rate_unit:selectedService.unit,
+    duration:days,
+    subtotal,service_charge:charge,total_amount:total,
+    doctor_name:doctorName.value.trim()||null,
+    prescription_url:prescriptionUrl,
+    book_date:bookDate.value,
+    book_time:bookTime.value,
+    addr_house:addrHouse.value.trim(),addr_street:addrStreet.value.trim(),
+    addr_landmark:addrLandmark.value.trim()||null,addr_city:addrCity.value.trim(),
+    addr_pincode:addrPincode.value.trim(),addr_state:addrState.value,
+    addr_lat:nbGeo?nbGeo.lat:null,addr_lng:nbGeo?nbGeo.lng:null,addr_accuracy_m:nbGeo?Math.round(nbGeo.acc||0):null,
+    contact_no:contactNo.value.trim(),whatsapp_no:whatsappNo.value.trim()
   };
-
-  // The nurse_bookings table has CHECK constraints on payment_status / status whose
-  // allowed spelling differs between projects (Pending vs pending). Try the known
-  // spellings in order until the database accepts one, instead of failing the booking.
-  const _nbPayVariants = ['pending', 'Pending', 'Payment verification pending', 'Unpaid', 'unpaid'];
-  const _nbStatusVariants = ['pending', 'Pending'];
-  let error = null;
-  outer: for (const ps of _nbPayVariants) {
-    for (const st of _nbStatusVariants) {
-      payload.payment_status = ps; payload.status = st;
-      const res = await supabaseClient.from('nurse_bookings').insert(payload);
-      error = res.error;
-      if (!error) break outer;
-      if (!/check constraint/i.test(error.message || '')) break outer;
+  const btn=method==='cod'?document.getElementById('nb_codSubmitBtn'):document.getElementById('nb_famStartBtn');
+  if(btn){btn.disabled=true;btn.textContent=method==='cod'?'Submitting COD booking…':'Creating secure checkout…';}
+  try{
+    let result;
+    if(method==='cod'){
+      result=await mfServiceFamGatewayRequest('cod',{service_type:'nurse',booking_payload:payload});
+      if(result.status!=='booked'||!result.booking_id)throw new Error('COD nurse booking could not be confirmed.');
+      payload.payment_method='cod';payload.payment_status='unpaid';
+    }else{
+      result=await mfStartServiceFamGatewayCheckout('nurse',payload,contactNo.value,document.getElementById('nb_famStatus'),popup);
+      if(result.status!=='booked')return false;
+      payload.payment_method='online';payload.payment_status='paid';
     }
+    sendWhatsAppNotification(payload);
+    pushHomeNotification('Nurse Booking Received',`Your nurse booking request for ${payload.patient_name} on ${payload.book_date} is confirmed and awaiting partner assignment.`);
+    renderBookings();
+    if(sheetOpenViaHistory){history.back();}else{closeSheetUI();}
+    showToast(method==='cod'?'Nurse booking confirmed. Pay cash to the assigned nurse.':'FamGateway payment verified. Nurse booking confirmed.','success');
+    return true;
+  }catch(e){
+    alert(e.message||'Could not submit nurse booking.');
+    return false;
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent=method==='cod'?'Submit COD Booking':'Continue to secure FamGateway';}
   }
-  btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirm & Submit Booking';
-  if(error){ alert("Could not save your booking: " + error.message); return; }
-
-  sendWhatsAppNotification(payload);
-  pushHomeNotification("Nurse Booking Received", `Your nurse booking request for ${payload.patient_name} on ${payload.book_date} is pending review.`);
-  renderBookings();
-  if(sheetOpenViaHistory){ history.back(); } else { closeSheetUI(); }
-  showToast("Payment submitted! Admin will verify it, then a nurse will be assigned ⏳");
+}
+document.getElementById('nb_famStartBtn').addEventListener('click',async()=>{
+  if(!validateBookingForm())return;
+  const popup=window.open('about:blank','_blank');
+  if(!popup){alert('Please allow pop-ups so FamGateway can open its secure payment page.');return;}
+  await submitNurseBooking('upi',popup);
 });
+document.getElementById('nb_codSubmitBtn').addEventListener('click',()=>submitNurseBooking('cod',null));
 
 function sendWhatsAppNotification(b){
   const fullAddress = [b.addr_house, b.addr_street, b.addr_landmark, b.addr_city, b.addr_state, b.addr_pincode].filter(Boolean).join(", ");
