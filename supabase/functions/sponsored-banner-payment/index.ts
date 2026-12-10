@@ -85,7 +85,11 @@ Deno.serve(async (req: Request) => {
     if (authError || !user) return json({ error: "Merchant login required" }, 401);
     const body: any = await req.json().catch(() => ({}));
 
-    const { data: merchant, error: merchantError } = await admin.from("merchants").select("id,phone,merchant_name,shop_name").or("auth_user_id.eq." + user.id + (user.email ? ',email.eq."' + user.email.replace(/"/g, '\\"') + '"' : "")).order("id", { ascending: true }).limit(1).maybeSingle();
+    let { data: merchant, error: merchantError } = await admin.from("merchants").select("id,phone,merchant_name,shop_name").eq("auth_user_id", user.id).order("id", { ascending: true }).limit(1).maybeSingle();
+    if ((merchantError || !merchant) && user.email) {
+      const fallback = await admin.from("merchants").select("id,phone,merchant_name,shop_name").eq("email", user.email).order("id", { ascending: true }).limit(1).maybeSingle();
+      if (!fallback.error && fallback.data) { merchant = fallback.data; merchantError = null; }
+    }
     if (merchantError || !merchant) return json({ error: "Merchant account not found" }, 403);
 
     if (action === "create") {
@@ -124,7 +128,7 @@ Deno.serve(async (req: Request) => {
         method: "POST", headers: { "Content-Type": "application/json", "X-Api-Key": env("FAMGATEWAY_API_KEY"), Accept: "application/json" },
         body: JSON.stringify(payload), signal: AbortSignal.timeout(15000)
       }).catch(() => null);
-      if (!gatewayResponse) return json({ error: "FamGateway timed out. Check this banner's payment status before retrying." }, 202);
+      if (!gatewayResponse) return json({ id: row.id, status: "processing", notice: "FamGateway timed out. The banner payment is being reconciled; check status before retrying." }, 202);
       const raw = await gatewayResponse.text();
       let result: any = {}; try { result = JSON.parse(raw); } catch {}
       const data = result?.data && typeof result.data === "object" ? result.data : result;
