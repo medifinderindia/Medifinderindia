@@ -5852,15 +5852,15 @@ async function processFinalOrderPayloadInternal() {
         // Real merchant-Accept lock and admin verification key off this field
         // (see marchentorders.html/marchenthome.html getActionButtons() and
         // adminuser.js verifyUpiPayment()) — COD orders never carry it.
-        payment_verification_status: selectedPaymentMethod === "COD" ? null : "pending",
-        payment_utr: selectedPaymentMethod === "COD" ? null : ((document.getElementById('upi-utr-input')?.value || '').replace(/\s+/g,'') || null),
+        payment_verification_status: null,
+        payment_utr: null,
         status: "pending",
         transit_mode: calculatedTransitMode,
         eta_minutes: calculatedETA,
         shop_lat: shopCoordinates.lat,
         shop_lng: shopCoordinates.lng,
         delivery_secure_code: secureDeliveryOTP,
-        razorpay_payment_id: null, // kept for schema compatibility; not used by the direct-UPI flow
+        razorpay_payment_id: null, // legacy schema compatibility only; FamGateway handles online payment
         date_string: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }),
         merchant_id: primaryMerchantId,
         prescription_required: orderPrescriptionRequired,
