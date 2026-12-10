@@ -244,14 +244,28 @@ async function loadParcel(admin: any, merchant: any, order: any, isReturn: boole
   if (ids.length) { const { data: meds } = await admin.from("medicines").select("id, weight_kg").in("id", ids); (meds || []).forEach((m: any) => { w[m.id] = num(m.weight_kg); }); }
   const weightKg = items.reduce((s: number, i: any) => s + (w[i.id] || 0.5) * i.units, 0) || 0.5;
   const custAddr = order.customer_address || order.delivery_address || order.address || "";
-  const { data: whRows } = await admin.from("merchant_warehouses").select("warehouse_name,address,city,state,pincode,status").eq("merchant_id", merchant.id).eq("status", "verified").order("reviewed_at", { ascending: false }).limit(1);
+  const { data: whRows, error: whError } = await admin.from("merchant_warehouses")
+    .select("warehouse_name,address,city,state,pincode,status")
+    .eq("merchant_id", merchant.id)
+    .eq("status", "verified")
+    .order("reviewed_at", { ascending: false })
+    .limit(1);
+  if (whError) throw new Error("Could not verify the merchant warehouse. Dispatch is blocked.");
   const wh = whRows?.[0] || null;
-  const mPin = String(wh?.pincode || merchant.pincode || "").replace(/\D/g, "");
+  // Never fall back to the merchant's shop/profile address: forward dispatch and
+  // return routing must use the Admin-verified warehouse pickup destination.
+  if (!wh) throw new Error("Dispatch blocked: your warehouse must be verified by Admin before courier booking.");
+  const mPin = String(wh.pincode || "").replace(/\D/g, "");
   const custPin = pinOf(custAddr);
-  if (!custPin || !mPin) throw new Error("Pincode missing (customer address or verified Merchant warehouse)");
-  const [ci, mi] = await Promise.all([pincodeInfo(custPin), wh?.city && wh?.state ? Promise.resolve({ city: wh.city, state: wh.state }) : merchant.city && merchant.state ? Promise.resolve({ city: merchant.city, state: merchant.state }) : pincodeInfo(mPin)]);
+  if (!/^\d{6}$/.test(mPin) || !/^\d{6}$/.test(custPin) || !wh.address || !wh.city || !wh.state) {
+    throw new Error("A complete Admin-verified warehouse address and customer pincode are required for courier booking.");
+  }
+  const [ci, mi] = await Promise.all([
+    pincodeInfo(custPin),
+    Promise.resolve({ city: wh.city, state: wh.state })
+  ]);
   const cust: Party = { name: order.customer_name || order.user_name || "Customer", phone: String(order.customer_phone || order.user_phone || ""), email: order.user_email || order.customer_email || "", address: custAddr, city: ci.city, state: ci.state, pincode: custPin };
-  const shop: Party = { name: wh?.warehouse_name || merchant.shop_name || merchant.owner_name || "Pharmacy", phone: String(merchant.phone || ""), email: merchant.email || "", address: wh?.address || merchant.address || merchant.resolved_address || "", city: mi.city || "", state: mi.state || "", pincode: mPin };
+  const shop: Party = { name: wh.warehouse_name || merchant.shop_name || merchant.owner_name || "Pharmacy", phone: String(merchant.phone || ""), email: merchant.email || "", address: wh.address, city: mi.city, state: mi.state, pincode: mPin };
   const value = items.reduce((s: number, i: any) => s + i.price * i.units, 0) || num(order.total_amount);
   return { ref, weightKg, cod: !isReturn && isCod(order), value, isReturn, pickup: isReturn ? cust : shop, drop: isReturn ? shop : cust, auth, merchant,
     items: items.map((i: any, idx: number) => ({ name: i.name, sku: i.id ? "MED" + i.id : String(order.order_id) + "-" + (idx + 1), units: i.units, price: i.price })) };
