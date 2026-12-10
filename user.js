@@ -6912,9 +6912,16 @@ window.openOrderHelpSheet = function(orderId, initialIssue) {
         } else if(issue==='return'){
             body.innerHTML='<p>We will check the item-level return / exchange window and show only eligible products. Damaged, wrong or expired items may require clear photos.</p><button type="button" class="mf-help-detail-btn">Check return / exchange eligibility</button>';
             body.querySelector('button').onclick=async()=>{close();await window.openOrderDetailModal(id);const action=document.getElementById('od-return-btn');if(action)action.click();else showToast('This order has no currently eligible return / exchange items. You can raise a complaint if the product arrived wrong, damaged or expired.','info');};
+        } else if(['wrong','damaged','expired'].includes(issue)){
+            const category=issue==='wrong'?'Wrong medicine':issue==='damaged'?'Damaged medicine':'Expired medicine';
+            body.innerHTML='<p>Keep the product and packaging. Upload clear photos of the product, batch number and expiry label. A photo is required to submit this complaint.</p><button type="button" class="mf-help-detail-btn">Upload photos & raise complaint</button>';
+            body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id,category);
         } else if(['not_received','delay','pickup','delivery_boy'].includes(issue)){
             body.innerHTML='<p>We will review the delivery scan and contact the courier / delivery partner.</p><button type="button" class="mf-help-detail-btn">Raise delivery complaint</button>';
             body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id,'Delivery');
+        } else if(issue==='other'){
+            body.innerHTML='<p>Tell us what happened. Your Order ID will be attached automatically.</p><button type="button" class="mf-help-detail-btn">Raise a complaint</button>';
+            body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id,'Other');
         } else {
             body.textContent='Contact Support using WhatsApp, phone or email below. Your Order ID is included in the message.';
         }
