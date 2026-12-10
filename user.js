@@ -5461,7 +5461,7 @@ async function mfStartServiceFamGatewayCheckout(service,payload,mobile,statusEl,
                     localStorage.removeItem("mf_service_payment_pending");
                     if(statusEl)statusEl.textContent="Payment verified. Your booking is confirmed.";
                     try{if(!popup.closed)popup.close();}catch(e){}
-                    return result;
+                    return {...result,amount:Number(checkout.amount||draft.amount||0)};
                 }
                 if(["failed","expired","cancelled","canceled"].includes(String(result.status||"").toLowerCase())){
                     localStorage.removeItem("mf_service_payment_pending");
@@ -12070,6 +12070,19 @@ async function geocodePickup(){
   } catch (e) { console.error("geocode failed", e); }
   return false;
 }
+async function geocodeDestination(){
+  const q=$("ab_bkDestination").value.trim();
+  if(q.length<5)return null;
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(q)}`);
+    const j=await r.json();
+    if(j&&j[0]){
+      const lat=Number(j[0].lat),lon=Number(j[0].lon);
+      if(Number.isFinite(lat)&&Number.isFinite(lon))return {lat,lon};
+    }
+  }catch(e){console.error("destination geocode failed",e);}
+  return null;
+}
 // If the user edits the pickup text by hand, old GPS coords are stale -> drop them
 $("ab_pickupInput").addEventListener("input", () => { userLiveLat = null; userLiveLng = null; });
 $("ab_pickupInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("ab_searchBtn").click(); } });
@@ -12161,7 +12174,7 @@ function openBookingModal(driverId, items){
   if (!selectedDriver) return;
   $("ab_bookingAmbInfo").innerHTML =
     `🚑 <b>${escapeHtml(selectedDriver.driver_name)}</b> — ${TYPE_LABEL[selectedDriver.vehicle_type]} — Plate ${escapeHtml(selectedDriver.plate_number)}`;
-  $("ab_fareDisplay").textContent = `₹${selectedDriver._fare}`;
+  $("ab_fareDisplay").textContent = "Server quote at confirmation";
   $("ab_bkDestination").value = $("ab_destinationInput").value || "";
   $("ab_bkPatientName").value = "";
   $("ab_bkPhone").value = "";
@@ -12169,56 +12182,77 @@ function openBookingModal(driverId, items){
   openModal("bookingModal");
 }
 
-let abBooking = false;   // blocks double/triple taps creating duplicate bookings
-$("ab_confirmBookBtn").addEventListener("click", async () => {
-  if (!selectedDriver || abBooking) return;
-  abBooking = true;
-  try {
-  if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'booking', page: 'ambulance', reason: 'booking' }))) return;
-  const phone = $("ab_bkPhone").value.trim();
-  if (!/^\d{10}$/.test(phone)) { $("ab_bookingMsg").textContent = "Please enter a valid 10-digit contact number."; return; }
-  if (!userLiveLat) { await geocodePickup(); }
-  if (!userLiveLat) { $("ab_bookingMsg").textContent = "Pickup location / GPS is required."; return; }
-  if (!supabase) { $("ab_bookingMsg").textContent = "Booking service unavailable — please call 9593625498."; return; }
-
-  $("ab_confirmBookBtn").disabled = true;
-  $("ab_confirmBookBtn").textContent = "Booking...";
-
-  const { data: userData } = await supabase.auth.getUser();
-  const otp = generateSecureSixDigitOTP();
-
-  const payload = {
-    user_id: userData?.user?.id || null,
-    driver_id: selectedDriver.id,
-    patient_name: $("ab_bkPatientName").value.trim(),
-    contact_phone: phone,
-    pickup_address: $("ab_pickupInput").value.trim() || "Current location",
-    pickup_lat: userLiveLat,
-    pickup_lon: userLiveLng,
-    drop_address: $("ab_bkDestination").value.trim() || "To be confirmed",
-    vehicle_type: selectedDriver.vehicle_type,
-    distance_km: selectedDriver._dist,
-    fare_estimate: selectedDriver._fare,
-    otp,
-    status: "searching"
-  };
-
-  const { data, error } = await supabase.from("ambulance_bookings").insert(payload).select().single();
-  $("ab_confirmBookBtn").disabled = false;
-  $("ab_confirmBookBtn").textContent = "Confirm & Request Ambulance";
-
-  if (error) {
-    if (error.code === "23505") { $("ab_bookingMsg").textContent = "You already have an active ambulance booking."; }
-    else { console.error(error); $("ab_bookingMsg").textContent = "Failed to book — please try again or call 9593625498."; }
-    return;
+let abBooking=false;
+document.querySelectorAll('input[name="ab_payment_method"]').forEach(radio=>{
+  radio.addEventListener('change',()=>{
+    document.querySelectorAll('input[name="ab_payment_method"]').forEach(r=>r.closest('.pay-option')?.classList.toggle('selected',r===radio));
+    $("ab_confirmBookBtn").textContent=radio.value==="online"?"Continue to FamGateway":"Confirm COD Booking";
+    $("ab_paymentStatus").textContent=radio.value==="online"?"You will pay through FamGateway's secure hosted UPI / QR page.":"COD: pay the assigned driver after the ride; the partner then remits the amount to MediFinder India.";
+  });
+});
+$("ab_confirmBookBtn").addEventListener("click",async()=>{
+  if(!selectedDriver||abBooking)return;
+  abBooking=true;
+  let popup=null;
+  const method=document.querySelector('input[name="ab_payment_method"]:checked')?.value||"cod";
+  try{
+    if(typeof window.mfEnsureLoggedIn==='function'&&!(await window.mfEnsureLoggedIn({type:'booking',page:'ambulance',reason:'booking'})))return;
+    const phone=$("ab_bkPhone").value.trim();
+    const patient=$("ab_bkPatientName").value.trim();
+    if(!patient){$("ab_bookingMsg").textContent="Enter the patient's name.";return;}
+    if(!/^[0-9]{10}$/.test(phone)){$("ab_bookingMsg").textContent="Please enter a valid 10-digit contact number.";return;}
+    if(!userLiveLat)await geocodePickup();
+    if(!userLiveLat||!userLiveLng){$("ab_bookingMsg").textContent="Pickup location / GPS is required.";return;}
+    const pickupAddress=$("ab_pickupInput").value.trim();
+    const dropAddress=$("ab_bkDestination").value.trim();
+    if(dropAddress.length<5){$("ab_bookingMsg").textContent="Enter the hospital or destination address.";return;}
+    if(!supabase){$("ab_bookingMsg").textContent="Booking service unavailable. Please call 9593625498.";return;}
+    if(method==="online"){
+      popup=window.open("about:blank","_blank");
+      if(!popup){$("ab_bookingMsg").textContent="Allow pop-ups to open FamGateway's secure payment page.";return;}
+    }
+    $("ab_confirmBookBtn").disabled=true;
+    $("ab_confirmBookBtn").textContent=method==="online"?"Creating secure checkout…":"Creating COD booking…";
+    $("ab_paymentStatus").textContent="Verifying pickup, destination, vehicle type and server fare…";
+    const destination=await geocodeDestination();
+    if(!destination){$("ab_bookingMsg").textContent="Could not locate the destination. Enter a more complete address and try again.";return;}
+    const payload={
+      patient_name:patient,
+      contact_phone:phone,
+      pickup_address:pickupAddress||"Current location",
+      pickup_lat:Number(userLiveLat),
+      pickup_lon:Number(userLiveLng),
+      drop_address:dropAddress,
+      drop_lat:destination.lat,
+      drop_lon:destination.lon,
+      vehicle_type:selectedDriver.vehicle_type
+    };
+    let result;
+    if(method==="cod"){
+      result=await mfServiceFamGatewayRequest("cod",{service_type:"ambulance",booking_payload:payload});
+      if(result.status!=="booked"||!result.booking_id)throw new Error("COD ambulance booking could not be confirmed.");
+    }else{
+      result=await mfStartServiceFamGatewayCheckout("ambulance",payload,phone,$("ab_paymentStatus"),popup);
+      if(result.status!=="booked")return;
+    }
+    if(result.amount>0)$("ab_fareDisplay").textContent="₹"+Number(result.amount).toFixed(2);
+    const {data:booking,error}=await supabase.from("ambulance_bookings").select("*").eq("id",result.booking_id).single();
+    if(error||!booking)throw new Error("Booking was created, but its live status could not be loaded. Open My Bookings to refresh.");
+    currentBooking=booking;
+    closeModal("bookingModal");
+    openTrackModal();
+    subscribeToBooking(currentBooking.id);
+    showToast(method==="cod"?"Ambulance requested. Pay cash to the assigned driver after the ride.":"FamGateway payment verified. Ambulance request confirmed.");
+    refreshHistory();
+  }catch(error){
+    console.error("[Ambulance checkout]",error);
+    $("ab_bookingMsg").textContent=error.message||"Could not create the ambulance booking.";
+    try{if(popup&&!popup.closed)popup.close();}catch(e){}
+  }finally{
+    $("ab_confirmBookBtn").disabled=false;
+    $("ab_confirmBookBtn").textContent=method==="online"?"Continue to FamGateway":"Confirm COD Booking";
+    abBooking=false;
   }
-
-  currentBooking = data;
-  closeModal("bookingModal");
-  openTrackModal();
-  subscribeToBooking(currentBooking.id);
-  showToast("Request sent — waiting for a driver to accept");
-  } finally { abBooking = false; }
 });
 
 function openTrackModal(){
