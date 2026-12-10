@@ -2177,7 +2177,11 @@ async function saveRiderProfileToDatabase() {
     }
 }
 
-const MF_LANG_NAMES = { en: 'English', bn: 'বাংলা', hi: 'हिंदी', ne: 'नेपाली', sat: 'Santali', rjb: 'Rajbanshi', or: 'ଓଡ଼ିଆ', te: 'తెలుగు', mr: 'मराठी', ta: 'தமிழ்', gu: 'ગુજરાતt.add('hidden');
+// Global safe closeSubPage function
+function closeSubPage(pageId) {
+    const pageElement = document.getElementById(pageId);
+    if (pageElement) {
+        pageElement.classList.add('hidden');
         if (document.body) {
             document.documentElement.style.overflowY = '';
         }
@@ -2190,6 +2194,7 @@ const MF_LANG_NAMES = { en: 'English', bn: 'বাংলা', hi: 'हिंद�
 
     }
 }
+
 
 function toggleNotifications() {
     const notiDropdown = document.getElementById('notiDropdown');
