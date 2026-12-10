@@ -70,7 +70,7 @@ async function loadTicketsFromDB(){
     supabase.from('merchant_complaints').select('*').order('created_at', { ascending:false }).limit(200),
     supabase.from('rider_complaints').select('*').order('created_at', { ascending:false }).limit(200),
   ]);
-  const mk = (t, table, from, name)=>({ id:t.id, _table:table, from, name, subject:t.subject||t.category||t.reason||"(no subject)", category:t.category||t.reason||"", message:t.message||"", priority:String(t.priority||"medium").toLowerCase(), status:normTicketStatus(t.status), reply:t.admin_reply||"", repliedAt:t.replied_at||"", _userId:t.user_id||null, _created:t.created_at||"", date:fmtDateTime(t.created_at), token:t.token||"" });
+  const mk = (t, table, from, name)=>({ id:t.id, _table:table, from, name, subject:t.subject||t.category||t.reason||"(no subject)", category:t.category||t.reason||"", message:t.message||"", orderId:t.order_id||"", attachments:Array.isArray(t.attachments)?t.attachments:[], priority:String(t.priority||"medium").toLowerCase(), status:normTicketStatus(t.status), reply:t.admin_reply||"", repliedAt:t.replied_at||"", _userId:t.user_id||null, _created:t.created_at||"", date:fmtDateTime(t.created_at), token:t.token||"" });
   const rows = [];
   (c.data||[]).forEach(t=>rows.push(mk(t,'complaints',"Customer", t.user_email||"Customer")));
   (mc.data||[]).forEach(t=>rows.push(mk(t,'merchant_complaints',"Merchant", merchantNames[t.merchant_id]||("Shop #"+t.merchant_id))));
@@ -78,6 +78,13 @@ async function loadTicketsFromDB(){
   rows.forEach(r=>{ r.key = r._table+":"+r.id; });
   rows.sort((x,y)=> String(y._created).localeCompare(String(x._created)));
   DATA.tickets = rows;
+}
+
+async function loadProductFaqsFromDB(){
+  if(!supabase) return;
+  const {data,error}=await supabase.from('product_faqs').select('*').order('sort_order',{ascending:true}).limit(500);
+  if(error){console.warn('[admin] product FAQs could not be loaded:',error.message);return;}
+  DATA.productFaqs=data||[];
 }
 
 async function loadReviewsFromDB(){
@@ -712,6 +719,7 @@ async function refreshLiveData(){
   await loadZonesFromDB();
   await loadAdsFromDB();
   await loadTicketsFromDB(); // needs DATA.merchants loaded first (shop-name lookup)
+  await loadProductFaqsFromDB();
   await loadReviewsFromDB(); // needs DATA.products loaded first (medicine-name lookup)
   await loadNursesFromDB();
   await loadNurseBookingsFromDB();
@@ -896,6 +904,7 @@ const DATA = {
   tickets: [
     // Loaded live from Supabase (complaints + merchant_complaints + rider_complaints) by loadTicketsFromDB() — see bottom of file.
   ],
+  productFaqs: [], // Reviewed product-specific and category FAQ entries used by the customer product assistant.
   reviews: [
     // Loaded live from Supabase (product_reviews + lab_test_reviews) by loadReviewsFromDB() — see bottom of file.
   ],
@@ -1013,6 +1022,7 @@ const NAV = [
     {id:"coupons", icon:"◈", label:"Sponsored",
       children:[{key:"coupons",label:"Coupons"},{key:"sponsored",label:"Sponsored Ads"}]},
     {id:"reviews", icon:"☆", label:"Reviews"},
+    {id:"productfaqs", icon:"?", label:"Product FAQs", count:()=>DATA.productFaqs.filter(f=>f.is_active).length},
     {id:"reports", icon:"▥", label:"Analysis"},
     {id:"support", icon:"◐", label:"Complaint", count:()=>DATA.tickets.filter(t=>t.status==="open").length},
   ]},
@@ -1774,9 +1784,25 @@ VIEWS.support = () => `
   <div class="card"><div class="card-body pad0" id="tablewrap-support">
     ${renderTable("support",[
       {key:"id",label:"Ticket"},{key:"from",label:"From"},{key:"name",label:"Name"},{key:"subject",label:"Subject"},
+      {key:"orderId",label:"Order ID",render:r=>r.orderId?esc(r.orderId):"—"},{key:"attachments",label:"Photos",render:r=>r.attachments?.length?badge(r.attachments.length+" attached","blue"):"—"},
       {key:"priority",label:"Priority",render:r=>statusBadge(r.priority)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},{key:"date",label:"Opened"},
-      {key:"_actions",label:"",sortable:false,render:r=>r.status!=="closed"?`<button class="btn sm primary" data-act="ticket-reply" data-id="${r.id}">Reply & close</button>`:""},
+      {key:"_actions",label:"",sortable:false,render:r=>`<button class="btn sm primary" data-act="ticket-reply" data-id="${r.id}">${r.status!=="closed"?"Reply & close":"View ticket"}</button>`},
     ], DATA.tickets)}
+  </div></div>`;
+
+/* ---- Product FAQ library ---- */
+VIEWS.productfaqs = () => `
+  <div class="view-head"><h1>Product FAQs</h1><p>Manage approved answers used by the mini assistant on each product page. Add a Product ID to make an answer product-specific, or leave it blank for a category-wide FAQ.</p></div>
+  <div class="view-toolbar"><button class="btn primary" data-act="faq-add">+ Add FAQ</button><button class="btn" data-act="faq-refresh">Refresh</button></div>
+  <div class="card"><div class="card-body pad0">
+    ${renderTable("productfaqs",[
+      {key:"question",label:"Question"},
+      {key:"category",label:"Category"},
+      {key:"product_id",label:"Product ID",render:r=>r.product_id?esc(r.product_id):"All products"},
+      {key:"answer",label:"Approved answer",render:r=>'<span class="cell-sub">'+esc(String(r.answer||"").slice(0,150))+(String(r.answer||"").length>150?'…':'')+'</span>'},
+      {key:"is_active",label:"Status",render:r=>r.is_active?badge("Active","green"):badge("Paused","gray")},
+      {key:"_actions",label:"",sortable:false,render:r=>'<button class="btn sm" data-act="faq-edit" data-id="'+esc(r.id)+'">Edit</button> <button class="btn sm" data-act="faq-toggle" data-id="'+esc(r.id)+'">'+(r.is_active?'Pause':'Activate')+'</button> <button class="btn sm danger" data-act="faq-delete" data-id="'+esc(r.id)+'">Delete</button>'}
+    ],DATA.productFaqs,{emptyText:"No product FAQs yet. Add approved questions and answers here."})}
   </div></div>`;
 
 /* ---- Reviews ---- */
@@ -2207,15 +2233,31 @@ const Actions = {
     await logAdminAction(`Set ${el.dataset.key} = ${el.value||"none"}`); render();
   },
 
-  "ticket-reply": (el)=>{ const t=DATA.tickets.find(x=>String(x.id)===el.dataset.id);
-    openModal(`Reply — ${t.subject}`, `<div class="field"><div class="hint">${esc(t.name)} · ${esc(t.subject)}</div></div><div class="field"><label>Reply</label><textarea id="tReply" placeholder="Type your reply..."></textarea></div>`,
-      `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="ticket-close" data-id="${t.id}">Send & close</button>`);
+  "ticket-reply": async (el)=>{ const t=DATA.tickets.find(x=>String(x.id)===el.dataset.id); if(!t) return;
+    let photoLinks="";
+    if(t._table==="complaints"&&Array.isArray(t.attachments)&&t.attachments.length){
+      const signed=await Promise.all(t.attachments.map(async path=>{const r=await supabase.storage.from('customer-prescriptions').createSignedUrl(path,300);return r.data?.signedUrl||"";}));
+      photoLinks=signed.filter(Boolean).map((url,i)=>'<a class="btn sm" target="_blank" rel="noopener" href="'+esc(url)+'">Open photo '+(i+1)+'</a>').join(' ');
+    }
+    const orderLine=t.orderId?'<p class="hint">Order ID: <b>'+esc(t.orderId)+'</b></p>':'';
+    const body='<div class="field"><div class="hint">'+esc(t.from)+' · '+esc(t.name)+' · '+esc(t.token||'')+'</div><h3>'+esc(t.subject)+'</h3>'+orderLine+'<p style="white-space:pre-wrap">'+esc(t.message)+'</p><div>'+photoLinks+'</div></div><div class="field"><label>Support reply</label><textarea id="tReply" maxlength="2500" placeholder="Write a helpful reply to the customer...">'+esc(t.reply||'')+'</textarea></div>';
+    const footer=t.status!=="closed"?'<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="ticket-close" data-id="'+esc(t.id)+'">Send reply & mark Solved</button>':'<button class="btn" data-close-modal>Close</button>';
+    openModal('Ticket — '+t.subject,body,footer);
   },
   "ticket-close": async (el)=>{ const t=DATA.tickets.find(x=>String(x.id)===el.dataset.id); if(!t) return;
-    const { error } = await supabase.from(t._table).update({ status:'closed' }).eq('id', t.id);
+    const reply=$("#tReply")?.value?.trim()||"";
+    if(!reply){toast("Please write a reply before marking this ticket solved.","danger");return;}
+    const { error } = await supabase.from(t._table).update({ status:'closed', admin_reply:reply, replied_at:new Date().toISOString(), updated_at:new Date().toISOString() }).eq('id', t.id);
     if(error){ toast("Failed: "+error.message,"danger"); return; }
-    t.status="closed"; closeModal(); render(); toast("Ticket closed");
+    t.status="closed";t.reply=reply;t.repliedAt=new Date().toISOString();closeModal();render();toast("Reply sent and ticket marked Solved");
   },
+
+  "faq-refresh": async ()=>{await loadProductFaqsFromDB();render();},
+  "faq-add": ()=>{openModal("Add Product FAQ",'<div class="field"><label>Category</label><select id="faqCategory"><option value="all">All products</option><option value="medicine">Medicine</option><option value="instrument">Health device / instrument</option><option value="personal_care">Personal care</option><option value="baby_mother">Baby & mother care</option><option value="nutrition">Nutrition</option></select></div><div class="field"><label>Product ID (optional)</label><input id="faqProductId" placeholder="Leave blank for category-wide FAQ"></div><div class="field"><label>Question</label><input id="faqQuestion" maxlength="240"></div><div class="field"><label>Approved answer</label><textarea id="faqAnswer" maxlength="2500" rows="5"></textarea></div><div class="field"><label>Keywords (comma separated)</label><input id="faqKeywords" placeholder="dose, dosage, instructions"></div><div class="field"><label>Answer scope</label><select id="faqScope"><option value="general">General</option><option value="product_label">Product label only</option><option value="professional_required">Professional required</option></select></div><div class="field"><label>Sort order</label><input id="faqSort" type="number" value="100"></div>', '<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="faq-save">Save FAQ</button>');},
+  "faq-edit": (el)=>{const f=DATA.productFaqs.find(x=>String(x.id)===el.dataset.id);if(!f)return;openModal("Edit Product FAQ",'<div class="field"><label>Category</label><select id="faqCategory">'+['all','medicine','instrument','personal_care','baby_mother','nutrition'].map(x=>'<option value="'+x+'" '+(f.category===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="field"><label>Product ID (optional)</label><input id="faqProductId" value="'+esc(f.product_id||'')+'"></div><div class="field"><label>Question</label><input id="faqQuestion" maxlength="240" value="'+esc(f.question)+'"></div><div class="field"><label>Approved answer</label><textarea id="faqAnswer" maxlength="2500" rows="5">'+esc(f.answer)+'</textarea></div><div class="field"><label>Keywords (comma separated)</label><input id="faqKeywords" value="'+esc((f.keywords||[]).join(', '))+'"></div><div class="field"><label>Answer scope</label><select id="faqScope">'+['general','product_label','professional_required'].map(x=>'<option value="'+x+'" '+(f.answer_scope===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="field"><label>Sort order</label><input id="faqSort" type="number" value="'+Number(f.sort_order||100)+'"></div>', '<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="faq-save" data-id="'+esc(f.id)+'">Save changes</button>');},
+  "faq-save": async (el)=>{const question=$("#faqQuestion")?.value?.trim(),answer=$("#faqAnswer")?.value?.trim();if(!question||!answer){toast("Question and answer are required.","danger");return;}const row={category:$("#faqCategory").value,product_type:'all',product_id:$("#faqProductId").value.trim()||null,question,answer,keywords:$("#faqKeywords").value.split(',').map(x=>x.trim()).filter(Boolean),answer_scope:$("#faqScope").value,sort_order:Number($("#faqSort").value)||100,updated_at:new Date().toISOString(),is_active:true};const id=el.dataset.id;const result=id?await supabase.from('product_faqs').update(row).eq('id',id):await supabase.from('product_faqs').insert(row);if(result.error){toast("FAQ save failed: "+result.error.message,"danger");return;}await loadProductFaqsFromDB();closeModal();render();toast("Product FAQ saved.");},
+  "faq-toggle": async (el)=>{const f=DATA.productFaqs.find(x=>String(x.id)===el.dataset.id);if(!f)return;const {error}=await supabase.from('product_faqs').update({is_active:!f.is_active,updated_at:new Date().toISOString()}).eq('id',f.id);if(error){toast("FAQ update failed: "+error.message,"danger");return;}await loadProductFaqsFromDB();render();},
+  "faq-delete": async (el)=>{const f=DATA.productFaqs.find(x=>String(x.id)===el.dataset.id);if(!f)return;const {error}=await supabase.from('product_faqs').delete().eq('id',f.id);if(error){toast("FAQ delete failed: "+error.message,"danger");return;}DATA.productFaqs=DATA.productFaqs.filter(x=>String(x.id)!==String(f.id));render();toast("FAQ deleted.");},
 
   "review-hide": async (el)=>{ const r=DATA.reviews.find(x=>String(x.id)===el.dataset.id); if(!r) return;
     const { error } = await supabase.from(r._table).delete().eq('id', r.id);
