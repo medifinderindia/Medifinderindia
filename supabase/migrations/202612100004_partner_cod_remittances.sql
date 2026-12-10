@@ -7,7 +7,10 @@ create table if not exists public.partner_cod_remittances (
   booking_ref text not null,
   partner_auth_user_id uuid not null references auth.users(id) on delete restrict,
   amount numeric(12,2) not null check (amount > 0),
-  remittance_status text not null default 'due' check (remittance_status in ('due','submitted','verified')),
+  partner_id text,
+  partner_name text not null default 'Service Partner',
+  remittance_status text not null default 'due' check (remittance_status in ('due','submitted','verified','rejected')),
+  remittance_amount numeric(12,2) not null default 0 check (remittance_amount >= 0),
   remittance_reference text,
   collected_at timestamptz not null default now(),
   submitted_at timestamptz,
@@ -106,7 +109,7 @@ language plpgsql
 security definer
 set search_path = public, auth
 as $$
-declare v_amount numeric(12,2); v_ref text;
+declare v_amount numeric(12,2); v_ref text; v_partner_id text; v_partner_name text;
 begin
   if tg_op = 'INSERT' then
     if not public.can_record_partner_cod(new.service_type,new.booking_id,new.partner_auth_user_id) then
@@ -114,21 +117,24 @@ begin
     end if;
     if new.service_type = 'rider_order' then
       select coalesce(nullif(o.final_amount,0),nullif(o.total_amount,0),nullif(o.total,0),0),
-             coalesce(nullif(o.order_id,''),'ORDER-'||left(o.id::text,8))
-        into v_amount,v_ref from public.orders o where o.id=new.booking_id;
+             coalesce(nullif(o.order_id,''),'ORDER-'||left(o.id::text,8)),r.id::text,coalesce(nullif(r.full_name,''),nullif(r.name,''),'Rider')
+        into v_amount,v_ref,v_partner_id,v_partner_name from public.orders o join public.riders r on r.id=o.rider_id where o.id=new.booking_id;
     elsif new.service_type = 'nurse_booking' then
-      select coalesce(b.total_amount,0),'NURSE-'||left(b.id::text,8)
-        into v_amount,v_ref from public.nurse_bookings b where b.id=new.booking_id;
+      select coalesce(b.total_amount,0),'NURSE-'||left(b.id::text,8),n.id::text,coalesce(nullif(n.name,''),'Nurse')
+        into v_amount,v_ref,v_partner_id,v_partner_name from public.nurse_bookings b join public.nurses n on n.id=b.nurse_id where b.id=new.booking_id;
     elsif new.service_type = 'ambulance_booking' then
-      select coalesce(nullif(b.fare_final,0),b.fare_estimate,0),'AMB-'||left(b.id::text,8)
-        into v_amount,v_ref from public.ambulance_bookings b where b.id=new.booking_id;
+      select coalesce(nullif(b.fare_final,0),b.fare_estimate,0),'AMB-'||left(b.id::text,8),d.id::text,coalesce(nullif(d.driver_name,''),'Ambulance Driver')
+        into v_amount,v_ref,v_partner_id,v_partner_name from public.ambulance_bookings b join public.ambulance_drivers d on d.id=b.driver_id where b.id=new.booking_id;
     elsif new.service_type = 'lab_booking' then
-      select coalesce(b.test_price,0),coalesce(nullif(b.booking_id,''),'LAB-'||left(b.id::text,8))
-        into v_amount,v_ref from public.lab_bookings b where b.id=new.booking_id;
+      select coalesce(b.test_price,0),coalesce(nullif(b.booking_id,''),'LAB-'||left(b.id::text,8)),c.id::text,coalesce(nullif(c.full_name,''),'Sample Collector')
+        into v_amount,v_ref,v_partner_id,v_partner_name from public.lab_bookings b join public.sample_collectors c on c.id=b.collector_id where b.id=new.booking_id;
     end if;
     if coalesce(v_amount,0) <= 0 then raise exception 'COD collection amount is missing or invalid.'; end if;
     new.amount:=round(v_amount,2);
+    new.remittance_amount:=round(v_amount,2);
     new.booking_ref:=v_ref;
+    new.partner_id:=v_partner_id;
+    new.partner_name:=v_partner_name;
     new.partner_auth_user_id:=auth.uid();
     new.remittance_status:='due';
     new.remittance_reference:=null;
@@ -166,6 +172,7 @@ begin
   end if;
   new.remittance_reference:=left(trim(new.remittance_reference),100);
   new.remittance_status:='submitted';
+  new.remittance_amount:=new.amount;
   new.submitted_at:=now();
   new.updated_at:=now();
   return new;
