@@ -18,7 +18,7 @@ async function check(orderId:string,expected:number){
  const amount=Number(d?.amount??d?.payable_amount??vb?.amount);
  const utr=String(d?.utr??d?.bank_utr??d?.bank_utr_id??vb?.utr??"").trim();
  if(id&&id!==orderId)return {status:"pending"};
- if(st!=="success"||!Number.isFinite(amount)||Math.abs(amount-expected)>=0.01||!/^\\d{10,16}$/.test(utr))return {status:"pending"};
+ if(st!=="success"||!Number.isFinite(amount)||Math.abs(amount-expected)>=0.01||!/^\d{10,16}$/.test(utr))return {status:"pending"};
  return {status:"verified",amount,utr};
 }
 Deno.serve(async(req:Request)=>{
@@ -48,14 +48,18 @@ Deno.serve(async(req:Request)=>{
   const userClient=createClient(supa,env("SUPABASE_ANON_KEY"),{global:{headers:{Authorization:auth}}});
   const {data:{user},error:ae}=await userClient.auth.getUser();if(ae||!user)return json({error:"Merchant login required"},401);
   const body:any=await req.json().catch(()=>({}));
-  const merchantQuery=admin.from("merchants").select("id,phone,merchant_name,shop_name").or("auth_user_id.eq."+user.id+(user.email?",email.eq."+JSON.stringify(user.email):"")).order("id",{ascending:true}).limit(1);\n  const {data:merchant,error:me}=await merchantQuery.maybeSingle();
+   let {data:merchant,error:me}=await admin.from("merchants").select("id,phone,merchant_name,shop_name").eq("auth_user_id",user.id).order("id",{ascending:true}).limit(1).maybeSingle();
+   if((me||!merchant)&&user.email){
+    const fallback=await admin.from("merchants").select("id,phone,merchant_name,shop_name").eq("email",user.email).order("id",{ascending:true}).limit(1).maybeSingle();
+    if(!fallback.error&&fallback.data){merchant=fallback.data;me=null;}
+   }
   if(me||!merchant)return json({error:"Merchant account not found"},403);
   if(action==="create"){
    const promoId=String(body.promotion_id||"");
    const {data:promo,error:pe}=await admin.from("promotions").select("id,merchant_id,budget,status,type").eq("id",promoId).eq("merchant_id",merchant.id).maybeSingle();
    if(pe||!promo||promo.type!=="featured"||promo.status!=="pending_payment")return json({error:"Pending featured promotion not found"},404);
-   const amount=Number(promo.budget),phone=String(merchant.phone||"").replace(/\\D/g,"").slice(-10);
-   if(!Number.isFinite(amount)||amount<=0||amount>100000||!/^\\d{10}$/.test(phone))return json({error:"Check promotion amount and merchant phone number"},400);
+   const amount=Number(promo.budget),phone=String(merchant.phone||"").replace(/\D/g,"").slice(-10);
+   if(!Number.isFinite(amount)||amount<=0||amount>100000||!/^\d{10}$/.test(phone))return json({error:"Check promotion amount and merchant phone number"},400);
    const {data:row,error:ie}=await admin.from("featured_promotion_payments").insert({promotion_id:promo.id,merchant_id:merchant.id,auth_user_id:user.id,amount,status:"pending"}).select("id").single();
    if(ie||!row)throw new Error("Could not initialize secure promotion payment");
    const payload={amount:Number(amount.toFixed(2)),customer_name:String(merchant.merchant_name||merchant.shop_name||"MediFinder Merchant").slice(0,120),customer_phone:phone,customer_email:String(user.email||"").slice(0,180),redirect_url:base+"?action=return&payment_id="+encodeURIComponent(row.id),webhook_url:"https://rnpbglinkpsikeszcjcl.supabase.co/functions/v1/famgateway-checkout?action=webhook"};
@@ -63,7 +67,7 @@ Deno.serve(async(req:Request)=>{
    if(!response)return json({error:"FamGateway request timed out. Check promotion payment status before retrying."},202);
    const raw=await response.text();let result:any={};try{result=JSON.parse(raw);}catch{}
    const d=result?.data&&typeof result.data==="object"?result.data:result;
-   const gatewayId=String(d?.order_id||"");const paid=Number(d?.payable_amount??d?.amount);let checkout:URL|null=null;try{checkout=new URL(String(d?.checkout_url||""));}catch{}
+   const gatewayId=String(d?.order_id||"");const paid=Number(d?.payable_amount??d?.amount);let checkout:URL|null=null;try{checkout=new URL(String(d?.checkout_url||d?.payment_url||d?.url||""));}catch{}
    if(!response.ok||String(result?.status||"").toLowerCase()!=="success"||!gatewayId||!Number.isFinite(paid)||Math.abs(paid-amount)>=0.01||!checkout||checkout.protocol!=="https:"||checkout.hostname!=="famgateway.in"||checkout.pathname!=="/pay.php"){
     await admin.from("featured_promotion_payments").update({status:"failed"}).eq("id",row.id);
     return json({error:"FamGateway did not return a valid checkout link. No promotion was activated."},502);
