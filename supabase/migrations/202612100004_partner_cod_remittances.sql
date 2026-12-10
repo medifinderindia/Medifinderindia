@@ -207,3 +207,15 @@ with check (partner_auth_user_id = auth.uid() or public.is_active_mf_admin());
 grant select, insert, update on public.partner_cod_remittances to authenticated;
 grant execute on function public.can_record_partner_cod(text,uuid,uuid) to authenticated;
 grant execute on function public.is_active_mf_admin() to authenticated;
+
+-- Enable admin live refresh when the project's Supabase Realtime publication is present.
+do $
+begin
+  if exists (select 1 from pg_publication where pubname='supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname='supabase_realtime' and schemaname='public' and tablename='partner_cod_remittances'
+     ) then
+    alter publication supabase_realtime add table public.partner_cod_remittances;
+  end if;
+end $;
