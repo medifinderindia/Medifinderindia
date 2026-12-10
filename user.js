@@ -7512,7 +7512,7 @@ window.openOrderDetailModal = async function (orderId) {
         const canCancel = (order.is_service_booking || isRx) ? (s === 'pending') : !['dispatching','shipped', 'broadcasted', 'picked_up', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled'].includes(s);
         // OTP is only for MediFinder rider deliveries (Express / Same-day). Standard courier and service bookings do not use this OTP.
         const showOtp = !order.is_service_booking && !['cancelled', 'delivered'].includes(s) && (isRx || __orderIsPersonalRider(order));
-        const showTrack = s !== 'cancelled' && !order.is_lab_booking && !order.is_nurse_booking;
+        const showTrack = s !== 'cancelled' && !order.is_lab_booking && !order.is_nurse_booking && !order.is_checkup_booking;
         const showInvoice = !isRx && !order.is_service_booking;
         const showFeedback = s === 'delivered' && !order.is_service_booking;
 
