@@ -27,7 +27,7 @@ Status: Working register; not a legal opinion or certification.
 7. Verify the live payment gateway, webhook signature, amount/order matching, COD totals and refund process against the public policy.
 8. Verify actual data flows: Supabase tables, Storage buckets, RLS, signed URL expiry, location permissions, analytics consent, email/WhatsApp vendors, payment/logistics providers and access logs.
 9. Approve retention periods and deletion workflows for customer, prescription, KYC, patient, specimen, payment, support and audit records.
-10. Confirm all portal entry points link to the relevant current agreement and that affirmative acceptance is captured with version, timestamp and account identity where required.
+10. Confirm all portal entry points link to the relevant current agreement and that affirmative acceptance is captured with version, timestamp and account identity where required. Rider acceptance is recorded in `rider_legal_acceptances`; merchant, nurse, ambulance and sample-collector onboarding acceptance is recorded in `partner_policy_acceptances`. Existing verified partners still need a one-time re-acceptance gate before treating the new versions as accepted.
 11. Complete a legal review by qualified Indian counsel, including medicines/pharmacy, healthcare services, consumer protection, privacy, employment/partner classification, tax and state-specific requirements.
 
 ## Regulatory watch
