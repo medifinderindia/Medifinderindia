@@ -335,7 +335,7 @@ function loadTransactionsFromDB(){
   // COD collected by a partner is not the same as money received by MediFinder.
   const statusMap = { delivered:"success", cancelled:"failed", failed:"failed" };
   DATA.transactions = DATA.orders.map(o=>{
-    const cod=String(o.payment||"").toUpperCase()==="COD";
+    const cod=/cod|cash/i.test(String(o.payment||o.payment_mode||o.payment_method||""));
     const orderStatus=String(o.status||"").toLowerCase();
     return {
       id:"TXN-"+String(o.id).slice(-8),
@@ -2538,7 +2538,7 @@ async function loadCentralPaymentSources(){
   DATA.partnerCodRemittances=(cod.data||[]).map(r=>({...r,amount:Number(r.amount||0),remittance_amount:Number(r.remittance_amount||0)}));
   const ledgerByKey=new Map(DATA.partnerCodRemittances.map(r=>[r.service_type+":"+String(r.booking_id),r]));
   const codRows=[];
-  (DATA.orders||[]).filter(o=>String(o.payment||o.payment_mode||o.payment_method||"").toLowerCase().includes("cod")).forEach(o=>{
+  (DATA.orders||[]).filter(o=>/cod|cash/i.test(String(o.payment||o.payment_mode||o.payment_method||""))).forEach(o=>{
     const key="rider_order:"+String(o.id),ledger=ledgerByKey.get(key);
     codRows.push({id:"rider_order:"+o.id,service:"Medicine Order · Rider COD",ref:o.order_id||o.id,amount:Number(o.total||o.total_amount||0),booking_status:o.status||"pending",created_at:o.date||o.created_at,collection:ledger?codCollectionLabel(ledger):"Cash collection not yet recorded",partner:ledger?.partner_name||"—"});
   });
