@@ -48,7 +48,7 @@ Deno.serve(async(req:Request)=>{
   const userClient=createClient(supa,env("SUPABASE_ANON_KEY"),{global:{headers:{Authorization:auth}}});
   const {data:{user},error:ae}=await userClient.auth.getUser();if(ae||!user)return json({error:"Merchant login required"},401);
   const body:any=await req.json().catch(()=>({}));
-  const {data:merchant,error:me}=await admin.from("merchants").select("id,phone,merchant_name,shop_name").eq("auth_user_id",user.id).maybeSingle();
+  const merchantQuery=admin.from("merchants").select("id,phone,merchant_name,shop_name").or("auth_user_id.eq."+user.id+(user.email?",email.eq."+JSON.stringify(user.email):"")).order("id",{ascending:true}).limit(1);\n  const {data:merchant,error:me}=await merchantQuery.maybeSingle();
   if(me||!merchant)return json({error:"Merchant account not found"},403);
   if(action==="create"){
    const promoId=String(body.promotion_id||"");
