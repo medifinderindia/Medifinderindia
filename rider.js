@@ -1526,6 +1526,75 @@ function showOtpSuccessScreen(amount) {
     }, 2000);
 }
 
+async function mfRecordPartnerCOD(serviceType, bookingId){
+  try{
+    const {data:{user},error:authError}=await supabaseClient.auth.getUser();
+    if(authError||!user)return false;
+    let sourceBookingId=bookingId;
+    if(serviceType==='rider_order'&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(sourceBookingId||''))){
+      const {data:order,error}=await supabaseClient.from('orders').select('id').eq('order_id',String(bookingId||'')).maybeSingle();
+      if(error||!order?.id)return false;
+      sourceBookingId=order.id;
+    }
+    const {error}=await supabaseClient.from('partner_cod_remittances').insert({service_type:serviceType,booking_id:sourceBookingId,partner_auth_user_id:user.id});
+    if(error&&error.code!=='23505'){console.warn('[MediFinder COD ledger]',error);return false;}
+    await mfMountPartnerCODPanel();
+    return true;
+  }catch(e){console.warn('[MediFinder COD ledger]',e);return false;}
+}
+async function mfMountPartnerCODPanel(){
+  const client=supabaseClient;
+  if(!client)return;
+  const host=document.getElementById('earning-history-list')?.closest('section');
+  if(!host)return;
+  const {data:{user},error:authError}=await client.auth.getUser();
+  if(authError||!user)return;
+  const {data,error}=await client.from('partner_cod_remittances')
+    .select('id,service_type,booking_ref,amount,remittance_status,remittance_reference,collected_at,submitted_at,admin_note')
+    .eq('partner_auth_user_id',user.id).order('collected_at',{ascending:false}).limit(100);
+  if(error){console.warn('[MediFinder COD panel]',error);return;}
+  const rows=data||[];
+  const due=rows.filter(r=>r.remittance_status==='due'||r.remittance_status==='rejected');
+  const submitted=rows.filter(r=>r.remittance_status==='submitted');
+  const verified=rows.filter(r=>r.remittance_status==='verified');
+  const escText=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let panel=document.getElementById('mfPartnerCODPanel');
+  if(!panel){panel=document.createElement('section');panel.id='mfPartnerCODPanel';panel.style.cssText='margin:18px 0;padding:16px;border:1px solid #dce7e4;border-radius:14px;background:#fff;color:#18302c';host.appendChild(panel);}
+  panel.innerHTML=`
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+      <div><strong style="font-size:16px">COD Collection → MediFinder India</strong><div style="font-size:12px;color:#64748b;margin-top:4px">Customer cash collected by you must be remitted to MediFinder. It is not partner earnings.</div></div>
+      <strong style="font-size:20px;color:#b42318">₹${due.reduce((s,r)=>s+Number(r.amount||0),0).toLocaleString('en-IN')}</strong>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;font-size:12px">
+      <span>Due: <b>${due.length}</b></span><span>Submitted: <b>${submitted.length}</b></span><span>Verified: <b>${verified.length}</b></span>
+    </div>
+    ${due.length?due.map(r=>`
+      <div style="border-top:1px solid #edf1f0;padding:12px 0;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center">
+        <div><b>${escText(r.booking_ref||r.id)}</b><div style="font-size:12px;color:#64748b">${escText(r.service_type.replace('_',' '))} · Collected ₹${Number(r.amount||0).toLocaleString('en-IN')}${r.remittance_status==='rejected'?' · Rejected: '+escText(r.admin_note||'Please submit again'):''}</div></div>
+        <div style="min-width:min(240px,100%);display:flex;gap:6px;flex-wrap:wrap">
+          <input data-mf-cod-ref="${escText(r.id)}" maxlength="100" placeholder="Bank / UPI transfer reference" style="flex:1;min-width:140px;padding:9px;border:1px solid #ccd8d5;border-radius:8px">
+          <button type="button" data-mf-cod-submit="${escText(r.id)}" style="padding:9px 12px;border:0;border-radius:8px;background:#0e5c52;color:white;font-weight:700">${r.remittance_status==='rejected'?'Resubmit':'Submit'}</button>
+        </div>
+      </div>`).join(''):'<p style="font-size:13px;color:#64748b;margin:14px 0">No COD amount is currently due for remittance.</p>'}
+    ${submitted.length?'<div style="font-size:12px;color:#946200;margin-top:8px">Submitted remittances are waiting for MediFinder Admin verification.</div>':''}
+    ${verified.length?'<div style="font-size:12px;color:#237044;margin-top:6px">Verified remittances: ₹'+verified.reduce((s,r)=>s+Number(r.amount||0),0).toLocaleString('en-IN')+'</div>':''}
+  `;
+}
+document.addEventListener('click',async function(event){
+  const button=event.target.closest('[data-mf-cod-submit]');
+  if(!button)return;
+  const id=button.getAttribute('data-mf-cod-submit');
+  const input=document.querySelector('[data-mf-cod-ref="'+id+'"]');
+  const reference=(input?.value||'').trim();
+  if(!reference){if(input)input.focus();return;}
+  button.disabled=true;button.textContent='Submitting…';
+  const {error}=await supabaseClient.from('partner_cod_remittances')
+    .update({remittance_status:'submitted',remittance_reference:reference})
+    .eq('id',id).in('remittance_status',['due','rejected']);
+  if(error){button.disabled=false;button.textContent='Submit';alert('Could not submit COD remittance: '+error.message);return;}
+  await mfMountPartnerCODPanel();
+});
+
 async function verifyOtpCode() {
     if (!supabaseClient) return;
     if (!activeOrderData) { showToast('No active delivery order found.', 'error'); return; }
@@ -1564,6 +1633,11 @@ async function verifyOtpCode() {
             return;
         }
 
+        const paymentMode=String(activeOrderData.payment_mode||activeOrderData.payment_method||'').toLowerCase();
+        if(/cod|cash/.test(paymentMode)){
+            const recorded=await mfRecordPartnerCOD('rider_order',activeOrderData.id||activeOrderData.order_id);
+            if(!recorded)showToast('Delivery completed, but COD remittance could not be recorded. Please contact Admin.','error');
+        }
         const amount = Number(res && res.amount) || 0;
         const bonusAmount = Number(res && res.bonus) || 0;
 
