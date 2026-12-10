@@ -21,6 +21,15 @@ async function check(orderId:string,expected:number){
  if(st!=="success"||!Number.isFinite(amount)||Math.abs(amount-expected)>=0.01||!/^\d{10,16}$/.test(utr))return {status:"pending"};
  return {status:"verified",amount,utr};
 }
+async function verifyWebhookSignature(raw:string,signature:string){
+ if(!signature)return false;
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(env("FAMGATEWAY_API_KEY")),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const digest=new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(raw)));
+ const expected=Array.from(digest).map(b=>b.toString(16).padStart(2,"0")).join("");
+ if(signature.length!==expected.length)return false;
+ let diff=0;for(let i=0;i<signature.length;i++)diff|=signature.toLowerCase().charCodeAt(i)^expected.charCodeAt(i);
+ return diff===0;
+}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{headers:cors});
  const url=new URL(req.url),action=url.searchParams.get("action")||"";
@@ -43,6 +52,22 @@ Deno.serve(async(req:Request)=>{
    }
    return Response.redirect("https://www.medifinderindia.com/marchent.html#promotions",303);
   }
+  if(req.method==="POST"&&action==="webhook"){
+   const raw=await req.text(),signature=req.headers.get("x-famgateway-signature")||req.headers.get("x-webhook-signature")||"";
+   if(!await verifyWebhookSignature(raw,signature))return json({error:"Invalid webhook signature"},401);
+   let event:any={};try{event=JSON.parse(raw);}catch{return json({error:"Invalid JSON"},400);}
+   const gatewayId=String(event?.order_id||"").trim();if(!gatewayId)return json({error:"order_id required"},400);
+   const {data:pay,error:lookupError}=await admin.from("featured_promotion_payments").select("*").eq("gateway_order_id",gatewayId).maybeSingle();
+   if(lookupError)throw lookupError;if(!pay)return json({status:"ignored"});
+   const checked=await check(gatewayId,Number(pay.amount));
+   if(checked.status!=="verified")return json({status:checked.status});
+   const now=new Date().toISOString();
+   const {error:payError}=await admin.from("featured_promotion_payments").update({status:"verified",utr:checked.utr,verified_at:now,updated_at:now}).eq("id",pay.id).in("status",["gateway_opened","pending"]);
+   if(payError)throw payError;
+   const {error:promoError}=await admin.from("promotions").update({status:"active",is_active:true}).eq("id",pay.promotion_id).eq("merchant_id",pay.merchant_id).eq("status","pending_payment");
+   if(promoError)throw promoError;
+   return json({status:"active",promotion_id:pay.promotion_id});
+  }
   if(req.method!=="POST")return json({error:"POST only"},405);
   const auth=req.headers.get("Authorization")||"";
   const userClient=createClient(supa,env("SUPABASE_ANON_KEY"),{global:{headers:{Authorization:auth}}});
@@ -58,11 +83,27 @@ Deno.serve(async(req:Request)=>{
    const promoId=String(body.promotion_id||"");
    const {data:promo,error:pe}=await admin.from("promotions").select("id,merchant_id,budget,status,type").eq("id",promoId).eq("merchant_id",merchant.id).maybeSingle();
    if(pe||!promo||promo.type!=="featured"||promo.status!=="pending_payment")return json({error:"Pending featured promotion not found"},404);
+   const {data:existing}=await admin.from("featured_promotion_payments").select("*").eq("promotion_id",promo.id).eq("merchant_id",merchant.id).in("status",["pending","gateway_opened"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
+   if(existing){
+    if(existing.status==="gateway_opened"&&existing.gateway_order_id&&existing.payment_url){
+     const checked=await check(String(existing.gateway_order_id),Number(existing.amount));
+     if(checked.status==="verified"){
+      const now=new Date().toISOString();
+      await admin.from("featured_promotion_payments").update({status:"verified",utr:checked.utr,verified_at:now,updated_at:now}).eq("id",existing.id).eq("status","gateway_opened");
+      await admin.from("promotions").update({status:"active",is_active:true}).eq("id",promo.id).eq("merchant_id",merchant.id).eq("status","pending_payment");
+      return json({status:"active",amount:checked.amount});
+     }
+     if(checked.status!=="failed")return json({payment_url:existing.payment_url,amount:existing.amount,order_id:existing.gateway_order_id,status:"gateway_opened",reused:true});
+     await admin.from("featured_promotion_payments").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",existing.id);
+    }else{
+     return json({status:"processing",notice:"A promotion payment request is already being reconciled. Do not pay again or create another payment."},202);
+    }
+   }
    const amount=Number(promo.budget),phone=String(merchant.phone||"").replace(/\D/g,"").slice(-10);
    if(!Number.isFinite(amount)||amount<=0||amount>100000||!/^\d{10}$/.test(phone))return json({error:"Check promotion amount and merchant phone number"},400);
    const {data:row,error:ie}=await admin.from("featured_promotion_payments").insert({promotion_id:promo.id,merchant_id:merchant.id,auth_user_id:user.id,amount,status:"pending"}).select("id").single();
    if(ie||!row)throw new Error("Could not initialize secure promotion payment");
-   const payload={amount:Number(amount.toFixed(2)),customer_name:String(merchant.merchant_name||merchant.shop_name||"MediFinder Merchant").slice(0,120),customer_phone:phone,customer_email:String(user.email||"").slice(0,180),redirect_url:base+"?action=return&payment_id="+encodeURIComponent(row.id),webhook_url:"https://rnpbglinkpsikeszcjcl.supabase.co/functions/v1/famgateway-checkout?action=webhook"};
+   const payload={amount:Number(amount.toFixed(2)),customer_name:String(merchant.merchant_name||merchant.shop_name||"MediFinder Merchant").slice(0,120),customer_phone:phone,customer_email:String(user.email||"").slice(0,180),redirect_url:base+"?action=return&payment_id="+encodeURIComponent(row.id),webhook_url:base+"?action=webhook"};
    const response=await fetch("https://famgateway.in/api/create-order",{method:"POST",headers:{"Content-Type":"application/json","X-Api-Key":env("FAMGATEWAY_API_KEY"),Accept:"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)}).catch(()=>null);
    if(!response)return json({error:"FamGateway request timed out. Check promotion payment status before retrying."},202);
    const raw=await response.text();let result:any={};try{result=JSON.parse(raw);}catch{}
