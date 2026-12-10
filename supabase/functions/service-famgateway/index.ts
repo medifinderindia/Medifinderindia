@@ -238,10 +238,46 @@ Deno.serve(async(req:Request)=>{
     }
     if(action==="cod") {
       const service=cleanText(body.service_type,20);
+      const requestId=cleanText(body.request_id,80);
       if(!["lab","nurse","ambulance"].includes(service)) return json({error:"Unsupported COD service."},400);
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) return json({error:"A valid booking request ID is required."},400);
       const q=await quote(service,body.booking_payload||{},user.id,userClientFor(req));
+      let {data:existing,error:existingError}=await admin.from("service_payment_drafts")
+        .select("id,status,booking_id,booking_claimed_at,amount")
+        .eq("user_id",user.id).eq("service_type",service).eq("payment_method","cod")
+        .eq("client_request_id",requestId).maybeSingle();
+      if(existingError) throw new Error("Could not check COD booking request.");
+      if(existing?.status==="booked"&&existing.booking_id) return json({status:"booked",booking_id:existing.booking_id,payment_status:"Unpaid",amount:Number(existing.amount||q.amount)});
+      if(existing?.booking_claimed_at) return json({status:"processing",draft_id:existing.id,amount:Number(existing.amount||q.amount)});
+      if(!existing){
+        const {data:created,error}=await admin.from("service_payment_drafts").insert({
+          id:crypto.randomUUID(),user_id:user.id,service_type:service,payment_method:"cod",
+          amount:q.amount,currency:"INR",status:"created",booking_payload:q.payload,
+          client_request_id:requestId,expires_at:new Date(Date.now()+30*60*1000).toISOString()
+        }).select("id,status,booking_id,booking_claimed_at,amount").single();
+        if(error){
+          if(error.code==="23505"){
+            const {data:retry}=await admin.from("service_payment_drafts").select("id,status,booking_id,booking_claimed_at,amount")
+              .eq("user_id",user.id).eq("service_type",service).eq("payment_method","cod").eq("client_request_id",requestId).maybeSingle();
+            existing=retry;
+          }else throw new Error("Could not save COD booking request: "+error.message);
+        }else existing=created;
+      }
+      if(existing?.status==="booked"&&existing.booking_id) return json({status:"booked",booking_id:existing.booking_id,payment_status:"Unpaid",amount:Number(existing.amount||q.amount)});
+      if(!existing?.id) throw new Error("COD booking request could not be saved.");
+      const claimAt=new Date().toISOString();
+      const {data:claim,error:claimError}=await admin.from("service_payment_drafts")
+        .update({booking_claimed_at:claimAt,updated_at:claimAt})
+        .eq("id",existing.id).is("booking_claimed_at",null).eq("status","created")
+        .select("id").maybeSingle();
+      if(claimError) throw new Error("Could not lock COD booking request.");
+      if(!claim) return json({status:"processing",draft_id:existing.id,amount:Number(existing.amount||q.amount)});
       const draft={user_id:user.id,service_type:service,payment_method:"cod",booking_payload:q.payload};
       const booking=await insertBooking(draft,"Unpaid",null);
+      const {error:finishError}=await admin.from("service_payment_drafts")
+        .update({status:"booked",booking_id:booking.id,updated_at:new Date().toISOString()})
+        .eq("id",existing.id).eq("booking_claimed_at",claimAt);
+      if(finishError) throw new Error("Booking was created but COD request finalization needs Admin review.");
       return json({status:"booked",booking_id:booking.id,payment_status:"Unpaid",amount:q.amount});
     }
     return json({error:"Unknown action"},400);
