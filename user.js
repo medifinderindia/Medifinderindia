@@ -26,19 +26,6 @@ let checkoutZoneBaseFee = 0; // authoritative base fee returned by the approved 
 let cartActivePatientId = localStorage.getItem('medi_cart_patient_id') || 'self';
 let pendingOnlineOrderId = (() => { try { const p = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null"); return p && p.orderId && Date.now() - Number(p.time || 0) < 1800000 ? String(p.orderId) : null; } catch (e) { return null; } })();
 
-// Customer-entered UPI reference (UTR). The database rejects online payments without a
-// valid 12-digit UTR, and the admin panel uses it to verify the money actually arrived.
-function mfReadUtr(inputId){
-  const el = document.getElementById(inputId);
-  const v = (el && el.value || '').replace(/\s+/g,'');
-  if (!/^[0-9]{12}$/.test(v)) {
-    if (el) { el.focus(); el.style.borderColor = '#ff4d4d'; }
-    return null;
-  }
-  if (el) el.style.borderColor = '#dcdde1';
-  return v;
-}
-
 // 'UPI' (paid via the UPI app deep link) or 'UPI_QR' (paid by scanning the
 // static QR) — set the moment the shopper picks one, saved as payment_mode.
 let selectedOnlinePaymentMethod = null;
@@ -5333,47 +5320,8 @@ function buildUpiDeepLink(amountRupees, orderIdForNote, app) {
 }
 
 async function handlePayWithUpiClick() {
-    if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
-    const amountRupees = getCartGrandTotalRupees();
-    if (amountRupees <= 0) { showToast('Your cart total is ₹0.00 — add items before paying.', 'error'); return; }
-    let previousAttempt = null;
-    try { previousAttempt = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null"); } catch (e) {}
-    if (!pendingOnlineOrderId || (previousAttempt && Number(previousAttempt.amount) > 0 && Math.abs(Number(previousAttempt.amount) - amountRupees) > 0.01)) pendingOnlineOrderId = generateOrderId();
-    const selectedApp = document.getElementById("mf-fg-payment-mode")?.value || "any";
-    if (selectedApp === "qr") { await startFamGatewayCheckout(); return; }
-    selectedOnlinePaymentMethod = "UPI";
-    localStorage.setItem("medi_last_upi_attempt", JSON.stringify({ amount: amountRupees.toFixed(2), orderId: pendingOnlineOrderId, app: selectedApp, time: Date.now() }));
-    const manualStep = document.getElementById("mf-manual-upi-confirm");
-    if (manualStep) manualStep.style.display = "block";
-    const statusMsg = document.getElementById("upi-pay-status-msg");
-    if (statusMsg) statusMsg.textContent = "Open " + (selectedApp === "any" ? "any UPI app" : selectedApp.toUpperCase()) + ", choose Pay to Mobile Number / UPI Number, enter 9593625498, verify the recipient name, and pay exactly the amount shown. Return here and enter the 12-digit UTR. Your order remains Pending until Admin verifies the payment.";
-    try {
-        await navigator.clipboard.writeText(UPI_PAYEE_MOBILE);
-        showToast("UPI mobile number copied. Open your selected UPI app and choose Pay to Mobile Number.", "success");
-    } catch (e) {
-        showToast("Pay to mobile number: " + UPI_PAYEE_MOBILE + ". Enter it manually in your UPI app.", "info");
-    }
-}
-
-
-const MF_POWERPAY_FUNCTION_URL = "https://rnpbglinkpsikeszcjcl.supabase.co/functions/v1/powerpay-checkout";
-async function mfPowerPayRequest(action, payload) {
-    if (!supabase) throw new Error("Secure payment service is unavailable. Please try again.");
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-    const session = sessionData?.session;
-    if (sessionError || !session?.access_token) throw new Error("Please sign in again before paying.");
-    const response = await fetch(MF_POWERPAY_FUNCTION_URL + "?action=" + encodeURIComponent(action), {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + session.access_token,
-            "apikey": (typeof SUPABASE_ANON_KEY !== "undefined" ? SUPABASE_ANON_KEY : "")
-        },
-        body: JSON.stringify(payload || {})
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "PayPower request failed (" + response.status + ").");
-    return result;
+    // All online orders use the provider-hosted FamGateway checkout.
+    await startFamGatewayCheckout();
 }
 
 const MF_FAMGATEWAY_FUNCTION_URL = "https://rnpbglinkpsikeszcjcl.supabase.co/functions/v1/famgateway-checkout";
@@ -11156,27 +11104,7 @@ function selectPaymentMethod(method){
   resetUpiSteps();
 }
 
-document.getElementById('lb_upiDoneBtn').addEventListener('click', ()=>{
-  if(!patientName.value.trim()){ alert("Please enter the patient's full name"); patientName.focus(); return; }
-  if(!validateLabAddress()) return;
-  upiStepAmount.style.display = "none";
-  upiStepConfirm.style.display = "";
-});
-document.getElementById('lb_upiConfirmBack').addEventListener('click', resetUpiSteps);
-document.getElementById('lb_upiConfirmYes').addEventListener('click', async ()=>{
-  const name = patientName.value.trim();
-  if(!name){ resetUpiSteps(); patientName.focus(); return; }
-  if(!validateLabAddress()){ resetUpiSteps(); return; }
-
-  const utr = mfReadUtr('lb_utrInput');
-  if(!utr){ alert("Enter the 12-digit UTR / reference number from your payment app."); return; }
-
-  const btn = document.getElementById('lb_upiConfirmYes');
-  btn.disabled = true; btn.textContent = "Submitting...";
-  await finalizeBooking('Paid', utr);
-  btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirm & Submit Booking';
-});
-
+// Legacy Lab UPI/UTR self-confirmation handlers removed. Online bookings use FamGateway hosted checkout and server verification only.
 document.getElementById('lb_rxUploadBox').addEventListener('click', ()=> document.getElementById('lb_rxFileInput').click());
 document.getElementById('lb_rxFileInput').addEventListener('change', (e)=>{
   const file = e.target.files[0];
@@ -11864,91 +11792,7 @@ function validateBookingForm(){
   return true;
 }
 
-// Tapping "I've Completed the Payment" first re-checks the required fields
-// (so nobody pays before the form is valid), then reveals the confirm step.
-document.getElementById('nb_upiDoneBtn').addEventListener('click', async ()=>{
-  await checkPincodeAvailability();
-  if(!validateBookingForm()) return;
-  document.getElementById('nb_upiStepAmount').style.display = "none";
-  document.getElementById('nb_upiStepConfirm').style.display = "";
-});
-document.getElementById('nb_upiConfirmBack').addEventListener('click', resetUpiSteps);
-
-document.getElementById('nb_upiConfirmYes').addEventListener('click', async ()=>{
-  if(!validateBookingForm()){ resetUpiSteps(); return; }
-  const utr = mfReadUtr('nb_utrInput');
-  if(!utr){ alert("Enter the 12-digit UTR / reference number from your payment app."); return; }
-  if(!currentUser){ const { data:_u } = await supabaseClient.auth.getUser(); currentUser = _u?.user || null; }
-  if(!currentUser){ alert('Please log in to book a nurse.'); resetUpiSteps(); return; }
-
-  const days = Math.max(1, parseInt(durationInput.value)||1);
-  const subtotal = selectedService.rate * days;
-  const charge = Math.round(subtotal * SERVICE_CHARGE_PCT);
-  const total = subtotal + charge;
-
-  const btn = document.getElementById('nb_upiConfirmYes');
-  btn.disabled = true; btn.textContent = "Submitting...";
-
-  if(!nbGeo){
-    try{ await nbCaptureGps(true); }catch(e){}
-    if(!nbGeo && !confirm('Your exact GPS location is not pinned. The nurse will only get the written address, which may be hard to find. Continue without GPS pin?')){
-      btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirm & Submit Booking'; resetUpiSteps(); return;
-    }
-  }
-
-  let prescriptionUrl = null;
-  if(selectedRxFile) prescriptionUrl = await uploadToMedia(selectedRxFile, 'nurse-prescriptions');
-
-  const payload = {
-    user_id: currentUser?.id || null,
-    patient_name: patientName.value.trim(),
-    patient_age: parseInt(patientAge.value) || null,
-    patient_religion: patientReligion.value.trim() || null,
-    gender: selectedGender,
-    service_type: selectedService.key,
-    service_label: selectedService.label,
-    scope_of_work: selectedService.scope,
-    rate: selectedService.rate,
-    rate_unit: selectedService.unit,
-    duration: days,
-    subtotal, service_charge: charge, total_amount: total,
-    doctor_name: doctorName.value.trim() || null,
-    prescription_url: prescriptionUrl,
-    book_date: bookDate.value,
-    book_time: bookTime.value,
-    addr_house: addrHouse.value.trim(), addr_street: addrStreet.value.trim(),
-    addr_landmark: addrLandmark.value.trim() || null, addr_city: addrCity.value.trim(),
-    addr_pincode: addrPincode.value.trim(), addr_state: addrState.value,
-    addr_lat: nbGeo ? nbGeo.lat : null, addr_lng: nbGeo ? nbGeo.lng : null, addr_accuracy_m: nbGeo ? Math.round(nbGeo.acc || 0) : null,
-    contact_no: contactNo.value.trim(), whatsapp_no: whatsappNo.value.trim(),
-    payment_method: 'upi', payment_status: 'pending', payment_utr: utr, razorpay_payment_id: null,
-    status: 'pending'
-  };
-
-  // The nurse_bookings table has CHECK constraints on payment_status / status whose
-  // allowed spelling differs between projects (Pending vs pending). Try the known
-  // spellings in order until the database accepts one, instead of failing the booking.
-  const _nbPayVariants = ['pending', 'Pending', 'Payment verification pending', 'Unpaid', 'unpaid'];
-  const _nbStatusVariants = ['pending', 'Pending'];
-  let error = null;
-  outer: for (const ps of _nbPayVariants) {
-    for (const st of _nbStatusVariants) {
-      payload.payment_status = ps; payload.status = st;
-      const res = await supabaseClient.from('nurse_bookings').insert(payload);
-      error = res.error;
-      if (!error) break outer;
-      if (!/check constraint/i.test(error.message || '')) break outer;
-    }
-  }
-  btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirm & Submit Booking';
-  if(error){ alert("Could not save your booking: " + error.message); return; }
-
-  sendWhatsAppNotification(payload);
-  pushHomeNotification("Nurse Booking Received", `Your nurse booking request for ${payload.patient_name} on ${payload.book_date} is pending review.`);
-  renderBookings();
-  if(sheetOpenViaHistory){ history.back(); } else { closeSheetUI(); }
-  showToast("Payment submitted! Admin will verify it, then a nurse will be assigned ⏳");
-});
+// Legacy Nurse UPI/UTR self-confirmation handlers removed. Online bookings use FamGateway hosted checkout and server verification only.
 
 function sendWhatsAppNotification(b){
   const fullAddress = [b.addr_house, b.addr_street, b.addr_landmark, b.addr_city, b.addr_state, b.addr_pincode].filter(Boolean).join(", ");
@@ -12399,34 +12243,15 @@ $("ab_cancelRideBtn").addEventListener("click", async () => {
 });
 
 function maybeShowPayment(booking){
-  const v = booking.payment_verification_status;
-  if (booking.payment_status === "paid" || v === "pending" || v === "verified") return;
-  if (document.getElementById("ab_payOverlay")) return;
-  const amount = Number(booking.fare_final || booking.fare_estimate || 0).toFixed(2);
-  const o = document.createElement("div");
-  o.id = "ab_payOverlay";
-  o.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;";
-  o.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:18px;text-align:center;font-family:inherit;">
-    <h3 style="margin:0 0 6px;">Pay for your ride</h3>
-    <p style="margin:0 0 10px;font-size:13px;color:#64748b;">Pay <b>\u20B9${amount}</b> to MediFinder India by UPI, then enter the UTR.</p>
-    <img src="medifinderqr.jpeg" alt="UPI QR" style="width:170px;max-width:60%;border-radius:10px;">
-    <div style="font-size:13px;margin:4px 0 10px;">9593625498@ibl</div>
-    <input id="ab_utrInput" inputmode="numeric" maxlength="12" placeholder="12-digit UTR / Ref. No." style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #dcdde1;border-radius:10px;text-align:center;letter-spacing:2px;margin-bottom:10px;">
-    <button id="ab_utrSubmit" style="width:100%;padding:12px;border:none;border-radius:10px;background:#1E9E6B;color:#fff;font-weight:800;cursor:pointer;margin-bottom:8px;">Payment Completed</button>
-    <button id="ab_utrLater" style="width:100%;padding:10px;border:1px solid #dcdde1;border-radius:10px;background:#fff;cursor:pointer;">Pay later</button>
-  </div>`;
-  document.body.appendChild(o);
-  document.getElementById("ab_utrLater").onclick = () => o.remove();
-  document.getElementById("ab_utrSubmit").onclick = async () => {
-    const utr = mfReadUtr("ab_utrInput");
-    if (!utr) { showToast("Enter the 12-digit UTR from your payment app", "error"); return; }
-    const btn = document.getElementById("ab_utrSubmit"); btn.disabled = true; btn.textContent = "Submitting...";
-    const { error } = await supabase.rpc("submit_ambulance_payment", { p_booking: booking.id, p_utr: utr });
-    if (error) { btn.disabled = false; btn.textContent = "Payment Completed"; showToast(error.message, "error"); return; }
-    o.remove();
-    showToast("Payment submitted \u2014 admin will verify it shortly");
-    refreshHistory();
-  };
+  if (!booking) return;
+  const paymentStatus = String(booking.payment_status || "").toLowerCase();
+  const verification = String(booking.payment_verification_status || "").toLowerCase();
+  if (paymentStatus === "paid" || verification === "verified" || verification === "pending") return;
+  if (String(booking.payment_method || "").toLowerCase() === "cod") {
+    showToast("COD settlement is due to the assigned service partner. No manual UPI payment is accepted.", "info");
+  } else {
+    showToast("Payment status is not verified. Please contact MediFinder support; do not pay by manual UPI.", "error");
+  }
 }
 
 $("ab_historyFab").addEventListener("click", () => { openHistory(); refreshHistory(); });
