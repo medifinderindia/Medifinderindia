@@ -4094,3 +4094,4 @@ window.switchRiderTab = function (t) { closeNoti(); _sw.apply(this, arguments); 
   const _lo = window.processGlobalLogout;
   if (typeof _lo === 'function') window.processGlobalLogout = function () { try { localStorage.removeItem(KEY); } catch (e) {} return _lo.apply(this, arguments); };
 })();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>mfMountPartnerCODPanel(),{once:true});else mfMountPartnerCODPanel();
