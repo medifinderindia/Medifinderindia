@@ -149,16 +149,19 @@ begin
   end if;
 
   if public.is_admin() then
-    if new.remittance_status in ('verified','rejected') then
+    if new.remittance_status = 'verified' then
       new.verified_at := now();
       new.verified_by := v_uid;
+    elsif new.remittance_status = 'rejected' then
+      new.verified_at := null;
+      new.verified_by := null;
     end if;
     new.updated_at := now();
     return new;
   end if;
 
   if v_uid is null or old.partner_auth_user_id <> v_uid
-     or old.remittance_status <> 'due'
+     or old.remittance_status not in ('due','rejected')
      or new.remittance_status <> 'submitted'
      or new.id <> old.id
      or new.service_type <> old.service_type
@@ -196,3 +199,15 @@ for each row execute function public.guard_partner_cod_remittance();
 
 comment on table public.partner_cod_remittances is
   'Cash collected by assigned delivery/service partners from customers and later remitted to MediFinder India. This is company receivable, not partner earnings.';
+
+-- Admin finance view listens for COD collection and remittance updates.
+do $
+begin
+  if exists (select 1 from pg_publication where pubname='supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname='supabase_realtime' and schemaname='public' and tablename='partner_cod_remittances'
+     ) then
+    alter publication supabase_realtime add table public.partner_cod_remittances;
+  end if;
+end $;
