@@ -130,7 +130,7 @@ async function nbWarehouse(p: Parcel): Promise<string> {
 async function nbQuote(p: Parcel): Promise<Quote[]> {
   if (!env("NIMBUS_API_KEY") || !env("NIMBUS_API_SECRET")) throw new Error("NimbusPost key/secret not set");
   if (p.isReturn) return [];
-  await nbWarehouse(p); // fail early (-> Shiprocket) when this merchant has no NimbusPost warehouse
+  await nbWarehouse(p); // fail closed when the verified pickup has no NimbusPost warehouse
   const body: any = { pickupPincode: p.pickup.pincode, deliveryPincode: p.drop.pincode, paymentMode: p.cod ? "cod" : "prepaid", packages: [{ weight: Math.max(1, Math.round(p.weightKg * 1000)), length: 10, width: 10, height: 10 }] };
   if (p.cod) body.orderValuePaise = Math.round(p.value * 100);
   const j = await nbFetch("/v2/serviceability", { method: "POST", body: JSON.stringify(body) });
@@ -303,7 +303,7 @@ Deno.serve(async (req) => {
       }
       const ids = [...quantities.keys()];
       const { data: meds, error: medsError } = await admin.from("medicines")
-        .select("id,merchant_id,shop_name,selling_price,unit_price,mrp,stock_qty,status,weight_kg,product_name")
+        .select("id,merchant_id,selling_price,unit_price,mrp,stock_qty,status,weight_kg,product_name")
         .in("id", ids);
       if (medsError || !meds || meds.length !== ids.length) {
         return json({ success: false, error: "Cart inventory could not be verified." }, 409);
