@@ -5427,27 +5427,62 @@ header {
 #page-shop-detail .sd-badge-muted { background: #f4f6f8; color: #a4b0be; }
 
 #page-shop-detail .sd-contact-row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 4px 0 14px;
+    align-items: stretch;
 }
-#page-shop-detail .sd-contact-btn {
-    flex: 1;
+#page-shop-detail .sd-contact-row .sd-contact-btn {
+    min-width: 0;
+    min-height: 52px;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 9px 6px;
-    border-radius: 10px;
-    background: #f7f8fa;
-    border: 1px solid #eef2f5;
-    color: var(--text-color);
-    font-size: 0.72rem;
-    font-weight: 700;
+    gap: 8px;
+    padding: 11px 8px;
+    border-radius: 14px;
+    background: #fff;
+    border: 1px solid #e8edf2;
+    color: #b42332;
+    box-shadow: 0 4px 12px rgba(20, 35, 55, .07);
+    font-size: .82rem;
+    line-height: 1.15;
+    font-weight: 800;
     text-decoration: none;
+    white-space: nowrap;
+    transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
 }
-#page-shop-detail .sd-contact-btn:active { transform: scale(0.96); }
-#page-shop-detail .sd-contact-btn.sd-whatsapp { color: #25d366; }
+#page-shop-detail .sd-contact-row .sd-contact-btn i {
+    font-size: 1.05rem;
+    flex: 0 0 auto;
+}
+#page-shop-detail .sd-contact-row #sd-call-btn {
+    color: #fff;
+    background: linear-gradient(135deg, #f04455, #d51f3b);
+    border-color: transparent;
+    box-shadow: 0 6px 16px rgba(213, 31, 59, .22);
+}
+#page-shop-detail .sd-contact-row .sd-contact-btn.sd-whatsapp {
+    color: #fff;
+    background: linear-gradient(135deg, #2ed477, #159b55);
+    border-color: transparent;
+    box-shadow: 0 6px 16px rgba(21, 155, 85, .20);
+}
+#page-shop-detail .sd-contact-row .sd-contact-btn:active {
+    transform: translateY(1px) scale(.97);
+    filter: brightness(.96);
+}
+@media (max-width: 380px) {
+    #page-shop-detail .sd-contact-row { gap: 6px; }
+    #page-shop-detail .sd-contact-row .sd-contact-btn {
+        min-height: 48px;
+        padding: 9px 4px;
+        gap: 5px;
+        font-size: .72rem;
+    }
+}
 
 #page-shop-detail .sd-address-line {
     margin: 0 0 6px;
