@@ -108,7 +108,7 @@ Deno.serve(async(req:Request)=>{
    if(!response)return json({error:"FamGateway request timed out. Check promotion payment status before retrying."},202);
    const raw=await response.text();let result:any={};try{result=JSON.parse(raw);}catch{}
    const d=result?.data&&typeof result.data==="object"?result.data:result;
-   const gatewayId=String(d?.order_id||"");const paid=Number(d?.payable_amount??d?.amount);let checkout:URL|null=null;try{checkout=new URL(String(d?.checkout_url||d?.payment_url||d?.url||""));}catch{}
+   const gatewayId=String(d?.order_id||d?.id||"");const paid=Number(d?.payable_amount??d?.amount);let checkout:URL|null=null;try{checkout=new URL(String(d?.checkout_url||d?.payment_url||d?.url||""));}catch{}
    if(!response.ok||String(result?.status||"").toLowerCase()!=="success"||!gatewayId||!Number.isFinite(paid)||Math.abs(paid-amount)>=0.01||!checkout||checkout.protocol!=="https:"||checkout.hostname!=="famgateway.in"||checkout.pathname!=="/pay.php"){
     await admin.from("featured_promotion_payments").update({status:"failed"}).eq("id",row.id);
     return json({error:"FamGateway did not return a valid checkout link. No promotion was activated."},502);
