@@ -137,7 +137,9 @@ begin
     new.amount := v_amount;
     new.currency := 'INR';
     new.collection_status := 'collected';
-    new.collected_at := coalesce(new.collected_at,now());
+    new.collected_at := now();
+    new.created_at := now();
+    new.updated_at := now();
     new.remittance_status := 'due';
     new.remittance_amount := null;
     new.remittance_reference := null;
