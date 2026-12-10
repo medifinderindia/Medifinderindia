@@ -6408,28 +6408,20 @@ function getOrderDisplayStatus(order) {
 }
 
 function buildOrderStatusTimeline(order) {
-    const s = (order?.status || '').toLowerCase();
-    if (s === 'cancelled') {
-        return [
-            { label: 'Order Placed', done: true },
-            { label: 'Cancelled', done: true, isCancelled: true }
-        ];
-    }
-    const stageOrder = ['pending', 'accepted', 'in_transit', 'delivered'];
-    const stageIndexMap = {
-        pending: 0, accepted: 1, arrived_at_store: 1, packed: 1,
-        broadcasted: 2, picked_up: 2, shipped: 2, out_for_delivery: 2,
-        delivered: 3
-    };
-    const currentIdx = stageIndexMap[s] ?? 0;
-    const shippedLabel = getOrderDisplayStatus(order) === 'Shipped' ? 'Shipped' : 'Out for Delivery';
-    const stages = [
-        { label: 'Order Placed', idx: 0 },
-        { label: 'Accepted', idx: 1 },
-        { label: shippedLabel, idx: 2 },
-        { label: 'Delivered', idx: 3 }
+    const s = String(order && order.status || '').toLowerCase();
+    const local = ['express','sameday','same_day','same-day'].includes(String(order && order.delivery_speed || '').toLowerCase());
+    if (s === 'cancelled' || s === 'rejected') return [
+        {label:'Order Placed',done:true},
+        {label:s === 'rejected' ? 'Rejected' : 'Cancelled',done:true,isCancelled:true}
     ];
-    return stages.map(st => ({ label: st.label, done: currentIdx >= st.idx, active: currentIdx === st.idx }));
+    const steps = local
+        ? ['Order Placed','Accepted','Processing','Rider Assigned','Picked Up','Out for Delivery','Delivered']
+        : ['Order Placed','Accepted','Packed','Shipped','In Transit','Out for Delivery','Delivered'];
+    const stateIndex = local
+        ? {pending:0,accepted:1,processing:2,arrived_at_store:2,packed:2,broadcasted:3,shipped:4,picked_up:4,out_for_delivery:5,delivered:6}
+        : {pending:0,accepted:1,processing:2,arrived_at_store:2,packed:2,shipped:3,in_transit:4,picked_up:4,out_for_delivery:5,delivered:6};
+    const current = stateIndex[s] == null ? 0 : stateIndex[s];
+    return steps.map((label,index)=>({label:label,done:index<=current,active:index===current}));
 }
 
 async function fetchReturnForOrder(orderId) {
@@ -6738,7 +6730,7 @@ function listenToUserOrders() {
         userOrdersChannel = supabase
             .channel('user-orders-realtime')
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, (payload) => {                const updated = payload.new;
-                if (updated.user_email !== currentUserEmail) return;
+                if (updated.user_id !== currentAuthUserId && (!updated.user_email || updated.user_email !== currentUserEmail)) return;
                 let active = JSON.parse(localStorage.getItem('medi_active_orders')) || [];
                 let completed = JSON.parse(localStorage.getItem('medi_completed_orders')) || [];
                 const id = updated.order_id || updated.id;
@@ -6756,7 +6748,7 @@ function listenToUserOrders() {
                 localStorage.setItem('medi_completed_orders', JSON.stringify(completed));
                 renderOrdersUI();
                 const statusText = (updated.status || '').toLowerCase();
-                const statusMap = { pending: 'Order Placed', accepted: 'Accepted by pharmacy', arrived_at_store: 'Rider at pharmacy', picked_up: 'Picked up by rider', shipped: 'Order shipped', out_for_delivery: 'Out for delivery', delivered: 'Delivered!', broadcasted: 'Rider search active', cancelled: 'Order cancelled' };
+                const statusMap = { pending: 'Order Placed', accepted: 'Accepted by pharmacy', arrived_at_store: 'Rider at pharmacy', picked_up: 'Picked up by rider', shipped: 'Order shipped', in_transit: 'Courier in transit', out_for_delivery: 'Out for delivery', delivered: 'Delivered!', broadcasted: 'Rider search active', cancelled: 'Order cancelled' };
                 showToast(statusMap[statusText] || `Order status: ${updated.status}`, statusText === 'delivered' ? 'success' : statusText === 'cancelled' ? 'error' : 'info');
 
                 const trackingModal = document.getElementById('tracking-modal');
