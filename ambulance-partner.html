@@ -1537,7 +1537,7 @@ async function mfRecordPartnerCOD(serviceType, bookingId){
 async function mfMountPartnerCODPanel(){
   const client=supabaseClient;
   if(!client)return;
-  const host=document.getElementById('earningsContent');
+  const host=document.getElementById('earningsView');
   if(!host)return;
   const {data:{user},error:authError}=await client.auth.getUser();
   if(authError||!user)return;
