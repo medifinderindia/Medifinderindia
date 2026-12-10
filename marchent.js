@@ -3889,6 +3889,8 @@ console.log("marchent.js v15 loaded");
       const { data, error } = await sb.functions.invoke('featured-promotion-payment?action=create', { body: { promotion_id: promo.id } });
       if (error) throw new Error(error.message || 'Could not start FamGateway checkout.');
       if (data && data.error) throw new Error(data.error);
+      if (data && data.status === 'processing') throw new Error(data.notice || 'Payment session is still being prepared. Check the same promotion before retrying.');
+      if (data && data.status === 'active') { showToast('Promotion payment is already verified.'); await reloadPromo(); return; }
       const paymentUrl = String(data && data.payment_url || '');
       let checkout; try { checkout = new URL(paymentUrl); } catch (_) {} if (!checkout || checkout.protocol !== 'https:' || checkout.hostname !== 'famgateway.in' || checkout.pathname !== '/pay.php') throw new Error('FamGateway did not return a valid hosted payment page.');
       showToast('Opening secure FamGateway payment…');
@@ -4008,7 +4010,8 @@ console.log("marchent.js v15 loaded");
           const { error: uploadError } = await sb.storage.from('sponsored-banners').upload(uploadedPath, file, { contentType: file.type, upsert: false }); if (uploadError) throw uploadError;
           const imageUrl = sb.storage.from('sponsored-banners').getPublicUrl(uploadedPath).data.publicUrl; BtnState.start(btn, 'Creating secure payment…');
           const created = await sponsoredBannerCall('create', { product_id: Number(productId), image_url: imageUrl });
-          if (!created.payment_url || !/^https:\/\/famgateway\.in\/pay\.php(?:\?|$)/i.test(created.payment_url)) throw new Error('FamGateway did not return a valid payment page.');
+          if (created.status === 'processing' || !created.payment_url) { uploadedPath = ''; showToast(created.notice || 'Payment session is being checked. Refresh the banner list before retrying.'); await renderSponsoredBannerRows(); return; }
+          if (!/^https:\/\/famgateway\.in\/pay\.php(?:\?|$)/i.test(created.payment_url)) throw new Error('FamGateway did not return a valid payment page.');
           showToast('Banner uploaded. Opening secure FamGateway payment…'); window.location.assign(created.payment_url);
         } catch (err) { if (uploadedPath) { try { await sb.storage.from('sponsored-banners').remove([uploadedPath]); } catch (_) {} } console.error('[Sponsored banner]', err); BtnState.fail(btn, 'Could not start payment'); showToast(err.message || 'Could not start sponsored banner payment.', 'error'); }
       });
