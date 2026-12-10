@@ -7839,3 +7839,15 @@ html[data-theme="dark"] picture {
 .mf-help-photo-label{display:block;padding:10px;border:1px dashed #cbd5e1;border-radius:10px;font-size:12px}
 .mf-help-photo-note{font-size:11px;color:#9b2839}
 @media(max-width:380px){.mf-help-contact{grid-template-columns:1fr}}
+
+.mf-help-contact-action{display:flex;align-items:center;gap:8px;min-height:42px;padding:10px;border:1px solid #e9edf2;border-radius:11px;background:#fff;color:#344054;text-decoration:none;font-size:11px;font-weight:700}
+.mf-help-contact-action i{color:#D6334A}
+.mf-complaint-label{display:flex;flex-direction:column;gap:6px;margin:12px 0;font-size:12px;font-weight:700;color:#344054}
+.mf-complaint-label input,.mf-complaint-label select,.mf-complaint-label textarea{width:100%;min-width:0;padding:11px 12px;border:1px solid #dfe4eb;border-radius:10px;background:#fff;color:#263142;font:inherit;font-weight:500;box-sizing:border-box}
+.mf-complaint-label textarea{resize:vertical;min-height:100px}
+#mf-complaint-submit{width:100%;margin-top:8px}
+.mf-complaint-history-card{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid #e9edf2;border-radius:12px;margin:10px 0;background:#fff}
+.mf-complaint-history-card b{font-size:13px;color:#263142}
+.mf-complaint-history-card span,.mf-complaint-history-card small{font-size:10px;color:#718096}
+.mf-complaint-history-card .mf-complaint-status{align-self:flex-start;padding:4px 8px;border-radius:20px;background:#edf8f2;color:#167b4c;font-weight:800;text-transform:capitalize}
+.mf-complaint-history-card p{font-size:12px;line-height:1.5;color:#4b5563;margin:4px 0 0}
