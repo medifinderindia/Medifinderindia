@@ -3754,11 +3754,29 @@ function renderShopDetail(m, totalOrders) {
 
     const bannerImg = document.getElementById('sd-banner-img');
     const logoImg = document.getElementById('sd-logo-img');
-    const logoSrc = m.merchant_avatar || m.avatar_url || '';
-    if (bannerImg) bannerImg.src = m.shop_banner_url || logoSrc || '';
+    const bannerSrc = String(m.shop_banner_url || m.merchant_avatar || m.avatar_url || '').trim();
+    // If a merchant has uploaded a shop cover but has not set a separate logo,
+    // reuse the cover as the square shop avatar instead of showing a blank tile.
+    const logoSrc = String(m.merchant_avatar || m.avatar_url || m.shop_banner_url || '').trim();
+    if (bannerImg) {
+        if (bannerSrc) {
+            bannerImg.src = bannerSrc;
+            bannerImg.style.display = 'block';
+            bannerImg.onerror = function () { this.style.display = 'none'; };
+        } else {
+            bannerImg.removeAttribute('src');
+            bannerImg.style.display = 'none';
+        }
+    }
     if (logoImg) {
-        if (logoSrc) { logoImg.src = logoSrc; logoImg.style.display = 'block'; }
-        else { logoImg.style.display = 'none'; }
+        if (logoSrc) {
+            logoImg.src = logoSrc;
+            logoImg.style.display = 'block';
+            logoImg.onerror = function () { this.style.display = 'none'; };
+        } else {
+            logoImg.removeAttribute('src');
+            logoImg.style.display = 'none';
+        }
     }
 
     const statusBadge = document.getElementById('sd-status-badge');
