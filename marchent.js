@@ -790,6 +790,10 @@ console.log("marchent.js v15 loaded");
         if (warehouseInsertError) throw warehouseInsertError;
       }
       if (String(cur.bank_status || '').toLowerCase() !== 'verified') patch.bank_status = 'pending';
+      const { data: authData, error: authError } = await sb.auth.getUser();
+      if (authError || !authData?.user?.id) throw new Error('Please sign in again before accepting merchant policies.');
+      const { error: legalError } = await sb.from('partner_policy_acceptances').insert([{ partner_type: 'merchant', partner_id: String(mid), terms_version: 'MERCHANT-TC-2026-12-10-v1', privacy_version: 'MERCHANT-PP-2026-12-10-v1', acceptance_source: 'merchant_kyc_submission' }]);
+      if (legalError) throw legalError;
       const { error } = await sb.from('merchants').update(patch).eq('id', mid);
       if (error) throw error;
       // keep the admin review queue (merchant_kyc) in step
@@ -5359,7 +5363,7 @@ console.log("marchent.js v15 loaded");
         <div class="review-row"><span>Account / IFSC</span><span>${esc(d.bank.accountNumber)} / ${esc(d.bank.ifsc)}</span></div>${docRow('Document', 'bank', d.bank.doc)}
       </div>
       <p style="font-size:12.5px;color:var(--ink-500)">By submitting, your business details are locked until our team completes verification.</p>
-      <p style="font-size:12.5px;color:var(--ink-500);margin-top:6px">By submitting you agree to our <a href="${esc(TERMS_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Terms &amp; Conditions</a> and <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Privacy Policy</a>.</p>`;
+      <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:13px;color:var(--ink-700);line-height:1.5"><input type="checkbox" id="merchantLegalAcceptance" style="margin-top:3px;accent-color:var(--red-600)"> <span>I have read and agree to the <a href="${esc(TERMS_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Merchant Terms &amp; Conditions</a> and acknowledge the <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Merchant Privacy Policy</a>. My acceptance date and policy versions will be recorded.</span></label>`;
   }
 
   function validateIdNumber(type, num) {
@@ -5566,6 +5570,8 @@ console.log("marchent.js v15 loaded");
       const d = state.wizard.draft;
       const missing = WIZARD_STEPS.findIndex(s => s.key !== 'review' && !stepComplete(s.key, d));
       if (missing !== -1) { showToast(`Complete "${WIZARD_STEPS[missing].title}" first`, 'error'); state.wizard.step = missing; redraw(); return; }
+      const legalTick = document.getElementById('merchantLegalAcceptance');
+      if (!legalTick || !legalTick.checked) { showToast('Please accept the Merchant Terms & Conditions and Privacy Policy before submitting.', 'error'); return; }
       BtnState.start(btn, 'Submitting…');
       try {
         state.merchant = await DB.submitKyc(d, state.wizard.files);
