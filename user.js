@@ -12101,6 +12101,7 @@ function calcFare(type, distanceKm){
 })();
 
 let userLiveLat = null, userLiveLng = null;
+let userDropLat = null, userDropLng = null;
 let allDrivers = [];
 let activeTypeFilter = "all";
 let selectedDriver = null;
@@ -12134,6 +12135,17 @@ async function geocodePickup(){
   } catch (e) { console.error("geocode failed", e); }
   return false;
 }
+async function geocodeDrop(){
+  const q=$("ab_bkDestination")?.value.trim();
+  if(!q)return false;
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(q)}`);
+    const j=await r.json();
+    if(j&&j[0]){userDropLat=parseFloat(j[0].lat);userDropLng=parseFloat(j[0].lon);return Number.isFinite(userDropLat)&&Number.isFinite(userDropLng);}
+  }catch(e){console.error("destination geocode failed",e);}
+  return false;
+}
+$("ab_bkDestination")?.addEventListener("input",()=>{userDropLat=null;userDropLng=null;});
 // If the user edits the pickup text by hand, old GPS coords are stale -> drop them
 $("ab_pickupInput").addEventListener("input", () => { userLiveLat = null; userLiveLng = null; });
 $("ab_pickupInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("ab_searchBtn").click(); } });
@@ -12224,9 +12236,10 @@ function openBookingModal(driverId, items){
   selectedDriver = items.find(d => String(d.id) === String(driverId));
   if (!selectedDriver) return;
   $("ab_bookingAmbInfo").innerHTML =
-    `🚑 <b>${escapeHtml(selectedDriver.driver_name)}</b> — ${TYPE_LABEL[selectedDriver.vehicle_type]} — Plate ${escapeHtml(selectedDriver.plate_number)}`;
-  $("ab_fareDisplay").textContent = `₹${selectedDriver._fare}`;
+    `🚑 <b>${TYPE_LABEL[selectedDriver.vehicle_type]}</b> — Nearest verified driver will be assigned after confirmation.`;
+  $("ab_fareDisplay").textContent = "Verified fare on confirmation";
   $("ab_bkDestination").value = $("ab_destinationInput").value || "";
+  userDropLat=null;userDropLng=null;
   $("ab_bkPatientName").value = "";
   $("ab_bkPhone").value = "";
   $("ab_bookingMsg").textContent = "";
@@ -12245,14 +12258,21 @@ $("ab_confirmBookBtn").addEventListener("click", async () => {
     if(!userLiveLat)await geocodePickup();
     if(!userLiveLat)throw new Error("Pickup location / GPS is required.");
     if(!supabase)throw new Error("Booking service unavailable — please call 9593625498.");
+    const dropAddress=$("ab_bkDestination").value.trim();
+    if(!dropAddress)throw new Error("Enter the hospital or destination address.");
+    if(!Number.isFinite(userDropLat)||!Number.isFinite(userDropLng)){
+      if(!await geocodeDrop())throw new Error("Could not locate the destination. Enter a clearer hospital or address.");
+    }
     const payload={
-      driver_id:selectedDriver.id,
       patient_name:$("ab_bkPatientName").value.trim(),
       contact_phone:phone,
       pickup_address:$("ab_pickupInput").value.trim()||"Current location",
       pickup_lat:userLiveLat,
       pickup_lon:userLiveLng,
-      drop_address:$("ab_bkDestination").value.trim()||"To be confirmed"
+      drop_address:dropAddress,
+      drop_lat:userDropLat,
+      drop_lon:userDropLng,
+      vehicle_type:selectedDriver.vehicle_type
     };
     const method=$("ab_paymentMethod")?.value||"cod";
     if(typeof window.mfStartServiceBooking!=="function")throw new Error("Secure ambulance payment is not ready. Please refresh and try again.");
@@ -12261,7 +12281,7 @@ $("ab_confirmBookBtn").addEventListener("click", async () => {
     if(result?.status!=="booked"||!result.booking_id)throw new Error("Ambulance booking was not confirmed.");
     closeModal("bookingModal");
     await window.mfShowAmbulanceBooking(result.booking_id);
-    showToast("Ambulance request sent — waiting for a driver to accept");
+    showToast(`Ambulance request sent. COD due to assigned driver: ₹${Number(result.amount||0).toFixed(0)}`);
   } catch(err) {
     console.error("[Ambulance booking]",err);
     $("ab_bookingMsg").textContent=err?.message||"Failed to book — please try again or call 9593625498.";
