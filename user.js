@@ -6807,6 +6807,36 @@ window.openMyComplaintsSheet = async function() {
     }
 };
 
+async function setupOrdersPageModules() {
+    const listContainer = document.getElementById('order-list');
+    if (!listContainer) return;
+    await refreshOrdersFromServer();
+
+    const tabBtnsWrapper = document.querySelector('.order-tabs, .tabs, .tab-btn')?.closest?.('div') || null;
+    document.querySelectorAll('.tab-btn').forEach(btn => { btn.style.display = 'none'; });
+    if (tabBtnsWrapper && tabBtnsWrapper.querySelectorAll('.tab-btn').length === tabBtnsWrapper.children.length) {
+        tabBtnsWrapper.style.display = 'none';
+    }
+
+    renderOrdersUI();
+    listenToUserOrders();
+    const search = document.getElementById('mf-order-search');
+    const filter = document.getElementById('mf-order-status-filter');
+    if (search && search.dataset.bound !== '1') {
+        search.dataset.bound = '1';
+        search.addEventListener('input', renderOrdersUI);
+    }
+    if (filter && filter.dataset.bound !== '1') {
+        filter.dataset.bound = '1';
+        filter.addEventListener('change', renderOrdersUI);
+    }
+    const noOrderHelp = document.getElementById('mf-no-order-payment-help');
+    if (noOrderHelp && noOrderHelp.dataset.bound !== '1') {
+        noOrderHelp.dataset.bound = '1';
+        noOrderHelp.addEventListener('click', () => window.openOrderComplaintForm('', 'Payment'));
+    }
+}
+
 let userOrdersChannel = null;
 let userRxOrdersChannel = null;
 function listenToUserOrders() {
@@ -6874,10 +6904,22 @@ function listenToUserOrders() {
 function renderOrdersUI() {
     const listContainer = document.getElementById('order-list');
     if (!listContainer) return;
-    const orders = getUnifiedOrdersList();
+    const allOrders = getUnifiedOrdersList();
+    const query = String(document.getElementById('mf-order-search')?.value || '').trim().toLowerCase();
+    const statusFilter = String(document.getElementById('mf-order-status-filter')?.value || 'all').toLowerCase();
+    const orders = allOrders.filter(order => {
+        const id = String(order.order_id || order.id || '').toLowerCase();
+        const product = String(order.items_text || order.product_name || '').toLowerCase();
+        const status = String(order.status || '').toLowerCase();
+        const display = String(getOrderDisplayStatus(order) || '').toLowerCase().replace(/\s+/g, '_');
+        const matchesQuery = !query || id.includes(query) || product.includes(query);
+        const matchesStatus = statusFilter === 'all' || status === statusFilter || display === statusFilter;
+        return matchesQuery && matchesStatus;
+    });
 
     if (orders.length === 0) {
-        listContainer.innerHTML = `<div class="cart-item-placeholder" style="text-align:center;padding:40px;color:#747d8c;"><p><i class="fa-solid fa-box-open" style="font-size:2rem;color:#ccc;margin-bottom:10px;"></i><br>No orders yet.</p></div>`;
+        const message = allOrders.length ? 'No orders match your search or filter.' : 'No orders yet.';
+        listContainer.innerHTML = `<div class="cart-item-placeholder" style="text-align:center;padding:40px;color:#747d8c;"><p><i class="fa-solid fa-box-open" style="font-size:2rem;color:#ccc;margin-bottom:10px;"></i><br>${message}</p></div>`;
         return;
     }
 
