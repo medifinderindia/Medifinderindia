@@ -44,15 +44,19 @@
   }
 
   function showManageButton() {
+    // Keep the consent control unobtrusive: place it in the site footer instead
+    // of showing a fixed floating pill on every page.
     if (document.getElementById('mf-consent-manage')) return;
+    var footer = document.querySelector('footer, .footer, .foot');
+    if (!footer) return;
     var manage = document.createElement('button');
     manage.id = 'mf-consent-manage';
     manage.type = 'button';
     manage.textContent = 'Privacy settings';
     manage.setAttribute('aria-label', 'Open analytics privacy settings');
-    manage.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483000;border:1px solid #ddd;border-radius:20px;background:#fff;color:#333;padding:8px 12px;font:600 12px Arial,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.12);';
+    manage.style.cssText = 'display:inline-block;margin:8px 0;padding:4px 0;border:0;background:transparent;color:inherit;text-decoration:underline;font:inherit;font-size:12px;cursor:pointer;';
     manage.addEventListener('click', function () { showBanner(true); });
-    document.body.appendChild(manage);
+    footer.appendChild(manage);
   }
 
   function showBanner(force) {
