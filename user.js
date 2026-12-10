@@ -7,7 +7,7 @@ function mfEsc(v) {
 const supabase = (typeof SUPABASE_URL !== 'undefined' && typeof SUPABASE_KEY !== 'undefined' && window.supabase) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
 window.supabaseClient = supabase; // shared with offer.js
 
-let __mfBuyNowCheckout=(()=>{try{const b=JSON.parse(localStorage.getItem("mf_buy_now_checkout")||"null"),p=JSON.parse(localStorage.getItem("mf_famgateway_pending")||"null");if(b&&Array.isArray(b.checkoutItems)&&(p||localStorage.getItem("mf_powerpay_pending")||Date.now()-Number(b.createdAt||0)<1800000))return b;if(b)localStorage.removeItem("mf_buy_now_checkout")}catch(e){}return null})();let currentCart=__mfBuyNowCheckout?__mfBuyNowCheckout.checkoutItems:(JSON.parse(localStorage.getItem('medi_cart'))||[]);
+let __mfBuyNowCheckout=(()=>{try{const b=JSON.parse(localStorage.getItem("mf_buy_now_checkout")||"null"),p=JSON.parse(localStorage.getItem("mf_famgateway_pending")||"null");if(b&&Array.isArray(b.checkoutItems)&&(p||null||Date.now()-Number(b.createdAt||0)<1800000))return b;if(b)localStorage.removeItem("mf_buy_now_checkout")}catch(e){}return null})();let currentCart=__mfBuyNowCheckout?__mfBuyNowCheckout.checkoutItems:(JSON.parse(localStorage.getItem('medi_cart'))||[]);
 let patientsData = JSON.parse(localStorage.getItem('medi_patients')) || [];
 let selectedOrderPatient = { id: '', name: '' };
 let alarmsData = JSON.parse(localStorage.getItem('medi_alarms')) || [];
@@ -25,19 +25,6 @@ let selectedDeliverySpeedFee = 0;
 let checkoutZoneBaseFee = 0; // authoritative base fee returned by the approved service-zone RPC
 let cartActivePatientId = localStorage.getItem('medi_cart_patient_id') || 'self';
 let pendingOnlineOrderId = (() => { try { const p = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null"); return p && p.orderId && Date.now() - Number(p.time || 0) < 1800000 ? String(p.orderId) : null; } catch (e) { return null; } })();
-
-// Customer-entered UPI reference (UTR). The database rejects online payments without a
-// valid 12-digit UTR, and the admin panel uses it to verify the money actually arrived.
-function mfReadUtr(inputId){
-  const el = document.getElementById(inputId);
-  const v = (el && el.value || '').replace(/\s+/g,'');
-  if (!/^[0-9]{12}$/.test(v)) {
-    if (el) { el.focus(); el.style.borderColor = '#ff4d4d'; }
-    return null;
-  }
-  if (el) el.style.borderColor = '#dcdde1';
-  return v;
-}
 
 // 'UPI' (paid via the UPI app deep link) or 'UPI_QR' (paid by scanning the
 // static QR) — set the moment the shopper picks one, saved as payment_mode.
@@ -2348,6 +2335,93 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
 })();
 /* ===== /PRODUCT DETAILS deep link ===== */
 ;
+
+// Product-scoped, approved-FAQ assistant. It answers only from product fields and
+// the reviewed product_faqs table; it never diagnoses or recommends a dose.
+function mfProductFaqCategory(data) {
+    const t=String(data?.productType||data?.product_type||data?.category||'medicine').toLowerCase();
+    if(/instrument|device|equipment/.test(t))return 'instrument';
+    if(/personal|skin|hygiene|cosmetic/.test(t))return 'personal_care';
+    if(/baby|mother|infant/.test(t))return 'baby_mother';
+    if(/nutrition|supplement|vitamin/.test(t))return 'nutrition';
+    return 'medicine';
+}
+function mfProductText(data, keys) {
+    for(const k of keys){const v=data?.[k];if(v!==undefined&&v!==null&&String(v).trim())return String(v).trim();}
+    return '';
+}
+function mfAnswerProductQuestion(question,data,faqRows) {
+    const q=String(question||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
+    const name=mfProductText(data,['name','product_name','title'])||'This product';
+    const manufacturer=mfProductText(data,['manufacturer','brand','manufacturer_name','mfg_name']);
+    const composition=mfProductText(data,['composition','salt','generic','generic_name','ingredients']);
+    const strength=mfProductText(data,['strength','product_strength']);
+    const pack=mfProductText(data,['packSize','pack_size','pack','unitType','unit_type']);
+    const expiry=mfProductText(data,['expiry','expiry_date','expiration_date']);
+    const storage=mfProductText(data,['storage','storage_instructions']);
+    const price=mfProductText(data,['price','selling_price','unit_price']);
+    const rxValues=[data?.isRx,data?.prescription_required,data?.prescription_req,data?.prescriptionReq];
+    const rx=rxValues.some(v=>v===true||['true','yes','required'].includes(String(v??'').toLowerCase()))?'required':'not-required';
+    const stock=String(data?.stock??data?.stock_qty??'').toLowerCase();
+    if(/what is this|product details|about this|tell me about|name of/.test(q))return name+(composition?'\nComposition: '+composition:'')+(strength?'\nStrength: '+strength:'')+(pack?'\nPack: '+pack:'')+(manufacturer?'\nManufacturer: '+manufacturer:'');
+    if(/manufacturer|made by|brand|company/.test(q))return manufacturer?'Manufacturer / brand: '+manufacturer+'.':'Manufacturer details are not available on this product listing yet.';
+    if(/composition|salt|ingredient|generic/.test(q))return composition?'Listed composition / ingredients: '+composition+'. Please verify the printed label on the pack before use.':'Composition details are not available on this listing. Please ask the pharmacy before ordering.';
+    if(/strength/.test(q))return strength?'Listed strength: '+strength+'.':'Strength is not listed for this product.';
+    if(/pack|quantity|how many|size/.test(q))return pack?'Pack / unit information: '+pack+'.':'Pack-size information is not available on this listing.';
+    if(/expiry|expire|expiration/.test(q))return expiry?'Listed expiry: '+expiry+'. Please check the printed expiry on the delivered pack before use.':'Please check the expiry printed on the actual pack. Contact support if it is missing or unclear.';
+    if(/price|cost|mrp|discount/.test(q))return price?'Current listed price: ₹'+price+'. The final total and applicable fees are shown at checkout.':'The current price is shown on the product page and final total at checkout.';
+    if(/prescription|rx/.test(q))return rx==='required'?'This product is marked as prescription-required. Upload a valid doctor’s prescription during checkout.':'Check the Prescription Required field on this page. If it is marked required, upload a valid prescription before placing the order.';
+    if(/stock|available|in stock/.test(q))return /out|0|false/.test(stock)?'This product currently appears unavailable. Please check again later.':'Stock availability can change. The latest availability is shown on this product page and at checkout.';
+    if(/storage|store|temperature|refrigerat/.test(q))return storage?'Listed storage information: '+storage+'. Follow the original pack instructions.':'Follow the storage instructions printed on the original pack or leaflet.';
+    if(/dose|dosage|how to take|how should i take|how to use|directions|side effect|pregnan|breastfeed|child|children|baby|safe for|interact|missed dose/.test(q))return 'For dose, directions, side effects, pregnancy, children, interactions or personal safety, please follow the doctor’s prescription and original product leaflet and consult a doctor or pharmacist. This assistant cannot give medical advice.';
+    if(/delivery|shipping|track|awb/.test(q))return 'Delivery type and estimated time are shown at checkout. Local orders use MediFinder delivery; Standard orders are shipped through the courier and tracking appears in My Orders after the courier shares its scans.';
+    if(/return|exchange|refund|replace/.test(q))return 'Return / exchange eligibility depends on this product and order. After delivery, open My Orders → select the order → Return / Exchange to see eligible items and the request window.';
+    const pid=String(data?.id??data?.product_id??data?.productId??'');
+    const category=mfProductFaqCategory(data);
+    const candidates=(faqRows||[]).filter(r=>(!r.product_id||String(r.product_id)===pid)&&(r.category==='all'||r.category===category||r.product_type==='all'));
+    let best=null,bestScore=0;
+    for(const row of candidates){
+        const words=[row.question,...(Array.isArray(row.keywords)?row.keywords:[])].join(' ').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>2);
+        const score=[...new Set(words)].reduce((n,w)=>n+(q.includes(w)?1:0),0);
+        if(score>bestScore){bestScore=score;best=row;}
+    }
+    if(best&&bestScore>0)return String(best.answer||'');
+    return 'I can help with '+name+' product details, composition, strength, pack size, expiry, prescription status, delivery and return eligibility. For medical advice, please contact a doctor or pharmacist.';
+}
+function mfRenderProductAssistant(data) {
+    const root=document.getElementById('pd-product-assistant');
+    if(!root)return;
+    const productId=String(data?.id??data?.product_id??data?.productId??data?.medicine_id??'');
+    const name=mfProductText(data,['name','product_name','title'])||'this product';
+    if(root.dataset.bound==='1'){if(root._mfSetProductData)root._mfSetProductData(data);return;}
+    root.dataset.productId=productId;root.dataset.productName=name;
+    const log=root.querySelector('#mf-product-chat-log');
+    if(log)log.innerHTML='<div class="mf-product-chat-bubble bot">Hello! Ask me about '+mfEsc(name)+' — product details, prescription status, delivery or returns.</div>';
+    root.dataset.bound='1';
+    let activeData=data,faqRows=[];
+    const addBubble=(text,who)=>{
+        const el=document.createElement('div');el.className='mf-product-chat-bubble '+who;el.textContent=text;
+        log.appendChild(el);log.scrollTop=log.scrollHeight;
+    };
+    const refreshFaqs=async()=>{
+        if(!supabase)return;
+        try{
+            const {data:rows,error}=await supabase.from('product_faqs').select('product_id,category,product_type,question,answer,keywords,answer_scope,sort_order').eq('is_active',true).order('sort_order',{ascending:true}).limit(120);
+            if(!error&&Array.isArray(rows))faqRows=rows;
+        }catch(e){console.warn('[Product FAQ] FAQ database is not available yet.',e);}
+    };
+    const ask=question=>{
+        const q=String(question||'').trim();if(!q)return;
+        addBubble(q,'user');
+        addBubble(mfAnswerProductQuestion(q,activeData,faqRows),'bot');
+    };
+    const form=root.querySelector('#mf-product-chat-form'),input=root.querySelector('#mf-product-chat-input');
+    form?.addEventListener('submit',e=>{e.preventDefault();const q=input.value;input.value='';ask(q);});
+    root.querySelectorAll('[data-question]').forEach(btn=>btn.addEventListener('click',()=>ask(btn.dataset.question)));
+    root._mfSetProductData=next=>{activeData=next||activeData;root.dataset.productId=String(activeData?.id??activeData?.product_id??activeData?.productId??'');root.dataset.productName=mfProductText(activeData,['name','product_name','title'])||'this product';};
+    refreshFaqs();
+}
+
 function navigateToProductDetail(data) {
     try {
         localStorage.setItem('currentProduct', JSON.stringify(data));
@@ -2384,6 +2458,7 @@ function navigateToProductDetail(data) {
         if (pdBody0) pdBody0.scrollTop = 0;
 
         paintProductDetail(data);
+        mfRenderProductAssistant(data);
 
         if (skeleton) skeleton.style.display = 'none';
         if (content) content.style.display = 'block';
@@ -2881,6 +2956,7 @@ async function loadPdAuthoritativeData(originalData) {
         __pdCurrentData = merged;
         localStorage.setItem('currentProduct', JSON.stringify(merged));
         paintProductDetail(merged);
+        if (typeof mfRenderProductAssistant === 'function') { const a=document.getElementById('pd-product-assistant'); if(a?._mfSetProductData)a._mfSetProductData(merged); else mfRenderProductAssistant(merged); }
         // Now the real category / sub-category / type are known — rank the endless list by them.
         merged.productType = row.product_type || merged.productType;
         if (typeof pdMoreReset === 'function') pdMoreReset(merged);
@@ -4139,7 +4215,7 @@ function promptRxUploadOnAdd(name) {
     }
 }
 
-async function mfStartBuyNowCheckout(product,quantity){if(!product||!product.id){showToast("This product could not be loaded. Please refresh and try again.","error");return}if(localStorage.getItem("mf_famgateway_pending")||localStorage.getItem("mf_powerpay_pending")){showToast("A payment verification is already pending. Please finish or check that payment before starting another checkout.","error");return}if(__mfBuyNowCheckout)mfRestoreBuyNowCart();const originalCart=JSON.parse(localStorage.getItem("medi_cart")||"[]"),id=String(product.id),isRx=product.isRx===true||product.isRx==="true"||product["data-is-rx"]==="true"||product.prescription_req==="Yes",existing=originalCart.find(i=>String(i.id)===id);if(isRx&&!(existing&&existing.rxVerified)){blockForMissingPrescription(product);return}const rawPrice=product.price??product.selling_price??product.unit_price??product.mrp,price=Number(String(rawPrice??"").replace(/[₹,\s]/g,"")),name=String(product.name||product.product_name||product.title||"").trim();if(!name||!Number.isFinite(price)||price<=0){showToast("Product price or details are unavailable. Please refresh the product.","error");return}const qty=Math.max(1,Math.floor(Number(quantity)||1)),item=existing&&isRx?{...existing,qty}:{id:product.id,name,price,mrp:Number(String(product.mrp??rawPrice).replace(/[₹,\s]/g,""))||price,img:product.img||product.image||product.image_url||product.product_image||"",qty,isRx,rxVerified:!isRx,merchantId:product.merchantId||product.merchant_id||product["data-merchant-id"]||"",weight:Number(product.weightKg||product.weight_kg)||.5,exempt_platform_fee:id==="p2",exempt_processing_charge:id==="p4",sponsorDiscountSlotId:product.sponsorDiscountSlotId||null};__mfBuyNowCheckout={originalCart,checkoutItems:[item],createdAt:Date.now()};localStorage.setItem("mf_buy_now_checkout",JSON.stringify(__mfBuyNowCheckout));currentCart=[item];appliedCouponInfo=null;discountAmount=0;coinUseApplied=0;window.__mfCoinDiscount=0;localStorage.removeItem("mf_coin_mode");const ci=document.getElementById("coupon-input"),cs=document.getElementById("coupon-status-msg");if(ci)ci.value="";if(cs)cs.textContent="";if(typeof window.navigateTo==="function")window.navigateTo("cart");if(typeof window.mfSetCartCheckoutStep==="function")window.mfSetCartCheckoutStep(0);renderCartPage();updateCartNavBadge()}
+async function mfStartBuyNowCheckout(product,quantity){if(!product||!product.id){showToast("This product could not be loaded. Please refresh and try again.","error");return}if(localStorage.getItem("mf_famgateway_pending")||null){showToast("A payment verification is already pending. Please finish or check that payment before starting another checkout.","error");return}if(__mfBuyNowCheckout)mfRestoreBuyNowCart();const originalCart=JSON.parse(localStorage.getItem("medi_cart")||"[]"),id=String(product.id),isRx=product.isRx===true||product.isRx==="true"||product["data-is-rx"]==="true"||product.prescription_req==="Yes",existing=originalCart.find(i=>String(i.id)===id);if(isRx&&!(existing&&existing.rxVerified)){blockForMissingPrescription(product);return}const rawPrice=product.price??product.selling_price??product.unit_price??product.mrp,price=Number(String(rawPrice??"").replace(/[₹,\s]/g,"")),name=String(product.name||product.product_name||product.title||"").trim();if(!name||!Number.isFinite(price)||price<=0){showToast("Product price or details are unavailable. Please refresh the product.","error");return}const qty=Math.max(1,Math.floor(Number(quantity)||1)),item=existing&&isRx?{...existing,qty}:{id:product.id,name,price,mrp:Number(String(product.mrp??rawPrice).replace(/[₹,\s]/g,""))||price,img:product.img||product.image||product.image_url||product.product_image||"",qty,isRx,rxVerified:!isRx,merchantId:product.merchantId||product.merchant_id||product["data-merchant-id"]||"",weight:Number(product.weightKg||product.weight_kg)||.5,exempt_platform_fee:id==="p2",exempt_processing_charge:id==="p4",sponsorDiscountSlotId:product.sponsorDiscountSlotId||null};__mfBuyNowCheckout={originalCart,checkoutItems:[item],createdAt:Date.now()};localStorage.setItem("mf_buy_now_checkout",JSON.stringify(__mfBuyNowCheckout));currentCart=[item];appliedCouponInfo=null;discountAmount=0;coinUseApplied=0;window.__mfCoinDiscount=0;localStorage.removeItem("mf_coin_mode");const ci=document.getElementById("coupon-input"),cs=document.getElementById("coupon-status-msg");if(ci)ci.value="";if(cs)cs.textContent="";if(typeof window.navigateTo==="function")window.navigateTo("cart");if(typeof window.mfSetCartCheckoutStep==="function")window.mfSetCartCheckoutStep(0);renderCartPage();updateCartNavBadge()}
 
 function initCartCheckoutSteps(){
  const screen=document.querySelector('#page-cart .cart-screen'),heading=screen?.querySelector('.cart-page-heading'),items=document.getElementById('cart-items-container'),patient=document.getElementById('cart-patient-box'),address=document.getElementById('cart-address-list')?.closest('.verification-box'),speed=document.getElementById('delivery-speed-box'),coupon=document.querySelector('#page-cart .coupon-box:not(#coin-box)'),coins=document.getElementById('coin-box'),payment=document.querySelector('#page-cart .mf-payment-panel'),bill=document.querySelector('#page-cart .price-breakdown');
@@ -5333,47 +5409,8 @@ function buildUpiDeepLink(amountRupees, orderIdForNote, app) {
 }
 
 async function handlePayWithUpiClick() {
-    if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
-    const amountRupees = getCartGrandTotalRupees();
-    if (amountRupees <= 0) { showToast('Your cart total is ₹0.00 — add items before paying.', 'error'); return; }
-    let previousAttempt = null;
-    try { previousAttempt = JSON.parse(localStorage.getItem("medi_last_upi_attempt") || "null"); } catch (e) {}
-    if (!pendingOnlineOrderId || (previousAttempt && Number(previousAttempt.amount) > 0 && Math.abs(Number(previousAttempt.amount) - amountRupees) > 0.01)) pendingOnlineOrderId = generateOrderId();
-    const selectedApp = document.getElementById("mf-fg-payment-mode")?.value || "any";
-    if (selectedApp === "qr") { await startFamGatewayCheckout(); return; }
-    selectedOnlinePaymentMethod = "UPI";
-    localStorage.setItem("medi_last_upi_attempt", JSON.stringify({ amount: amountRupees.toFixed(2), orderId: pendingOnlineOrderId, app: selectedApp, time: Date.now() }));
-    const manualStep = document.getElementById("mf-manual-upi-confirm");
-    if (manualStep) manualStep.style.display = "block";
-    const statusMsg = document.getElementById("upi-pay-status-msg");
-    if (statusMsg) statusMsg.textContent = "Open " + (selectedApp === "any" ? "any UPI app" : selectedApp.toUpperCase()) + ", choose Pay to Mobile Number / UPI Number, enter 9593625498, verify the recipient name, and pay exactly the amount shown. Return here and enter the 12-digit UTR. Your order remains Pending until Admin verifies the payment.";
-    try {
-        await navigator.clipboard.writeText(UPI_PAYEE_MOBILE);
-        showToast("UPI mobile number copied. Open your selected UPI app and choose Pay to Mobile Number.", "success");
-    } catch (e) {
-        showToast("Pay to mobile number: " + UPI_PAYEE_MOBILE + ". Enter it manually in your UPI app.", "info");
-    }
-}
-
-
-const MF_POWERPAY_FUNCTION_URL = "https://rnpbglinkpsikeszcjcl.supabase.co/functions/v1/powerpay-checkout";
-async function mfPowerPayRequest(action, payload) {
-    if (!supabase) throw new Error("Secure payment service is unavailable. Please try again.");
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-    const session = sessionData?.session;
-    if (sessionError || !session?.access_token) throw new Error("Please sign in again before paying.");
-    const response = await fetch(MF_POWERPAY_FUNCTION_URL + "?action=" + encodeURIComponent(action), {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + session.access_token,
-            "apikey": (typeof SUPABASE_ANON_KEY !== "undefined" ? SUPABASE_ANON_KEY : "")
-        },
-        body: JSON.stringify(payload || {})
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "PayPower request failed (" + response.status + ").");
-    return result;
+    // All online orders use the provider-hosted FamGateway checkout.
+    await startFamGatewayCheckout();
 }
 
 const MF_FAMGATEWAY_FUNCTION_URL = "https://rnpbglinkpsikeszcjcl.supabase.co/functions/v1/famgateway-checkout";
@@ -5507,173 +5544,6 @@ async function startFamGatewayCheckout() {
     }
 }
 
-async function startPowerPayCheckout() {
-    if (typeof window.mfEnsureLoggedIn === "function" && !(await window.mfEnsureLoggedIn({ type: "checkout", reason: "checkout" }))) return;
-    if (!currentCart.length) { showToast("Your cart is empty.", "error"); return; }
-    const addr = JSON.parse(localStorage.getItem("medi_delivery_address") || "null");
-    if (!addr || !addr.house || !addr.name) { showToast("Please select or save your delivery address first.", "error"); return; }
-    const phone = String(addr.phone || "").replace(/\D/g, "").slice(-10);
-    if (!/^[0-9]{10}$/.test(phone)) { showToast("Please add a valid 10-digit mobile number to your delivery address.", "error"); return; }
-    const blockedRx = currentCart.find(item => (item.isRx === true || item.isRx === "true") && !item.rxVerified);
-    if (blockedRx) { showToast("Upload and verify the prescription for " + blockedRx.name + " before payment.", "error"); return; }
-    if (currentCart.some(item => item.sponsorDiscountSlotId)) {
-        showToast("This sponsored discount needs pharmacy confirmation. Please choose Cash on Delivery.", "error");
-        return;
-    }
-    if (!supabase) { showToast("Secure checkout is unavailable. Please try again later.", "error"); return; }
-    const ids = [...new Set(currentCart.map(item => String(item.id)))];
-    const { data: dbMeds, error: medError } = await supabase.from("medicines")
-        .select("id,merchant_id,selling_price,unit_price,mrp,stock_qty,status,is_rx,prescription_req").in("id", ids);
-    if (medError || !dbMeds || dbMeds.length !== ids.length) { showToast("One or more medicines could not be verified. Refresh your cart and try again.", "error"); return; }
-    const medMap = new Map(dbMeds.map(m => [String(m.id), m]));
-    const merchantIds = new Set();
-    let dbSubtotal = 0;
-    for (const item of currentCart) {
-        const med = medMap.get(String(item.id));
-        if (!med) { showToast("A cart medicine is no longer available.", "error"); return; }
-        if (!["active","approved"].includes(String(med.status || "").toLowerCase())) { showToast(item.name + " is not available for online checkout.", "error"); return; }
-        if (Number(med.stock_qty || 0) < Number(item.qty)) { showToast("Insufficient stock for " + item.name + ".", "error"); return; }
-        if (med.is_rx === true || ["yes","true","required"].includes(String(med.prescription_req || "").toLowerCase())) { showToast("Prescription medicines need pharmacy review. Please use the prescription order flow or Cash on Delivery.", "error"); return; }
-        const dbPrice = Number(med.selling_price ?? med.unit_price ?? med.mrp);
-        if (!Number.isFinite(dbPrice) || Math.abs(dbPrice - Number(item.price)) >= 0.01) { showToast("The price of " + item.name + " changed. Refresh your cart before paying.", "error"); return; }
-        if (med.merchant_id == null) { showToast("A pharmacy is not assigned to " + item.name + ".", "error"); return; }
-        merchantIds.add(String(med.merchant_id));
-        dbSubtotal += dbPrice * Number(item.qty);
-    }
-    if (merchantIds.size !== 1) { showToast("Online payment currently supports one pharmacy per order. Split this cart or choose Cash on Delivery.", "error"); return; }
-    if (Math.abs(dbSubtotal - currentCart.reduce((sum, item) => sum + Number(item.price) * Number(item.qty), 0)) >= 0.01) { showToast("Cart total changed. Refresh your cart before paying.", "error"); return; }
-    const famItems = [...currentCart.reduce((map, item) => { const key = String(item.id), old = map.get(key); map.set(key, { id: key, qty: (old?.qty || 0) + Number(item.qty) }); return map; }, new Map()).values()];
-    if (appliedCouponInfo && appliedCouponInfo.source !== "public") {
-        showToast("This personal coupon is not enabled for secure online checkout yet. Please remove it or choose Cash on Delivery.", "error");
-        return;
-    }
-    const subtotal = currentCart.reduce((sum, item) => sum + (Number(item.price) * Number(item.qty)), 0);
-    const discount = Number(discountAmount || 0);
-    const coins = Math.floor(Number(window.__mfCoinDiscount || 0));
-    const shipping = mfCartMoney("bill-shipping");
-    const delivery = mfCartMoney("bill-delivery");
-    const platform = mfCartMoney("bill-platform");
-    const processing = mfCartMoney("bill-order-charge");
-    const speed = Number(selectedDeliverySpeedFee || 0);
-    const total = getCartGrandTotalRupees();
-    const computed = subtotal + shipping + delivery + platform + processing + speed - discount - coins;
-    if (!Number.isFinite(total) || total < 1 || Math.abs(computed - total) >= 0.02) {
-        showToast("Bill total is still calculating. Please wait a moment and try again.", "error");
-        return;
-    }
-    if (selectedDeliverySpeed !== "manual") {
-        const zone = await checkPincodeServiceability(addr.pincode);
-        if (!zone.available) { showToast("Fast delivery is not available for this pincode. Select Standard delivery.", "error"); return; }
-    }
-    const fullAddress = [addr.house, addr.area, addr.city + " - " + addr.pincode, addr.landmark ? "Near " + addr.landmark : ""].filter(Boolean).join(", ");
-    const fees = { shipping, delivery, platform, processing, speed, online_discount: 0, coupon_discount: discount };
-    const checkoutPayload = {
-        payment_method: "ONLINE",
-        payment_app: document.getElementById("mf-fg-payment-mode")?.value || "gpay",
-        customer: { name: String(addr.name).trim(), phone, address: fullAddress },
-        items: famItems,
-        subtotal: Number(subtotal.toFixed(2)),
-        fees,
-        total: Number(total.toFixed(2)),
-        coins_to_spend: coins,
-        coupon: appliedCouponInfo ? { id: appliedCouponInfo.id, code: appliedCouponInfo.code } : null,
-        patient: (cartActivePatientId && cartActivePatientId !== "self")
-            ? { id: String(cartActivePatientId), name: String(patientsData.find(p => String(p.id) === String(cartActivePatientId))?.name || "") }
-            : null,
-        delivery_speed: selectedDeliverySpeed || "manual"
-    };
-    const btn = document.getElementById("mf-fg-start-btn");
-    const oldText = btn ? btn.innerHTML : "";
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating secure checkout…'; }
-    try {
-        const draft = await mfPowerPayRequest("draft", {
-            order_id: generateOrderId(),
-            amount: Number(total.toFixed(2)),
-            mobile: phone,
-            checkout_payload: checkoutPayload
-        });
-        const checkout = await mfPowerPayRequest("create", { draft_id: draft.draft_id });
-        if (!checkout.payment_url || !checkout.gateway_order_id) throw new Error("PayPower did not return a valid hosted checkout.");
-        localStorage.setItem("mf_powerpay_pending", JSON.stringify({ draft_id: draft.draft_id, order_id: draft.order_id, amount: checkout.amount, started_at: Date.now() }));
-
-        if (btn) btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Payment session created';
-        const paymentWatch = mfPollPowerPayDraft(draft.draft_id, draft.order_id, 330000);
-        const panel = document.getElementById("mf-fg-qr-panel");
-        const img = document.getElementById("mf-fg-qr-image");
-        const upi = document.getElementById("mf-fg-open-upi");
-        const status = document.getElementById("mf-fg-payment-status");
-        const heading = panel ? panel.querySelector("strong") : null;
-        if (heading) heading.textContent = "Complete your UPI payment securely on PayPower";
-        if (img) img.style.display = "none";
-        if (upi) {
-            upi.href = checkout.payment_url;
-            upi.target = "_blank";
-            upi.rel = "noopener noreferrer";
-            upi.textContent = "Open PayPower UPI Checkout";
-        }
-        if (panel) panel.style.display = "block";
-        if (status) status.textContent = "PayPower hosted checkout is open. Choose your UPI app there. MediFinder will verify payment automatically.";
-        const paymentTab = window.open(checkout.payment_url, "_blank", "noopener,noreferrer");
-        if (!paymentTab) {
-            if (status) status.textContent = "Popup blocked. Tap Open PayPower UPI Checkout below. Payment verification will continue automatically.";
-        }
-
-    } catch (error) {
-        showToast(error.message || "Could not start PayPower checkout.", "error");
-        if (btn) { btn.disabled = false; btn.innerHTML = oldText || '<i class="fa-solid fa-lock"></i> Continue to PayPower'; }
-    }
-}
-
-
-async function mfPollPowerPayDraft(draftId, orderId, maxMs) {
-    const started = Date.now();
-    const statusEl = document.getElementById("mf-fg-payment-status");
-    while (Date.now() - started < maxMs) {
-        try {
-            const result = await mfPowerPayRequest("status", { draft_id: draftId });
-            if (result.status === "finalized") {
-                await mfFinishFamGatewayOrder(result.order_id || orderId, draftId, "PayPower");
-                return;
-            }
-            if (result.status === "failed" || result.status === "expired") {
-                if (statusEl) statusEl.textContent = "PayPower payment failed or expired. Please start a fresh checkout.";
-                localStorage.removeItem("mf_powerpay_pending"); mfRestoreBuyNowCart(); renderCartPage();
-                return;
-            }
-            if (statusEl) statusEl.textContent = "Waiting for PayPower bank verification…";
-        } catch (e) {
-            if (statusEl) statusEl.textContent = "Connection interrupted. Retrying PayPower verification…";
-        }
-        await new Promise(resolve => setTimeout(resolve, 3000));
-    }
-    if (statusEl) statusEl.textContent = "Verification is still pending. Do not pay again; check this same payment later.";
-}
-
-async function mfResumePowerPayReturn() {
-    const url = new URL(window.location.href);
-    const draftId = url.searchParams.get("draft_id");
-    const pending = JSON.parse(localStorage.getItem("mf_powerpay_pending") || "null");
-    const targetDraft = draftId || pending?.draft_id;
-    if (!targetDraft || (!url.searchParams.has("mf_payment_return") && !pending)) return;
-    const orderId = pending?.order_id || "MediFinder India";
-    try {
-        const result = await mfPowerPayRequest("status", { draft_id: targetDraft });
-        if (result.status === "finalized") {
-            await mfFinishFamGatewayOrder(result.order_id || orderId, targetDraft, "PayPower");
-            return;
-        }
-        if (result.status === "failed" || result.status === "expired") {
-            localStorage.removeItem("mf_powerpay_pending"); mfRestoreBuyNowCart(); renderCartPage();
-            showToast("PayPower payment failed or expired. Please start a new checkout.", "error");
-            return;
-        }
-        showToast("PayPower payment is not confirmed yet. Checking the same payment securely.", "info");
-        mfPollPowerPayDraft(targetDraft, orderId, 330000);
-    } catch (e) {
-        showToast("Could not check PayPower payment status: " + (e.message || e), "error");
-    }
-}
-
 async function mfPollFamGatewayDraft(draftId, orderId, maxMs) {
     const started = Date.now();
     const statusEl = document.getElementById("mf-fg-payment-status");
@@ -5687,7 +5557,7 @@ async function mfPollFamGatewayDraft(draftId, orderId, maxMs) {
             if (result.status === "failed" || result.status === "expired") {
                 if (statusEl) statusEl.textContent = "Payment session expired or failed. Please start a fresh checkout.";
                 localStorage.removeItem("mf_famgateway_pending");
-        localStorage.removeItem("mf_powerpay_pending"); mfRestoreBuyNowCart(); renderCartPage();
+         mfRestoreBuyNowCart(); renderCartPage();
                 return;
             }
             if (statusEl) statusEl.textContent = "Payment not confirmed yet. Checking securely…";
@@ -5708,7 +5578,7 @@ async function mfFinishFamGatewayOrder(orderId, draftId, provider) {
     window.__mfGatewayFinishInProgress = true;
     try {
         localStorage.removeItem("mf_famgateway_pending");
-        localStorage.removeItem("mf_powerpay_pending");
+        
         mfCompleteCheckoutCart();
         localStorage.removeItem("medi_pending_order_sync");
         coinUseApplied = 0;
@@ -6370,14 +6240,22 @@ function safeParseOrderDate(order) {
 function getUnifiedOrdersList() {
     const active = JSON.parse(localStorage.getItem('medi_active_orders') || '[]') || [];
     const completed = JSON.parse(localStorage.getItem('medi_completed_orders') || '[]') || [];
-    const merged = [];
-    const seen = new Set();
+    const byId = new Map();
+    const rank = {pending:0,accepted:1,processing:2,packed:3,arrived_at_store:3,dispatching:3,broadcasted:4,shipped:5,picked_up:6,in_transit:6,out_for_delivery:7,delivered:8,cancelled:8,rejected:8};
+    const updatedAt = o => {
+        const t = Date.parse(o?.updated_at || o?.created_at || o?.date_string || '');
+        return Number.isFinite(t) ? t : 0;
+    };
     [...active, ...completed].forEach(o => {
-        const id = o.order_id || o.id;
-        if (!id || seen.has(id)) return;
-        seen.add(id);
-        merged.push(o);
+        const id = String(o?.order_id || o?.id || '');
+        if (!id) return;
+        const old = byId.get(id);
+        if (!old || updatedAt(o) > updatedAt(old) ||
+            (updatedAt(o) === updatedAt(old) && (rank[String(o.status||'').toLowerCase()]||0) > (rank[String(old.status||'').toLowerCase()]||0))) {
+            byId.set(id,o);
+        }
     });
+    const merged = Array.from(byId.values());
     merged.sort((a, b) => {
         const da = safeParseOrderDate(a);
         const db = safeParseOrderDate(b);
@@ -6390,51 +6268,38 @@ function getUnifiedOrdersList() {
 }
 
 function getOrderDisplayStatus(order) {
-    const s = (order?.status || '').toLowerCase();
+    const s = String(order && order.status || '').toLowerCase();
+    const speed = String(order && order.delivery_speed || 'manual').toLowerCase();
+    const isLocal = ['express','sameday','same_day','same-day'].includes(speed);
     const map = {
-        pending: 'Pending',
-        accepted: 'Accepted',
-        arrived_at_store: 'Packed',
-        packed: 'Packed',
-        broadcasted: 'Broadcasted',
-        picked_up: 'Out for Delivery',
-        shipped: 'Shipped',
-        out_for_delivery: 'Out for Delivery',
-        delivered: 'Delivered',
-        cancelled: 'Cancelled'
+        pending:'Pending', accepted:'Accepted', dispatching:'Preparing shipment', processing:'Processing',
+        arrived_at_store:'Packed', packed:'Packed',
+        broadcasted:isLocal ? 'Rider Assigned' : 'Shipped',
+        picked_up:isLocal ? 'Picked Up' : 'In Transit',
+        shipped:'Shipped', in_transit:'In Transit',
+        out_for_delivery:'Out for Delivery', delivered:'Delivered',
+        cancelled:'Cancelled', rejected:'Rejected'
     };
-    const inTransitStatuses = ['picked_up', 'shipped', 'broadcasted'];
-    if (inTransitStatuses.includes(s)) {
-        const eta = parseFloat(order?.eta_minutes);
-        if (!isNaN(eta) && eta > 1440) return 'Shipped'; // more than 1 day out
-        if (!isNaN(eta)) return 'Out for Delivery'; // local/short leg, currently moving
-    }
-    return map[s] || (order?.is_prescription_order ? (s === 'accepted' ? 'Accepted' : 'Pending') : (order?.status || 'Pending'));
+    // ETA is informational only. Never infer Out for Delivery from ETA.
+    if (s === 'shipped' && isLocal && order && order.rider_id) return 'Picked Up';
+    return map[s] || (order && order.is_prescription_order ? (s === 'accepted' ? 'Accepted' : 'Pending') : (order && order.status || 'Pending'));
 }
 
 function buildOrderStatusTimeline(order) {
-    const s = (order?.status || '').toLowerCase();
-    if (s === 'cancelled') {
-        return [
-            { label: 'Order Placed', done: true },
-            { label: 'Cancelled', done: true, isCancelled: true }
-        ];
-    }
-    const stageOrder = ['pending', 'accepted', 'in_transit', 'delivered'];
-    const stageIndexMap = {
-        pending: 0, accepted: 1, arrived_at_store: 1, packed: 1,
-        broadcasted: 2, picked_up: 2, shipped: 2, out_for_delivery: 2,
-        delivered: 3
-    };
-    const currentIdx = stageIndexMap[s] ?? 0;
-    const shippedLabel = getOrderDisplayStatus(order) === 'Shipped' ? 'Shipped' : 'Out for Delivery';
-    const stages = [
-        { label: 'Order Placed', idx: 0 },
-        { label: 'Accepted', idx: 1 },
-        { label: shippedLabel, idx: 2 },
-        { label: 'Delivered', idx: 3 }
+    const s = String(order && order.status || '').toLowerCase();
+    const local = ['express','sameday','same_day','same-day'].includes(String(order && order.delivery_speed || '').toLowerCase());
+    if (s === 'cancelled' || s === 'rejected') return [
+        {label:'Order Placed',done:true},
+        {label:s === 'rejected' ? 'Rejected' : 'Cancelled',done:true,isCancelled:true}
     ];
-    return stages.map(st => ({ label: st.label, done: currentIdx >= st.idx, active: currentIdx === st.idx }));
+    const steps = local
+        ? ['Order Placed','Accepted','Processing','Rider Assigned','Picked Up','Out for Delivery','Delivered']
+        : ['Order Placed','Accepted','Packed','Shipped','In Transit','Out for Delivery','Delivered'];
+    const stateIndex = local
+        ? {pending:0,accepted:1,dispatching:2,processing:2,arrived_at_store:2,packed:2,broadcasted:3,shipped:4,picked_up:4,out_for_delivery:5,delivered:6}
+        : {pending:0,accepted:1,processing:2,arrived_at_store:2,packed:2,shipped:3,in_transit:4,picked_up:4,out_for_delivery:5,delivered:6};
+    const current = stateIndex[s] == null ? 0 : stateIndex[s];
+    return steps.map((label,index)=>({label:label,done:index<=current,active:index===current}));
 }
 
 async function fetchReturnForOrder(orderId) {
@@ -6646,11 +6511,299 @@ async function refreshOrdersFromServer() {
     if (document.getElementById('order-list')) renderOrdersUI();
 }
 
-let _ordersHelpButtonBound = false;
+function mfGetHelpOrder(orderId) {
+    return getUnifiedOrdersList().find(o => String(o.order_id || o.id) === String(orderId)) || null;
+}
+function mfGetHelpIssues(order) {
+    const s = String(order && order.status || '').toLowerCase();
+    if (['pending','accepted','processing','packed','arrived_at_store'].includes(s)) return [
+        ['cancel','Cancel this order'],['address','Change address / phone'],['delay','Order preparation delayed']
+    ];
+    if (s === 'dispatching') return [
+        ['delay','Courier booking is taking longer'],['where','Check shipment status']
+    ];
+    if (['shipped','in_transit','picked_up','broadcasted'].includes(s)) return [
+        ['where','Where is my order?'],['delay','Delivery is delayed'],['pickup','Courier has not picked up']
+    ];
+    if (s === 'out_for_delivery') return [
+        ['where','Where is my order?'],['delay','Delivery is delayed'],['delivery_boy','Delivery person has not arrived']
+    ];
+    if (s === 'delivered') return [
+        ['not_received','I did not receive this order'],['wrong','Wrong item received'],['damaged','Damaged item'],['expired','Expired medicine'],['return','Return / refund request']
+    ];
+    if (s === 'cancelled' || s === 'rejected') return [['refund','When will I get my refund?']];
+    return [['where','Order status and tracking'],['other','Something else']];
+}
+let mfCourierTrackChannel = null;
+window.openOrderTrackingAction = function(orderId) {
+    const order = mfGetHelpOrder(orderId);
+    if (!order) return showToast('Order not found.','error');
+    const local = ['express','sameday','same_day','same-day'].includes(String(order.delivery_speed || '').toLowerCase());
+    if (local) {
+        window.openLiveTrackingModal(orderId,order.transit_mode || 'Bike',order.shop_lat ?? null,order.shop_lng ?? null,order.eta_minutes || 30,order.status || 'pending',order.rider_id || null);
+        return;
+    }
+    const awb = order.courier_tracking || order.awb_number || order.awb || order.tracking_id || '';
+    document.getElementById('mf-courier-track-note')?.remove();
+    const box = document.createElement('div');
+    box.id = 'mf-courier-track-note';
+    box.className = 'mf-order-help-overlay';
+    box.innerHTML = '<section class="mf-order-help-sheet" role="dialog" aria-modal="true"><button type="button" class="mf-sheet-close">Close</button><h3>Standard Courier Tracking</h3><p>Order: '+mfEsc(order.order_id || order.id)+'</p><p>Courier: '+mfEsc(order.courier_name || order.courier_provider || 'NimbusPost')+'</p><p>AWB: '+(awb ? mfEsc(awb) : 'Not generated yet')+'</p><div class="mf-courier-map-note" id="mf-courier-map-note">Waiting for the courier’s latest location update.</div><div id="mf-courier-map" class="mf-courier-map" style="display:none"></div><div class="mf-track-event-list" id="mf-track-event-list">Loading latest courier scans…</div><button type="button" class="mf-help-still">Still need help?</button></section>';
+    document.body.appendChild(box);
+    const close=()=>{box.remove();if(mfCourierTrackChannel&&supabase){supabase.removeChannel(mfCourierTrackChannel);mfCourierTrackChannel=null;}};
+    box.querySelector('.mf-sheet-close').onclick=close;
+    box.addEventListener('click',e=>{if(e.target===box)close();});
+    box.querySelector('.mf-help-still').onclick=()=>{close();window.openOrderHelpSheet(orderId,'where');};
+    let courierMap=null,courierMarker=null;
+    const loadEvents=async()=>{
+        if(!supabase||!order.order_id)return;
+        const {data,error}=await supabase.from('order_tracking_events')
+            .select('status,location,description,event_time,latitude,longitude')
+            .eq('order_id',order.order_id).order('event_time',{ascending:false}).limit(12);
+        if(!box.isConnected)return;
+        const list=box.querySelector('#mf-track-event-list'),note=box.querySelector('#mf-courier-map-note'),mapEl=box.querySelector('#mf-courier-map');
+        if(error||!data){list.textContent='Courier tracking updates are not available yet.';return;}
+        if(!data.length){list.textContent='No courier scan received yet. Tracking will appear after NimbusPost / courier sends the first scan.';note.textContent='No courier GPS location has been received yet.';return;}
+        list.innerHTML=data.map(ev=>'<article class="mf-track-event"><b>'+mfEsc(ev.status||'Shipment update')+'</b><span>'+mfEsc(ev.location||ev.description||'Location not supplied by courier')+'</span><small>'+mfEsc(ev.event_time?new Date(ev.event_time).toLocaleString('en-IN'):'')+'</small></article>').join('');
+        const point=data.find(ev=>Number.isFinite(Number(ev.latitude))&&Number.isFinite(Number(ev.longitude))&&ev.latitude!==null&&ev.longitude!==null);
+        const latest=data[0];
+        note.textContent='Latest courier scan: '+(latest.location||latest.description||latest.status||'Update')+(latest.event_time?' · '+new Date(latest.event_time).toLocaleString('en-IN'):'');
+        if(point&&window.L){
+            mapEl.style.display='block';
+            const ll=[Number(point.latitude),Number(point.longitude)];
+            if(!courierMap){
+                courierMap=L.map(mapEl,{scrollWheelZoom:false}).setView(ll,13);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(courierMap);
+                courierMarker=L.marker(ll).addTo(courierMap);
+            }else{courierMap.setView(ll,13);courierMarker.setLatLng(ll);}
+            courierMarker.bindPopup(mfEsc(latest.location||latest.status||'Latest courier scan'));
+            setTimeout(()=>courierMap&&courierMap.invalidateSize(),100);
+        }else{
+            mapEl.style.display='none';
+            note.textContent+=' · Courier has not supplied GPS coordinates for a map pin yet.';
+        }
+    };
+    loadEvents();
+    if(supabase&&order.order_id){
+        if(mfCourierTrackChannel){supabase.removeChannel(mfCourierTrackChannel);mfCourierTrackChannel=null;}
+        mfCourierTrackChannel=supabase.channel('mf-courier-track-'+String(order.order_id).replace(/[^a-zA-Z0-9_-]/g,''))
+            .on('postgres_changes',{event:'INSERT',schema:'public',table:'order_tracking_events',filter:'order_id=eq.'+order.order_id},loadEvents)
+            .subscribe();
+    }
+};
+
+window.openOrderHelpSheet = function(orderId, initialIssue) {
+    const order = mfGetHelpOrder(orderId);
+    if (!order) return showToast('Order not found.','error');
+    document.getElementById('mf-order-help-sheet')?.remove();
+    const id = String(order.order_id || order.id || '');
+    const status = getOrderDisplayStatus(order);
+    const product = order.items_text || order.product_name || 'Your order';
+    const email = 'support@medifinderindia.com';
+    const phone = '+919593625498';
+    const wa = '919382262825';
+    const msg = 'Hello MediFinder Support\nOrder ID: '+id+'\nProduct: '+product+'\nCurrent Status: '+status+'\nIssue: ';
+    const issues = mfGetHelpIssues(order);
+    const wrap = document.createElement('div');
+    wrap.id = 'mf-order-help-sheet';
+    wrap.className = 'mf-order-help-overlay';
+    const buttons = issues.map(x=>'<button type="button" class="mf-help-option" data-issue="'+x[0]+'">'+mfEsc(x[1])+' <i class="fa-solid fa-chevron-right"></i></button>').join('');
+    wrap.innerHTML = '<section class="mf-order-help-sheet" role="dialog" aria-modal="true"><div class="mf-help-handle"></div><header class="mf-help-header"><div><h3>How can we help?</h3><p>Order #'+mfEsc(id)+'</p></div><button type="button" class="mf-sheet-close" aria-label="Close">×</button></header><div class="mf-help-order-context"><b>'+mfEsc(product)+'</b><span>Status: '+mfEsc(status)+'</span><small>'+mfEsc(order.pharmacy_name || order.merchant_name || 'MediFinder India')+'</small></div><div class="mf-help-issues"><h4>Choose an issue</h4>'+buttons+'<button type="button" class="mf-help-option" data-issue="payment_no_order">Payment deducted but order not placed? <i class="fa-solid fa-chevron-right"></i></button></div><div class="mf-help-selected" hidden><h4 id="mf-help-selected-title"></h4><div id="mf-help-selected-body"></div></div><div class="mf-help-contact"><h4>Contact Support</h4><a target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone='+wa+'&text='+encodeURIComponent(msg)+'"><i class="fa-brands fa-whatsapp"></i> WhatsApp Chat</a><a href="tel:'+phone+'"><i class="fa-solid fa-phone"></i> Call Support</a><a href="mailto:'+email+'?subject='+encodeURIComponent('Help with order '+id)+'&body='+encodeURIComponent(msg)+'"><i class="fa-solid fa-envelope"></i> Email Support</a><button type="button" class="mf-help-contact-action" data-complaint-open><i class="fa-solid fa-file-circle-exclamation"></i> Raise a Complaint</button><button type="button" class="mf-help-contact-action" data-my-complaints><i class="fa-solid fa-clipboard-list"></i> My Complaints</button></div><p class="mf-help-hours">Support hours: Monday–Saturday, 10:00 AM–7:00 PM IST. WhatsApp messages can be sent anytime; replies follow support hours.</p><p class="mf-medical-safety">Medicine খেয়ে অসুবিধা হলে Doctor-এর সঙ্গে যোগাযোগ করুন। Emergency হলে 112-এ Call করুন।</p></section>';
+    document.body.appendChild(wrap);
+    const close=()=>wrap.remove();
+    wrap.querySelector('.mf-sheet-close').onclick=close;
+    wrap.addEventListener('click',e=>{if(e.target===wrap)close();});
+    wrap.querySelector('[data-complaint-open]').onclick=()=>window.openOrderComplaintForm(id);
+    wrap.querySelector('[data-my-complaints]').onclick=()=>window.openMyComplaintsSheet();
+        wrap.querySelectorAll('[data-issue]').forEach(btn=>btn.addEventListener('click',()=>{
+        const issue=btn.getAttribute('data-issue');
+        const panel=wrap.querySelector('.mf-help-selected');
+        const title=wrap.querySelector('#mf-help-selected-title');
+        const body=wrap.querySelector('#mf-help-selected-body');
+        panel.hidden=false;
+        title.textContent=(issues.find(x=>x[0]===issue)||[])[1]||'Order Help';
+        if(issue==='where'){
+            body.innerHTML='<p>Current status: <b>'+mfEsc(status)+'</b></p><p>Courier: '+mfEsc(order.courier_name||order.courier_provider||'MediFinder delivery')+' · AWB: '+mfEsc(order.courier_tracking||'Not generated yet')+'</p><div class="mf-help-tracking-summary" id="mf-help-tracking-summary">Loading latest tracking…</div><button type="button" class="mf-help-track-again">Track Now</button><button type="button" class="mf-help-detail-btn mf-help-still-inline">Still need help?</button>';
+            const summary=body.querySelector('#mf-help-tracking-summary');
+            if(supabase&&order.order_id&&!['express','sameday','same_day','same-day'].includes(String(order.delivery_speed||'').toLowerCase())){
+                supabase.from('order_tracking_events').select('status,location,description,event_time').eq('order_id',order.order_id).order('event_time',{ascending:false}).limit(3).then(({data,error})=>{
+                    if(!summary||!summary.isConnected)return;
+                    summary.innerHTML=error||!data?.length?'<p>No courier scan received yet.</p>':data.map(ev=>'<p><b>'+mfEsc(ev.status)+'</b> · '+mfEsc(ev.location||ev.description||'')+'<br><small>'+mfEsc(ev.event_time?new Date(ev.event_time).toLocaleString('en-IN'):'')+'</small></p>').join('');
+                });
+            }else if(summary){summary.textContent='Local delivery tracking opens on the live rider map.';}
+            body.querySelector('.mf-help-track-again').onclick=()=>{close();window.openOrderTrackingAction(id);};
+            body.querySelector('.mf-help-still-inline').onclick=()=>window.openOrderComplaintForm(id,'Delivery');
+        } else if(['wrong','damaged','expired'].includes(issue)){
+            body.innerHTML='<p>Please keep the product and packaging. Clear photos of the item and batch/expiry label are required.</p><button type="button" class="mf-help-detail-btn">Continue to complaint form</button>';
+            body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id, issue==='wrong'?'Wrong medicine':issue==='damaged'?'Damaged medicine':'Expired medicine');
+        } else if(issue==='payment_no_order'){
+            body.innerHTML='<p>If money was deducted but no order appears, share the amount, transaction/reference ID and payment time. Do not share your UPI PIN or OTP.</p><button type="button" class="mf-help-detail-btn">Raise payment complaint</button>';
+            body.querySelector('button').onclick=()=>window.openOrderComplaintForm('', 'Payment');
+        } else if(issue==='cancel'){
+            body.innerHTML='<p>Cancellation is available only before dispatch, subject to the current order state.</p><button type="button" class="mf-help-detail-btn">Open Order Details</button>';
+            body.querySelector('button').onclick=()=>{close();window.handleCancelOrderFlow(id,order.status||'pending');};
+        } else if(issue==='address'){
+            body.innerHTML='<form class="mf-order-change-form"><label>Delivery address<textarea name="address" required rows="3">'+mfEsc(order.customer_address||order.delivery_address||order.address||'')+'</textarea></label><div class="mf-order-change-grid"><label>PIN code<input name="pincode" inputmode="numeric" maxlength="6" required value="'+mfEsc(order.pincode||order.delivery_pincode||'')+'"></label><label>Phone<input name="phone" inputmode="numeric" maxlength="10" value="'+mfEsc(order.customer_phone||order.user_phone||'')+'"></label></div><div class="mf-order-change-grid"><label>City<input name="city" value="'+mfEsc(order.city||'')+'"></label><label>State<input name="state" value="'+mfEsc(order.state||'')+'"></label></div><label>Landmark<input name="landmark" value="'+mfEsc(order.landmark||'')+'"></label><button type="submit" class="mf-help-detail-btn">Submit change request</button></form>';
+            body.querySelector('form').addEventListener('submit',async e=>{
+                e.preventDefault();
+                const f=e.currentTarget, fd=new FormData(f), btn=f.querySelector('button');
+                const addressPayload={order_id:id,action:'address',address:String(fd.get('address')||'').trim(),pincode:String(fd.get('pincode')||'').trim(),city:String(fd.get('city')||'').trim(),state:String(fd.get('state')||'').trim(),landmark:String(fd.get('landmark')||'').trim()};
+                btn.disabled=true;btn.textContent='Sending…';
+                try{
+                    const {data,error}=await supabase.functions.invoke('order-help',{body:addressPayload});
+                    if(error||!data?.success)throw new Error(data?.error||error?.message||'Address request failed');
+                    const phone=String(fd.get('phone')||'').replace(/\\D/g,'');
+                    if(phone && phone!==String(order.customer_phone||order.user_phone||'').replace(/\\D/g,'')){
+                        const contact=await supabase.functions.invoke('order-help',{body:{order_id:id,action:'contact',phone}});
+                        if(contact.error||!contact.data?.success)throw new Error(contact.data?.error||contact.error?.message||'Address saved, but phone change is still pending');
+                    }
+                    showToast(data.message||'Your change request has been received.','success');
+                    window.openOrderHelpSheet(id);
+                }catch(err){showToast(err.message||'Could not submit the change request.','error');btn.disabled=false;btn.textContent='Submit change request';}
+            });
+        } else if(issue==='refund'){
+            body.innerHTML='<div id="mf-refund-status-panel">Checking the latest refund record…</div><button type="button" class="mf-help-detail-btn">Contact Support about refund</button>';
+            body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id,'Payment');
+            (async()=>{
+                const panel=body.querySelector('#mf-refund-status-panel');
+                if(!supabase||!panel)return;
+                let refund=null,source='';
+                try{
+                    const ret=await supabase.from('returns').select('request_type,status,refund_status,refund_amount,refund_actual_amount,refund_reference,refund_processed_at,created_at').eq('order_id',id).order('created_at',{ascending:false}).limit(1).maybeSingle();
+                    if(!ret.error&&ret.data){refund=ret.data;source='return';}
+                }catch(e){}
+                if(!refund){
+                    try{
+                        const co=await supabase.from('cancelled_orders').select('status,refund_amount,refunded_at,amount,payment,created_at').eq('order_id',id).order('created_at',{ascending:false}).limit(1).maybeSingle();
+                        if(!co.error&&co.data){refund=co.data;source='cancel';}
+                    }catch(e){}
+                }
+                if(!panel.isConnected)return;
+                if(!refund){
+                    panel.innerHTML='<p>No refund record is available for this order yet. If you paid online and the order was cancelled or returned, contact Support with your payment reference.</p>';
+                    return;
+                }
+                const raw=String(refund.refund_status||refund.status||'pending').toLowerCase();
+                const done=['refunded','processed','completed','success','paid'].includes(raw);
+                const amount=Number(refund.refund_actual_amount??refund.refund_amount??refund.amount??0);
+                const date=refund.refund_processed_at||refund.refunded_at;
+                panel.innerHTML='<p><b>Refund status: '+mfEsc(done?'Refund processed':raw.replace(/_/g,' '))+'</b></p><p>Refund amount: ₹'+(amount?amount.toFixed(2):'To be confirmed')+'</p>'+(refund.refund_reference?'<p>Reference: '+mfEsc(refund.refund_reference)+'</p>':'')+(date?'<p>Processed: '+mfEsc(new Date(date).toLocaleString('en-IN'))+'</p>':'<p>Processing date will appear here when recorded by MediFinder.</p>');
+            })();
+        } else if(issue==='payment_no_order'){
+            close();
+            window.openOrderComplaintForm('', 'Payment');
+            return;
+        } else if(issue==='return'){
+            body.innerHTML='<p>We will check the item-level return / exchange window and show only eligible products. Damaged, wrong or expired items may require clear photos.</p><button type="button" class="mf-help-detail-btn">Check return / exchange eligibility</button>';
+            body.querySelector('button').onclick=async()=>{close();await window.openOrderDetailModal(id);const action=document.getElementById('od-return-btn');if(action)action.click();else showToast('This order has no currently eligible return / exchange items. You can raise a complaint if the product arrived wrong, damaged or expired.','info');};
+        } else if(['wrong','damaged','expired'].includes(issue)){
+            const category=issue==='wrong'?'Wrong medicine':issue==='damaged'?'Damaged medicine':'Expired medicine';
+            body.innerHTML='<p>Keep the product and packaging. Upload clear photos of the product, batch number and expiry label. A photo is required to submit this complaint.</p><button type="button" class="mf-help-detail-btn">Upload photos & raise complaint</button>';
+            body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id,category);
+        } else if(['not_received','delay','pickup','delivery_boy'].includes(issue)){
+            body.innerHTML='<p>We will review the delivery scan and contact the courier / delivery partner.</p><button type="button" class="mf-help-detail-btn">Raise delivery complaint</button>';
+            body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id,'Delivery');
+        } else if(issue==='other'){
+            body.innerHTML='<p>Tell us what happened. Your Order ID will be attached automatically.</p><button type="button" class="mf-help-detail-btn">Raise a complaint</button>';
+            body.querySelector('button').onclick=()=>window.openOrderComplaintForm(id,'Other');
+        } else {
+            body.textContent='Contact Support using WhatsApp, phone or email below. Your Order ID is included in the message.';
+        }
+        panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+    }));
+    if(initialIssue){const b=wrap.querySelector('[data-issue="'+initialIssue+'"]');if(b)b.click();}
+};
+
+window.openOrderComplaintForm = function(orderId, initialCategory) {
+    document.getElementById('mf-order-complaint-form')?.remove();
+    if (!supabase || !currentAuthUserId) return showToast('Please sign in again before submitting a complaint.','error');
+    const order = orderId ? mfGetHelpOrder(orderId) : null;
+    const overlay = document.createElement('div');
+    overlay.id = 'mf-order-complaint-form';
+    overlay.className = 'mf-order-help-overlay';
+    overlay.innerHTML = '<section class="mf-order-help-sheet" role="dialog" aria-modal="true"><div class="mf-help-handle"></div><header class="mf-help-header"><div><h3>Raise a Complaint</h3><p>'+(orderId?'Order #'+mfEsc(orderId):'Payment / order issue')+'</p></div><button type="button" class="mf-sheet-close">×</button></header><form id="mf-complaint-form"><label class="mf-complaint-label">Category<select id="mf-complaint-category" required><option value="Delivery">Delivery</option><option value="Wrong medicine">Wrong medicine</option><option value="Damaged medicine">Damaged medicine</option><option value="Expired medicine">Expired medicine</option><option value="Payment">Payment deducted / order not created</option><option value="Other">Other</option></select></label><label class="mf-complaint-label">Subject<input id="mf-complaint-subject" required maxlength="120" placeholder="Briefly describe the issue"></label><label class="mf-complaint-label">Details<textarea id="mf-complaint-message" required maxlength="2500" rows="4" placeholder="Explain what happened"></textarea></label><div class="mf-help-payment-fields" id="mf-help-payment-fields" hidden><b>Payment information</b><label class="mf-complaint-label">Amount deducted (₹)<input id="mf-complaint-amount" type="number" min="1" step="0.01" placeholder="Amount"></label><label class="mf-complaint-label">UPI / transaction reference ID<input id="mf-complaint-reference" maxlength="80" placeholder="Transaction reference / UTR"></label><label class="mf-complaint-label">Payment date and approximate time<input id="mf-complaint-paid-at" type="datetime-local"></label></div><label class="mf-complaint-label">Photos (required for wrong, damaged or expired medicine)<input id="mf-complaint-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="mf-help-photo-note">Maximum 5 images, 5 MB each. Never share a UPI PIN, password or OTP.</p><button type="submit" id="mf-complaint-submit" class="mf-help-detail-btn">Submit Complaint</button></form></section>';
+    document.body.appendChild(overlay);
+    const close=()=>overlay.remove();
+    overlay.querySelector('.mf-sheet-close').onclick=close;
+    overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+    const category=overlay.querySelector('#mf-complaint-category');
+    const subject=overlay.querySelector('#mf-complaint-subject');
+    const message=overlay.querySelector('#mf-complaint-message');
+    if(initialCategory){
+        const match=Array.from(category.options).find(o=>o.value.toLowerCase()===String(initialCategory).toLowerCase());
+        if(match) category.value=match.value;
+        subject.value=String(initialCategory)+' complaint';
+    }
+    if(order) message.value='Order ID: '+orderId+'\nProduct: '+(order.items_text||order.product_name||'')+'\nCurrent status: '+getOrderDisplayStatus(order)+'\n\n';
+    const paymentFields=overlay.querySelector('#mf-help-payment-fields');
+    const togglePaymentFields=()=>{if(paymentFields)paymentFields.hidden=category.value!=='Payment';};
+    category.addEventListener('change',()=>{if(!subject.value)subject.value=category.value+' complaint';togglePaymentFields();});
+    togglePaymentFields();
+    overlay.querySelector('#mf-complaint-form').addEventListener('submit',async e=>{
+        e.preventDefault();
+        const btn=overlay.querySelector('#mf-complaint-submit');
+        const files=Array.from(overlay.querySelector('#mf-complaint-photos').files||[]);
+        const cat=category.value;
+        const photoRequired=['Wrong medicine','Damaged medicine','Expired medicine'].includes(cat);
+        if(photoRequired&&!files.length){showToast('Please add at least one clear product photo.','error');return;}
+        if(files.length>5||files.some(f=>f.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type))){showToast('Choose up to 5 JPG, PNG or WEBP images, each under 5 MB.','error');return;}
+        btn.disabled=true;btn.textContent='Submitting…';
+        const token='MF-CMP-'+Date.now().toString(36).toUpperCase();
+        const paths=[];
+        try{
+            for(let i=0;i<files.length;i++){
+                const f=files[i];
+                const safeName=f.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-90)||('photo-'+i+'.jpg');
+                const path=currentAuthUserId+'/support-complaints/'+token+'/'+(i+1)+'-'+safeName;
+                const up=await supabase.storage.from('customer-prescriptions').upload(path,f,{cacheControl:'3600',upsert:false,contentType:f.type});
+                if(up.error)throw up.error;
+                paths.push(path);
+            }
+            const amount=overlay.querySelector('#mf-complaint-amount')?.value||'';
+            const reference=overlay.querySelector('#mf-complaint-reference')?.value?.trim()||'';
+            const paidAt=overlay.querySelector('#mf-complaint-paid-at')?.value||'';
+            if(cat==='Payment'&&(!amount||!reference)){throw new Error('For a payment complaint, enter the amount and transaction reference ID.');}
+            const paymentDetails=cat==='Payment'?'\nAmount deducted: ₹'+amount+'\nTransaction reference: '+reference+'\nPayment time: '+(paidAt||'Not provided'):'';
+            const details=message.value.trim()+paymentDetails+'\nOrder ID: '+(orderId||'Not available')+'\nEvidence files: '+(paths.length?paths.join('\n'):'None');
+            const {data,error}=await supabase.from('complaints').insert({
+                token,user_id:currentAuthUserId,user_email:currentUserEmail||'',order_id:orderId||null,attachments:paths,
+                category:cat,subject:subject.value.trim(),message:details,status:'open',priority:photoRequired?'high':'medium'
+            }).select('token,status').single();
+            if(error)throw error;
+            showToast('Complaint submitted. Ticket '+(data.token||token),'success');
+            close();
+        }catch(err){
+            if(paths.length){try{await supabase.storage.from('customer-prescriptions').remove(paths);}catch(_){}}
+            console.error('[OrderComplaint]',err);
+            showToast('Complaint could not be submitted: '+(err.message||'Please try again.'),'error');
+            btn.disabled=false;btn.textContent='Submit Complaint';
+        }
+    });
+};
+window.openMyComplaintsSheet = async function() {
+    if(!supabase||!currentAuthUserId)return showToast('Please sign in again.','error');
+    document.getElementById('mf-my-complaints-sheet')?.remove();
+    const wrap=document.createElement('div');
+    wrap.id='mf-my-complaints-sheet';wrap.className='mf-order-help-overlay';
+    wrap.innerHTML='<section class="mf-order-help-sheet"><div class="mf-help-handle"></div><header class="mf-help-header"><div><h3>My Complaints</h3><p>Your submitted support tickets</p></div><button type="button" class="mf-sheet-close">×</button></header><div class="mf-my-complaints-list">Loading complaints…</div></section>';
+    document.body.appendChild(wrap);
+    const close=()=>wrap.remove();
+    wrap.querySelector('.mf-sheet-close').onclick=close;
+    wrap.addEventListener('click',e=>{if(e.target===wrap)close();});
+    try{
+        const {data,error}=await supabase.from('complaints').select('token,category,subject,status,created_at,admin_reply,replied_at,order_id,attachments').eq('user_id',currentAuthUserId).order('created_at',{ascending:false}).limit(30);
+        if(error)throw error;
+        const list=wrap.querySelector('.mf-my-complaints-list');
+        list.innerHTML=data&&data.length?data.map(x=>{const raw=String(x.status||'open').toLowerCase();const label=['closed','resolved','solved','done'].includes(raw)?'Solved':raw==='in_progress'?'In Progress':'Open';const count=Array.isArray(x.attachments)?x.attachments.length:0;return '<article class="mf-complaint-history-card"><b>'+mfEsc(x.subject)+'</b><span>'+mfEsc(x.token)+' · '+mfEsc(x.category)+(x.order_id?' · Order '+mfEsc(x.order_id):'')+'</span><span class="mf-complaint-status">'+label+'</span><small>'+mfEsc(x.created_at?new Date(x.created_at).toLocaleString('en-IN'):'')+(count?' · '+count+' photo(s) attached':'')+'</small>'+(x.admin_reply?'<p>Support reply: '+mfEsc(x.admin_reply)+'</p>':'')+'</article>';}).join(''):'<p class="mf-help-hours">No complaints submitted yet.</p>';
+    }catch(err){
+        console.error('[MyComplaints]',err);
+        wrap.querySelector('.mf-my-complaints-list').textContent='Could not load complaints. Please try again.';
+    }
+};
+
 async function setupOrdersPageModules() {
     const listContainer = document.getElementById('order-list');
     if (!listContainer) return;
-
     await refreshOrdersFromServer();
 
     const tabBtnsWrapper = document.querySelector('.order-tabs, .tabs, .tab-btn')?.closest?.('div') || null;
@@ -6661,55 +6814,21 @@ async function setupOrdersPageModules() {
 
     renderOrdersUI();
     listenToUserOrders();
-    setupOrdersHelpButton();
-}
-
-function setupOrdersHelpButton() {
-    const ordersPage = document.getElementById('page-order') || document.getElementById('order-list')?.closest('.app-page');
-    if (!ordersPage) return;
-    if (document.getElementById('orders-help-btn')) { _ordersHelpButtonBound = true; return; }
-
-    // Make sure the page can host an absolutely-positioned corner button
-    // without disturbing its existing layout.
-    const computedPos = window.getComputedStyle(ordersPage).position;
-    if (computedPos === 'static') ordersPage.style.position = 'relative';
-
-    const helpBtn = document.createElement('button');
-    helpBtn.id = 'orders-help-btn';
-    helpBtn.type = 'button';
-    helpBtn.setAttribute('aria-label', 'Help');
-    helpBtn.innerHTML = '<i class="fa-solid fa-circle-question"></i>';
-    helpBtn.style.cssText = 'position:absolute;top:14px;right:14px;z-index:40;width:38px;height:38px;border-radius:50%;border:none;background:#1c82aa;color:#fff;font-size:1rem;box-shadow:0 3px 10px rgba(28,130,170,0.35);cursor:pointer;display:flex;align-items:center;justify-content:center;';
-    ordersPage.insertBefore(helpBtn, ordersPage.firstChild);
-
-    if (!_ordersHelpButtonBound) {
-        helpBtn.addEventListener('click', openOrdersHelpSheet);
-        _ordersHelpButtonBound = true;
+    const search = document.getElementById('mf-order-search');
+    const filter = document.getElementById('mf-order-status-filter');
+    if (search && search.dataset.bound !== '1') {
+        search.dataset.bound = '1';
+        search.addEventListener('input', renderOrdersUI);
     }
-}
-
-function openOrdersHelpSheet() {
-    document.getElementById('orders-help-modal')?.remove();
-    const whatsappMsg = encodeURIComponent("Hi, I am medifinderina's user\nI need help\nProblem: ");
-    const modal = document.createElement('div');
-    modal.id = 'orders-help-modal';
-    modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:10000;display:flex;align-items:flex-end;justify-content:center;';
-    modal.innerHTML = `
-        <div style="background:#fff;border-radius:20px 20px 0 0;padding:22px 20px 26px;width:100%;max-width:420px;box-sizing:border-box;">
-            <h3 style="margin:0 0 4px;font-size:1.05rem;color:#2f3542;"><i class="fa-solid fa-headset" style="color:#1c82aa;"></i> Need help with an order?</h3>
-            <p style="margin:0 0 16px;font-size:0.8rem;color:#747d8c;">Reach out to MediFinder India support any time.</p>
-            <a href="mailto:medifinderindia@gmail.com" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #eef2f5;border-radius:12px;margin-bottom:10px;text-decoration:none;color:#2f3542;font-weight:600;font-size:0.85rem;">
-                <i class="fa-solid fa-envelope" style="color:#1c82aa;width:20px;text-align:center;"></i> medifinderindia@gmail.com
-            </a>
-            <a href="https://api.whatsapp.com/send?phone=919382262825&text=${whatsappMsg}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #eef2f5;border-radius:12px;margin-bottom:16px;text-decoration:none;color:#2f3542;font-weight:600;font-size:0.85rem;">
-                <i class="fa-brands fa-whatsapp" style="color:#25D366;width:20px;text-align:center;"></i> Chat on WhatsApp
-            </a>
-            <button type="button" id="orders-help-close" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;background:#fff;font-weight:600;cursor:pointer;">Close</button>
-        </div>`;
-    document.body.appendChild(modal);
-    const close = () => modal.remove();
-    modal.querySelector('#orders-help-close').addEventListener('click', close);
-    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    if (filter && filter.dataset.bound !== '1') {
+        filter.dataset.bound = '1';
+        filter.addEventListener('change', renderOrdersUI);
+    }
+    const noOrderHelp = document.getElementById('mf-no-order-payment-help');
+    if (noOrderHelp && noOrderHelp.dataset.bound !== '1') {
+        noOrderHelp.dataset.bound = '1';
+        noOrderHelp.addEventListener('click', () => window.openOrderComplaintForm('', 'Payment'));
+    }
 }
 
 let userOrdersChannel = null;
@@ -6720,7 +6839,7 @@ function listenToUserOrders() {
         userOrdersChannel = supabase
             .channel('user-orders-realtime')
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, (payload) => {                const updated = payload.new;
-                if (updated.user_email !== currentUserEmail) return;
+                if (updated.user_id !== currentAuthUserId && (!updated.user_email || updated.user_email !== currentUserEmail)) return;
                 let active = JSON.parse(localStorage.getItem('medi_active_orders')) || [];
                 let completed = JSON.parse(localStorage.getItem('medi_completed_orders')) || [];
                 const id = updated.order_id || updated.id;
@@ -6737,13 +6856,17 @@ function listenToUserOrders() {
                 localStorage.setItem('medi_active_orders', JSON.stringify(active));
                 localStorage.setItem('medi_completed_orders', JSON.stringify(completed));
                 renderOrdersUI();
+                const openDetail = document.getElementById('order-detail-modal');
+                if (openDetail && openDetail.dataset.orderId === String(id) && typeof window.openOrderDetailModal === 'function') {
+                    window.openOrderDetailModal(String(id));
+                }
                 const statusText = (updated.status || '').toLowerCase();
-                const statusMap = { pending: 'Order Placed', accepted: 'Accepted by pharmacy', arrived_at_store: 'Rider at pharmacy', picked_up: 'Picked up by rider', shipped: 'Out for delivery', delivered: 'Delivered!', broadcasted: 'Rider search active', cancelled: 'Order cancelled' };
+                const statusMap = { pending: 'Order Placed', accepted: 'Accepted by pharmacy', arrived_at_store: 'Rider at pharmacy', picked_up: 'Picked up by rider', shipped: 'Order shipped', in_transit: 'Courier in transit', out_for_delivery: 'Out for delivery', delivered: 'Delivered!', broadcasted: 'Rider search active', cancelled: 'Order cancelled' };
                 showToast(statusMap[statusText] || `Order status: ${updated.status}`, statusText === 'delivered' ? 'success' : statusText === 'cancelled' ? 'error' : 'info');
 
                 const trackingModal = document.getElementById('tracking-modal');
                 if (trackingModal && trackingModal.classList.contains('active') && trackingModal.dataset.trackingOrderId === id && typeof window.openLiveTrackingModal === 'function') {
-                    window.openLiveTrackingModal(id, updated.transit_mode || 'Bike', updated.shop_lat || 22.578, updated.shop_lng || 88.365, updated.eta_minutes || 30, updated.status, updated.rider_id || null);
+                    window.openLiveTrackingModal(id, updated.transit_mode || 'Bike', updated.shop_lat ?? null, updated.shop_lng ?? null, updated.eta_minutes || 30, updated.status, updated.rider_id || null);
                 }
             })
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, (payload) => {
@@ -6779,10 +6902,22 @@ function listenToUserOrders() {
 function renderOrdersUI() {
     const listContainer = document.getElementById('order-list');
     if (!listContainer) return;
-    const orders = getUnifiedOrdersList();
+    const allOrders = getUnifiedOrdersList();
+    const query = String(document.getElementById('mf-order-search')?.value || '').trim().toLowerCase();
+    const statusFilter = String(document.getElementById('mf-order-status-filter')?.value || 'all').toLowerCase();
+    const orders = allOrders.filter(order => {
+        const id = String(order.order_id || order.id || '').toLowerCase();
+        const product = String(order.items_text || order.product_name || '').toLowerCase();
+        const status = String(order.status || '').toLowerCase();
+        const display = String(getOrderDisplayStatus(order) || '').toLowerCase().replace(/\s+/g, '_');
+        const matchesQuery = !query || id.includes(query) || product.includes(query);
+        const matchesStatus = statusFilter === 'all' || status === statusFilter || display === statusFilter;
+        return matchesQuery && matchesStatus;
+    });
 
     if (orders.length === 0) {
-        listContainer.innerHTML = `<div class="cart-item-placeholder" style="text-align:center;padding:40px;color:#747d8c;"><p><i class="fa-solid fa-box-open" style="font-size:2rem;color:#ccc;margin-bottom:10px;"></i><br>No orders yet.</p></div>`;
+        const message = allOrders.length ? 'No orders match your search or filter.' : 'No orders yet.';
+        listContainer.innerHTML = `<div class="cart-item-placeholder" style="text-align:center;padding:40px;color:#747d8c;"><p><i class="fa-solid fa-box-open" style="font-size:2rem;color:#ccc;margin-bottom:10px;"></i><br>${message}</p></div>`;
         return;
     }
 
@@ -6803,13 +6938,18 @@ function renderOrdersUI() {
 
         const itemCount = (order.items_text || '').split(',').map(t => t.trim()).filter(Boolean).length;
         const itemCountLabel = itemCount > 0 ? `${itemCount} item${itemCount > 1 ? 's' : ''}` : '';
-        const inTransit = ['picked_up', 'shipped', 'broadcasted', 'out_for_delivery'].includes(s);
+        const localSpeed = String(order.delivery_speed || '').toLowerCase();
+        const isLocalOrder = ['express','sameday','same_day','same-day'].includes(localSpeed);
+        const isSameDayOrder = /same/.test(localSpeed);
+        const inTransit = ['picked_up', 'shipped', 'broadcasted', 'out_for_delivery', 'in_transit'].includes(s);
         const etaVal = parseFloat(order.eta_minutes);
-        const etaLabel = (inTransit && !isNaN(etaVal) && etaVal > 0 && etaVal <= 1440) ? `ETA ${Math.max(30, Math.round(etaVal))}+ min` : '';
+        const etaLabel = isLocalOrder
+            ? (isSameDayOrder ? 'Same-day delivery' : ((inTransit && !isNaN(etaVal) && etaVal > 0 && etaVal <= 1440) ? `ETA ${Math.max(1, Math.round(etaVal))} min` : '30-minute delivery'))
+            : 'Standard delivery · 5–7 days';
         const showQuickActions = s !== 'cancelled';
         const trackOnclick = isRx
             ? `window.openRxOrderTrackingModal('${(order.rx_id || '').toString().replace(/'/g, "\\'")}','${s}')`
-            : `window.openLiveTrackingModal('${id}','${order.transit_mode || 'Bike'}',${order.shop_lat || 22.578},${order.shop_lng || 88.365},${order.eta_minutes || 30},'${s}',${order.rider_id ? `'${order.rider_id}'` : 'null'})`;
+            : `window.openLiveTrackingModal('${id}','${order.transit_mode || 'Bike'}',${order.shop_lat ?? 'null'},${order.shop_lng ?? 'null'},${order.eta_minutes || 30},'${s}',${order.rider_id ? `'${order.rider_id}'` : 'null'})`;
 
         return `
             <div class="single-order-card" id="order-card-${id}" onclick="openOrderDetailModal('${id}')" style="cursor:pointer;margin-bottom:12px;padding:14px;background:#ffffff;border-radius:16px;border:1px solid #eef2f5;box-shadow:0 4px 6px rgba(0,0,0,0.05);box-sizing:border-box;max-width:100%;overflow:hidden;">
@@ -6831,18 +6971,31 @@ function renderOrdersUI() {
                         <i class="fa-solid fa-chevron-right" style="color:#ccc;"></i>
                     </div>
                 </div>
-                <!-- ✅ Item 4 fix: removed the Track Order / Invoice quick-action
-                     buttons that used to sit directly on this list card —
-                     they duplicated the same Track / Invoice buttons already
-                     inside the full Order Details sheet opened by tapping the
-                     card (see showTrack/showInvoice below), which is what
-                     "track r invoice bar hoye গেছে" (Track & Invoice showing
-                     up twice) was about. One clear entry point now: tap the
-                     card to see full details, tracking and the invoice. -->
-                ${showQuickActions ? `<p style="margin:8px 0 0;padding-top:8px;border-top:1px solid #f4f6f8;font-size:0.7rem;color:#a4b0be;text-align:center;"><i class="fa-solid fa-hand-pointer"></i> Tap for tracking${!isRx ? ' & invoice' : ''}</p>` : ''}
+                <div class="mf-order-card-actions">
+                    <button type="button" class="mf-order-track-btn" data-order-action="track" data-order-id="${id}"><i class="fa-solid fa-location-crosshairs"></i> ${['cancelled','rejected'].includes(s) ? 'View Details' : (isLocalOrder ? 'Live Track' : 'Track Now')}</button>
+                    <button type="button" class="mf-order-help-btn" data-order-action="help" data-order-id="${id}"><i class="fa-solid fa-headset"></i> Help</button>
+                </div>
             </div>
         `;
     }).join('');
+
+    listContainer.querySelectorAll('[data-order-action]').forEach(btn => {
+        btn.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const orderId = btn.getAttribute('data-order-id');
+            const order = getUnifiedOrdersList().find(o => String(o.order_id || o.id) === String(orderId));
+            if (btn.getAttribute('data-order-action') === 'help') {
+                window.openOrderHelpSheet(orderId);
+            } else if (order && ['cancelled','rejected'].includes(String(order.status || '').toLowerCase())) {
+                window.openOrderDetailModal(orderId);
+            } else if (order && order.is_prescription_order) {
+                window.openRxOrderTrackingModal(order.rx_id || String(orderId).replace(/^RX-/, ''), String(order.status || '').toLowerCase());
+            } else {
+                window.openOrderTrackingAction(orderId);
+            }
+        });
+    });
 
     const uniqueMerchantIds = [...new Set(orders.map(o => o.merchant_id).filter(Boolean))];
     uniqueMerchantIds.forEach(async (mid) => {
@@ -6879,7 +7032,7 @@ window.handleCancelOrderFlow = function(orderId, pipelineStatus) {
         return;
     }
     const ps = (pipelineStatus || '').toLowerCase();
-    if (ps === "shipped" || ps === "broadcasted" || ps === "picked_up" || ps === "delivered") {
+    if (ps === "dispatching" || ps === "shipped" || ps === "broadcasted" || ps === "picked_up" || ps === "in_transit" || ps === "out_for_delivery" || ps === "delivered") {
         showToast("This order is out for delivery and cannot be canceled.", "error");
         return;
     }
@@ -7132,6 +7285,7 @@ window.openOrderDetailModal = async function (orderId) {
 
         const modal = document.createElement('div');
         modal.id = 'order-detail-modal';
+        modal.dataset.orderId = String(id);
         modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:#f8f9fb;z-index:9999;display:flex;align-items:stretch;justify-content:center;';
         modal.innerHTML = `<div id="order-detail-sheet" style="background:#f8f9fb;border-radius:0;width:100%;max-width:none;height:100%;max-height:none;overflow-y:auto;box-sizing:border-box;padding:0 0 24px;">
            <div style="position:sticky;top:0;background:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eef2f5;border-radius:20px 20px 0 0;z-index:2;">
@@ -7162,7 +7316,7 @@ window.openOrderDetailModal = async function (orderId) {
 
         const shopName = !isRx && order.merchant_id ? await getMerchantNameCached(order.merchant_id) : '';
 
-        const canCancel = isRx ? (s === 'pending') : !['shipped', 'broadcasted', 'picked_up', 'delivered', 'cancelled'].includes(s);
+        const canCancel = isRx ? (s === 'pending') : !['dispatching','shipped', 'broadcasted', 'picked_up', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled'].includes(s);
         // OTP is only for MediFinder rider deliveries (Express / Same-day). Standard (courier) orders have no OTP.
         const showOtp = !['cancelled', 'delivered'].includes(s) && (isRx || __orderIsPersonalRider(order));
         const showTrack = s !== 'cancelled';
@@ -7298,8 +7452,8 @@ window.openOrderDetailModal = async function (orderId) {
                 document.getElementById('order-detail-modal')?.remove();
                 if (isRx && typeof window.openRxOrderTrackingModal === 'function') {
                     window.openRxOrderTrackingModal(order.rx_id, order.status);
-                } else if (typeof window.openLiveTrackingModal === 'function') {
-                    window.openLiveTrackingModal(id, order.transit_mode || 'Bike', order.shop_lat || 22.578, order.shop_lng || 88.365, order.eta_minutes || 30, order.status, order.rider_id || null);
+                } else if (typeof window.openOrderTrackingAction === 'function') {
+                    window.openOrderTrackingAction(id);
                 }
             });
         }
@@ -7404,8 +7558,10 @@ async function renderTrackingForOrder(mapContainer, orderId, shopLat, shopLng, r
     }
 
     // ---- personal rider: real coordinates (never the Kolkata fallback) ----
-    let sLat = Number(order?.shop_lat ?? order?.pharmacy_lat ?? shopLat);
-    let sLng = Number(order?.shop_lng ?? order?.pharmacy_lon ?? shopLng);
+    const shopLatRaw = order?.shop_lat ?? order?.pharmacy_lat ?? shopLat;
+    const shopLngRaw = order?.shop_lng ?? order?.pharmacy_lon ?? shopLng;
+    let sLat = shopLatRaw == null ? NaN : Number(shopLatRaw);
+    let sLng = shopLngRaw == null ? NaN : Number(shopLngRaw);
     if (__isDefaultCoord(sLat, sLng) && order?.merchant_id && supabase) {
         try {
             const { data: m } = await supabase.from('merchants_public').select('latitude, longitude').eq('id', order.merchant_id).maybeSingle();
@@ -7415,7 +7571,11 @@ async function renderTrackingForOrder(mapContainer, orderId, shopLat, shopLng, r
     const uLat = Number(order?.user_lat ?? order?.delivery_lat);
     const uLng = Number(order?.user_lon ?? order?.delivery_lng);
     const hasUser = isFinite(uLat) && isFinite(uLng) && !(uLat === 0 && uLng === 0);
-    if (!isFinite(sLat) || !isFinite(sLng)) { sLat = shopLat; sLng = shopLng; }
+    const hasRealShop = Number.isFinite(sLat) && Number.isFinite(sLng) && !__isDefaultCoord(sLat, sLng);
+    if (!hasRealShop) {
+        mapContainer.innerHTML = '<div style="padding:18px;border-radius:12px;background:#f6f8fb;color:#596579;text-align:center;font-size:12px;line-height:1.5"><b>Live map location is not available yet.</b><p style="margin:6px 0 0">The map will appear when the pharmacy location is verified. Order status will continue updating automatically.</p></div>';
+        return;
+    }
     renderTrackingLiveMap(mapContainer, sLat, sLng, riderId || order?.rider_id || null, statusText, hasUser ? { userLat: uLat, userLng: uLng } : null);
 }
 
@@ -7675,7 +7835,7 @@ function renderTrackingBillingSection(container, order) {
     if (btn) btn.onclick = () => downloadOrderReceipt(order);
 }
 
-window.openLiveTrackingModal = function(orderId, forceVehicle = "Bike", shopLat = 22.578, shopLng = 88.365, baseEta = 30, currentStatus = "Active", riderId = null) {
+window.openLiveTrackingModal = function(orderId, forceVehicle = "Bike", shopLat = null, shopLng = null, baseEta = 30, currentStatus = "Active", riderId = null) {
     const modal = document.getElementById('tracking-modal');
     if (!modal) return;
     modal.style.display = "flex";
@@ -11156,27 +11316,7 @@ function selectPaymentMethod(method){
   resetUpiSteps();
 }
 
-document.getElementById('lb_upiDoneBtn').addEventListener('click', ()=>{
-  if(!patientName.value.trim()){ alert("Please enter the patient's full name"); patientName.focus(); return; }
-  if(!validateLabAddress()) return;
-  upiStepAmount.style.display = "none";
-  upiStepConfirm.style.display = "";
-});
-document.getElementById('lb_upiConfirmBack').addEventListener('click', resetUpiSteps);
-document.getElementById('lb_upiConfirmYes').addEventListener('click', async ()=>{
-  const name = patientName.value.trim();
-  if(!name){ resetUpiSteps(); patientName.focus(); return; }
-  if(!validateLabAddress()){ resetUpiSteps(); return; }
-
-  const utr = mfReadUtr('lb_utrInput');
-  if(!utr){ alert("Enter the 12-digit UTR / reference number from your payment app."); return; }
-
-  const btn = document.getElementById('lb_upiConfirmYes');
-  btn.disabled = true; btn.textContent = "Submitting...";
-  await finalizeBooking('Paid', utr);
-  btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirm & Submit Booking';
-});
-
+// Legacy Lab UPI/UTR self-confirmation handlers removed. Online bookings use FamGateway hosted checkout and server verification only.
 document.getElementById('lb_rxUploadBox').addEventListener('click', ()=> document.getElementById('lb_rxFileInput').click());
 document.getElementById('lb_rxFileInput').addEventListener('change', (e)=>{
   const file = e.target.files[0];
@@ -11864,91 +12004,7 @@ function validateBookingForm(){
   return true;
 }
 
-// Tapping "I've Completed the Payment" first re-checks the required fields
-// (so nobody pays before the form is valid), then reveals the confirm step.
-document.getElementById('nb_upiDoneBtn').addEventListener('click', async ()=>{
-  await checkPincodeAvailability();
-  if(!validateBookingForm()) return;
-  document.getElementById('nb_upiStepAmount').style.display = "none";
-  document.getElementById('nb_upiStepConfirm').style.display = "";
-});
-document.getElementById('nb_upiConfirmBack').addEventListener('click', resetUpiSteps);
-
-document.getElementById('nb_upiConfirmYes').addEventListener('click', async ()=>{
-  if(!validateBookingForm()){ resetUpiSteps(); return; }
-  const utr = mfReadUtr('nb_utrInput');
-  if(!utr){ alert("Enter the 12-digit UTR / reference number from your payment app."); return; }
-  if(!currentUser){ const { data:_u } = await supabaseClient.auth.getUser(); currentUser = _u?.user || null; }
-  if(!currentUser){ alert('Please log in to book a nurse.'); resetUpiSteps(); return; }
-
-  const days = Math.max(1, parseInt(durationInput.value)||1);
-  const subtotal = selectedService.rate * days;
-  const charge = Math.round(subtotal * SERVICE_CHARGE_PCT);
-  const total = subtotal + charge;
-
-  const btn = document.getElementById('nb_upiConfirmYes');
-  btn.disabled = true; btn.textContent = "Submitting...";
-
-  if(!nbGeo){
-    try{ await nbCaptureGps(true); }catch(e){}
-    if(!nbGeo && !confirm('Your exact GPS location is not pinned. The nurse will only get the written address, which may be hard to find. Continue without GPS pin?')){
-      btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirm & Submit Booking'; resetUpiSteps(); return;
-    }
-  }
-
-  let prescriptionUrl = null;
-  if(selectedRxFile) prescriptionUrl = await uploadToMedia(selectedRxFile, 'nurse-prescriptions');
-
-  const payload = {
-    user_id: currentUser?.id || null,
-    patient_name: patientName.value.trim(),
-    patient_age: parseInt(patientAge.value) || null,
-    patient_religion: patientReligion.value.trim() || null,
-    gender: selectedGender,
-    service_type: selectedService.key,
-    service_label: selectedService.label,
-    scope_of_work: selectedService.scope,
-    rate: selectedService.rate,
-    rate_unit: selectedService.unit,
-    duration: days,
-    subtotal, service_charge: charge, total_amount: total,
-    doctor_name: doctorName.value.trim() || null,
-    prescription_url: prescriptionUrl,
-    book_date: bookDate.value,
-    book_time: bookTime.value,
-    addr_house: addrHouse.value.trim(), addr_street: addrStreet.value.trim(),
-    addr_landmark: addrLandmark.value.trim() || null, addr_city: addrCity.value.trim(),
-    addr_pincode: addrPincode.value.trim(), addr_state: addrState.value,
-    addr_lat: nbGeo ? nbGeo.lat : null, addr_lng: nbGeo ? nbGeo.lng : null, addr_accuracy_m: nbGeo ? Math.round(nbGeo.acc || 0) : null,
-    contact_no: contactNo.value.trim(), whatsapp_no: whatsappNo.value.trim(),
-    payment_method: 'upi', payment_status: 'pending', payment_utr: utr, razorpay_payment_id: null,
-    status: 'pending'
-  };
-
-  // The nurse_bookings table has CHECK constraints on payment_status / status whose
-  // allowed spelling differs between projects (Pending vs pending). Try the known
-  // spellings in order until the database accepts one, instead of failing the booking.
-  const _nbPayVariants = ['pending', 'Pending', 'Payment verification pending', 'Unpaid', 'unpaid'];
-  const _nbStatusVariants = ['pending', 'Pending'];
-  let error = null;
-  outer: for (const ps of _nbPayVariants) {
-    for (const st of _nbStatusVariants) {
-      payload.payment_status = ps; payload.status = st;
-      const res = await supabaseClient.from('nurse_bookings').insert(payload);
-      error = res.error;
-      if (!error) break outer;
-      if (!/check constraint/i.test(error.message || '')) break outer;
-    }
-  }
-  btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirm & Submit Booking';
-  if(error){ alert("Could not save your booking: " + error.message); return; }
-
-  sendWhatsAppNotification(payload);
-  pushHomeNotification("Nurse Booking Received", `Your nurse booking request for ${payload.patient_name} on ${payload.book_date} is pending review.`);
-  renderBookings();
-  if(sheetOpenViaHistory){ history.back(); } else { closeSheetUI(); }
-  showToast("Payment submitted! Admin will verify it, then a nurse will be assigned ⏳");
-});
+// Legacy Nurse UPI/UTR self-confirmation handlers removed. Online bookings use FamGateway hosted checkout and server verification only.
 
 function sendWhatsAppNotification(b){
   const fullAddress = [b.addr_house, b.addr_street, b.addr_landmark, b.addr_city, b.addr_state, b.addr_pincode].filter(Boolean).join(", ");
@@ -12101,6 +12157,7 @@ function calcFare(type, distanceKm){
 })();
 
 let userLiveLat = null, userLiveLng = null;
+let userDropLat = null, userDropLng = null;
 let allDrivers = [];
 let activeTypeFilter = "all";
 let selectedDriver = null;
@@ -12134,6 +12191,17 @@ async function geocodePickup(){
   } catch (e) { console.error("geocode failed", e); }
   return false;
 }
+async function geocodeDrop(){
+  const q=$("ab_bkDestination")?.value.trim();
+  if(!q)return false;
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(q)}`);
+    const j=await r.json();
+    if(j&&j[0]){userDropLat=parseFloat(j[0].lat);userDropLng=parseFloat(j[0].lon);return Number.isFinite(userDropLat)&&Number.isFinite(userDropLng);}
+  }catch(e){console.error("destination geocode failed",e);}
+  return false;
+}
+$("ab_bkDestination")?.addEventListener("input",()=>{userDropLat=null;userDropLng=null;});
 // If the user edits the pickup text by hand, old GPS coords are stale -> drop them
 $("ab_pickupInput").addEventListener("input", () => { userLiveLat = null; userLiveLng = null; });
 $("ab_pickupInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("ab_searchBtn").click(); } });
@@ -12181,14 +12249,14 @@ function renderAmbulances(){
 
   if (activeTypeFilter !== "all") items = items.filter(d => d.vehicle_type === activeTypeFilter);
 
-  // attach distance + fare if we have user's location
+  // Show driver proximity only. The final fare is calculated server-side
+  // from verified rate cards and the customer's pickup/destination coordinates.
   items = items.map(d => {
-    let dist = null, fare = null;
-    if (userLiveLat && d.current_lat && d.current_lon) {
-      dist = haversineKm(userLiveLat, userLiveLng, d.current_lat, d.current_lon);
-      fare = calcFare(d.vehicle_type, dist);
+    let dist = null;
+    if (Number.isFinite(userLiveLat) && Number.isFinite(userLiveLng) && d.current_lat != null && d.current_lon != null && Number.isFinite(Number(d.current_lat)) && Number.isFinite(Number(d.current_lon))) {
+      dist = haversineKm(userLiveLat, userLiveLng, Number(d.current_lat), Number(d.current_lon));
     }
-    return { ...d, _dist: dist, _fare: fare };
+    return { ...d, _dist: dist, _fare: null };
   });
   items.sort((a,b) => (a._dist ?? 999) - (b._dist ?? 999));
 
@@ -12209,8 +12277,8 @@ function renderAmbulances(){
         <div class="amb-meta"><i class="fa-solid fa-star" style="color:#f5b301;"></i> ${(d.rating||5).toFixed(1)} · ${d.total_rides||0} rides</div>
       </div>
       <div class="amb-price-book">
-        <div class="amb-price">${d._fare != null ? "₹"+d._fare : "Fare after pickup"}</div>
-        <button class="amb-book-btn" data-id="${d.id}" ${d._fare==null ? "disabled" : ""}>${d._fare==null ? "Set pickup" : "Book"}</button>
+        <div class="amb-price">Fare after destination</div>
+        <button class="amb-book-btn" data-id="${d.id}" ${!Number.isFinite(userLiveLat) || !Number.isFinite(userLiveLng) ? "disabled" : ""}>${!Number.isFinite(userLiveLat) || !Number.isFinite(userLiveLng) ? "Set pickup" : "Book"}</button>
       </div>
     </div>
   `).join("");
@@ -12224,72 +12292,74 @@ function openBookingModal(driverId, items){
   selectedDriver = items.find(d => String(d.id) === String(driverId));
   if (!selectedDriver) return;
   $("ab_bookingAmbInfo").innerHTML =
-    `🚑 <b>${escapeHtml(selectedDriver.driver_name)}</b> — ${TYPE_LABEL[selectedDriver.vehicle_type]} — Plate ${escapeHtml(selectedDriver.plate_number)}`;
-  $("ab_fareDisplay").textContent = `₹${selectedDriver._fare}`;
+    `🚑 <b>${TYPE_LABEL[selectedDriver.vehicle_type]}</b> — Nearest verified driver will be assigned after confirmation.`;
+  $("ab_fareDisplay").textContent = "Verified fare on confirmation";
   $("ab_bkDestination").value = $("ab_destinationInput").value || "";
+  userDropLat=null;userDropLng=null;
   $("ab_bkPatientName").value = "";
   $("ab_bkPhone").value = "";
   $("ab_bookingMsg").textContent = "";
   openModal("bookingModal");
 }
 
-let abBooking = false;   // blocks double/triple taps creating duplicate bookings
+let abBooking = false;
 $("ab_confirmBookBtn").addEventListener("click", async () => {
   if (!selectedDriver || abBooking) return;
   abBooking = true;
+  const button=$("ab_confirmBookBtn");
   try {
-  if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'booking', page: 'ambulance', reason: 'booking' }))) return;
-  const phone = $("ab_bkPhone").value.trim();
-  if (!/^\d{10}$/.test(phone)) { $("ab_bookingMsg").textContent = "Please enter a valid 10-digit contact number."; return; }
-  if (!userLiveLat) { await geocodePickup(); }
-  if (!userLiveLat) { $("ab_bookingMsg").textContent = "Pickup location / GPS is required."; return; }
-  if (!supabase) { $("ab_bookingMsg").textContent = "Booking service unavailable — please call 9593625498."; return; }
-
-  $("ab_confirmBookBtn").disabled = true;
-  $("ab_confirmBookBtn").textContent = "Booking...";
-
-  const { data: userData } = await supabase.auth.getUser();
-  const otp = generateSecureSixDigitOTP();
-
-  const payload = {
-    user_id: userData?.user?.id || null,
-    driver_id: selectedDriver.id,
-    patient_name: $("ab_bkPatientName").value.trim(),
-    contact_phone: phone,
-    pickup_address: $("ab_pickupInput").value.trim() || "Current location",
-    pickup_lat: userLiveLat,
-    pickup_lon: userLiveLng,
-    drop_address: $("ab_bkDestination").value.trim() || "To be confirmed",
-    vehicle_type: selectedDriver.vehicle_type,
-    distance_km: selectedDriver._dist,
-    fare_estimate: selectedDriver._fare,
-    otp,
-    status: "searching"
-  };
-
-  const { data, error } = await supabase.from("ambulance_bookings").insert(payload).select().single();
-  $("ab_confirmBookBtn").disabled = false;
-  $("ab_confirmBookBtn").textContent = "Confirm & Request Ambulance";
-
-  if (error) {
-    if (error.code === "23505") { $("ab_bookingMsg").textContent = "You already have an active ambulance booking."; }
-    else { console.error(error); $("ab_bookingMsg").textContent = "Failed to book — please try again or call 9593625498."; }
-    return;
+    if (typeof window.mfEnsureLoggedIn === "function" && !(await window.mfEnsureLoggedIn({ type: "booking", page: "ambulance", reason: "booking" }))) return;
+    const phone=$("ab_bkPhone").value.trim();
+    if(!/^\d{10}$/.test(phone))throw new Error("Please enter a valid 10-digit contact number.");
+    if(!Number.isFinite(userLiveLat)||!Number.isFinite(userLiveLng))await geocodePickup();
+    if(!Number.isFinite(userLiveLat)||!Number.isFinite(userLiveLng))throw new Error("Pickup location / GPS is required.");
+    if(!supabase)throw new Error("Booking service unavailable — please call 9593625498.");
+    const dropAddress=$("ab_bkDestination").value.trim();
+    if(!dropAddress)throw new Error("Enter the hospital or destination address.");
+    if(!Number.isFinite(userDropLat)||!Number.isFinite(userDropLng)){
+      if(!await geocodeDrop())throw new Error("Could not locate the destination. Enter a clearer hospital or address.");
+    }
+    const payload={
+      patient_name:$("ab_bkPatientName").value.trim(),
+      contact_phone:phone,
+      pickup_address:$("ab_pickupInput").value.trim()||"Current location",
+      pickup_lat:userLiveLat,
+      pickup_lon:userLiveLng,
+      drop_address:dropAddress,
+      drop_lat:userDropLat,
+      drop_lon:userDropLng,
+      vehicle_type:selectedDriver.vehicle_type
+    };
+    const method=$("ab_paymentMethod")?.value||"cod";
+    if(typeof window.mfStartServiceBooking!=="function")throw new Error("Secure ambulance payment is not ready. Please refresh and try again.");
+    const result=await window.mfStartServiceBooking("ambulance",payload,method,button);
+    if(method==="online")return;
+    if(result?.status!=="booked"||!result.booking_id)throw new Error("Ambulance booking was not confirmed.");
+    closeModal("bookingModal");
+    await window.mfShowAmbulanceBooking(result.booking_id);
+    showToast(`Ambulance request sent. COD due to assigned driver: ₹${Number(result.amount||0).toFixed(0)}`);
+  } catch(err) {
+    console.error("[Ambulance booking]",err);
+    $("ab_bookingMsg").textContent=err?.message||"Failed to book — please try again or call 9593625498.";
+  } finally {
+    abBooking=false;
+    if(button){button.disabled=false;button.textContent="Confirm & Request Ambulance";}
   }
-
-  currentBooking = data;
-  closeModal("bookingModal");
-  openTrackModal();
-  subscribeToBooking(currentBooking.id);
-  showToast("Request sent — waiting for a driver to accept");
-  } finally { abBooking = false; }
 });
-
 function openTrackModal(){
   openModal("trackModal");
   setTimeout(initTrackMap, 150);
   updateTrackUI();
 }
+window.mfShowAmbulanceBooking=async function(id){
+  if(!supabase||!id)throw new Error("Ambulance booking reference is missing.");
+  const {data,error}=await supabase.from("ambulance_bookings").select("*").eq("id",id).single();
+  if(error||!data)throw new Error("Your ambulance booking was created but could not be loaded. Please open My Bookings.");
+  currentBooking=data;
+  if(typeof navigateTo==="function")navigateTo("ambulance");
+  setTimeout(()=>{closeModal("bookingModal");openTrackModal();subscribeToBooking(currentBooking.id);},300);
+  return data;
+};
 function updateTrackUI(){
   if (!currentBooking) return;
   const b = currentBooking;
@@ -12385,34 +12455,15 @@ $("ab_cancelRideBtn").addEventListener("click", async () => {
 });
 
 function maybeShowPayment(booking){
-  const v = booking.payment_verification_status;
-  if (booking.payment_status === "paid" || v === "pending" || v === "verified") return;
-  if (document.getElementById("ab_payOverlay")) return;
-  const amount = Number(booking.fare_final || booking.fare_estimate || 0).toFixed(2);
-  const o = document.createElement("div");
-  o.id = "ab_payOverlay";
-  o.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;";
-  o.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:18px;text-align:center;font-family:inherit;">
-    <h3 style="margin:0 0 6px;">Pay for your ride</h3>
-    <p style="margin:0 0 10px;font-size:13px;color:#64748b;">Pay <b>\u20B9${amount}</b> to MediFinder India by UPI, then enter the UTR.</p>
-    <img src="medifinderqr.jpeg" alt="UPI QR" style="width:170px;max-width:60%;border-radius:10px;">
-    <div style="font-size:13px;margin:4px 0 10px;">9593625498@ibl</div>
-    <input id="ab_utrInput" inputmode="numeric" maxlength="12" placeholder="12-digit UTR / Ref. No." style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #dcdde1;border-radius:10px;text-align:center;letter-spacing:2px;margin-bottom:10px;">
-    <button id="ab_utrSubmit" style="width:100%;padding:12px;border:none;border-radius:10px;background:#1E9E6B;color:#fff;font-weight:800;cursor:pointer;margin-bottom:8px;">Payment Completed</button>
-    <button id="ab_utrLater" style="width:100%;padding:10px;border:1px solid #dcdde1;border-radius:10px;background:#fff;cursor:pointer;">Pay later</button>
-  </div>`;
-  document.body.appendChild(o);
-  document.getElementById("ab_utrLater").onclick = () => o.remove();
-  document.getElementById("ab_utrSubmit").onclick = async () => {
-    const utr = mfReadUtr("ab_utrInput");
-    if (!utr) { showToast("Enter the 12-digit UTR from your payment app", "error"); return; }
-    const btn = document.getElementById("ab_utrSubmit"); btn.disabled = true; btn.textContent = "Submitting...";
-    const { error } = await supabase.rpc("submit_ambulance_payment", { p_booking: booking.id, p_utr: utr });
-    if (error) { btn.disabled = false; btn.textContent = "Payment Completed"; showToast(error.message, "error"); return; }
-    o.remove();
-    showToast("Payment submitted \u2014 admin will verify it shortly");
-    refreshHistory();
-  };
+  if (!booking) return;
+  const paymentStatus = String(booking.payment_status || "").toLowerCase();
+  const verification = String(booking.payment_verification_status || "").toLowerCase();
+  if (paymentStatus === "paid" || verification === "verified" || verification === "pending") return;
+  if (String(booking.payment_method || "").toLowerCase() === "cod") {
+    showToast("COD settlement is due to the assigned service partner. No manual UPI payment is accepted.", "info");
+  } else {
+    showToast("Payment status is not verified. Please contact MediFinder support; do not pay by manual UPI.", "error");
+  }
 }
 
 $("ab_historyFab").addEventListener("click", () => { openHistory(); refreshHistory(); });
@@ -13498,15 +13549,15 @@ try {
         mfGatewayReturnChannel.addEventListener("message", async (event) => {
             const message = event.data || {};
             if (message.type !== "payment-return" || !message.draft_id) return;
-            let pending = null, provider = "famgateway";
+            let pending = null;
             try { pending = JSON.parse(localStorage.getItem("mf_famgateway_pending") || "null"); } catch (e) {}
-            if (!pending) { try { pending = JSON.parse(localStorage.getItem("mf_powerpay_pending") || "null"); provider = "powerpay"; } catch (e) {} }
+            if (!pending) { try { pending = JSON.parse(null || "null"); provider = "powerpay"; } catch (e) {} }
             if (!pending || pending.draft_id !== message.draft_id) return;
             try {
-                const result = provider === "powerpay" ? await mfPowerPayRequest("status", { draft_id: message.draft_id }) : await mfFamGatewayRequest("status", { draft_id: message.draft_id });
-                if (result.status === "finalized") await mfFinishFamGatewayOrder(result.order_id || pending.order_id, message.draft_id, provider === "powerpay" ? "PayPower" : "FamGateway");
+                const result = await mfFamGatewayRequest("status", { draft_id: message.draft_id });
+                if (result.status === "finalized") await mfFinishFamGatewayOrder(result.order_id || pending.order_id, message.draft_id, "FamGateway");
                 else if (result.status === "failed" || result.status === "expired") {
-                    localStorage.removeItem(provider === "powerpay" ? "mf_powerpay_pending" : "mf_famgateway_pending");
+                    localStorage.removeItem("mf_famgateway_pending");
                     mfRestoreBuyNowCart();
                     renderCartPage();
                     showToast("Payment session expired or failed. Please start a new checkout.", "error");
@@ -13521,13 +13572,12 @@ try {
 // Resume a redirected or same-page FamGateway checkout after authentication is restored.
 window.addEventListener("load", () => {
     const hasReturn = new URL(window.location.href).searchParams.has("mf_payment_return");
-    const hasPowerPay = !!localStorage.getItem("mf_powerpay_pending");
+    
     const hasFamGateway = !!localStorage.getItem("mf_famgateway_pending");
-    if (hasPowerPay) setTimeout(() => mfResumePowerPayReturn().catch(() => {}), 900);
-    else if (hasFamGateway || hasReturn) setTimeout(() => mfResumeFamGatewayReturn().catch(() => {}), 900);
+    if (hasFamGateway || hasReturn) setTimeout(() => mfResumeFamGatewayReturn().catch(() => {}), 900);
 });
 
-(function(){const original=window.navigateTo;if(typeof original!=="function"||original.__mfBuyNowGuard)return;const guarded=function(page,...args){if(page!=="cart"&&__mfBuyNowCheckout&&!localStorage.getItem("mf_famgateway_pending")&&!localStorage.getItem("mf_powerpay_pending"))mfRestoreBuyNowCart();return original.apply(this,[page,...args])};guarded.__mfBuyNowGuard=true;window.navigateTo=guarded})();
+(function(){const original=window.navigateTo;if(typeof original!=="function"||original.__mfBuyNowGuard)return;const guarded=function(page,...args){if(page!=="cart"&&__mfBuyNowCheckout&&!localStorage.getItem("mf_famgateway_pending"))mfRestoreBuyNowCart();return original.apply(this,[page,...args])};guarded.__mfBuyNowGuard=true;window.navigateTo=guarded})();
 
 
 /* ===== MediFinder service payments: secure FamGateway flow (lab + nurse) ===== */
@@ -13538,6 +13588,16 @@ window.addEventListener("load", () => {
   const $=id=>document.getElementById(id);
   const val=id=>($(id)?.value||"").trim();
   const setBusy=(btn,busy,label)=>{if(!btn)return;btn.disabled=busy;if(label)btn.textContent=label;};
+  const codRequestId=(btn,payload)=>{
+    if(!btn)return crypto.randomUUID();
+    const fingerprint=JSON.stringify(payload||{});
+    if(!btn.dataset.mfCodRequestId||btn.dataset.mfCodPayload!==fingerprint){
+      btn.dataset.mfCodRequestId=crypto.randomUUID();
+      btn.dataset.mfCodPayload=fingerprint;
+    }
+    return btn.dataset.mfCodRequestId;
+  };
+  const clearCodRequestId=btn=>{if(btn){delete btn.dataset.mfCodRequestId;delete btn.dataset.mfCodPayload;}};
   async function uploadFile(inputId,folder,userId){
     const file=$(inputId)?.files?.[0]; if(!file)return null;
     const ext=(file.name.split(".").pop()||"jpg").replace(/[^a-z0-9]/gi,"").slice(0,8)||"jpg";
@@ -13560,8 +13620,9 @@ window.addEventListener("load", () => {
   async function startOnline(service,payload,button){
     const user=await currentUser();
     setBusy(button,true,"Preparing secure payment…");
-    const draft=await call("draft",{service_type:service,payment_method:"online",booking_payload:payload,mobile:payload.contact_no||payload.patient_phone||""});
-    const checkout=await call("create",{draft_id:draft.draft_id,mobile:payload.contact_no||payload.patient_phone||""});
+    const draft=await call("draft",{service_type:service,payment_method:"online",booking_payload:payload,mobile:payload.contact_no||payload.patient_phone||payload.contact_phone||""});
+    if(service==="ambulance"&&$("ab_fareDisplay"))$("ab_fareDisplay").textContent="₹"+Number(draft.amount||0).toFixed(0);
+    const checkout=await call("create",{draft_id:draft.draft_id,mobile:payload.contact_no||payload.patient_phone||payload.contact_phone||""});
     if(!checkout.payment_url)throw new Error(checkout.notice||"FamGateway checkout link is not ready. Please check payment status before retrying.");
     location.href=checkout.payment_url;
   }
@@ -13582,11 +13643,12 @@ window.addEventListener("load", () => {
     const payload=await labPayload();
     if(method==="cod"){
       setBusy(button,true,"Submitting booking…");
-      const result=await call("cod",{service_type:"lab",payment_method:"cod",booking_payload:payload});
+      const result=await call("cod",{service_type:"lab",payment_method:"cod",booking_payload:payload,client_request_id:codRequestId(button,payload)});
       if(result.status!=="booked")throw new Error("Lab COD booking was not confirmed.");
       alert("Lab booking received. Payment is due on collection (COD).");
       if(typeof loadMyBookings==="function")loadMyBookings();
       if(typeof closeSheetUI==="function")closeSheetUI();
+      clearCodRequestId(button);
       return;
     }
     await startOnline("lab",payload,button);
@@ -13603,9 +13665,10 @@ window.addEventListener("load", () => {
     const labOnline=e.target.closest("#lb_upiDoneBtn");
     const labCod=e.target.closest("#lb_confirmBtn");
     const nurseOnline=e.target.closest("#nb_upiDoneBtn");
-    if(!labOnline&&!labCod&&!nurseOnline)return;
+    const nurseCod=e.target.closest("#nb_confirmBtn");
+    if(!labOnline&&!labCod&&!nurseOnline&&!nurseCod)return;
     e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-    const button=labOnline||labCod||nurseOnline;
+    const button=labOnline||labCod||nurseOnline||nurseCod;
     try{
       if(labOnline||labCod){
         await submitLab(labCod?"cod":"online",button);
@@ -13613,9 +13676,16 @@ window.addEventListener("load", () => {
         const payload=await nursePayload();
         if(!payload.patient_name||!payload.gender||!payload.book_date||!payload.book_time||!payload.addr_house||!payload.addr_street||!payload.addr_city||!payload.addr_pincode||!payload.contact_no||!payload.whatsapp_no)throw new Error("Please complete all required nurse booking fields.");
         if(!/^[6-9][0-9]{9}$/.test(payload.contact_no)||!/^[6-9][0-9]{9}$/.test(payload.whatsapp_no))throw new Error("Enter valid 10-digit contact and WhatsApp numbers.");
-        await startOnline("nurse",payload,button);
+        if(nurseCod){
+          setBusy(button,true,"Submitting booking…");
+          const result=await call("cod",{service_type:"nurse",payment_method:"cod",booking_payload:payload,client_request_id:codRequestId(button,payload)});
+          if(result.status!=="booked")throw new Error("Nurse COD booking was not confirmed.");
+          alert("Nurse booking received. Payment is due to the service partner (COD).");
+          if(typeof closeSheetUI==="function")closeSheetUI();
+          clearCodRequestId(button);
+        }else await startOnline("nurse",payload,button);
       }
-    }catch(err){alert(err?.message||"Could not start service booking.");setBusy(button,false,labOnline?"Pay Securely Online":labCod?"Submit Booking":"Pay Securely Online");}
+    }catch(err){alert(err?.message||"Could not start service booking.");setBusy(button,false,labOnline||nurseOnline?"Pay Securely Online": "Place COD Booking");}
   },true);
 
   function styleServicePaymentUi(){
@@ -13623,14 +13693,28 @@ window.addEventListener("load", () => {
       const box=$(prefix+"_upiPayBox"); if(!box)return;
       box.querySelectorAll(".upi-qr-box,.upi-divider,.upi-app-box").forEach(n=>n.style.display="none");
       const confirm=$(prefix+"_upiStepConfirm");if(confirm)confirm.style.display="none";
-      const done=$(prefix+"_upiDoneBtn");if(done){done.innerHTML='<i class="fa-solid fa-lock"></i> Pay Securely Online';done.textContent="Pay Securely Online";}
+      const done=$(prefix+"_upiDoneBtn");if(done){done.innerHTML='<i class="fa-solid fa-lock"></i> Pay Securely Online';done.textContent="Pay Securely Online";done.style.display="block";}
       const payNow=$(prefix+"_upiPayNowBtn");if(payNow)payNow.style.display="none";
     });
-    const btn=$("lb_confirmBtn");if(btn)btn.textContent="Place COD Booking";
+    const labCod=$("lb_confirmBtn");if(labCod)labCod.textContent="Place COD Booking";
+    const nurseCodMode=val("nb_paymentMethod")==="cod";
+    const nurseBox=$("nb_upiPayBox");if(nurseBox)nurseBox.style.display=nurseCodMode?"none":"";
+    const nurseCod=$("nb_confirmBtn");if(nurseCod){nurseCod.style.display=nurseCodMode?"block":"none";nurseCod.textContent="Place COD Booking";}
   }
+  $("nb_paymentMethod")?.addEventListener("change",styleServicePaymentUi);
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",styleServicePaymentUi);else styleServicePaymentUi();
   window.addEventListener("mf:page-enter",styleServicePaymentUi);
 
+  window.mfStartServiceBooking=async function(service,payload,method,button){
+    if(String(method||"").toLowerCase()==="cod"){
+      setBusy(button,true,"Submitting booking…");
+      const result=await call("cod",{service_type:service,payment_method:"cod",booking_payload:payload,client_request_id:codRequestId(button,payload)});
+      if(service==="ambulance"&&$("ab_fareDisplay")&&Number.isFinite(Number(result.amount)))$("ab_fareDisplay").textContent="₹"+Number(result.amount).toFixed(0);
+      if(result.status==="booked")clearCodRequestId(button);
+      return result;
+    }
+    return await startOnline(service,payload,button);
+  };
   async function verifyReturnedServiceDraft(){
     const params=new URLSearchParams(location.search),id=params.get("service_draft_id");
     if(!id)return;
@@ -13639,7 +13723,12 @@ window.addEventListener("load", () => {
       let result={status:"pending"};
       for(let i=0;i<30;i++){
         result=await call("status",{draft_id:id});
-        if(result.status==="booked"){alert("Payment verified successfully. Your service booking has been received.");if(typeof loadMyBookings==="function")loadMyBookings();break;}
+        if(result.status==="booked"){
+          alert("Payment verified successfully. Your service booking has been received.");
+          if(result.service_type==="ambulance"&&result.booking_id&&typeof window.mfShowAmbulanceBooking==="function")await window.mfShowAmbulanceBooking(result.booking_id);
+          else if(typeof loadMyBookings==="function")loadMyBookings();
+          break;
+        }
         if(result.status==="failed"||result.status==="expired"){alert("Payment was not completed. You can try booking again.");break;}
         await new Promise(resolve=>setTimeout(resolve,3000));
       }
