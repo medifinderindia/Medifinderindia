@@ -49,7 +49,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <link rel="stylesheet" href="user.min.css?v=cf1c1307">
+    <link rel="stylesheet" href="user.min.css?v=mf-checkout-repair-20261206b">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
     <script src="supabase-constants.js"></script>
     <style id="mf-public-extra-css">
@@ -1329,33 +1329,53 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
                 <p id="coupon-status-msg"></p>
             </div>
 
-            <div class="payment-box">
-                <h3><i class="fa-solid fa-shield-inverse"></i> Select Payment Method</h3>
-                <div class="payment-options">
-
-                    <label class="pay-option active-option">
+            <section class="mf-payment-panel" aria-labelledby="mf-payment-title">
+                <div class="mf-payment-heading">
+                    <div><span class="mf-step-kicker">PAYMENT</span><h3 id="mf-payment-title">Choose how to pay</h3><p>Secure checkout for every MediFinder order</p></div>
+                    <span class="mf-secure-pill"><i class="fa-solid fa-shield-halved"></i> Secure</span>
+                </div>
+                <div class="payment-options mf-payment-options">
+                    <label class="pay-option active-option mf-pay-card">
                         <div class="option-header-row">
                             <input type="radio" name="payment_method" value="COD" checked>
-                            <span class="option-title"><i class="fa-solid fa-wallet"></i><span><strong>Cash on Delivery</strong><small>Pay when your order arrives</small></span></span>
+                            <span class="option-title"><i class="fa-solid fa-money-bill-wave mf-pay-icon"></i><span><strong>Cash on Delivery</strong><small>Pay when your order arrives</small></span></span>
+                            <span class="mf-recommended-pill">Recommended</span>
                         </div>
                     </label>
-
-                    <label class="pay-option">
+                    <label class="pay-option mf-pay-card">
                         <div class="option-header-row">
                             <input type="radio" name="payment_method" value="ONLINE">
-                            <span class="option-title"><i class="fa-solid fa-shield-halved"></i><span><strong>Online Payment</strong><small>Pay securely via PayPower</small></span></span>
+                            <span class="option-title"><i class="fa-solid fa-mobile-screen-button mf-pay-icon"></i><span><strong>UPI App / QR</strong><small>Google Pay · PhonePe · Paytm · BHIM</small></span></span>
+                            <span class="mf-online-pill">Online</span>
                         </div>
-                        <div id="upi-pay-drawer" class="mf-online-payment-panel" style="display:none;">
-                            <div style="display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #e9edf3;border-radius:14px;background:#fff;">
-                                <i class="fa-solid fa-shield-halved" style="font-size:24px;color:#16865d;"></i>
-                                <div><strong style="display:block;color:#202633;">Secure PayPower Checkout</strong><span style="display:block;color:#667085;font-size:13px;margin-top:4px;">Choose your UPI app or scan the QR code on PayPower's secure checkout page.</span></div>
+                        <div class="upi-pay-drawer mf-upi-drawer" id="upi-pay-drawer" style="display:none;">
+                            <div class="mf-upi-amount"><span>Amount payable</span><strong id="upi-drawer-amount">₹0.00</strong></div>
+                            <div class="mf-field-label">Choose your UPI app</div>
+                            <div class="mf-upi-app-grid" role="group" aria-label="Select UPI app">
+                                <button type="button" class="mf-upi-app is-selected" data-mf-upi-app="gpay" aria-pressed="true"><img src="https://cdn.simpleicons.org/googlepay/4285F4" alt=""><span>Google Pay</span></button>
+                                <button type="button" class="mf-upi-app" data-mf-upi-app="phonepe" aria-pressed="false"><img src="https://cdn.simpleicons.org/phonepe/5F259F" alt=""><span>PhonePe</span></button>
+                                <button type="button" class="mf-upi-app" data-mf-upi-app="paytm" aria-pressed="false"><img src="https://cdn.simpleicons.org/paytm/00BAF2" alt=""><span>Paytm</span></button>
+                                <button type="button" class="mf-upi-app" data-mf-upi-app="bhim" aria-pressed="false"><span class="mf-bhim-logo">BHIM</span><span>BHIM UPI</span></button>
                             </div>
-                            <p id="mf-upi-payment-status" role="status" style="margin:12px 0 0;color:#667085;font-size:13px;">PayPower checkout will open securely after you place the order.</p>
+                            <input type="hidden" id="mf-fg-payment-mode" value="gpay">
+                            <button type="button" class="mf-upi-qr-choice" id="mf-upi-qr-choice"><i class="fa-solid fa-qrcode"></i> Pay by QR Code instead</button>
+                            <button type="button" id="mf-fg-start-btn" class="mf-secure-pay-btn"><i class="fa-solid fa-lock"></i> Continue to Secure Payment</button>
+                            <div id="mf-fg-qr-panel" class="mf-dynamic-qr-panel" style="display:none;">
+                                <strong>Scan this order-specific QR</strong>
+                                <img id="mf-fg-qr-image" alt="FamGateway dynamic UPI payment QR">
+                                <a id="mf-fg-open-upi" href="#" rel="noopener">Open UPI App</a>
+                                <p id="mf-fg-payment-status" role="status">Waiting for verified payment…</p>
+                            </div>
+                            <p class="mf-payment-note"><i class="fa-solid fa-circle-check"></i> Payment is verified with FamGateway. Your order is confirmed only after bank-side payment verification. No manual UTR entry.</p>
                         </div>
                     </label>
-
                 </div>
-            </div>
+                <div class="mf-coming-soon-grid" aria-label="Payment methods coming soon">
+                    <div><i class="fa-solid fa-wallet"></i><span><b>Wallet</b><small>Coming Soon</small></span></div>
+                    <div><i class="fa-solid fa-building-columns"></i><span><b>Net Banking</b><small>Coming Soon</small></span></div>
+                    <div><i class="fa-regular fa-credit-card"></i><span><b>Debit / Credit Card</b><small>Coming Soon</small></span></div>
+                </div>
+            </section>
 
             <div class="price-breakdown">
                 <h3>Bill Summary <span id="free-delivery-tag" style="display:none;background:#e8f5e9;color:#28a745;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;margin-left:8px;">FREE DELIVERY</span></h3>
@@ -2552,7 +2572,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 <script src="push-notifications.js?v=81cb258c" defer></script>
     <script async src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" onload="window.dispatchEvent(new Event('mf:leaflet-ready'))"></script>
     <script src="prod-utils.js?v=20261130-loadingfix"></script>
-    <script src="user.js?v=20261205-home-products-retry"></script>
+    <script src="user.js?v=mf-checkout-repair-20261206b"></script>
     <script>
     function mfScrollToSection(id) {
         var el = document.getElementById(id);
