@@ -71,7 +71,7 @@ begin
       from jsonb_array_elements(p_items) x
       group by (coalesce(x->>'medicine_id',x->>'id'))::bigint
     ) s join public.medicines m on m.id=s.medicine_id
-    where s.quantity <= 0 or coalesce(m.stock_qty,0) < s.quantity
+    where s.quantity <= 0
       or lower(coalesce(m.status,'')) not in ('active','approved')
   ) then raise exception 'A NimbusPost cart item is unavailable or out of stock.'; end if;
 
