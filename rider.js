@@ -1531,7 +1531,13 @@ async function mfRecordPartnerCOD(serviceType, bookingId){
   try{
     const {data:{user},error:authError}=await supabaseClient.auth.getUser();
     if(authError||!user)return false;
-    const {error}=await supabaseClient.from('partner_cod_remittances').insert({service_type:serviceType,booking_id:bookingId,partner_auth_user_id:user.id});
+    let sourceBookingId=bookingId;
+    if(serviceType==='rider_order'&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(sourceBookingId||''))){
+      const {data:order,error}=await supabaseClient.from('orders').select('id').eq('order_id',String(bookingId||'')).maybeSingle();
+      if(error||!order?.id)return false;
+      sourceBookingId=order.id;
+    }
+    const {error}=await supabaseClient.from('partner_cod_remittances').insert({service_type:serviceType,booking_id:sourceBookingId,partner_auth_user_id:user.id});
     if(error&&error.code!=='23505'){console.warn('[MediFinder COD ledger]',error);return false;}
     return true;
   }catch(e){console.warn('[MediFinder COD ledger]',e);return false;}
