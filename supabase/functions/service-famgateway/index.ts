@@ -102,7 +102,7 @@ async function insertBooking(draft:any, paymentStatus:string, utr:string|null) {
   }
   if(draft.service_type==="nurse") {
     const paid=paymentStatus==="Paid";
-    const row={...p,payment_method:paid?"online":"cod",payment_status:paid?"paid":"unpaid",payment_utr:utr,utr_number:utr,payment_verification_status:utr?"verified":null,payment_verified_at:utr?new Date().toISOString():null,status:"pending"};
+    const row={...p,payment_method:paid?"online":"cod",payment_status:paid?"paid":"pending",payment_utr:utr,utr_number:utr,payment_verification_status:utr?"verified":null,payment_verified_at:utr?new Date().toISOString():null,status:"pending"};
     const {data,error}=await admin.from("nurse_bookings").insert(row).select("id").single();
     if(error) throw new Error("Nurse booking could not be created: "+error.message);
     return data;
