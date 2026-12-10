@@ -6759,7 +6759,7 @@ window.openOrderTrackingAction = function(orderId) {
     if (!order) return showToast('Order not found.','error');
     const local = ['express','sameday','same_day','same-day'].includes(String(order.delivery_speed || '').toLowerCase());
     if (local) {
-        window.openLiveTrackingModal(orderId,order.transit_mode || 'Bike',order.shop_lat || 22.578,order.shop_lng || 88.365,order.eta_minutes || 30,order.status || 'pending',order.rider_id || null);
+        window.openLiveTrackingModal(orderId,order.transit_mode || 'Bike',order.shop_lat ?? null,order.shop_lng ?? null,order.eta_minutes || 30,order.status || 'pending',order.rider_id || null);
         return;
     }
     const awb = order.courier_tracking || order.awb_number || order.awb || order.tracking_id || '';
@@ -7085,7 +7085,7 @@ function listenToUserOrders() {
 
                 const trackingModal = document.getElementById('tracking-modal');
                 if (trackingModal && trackingModal.classList.contains('active') && trackingModal.dataset.trackingOrderId === id && typeof window.openLiveTrackingModal === 'function') {
-                    window.openLiveTrackingModal(id, updated.transit_mode || 'Bike', updated.shop_lat || 22.578, updated.shop_lng || 88.365, updated.eta_minutes || 30, updated.status, updated.rider_id || null);
+                    window.openLiveTrackingModal(id, updated.transit_mode || 'Bike', updated.shop_lat ?? null, updated.shop_lng ?? null, updated.eta_minutes || 30, updated.status, updated.rider_id || null);
                 }
             })
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, (payload) => {
@@ -7168,7 +7168,7 @@ function renderOrdersUI() {
         const showQuickActions = s !== 'cancelled';
         const trackOnclick = isRx
             ? `window.openRxOrderTrackingModal('${(order.rx_id || '').toString().replace(/'/g, "\\'")}','${s}')`
-            : `window.openLiveTrackingModal('${id}','${order.transit_mode || 'Bike'}',${order.shop_lat || 22.578},${order.shop_lng || 88.365},${order.eta_minutes || 30},'${s}',${order.rider_id ? `'${order.rider_id}'` : 'null'})`;
+            : `window.openLiveTrackingModal('${id}','${order.transit_mode || 'Bike'}',${order.shop_lat ?? 'null'},${order.shop_lng ?? 'null'},${order.eta_minutes || 30},'${s}',${order.rider_id ? `'${order.rider_id}'` : 'null'})`;
 
         return `
             <div class="single-order-card" id="order-card-${id}" onclick="openOrderDetailModal('${id}')" style="cursor:pointer;margin-bottom:12px;padding:14px;background:#ffffff;border-radius:16px;border:1px solid #eef2f5;box-shadow:0 4px 6px rgba(0,0,0,0.05);box-sizing:border-box;max-width:100%;overflow:hidden;">
@@ -7777,8 +7777,10 @@ async function renderTrackingForOrder(mapContainer, orderId, shopLat, shopLng, r
     }
 
     // ---- personal rider: real coordinates (never the Kolkata fallback) ----
-    let sLat = Number(order?.shop_lat ?? order?.pharmacy_lat ?? shopLat);
-    let sLng = Number(order?.shop_lng ?? order?.pharmacy_lon ?? shopLng);
+    const shopLatRaw = order?.shop_lat ?? order?.pharmacy_lat ?? shopLat;
+    const shopLngRaw = order?.shop_lng ?? order?.pharmacy_lon ?? shopLng;
+    let sLat = shopLatRaw == null ? NaN : Number(shopLatRaw);
+    let sLng = shopLngRaw == null ? NaN : Number(shopLngRaw);
     if (__isDefaultCoord(sLat, sLng) && order?.merchant_id && supabase) {
         try {
             const { data: m } = await supabase.from('merchants_public').select('latitude, longitude').eq('id', order.merchant_id).maybeSingle();
@@ -7788,7 +7790,11 @@ async function renderTrackingForOrder(mapContainer, orderId, shopLat, shopLng, r
     const uLat = Number(order?.user_lat ?? order?.delivery_lat);
     const uLng = Number(order?.user_lon ?? order?.delivery_lng);
     const hasUser = isFinite(uLat) && isFinite(uLng) && !(uLat === 0 && uLng === 0);
-    if (!isFinite(sLat) || !isFinite(sLng)) { sLat = shopLat; sLng = shopLng; }
+    const hasRealShop = Number.isFinite(sLat) && Number.isFinite(sLng) && !__isDefaultCoord(sLat, sLng);
+    if (!hasRealShop) {
+        mapContainer.innerHTML = '<div style="padding:18px;border-radius:12px;background:#f6f8fb;color:#596579;text-align:center;font-size:12px;line-height:1.5"><b>Live map location is not available yet.</b><p style="margin:6px 0 0">The map will appear when the pharmacy location is verified. Order status will continue updating automatically.</p></div>';
+        return;
+    }
     renderTrackingLiveMap(mapContainer, sLat, sLng, riderId || order?.rider_id || null, statusText, hasUser ? { userLat: uLat, userLng: uLng } : null);
 }
 
@@ -8048,7 +8054,7 @@ function renderTrackingBillingSection(container, order) {
     if (btn) btn.onclick = () => downloadOrderReceipt(order);
 }
 
-window.openLiveTrackingModal = function(orderId, forceVehicle = "Bike", shopLat = 22.578, shopLng = 88.365, baseEta = 30, currentStatus = "Active", riderId = null) {
+window.openLiveTrackingModal = function(orderId, forceVehicle = "Bike", shopLat = null, shopLng = null, baseEta = 30, currentStatus = "Active", riderId = null) {
     const modal = document.getElementById('tracking-modal');
     if (!modal) return;
     modal.style.display = "flex";
