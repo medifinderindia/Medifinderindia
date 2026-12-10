@@ -243,7 +243,13 @@ async function loadParcel(admin: any, merchant: any, order: any, isReturn: boole
   { const merged: any[] = []; for (const it of items) { const same = it.id ? merged.find((m: any) => String(m.id) === String(it.id)) : null; if (same) same.units += it.units; else merged.push({ ...it }); } items = merged; }
   const ids = [...new Set(items.map((i: any) => i.id).filter(Boolean))]; const w: Record<string, number> = {};
   if (ids.length) { const { data: meds } = await admin.from("medicines").select("id, weight_kg").in("id", ids); (meds || []).forEach((m: any) => { w[m.id] = num(m.weight_kg); }); }
-  const weightKg = items.reduce((s: number, i: any) => s + (w[i.id] || 0.5) * i.units, 0) || 0.5;
+  if (items.some((i: any) => !i.id || !Number.isFinite(w[i.id]) || w[i.id] <= 0)) {
+    throw new Error("Dispatch blocked: every medicine must have a verified shipping weight before courier booking.");
+  }
+  const weightKg = items.reduce((s: number, i: any) => s + w[i.id] * i.units, 0);
+  if (!Number.isFinite(weightKg) || weightKg <= 0 || weightKg > 50) {
+    throw new Error("Dispatch blocked: verified parcel weight is outside the supported range.");
+  }
   const custAddr = order.customer_address || order.delivery_address || order.address || "";
   const { data: whRows, error: whError } = await admin.from("merchant_warehouses")
     .select("warehouse_name,address,city,state,pincode,status,nimbus_warehouse_id")
