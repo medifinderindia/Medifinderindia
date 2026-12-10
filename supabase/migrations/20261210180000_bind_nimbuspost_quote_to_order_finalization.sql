@@ -71,7 +71,7 @@ begin
       from jsonb_array_elements(p_items) x
       group by (coalesce(x->>'medicine_id',x->>'id'))::bigint
     ) s join public.medicines m on m.id=s.medicine_id
-    where s.quantity <= 0 or m.stock_qty < s.quantity
+    where s.quantity <= 0 or coalesce(m.stock_qty,0) < s.quantity
       or lower(coalesce(m.status,'')) not in ('active','approved')
   ) then raise exception 'A NimbusPost cart item is unavailable or out of stock.'; end if;
 
@@ -138,7 +138,7 @@ begin
   if position(v_old in v_definition)=0 then raise exception 'Gateway fee validation anchor changed; review this migration.'; end if;
   v_definition := regexp_replace(v_definition,
     'if v_delivery<0.*?then raise exception ''Fee policy validation failed''; end if;',
-    'if v_delivery<0 or v_shipping<0 or v_platform<0 or v_processing<0 or v_speed<0 or v_online_discount<>0 or (coalesce(p->>''delivery_speed'',''manual'')=''manual'' and (v_shipping<0 or v_platform<0 or v_processing<0)) or (coalesce(p->>''delivery_speed'',''manual'')=''manual'' and v_quote_id is null) or (coalesce(p->>''delivery_speed'',''manual'')<>''manual'' and v_quote_id is not null) or (coalesce(p->>''delivery_speed'',''manual'')=''manual'' and v_speed<>0) or (coalesce(p->>''delivery_speed'',''manual'')=''sameday'' and v_speed<>10) or (coalesce(p->>''delivery_speed'',''manual'')=''express'' and v_speed<>20) or coalesce(p->>''delivery_speed'',''manual'') not in (''manual'',''sameday'',''express'') then raise exception ''Fee policy validation failed''; end if;',
+    'if v_delivery<0 or v_shipping<0 or v_platform<0 or v_processing<0 or v_speed<0 or v_online_discount<>0 or (coalesce(p->>''delivery_speed'',''manual'')=''manual'' and v_quote_id is null) or (coalesce(p->>''delivery_speed'',''manual'')<>''manual'' and v_quote_id is not null) or (coalesce(p->>''delivery_speed'',''manual'')=''manual'' and v_speed<>0) or (coalesce(p->>''delivery_speed'',''manual'')=''sameday'' and v_speed<>10) or (coalesce(p->>''delivery_speed'',''manual'')=''express'' and v_speed<>20) or coalesce(p->>''delivery_speed'',''manual'') not in (''manual'',''sameday'',''express'') or (v_sub>=499 and (v_shipping<>0 or v_platform<>0 or v_processing<>0)) or (v_sub<150 and not ((v_shipping=2 and v_platform=2 and v_processing=1.50) or (v_shipping=5 and v_platform=4 and v_processing=2) or (v_shipping=7 and v_platform=4 and v_processing=2))) or (v_sub>=150 and v_sub<499 and not ((v_shipping=2 and v_platform=1 and v_processing=1) or (v_shipping=3 and v_platform=2.50 and v_processing=3) or (v_shipping=4 and v_platform=3 and v_processing=2.50))) then raise exception ''Fee policy validation failed''; end if;',
     's');
   if position('v_quote_id is null' in v_definition)=0 then raise exception 'Gateway fee validation replacement failed.'; end if;
 
