@@ -6,7 +6,7 @@
 -- Distinguish COD from legacy unpaid ambulance payments.
 alter table public.ambulance_bookings
   add column if not exists payment_method text;
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_constraint
@@ -17,7 +17,7 @@ begin
       add constraint ambulance_bookings_payment_method_check
       check (payment_method is null or payment_method in ('cod','online'));
   end if;
-end $;
+end $$;
 
 create table if not exists public.partner_cod_remittances (
   id uuid primary key default gen_random_uuid(),
@@ -205,7 +205,7 @@ comment on table public.partner_cod_remittances is
   'Cash collected by assigned delivery/service partners from customers and later remitted to MediFinder India. This is company receivable, not partner earnings.';
 
 -- Admin finance view listens for COD collection and remittance updates.
-do $
+do $$
 begin
   if exists (select 1 from pg_publication where pubname='supabase_realtime')
      and not exists (
@@ -214,4 +214,4 @@ begin
      ) then
     alter publication supabase_realtime add table public.partner_cod_remittances;
   end if;
-end $;
+end $$;
