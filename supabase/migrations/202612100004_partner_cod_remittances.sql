@@ -156,7 +156,7 @@ begin
   end if;
 
   if auth.uid() is distinct from old.partner_auth_user_id
-     or old.remittance_status <> 'due'
+     or old.remittance_status not in ('due','rejected')
      or new.service_type is distinct from old.service_type
      or new.booking_id is distinct from old.booking_id
      or new.booking_ref is distinct from old.booking_ref
