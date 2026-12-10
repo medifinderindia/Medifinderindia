@@ -8003,3 +8003,5 @@ html[data-theme="dark"] picture {
 #order-detail-body .mf-order-detail-row span{color:#7a8493}
 #order-detail-body .mf-order-detail-row b{max-width:62%;color:#263244;text-align:right;overflow-wrap:anywhere;font-size:11px}
 #order-detail-body #od-report-btn{width:100%;min-height:42px;border:0;border-radius:11px;background:#d71937;color:#fff;font-size:11px;font-weight:800}
+
+.mf-service-order-icon{font-size:25px;color:#d71937}
