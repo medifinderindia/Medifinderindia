@@ -2373,7 +2373,8 @@ function mfAnswerProductQuestion(question,data,faqRows) {
     const expiry=mfProductText(data,['expiry','expiry_date','expiration_date']);
     const storage=mfProductText(data,['storage','storage_instructions']);
     const price=mfProductText(data,['price','selling_price','unit_price']);
-    const rx=String(data?.isRx??data?.prescription_required??data?.prescription_req??data?.prescriptionReq??'').toLowerCase();
+    const rxValues=[data?.isRx,data?.prescription_required,data?.prescription_req,data?.prescriptionReq];
+    const rx=rxValues.some(v=>v===true||['true','yes','required'].includes(String(v??'').toLowerCase()))?'required':'not-required';
     const stock=String(data?.stock??data?.stock_qty??'').toLowerCase();
     if(/what is this|product details|about this|tell me about|name of/.test(q))return name+(composition?'\nComposition: '+composition:'')+(strength?'\nStrength: '+strength:'')+(pack?'\nPack: '+pack:'')+(manufacturer?'\nManufacturer: '+manufacturer:'');
     if(/manufacturer|made by|brand|company/.test(q))return manufacturer?'Manufacturer / brand: '+manufacturer+'.':'Manufacturer details are not available on this product listing yet.';
@@ -2382,7 +2383,7 @@ function mfAnswerProductQuestion(question,data,faqRows) {
     if(/pack|quantity|how many|size/.test(q))return pack?'Pack / unit information: '+pack+'.':'Pack-size information is not available on this listing.';
     if(/expiry|expire|expiration/.test(q))return expiry?'Listed expiry: '+expiry+'. Please check the printed expiry on the delivered pack before use.':'Please check the expiry printed on the actual pack. Contact support if it is missing or unclear.';
     if(/price|cost|mrp|discount/.test(q))return price?'Current listed price: ₹'+price+'. The final total and applicable fees are shown at checkout.':'The current price is shown on the product page and final total at checkout.';
-    if(/prescription|rx/.test(q))return /true|yes|required/.test(rx)?'This product is marked as prescription-required. Upload a valid doctor’s prescription during checkout.':'Check the Prescription Required field on this page. If it is marked required, upload a valid prescription before placing the order.';
+    if(/prescription|rx/.test(q))return rx==='required'?'This product is marked as prescription-required. Upload a valid doctor’s prescription during checkout.':'Check the Prescription Required field on this page. If it is marked required, upload a valid prescription before placing the order.';
     if(/stock|available|in stock/.test(q))return /out|0|false/.test(stock)?'This product currently appears unavailable. Please check again later.':'Stock availability can change. The latest availability is shown on this product page and at checkout.';
     if(/storage|store|temperature|refrigerat/.test(q))return storage?'Listed storage information: '+storage+'. Follow the original pack instructions.':'Follow the storage instructions printed on the original pack or leaflet.';
     if(/dose|dosage|how to take|how should i take|how to use|directions|side effect|pregnan|breastfeed|child|children|baby|safe for|interact|missed dose/.test(q))return 'For dose, directions, side effects, pregnancy, children, interactions or personal safety, please follow the doctor’s prescription and original product leaflet and consult a doctor or pharmacist. This assistant cannot give medical advice.';
