@@ -6813,8 +6813,6 @@ async function setupOrdersPageModules() {
         btn.dataset.bound='1';
         btn.addEventListener('click',()=>{
             document.querySelectorAll('.mf-orders-stat').forEach(x=>x.classList.toggle('is-active',x===btn));
-            const key=btn.dataset.orderStat, filter=document.getElementById('mf-order-status-filter');
-            if(filter)filter.value=key==='delivered'?'delivered':key==='active'?'processing':key==='attention'?'cancelled':'all';
             renderOrdersUI();
         });
     });
@@ -6928,6 +6926,7 @@ function renderOrdersUI() {
     const query = String(document.getElementById('mf-order-search')?.value || '').trim().toLowerCase();
     const statusFilter = String(document.getElementById('mf-order-status-filter')?.value || 'all').toLowerCase();
     const typeFilter = String(document.querySelector('.mf-order-category.is-active')?.dataset.orderType || 'all').toLowerCase();
+    const statFilter = String(document.querySelector('.mf-orders-stat.is-active')?.dataset.orderStat || 'all').toLowerCase();
     const fromDateValue = document.getElementById('mf-order-from-date')?.value || '';
     const fromDate = fromDateValue ? new Date(fromDateValue+'T00:00:00') : null;
     const orders = allOrders.filter(order => {
@@ -6936,7 +6935,12 @@ function renderOrdersUI() {
         const status = String(order.status || '').toLowerCase();
         const display = String(getOrderDisplayStatus(order) || '').toLowerCase().replace(/\s+/g, '_');
         const matchesQuery = !query || id.includes(query) || product.includes(query);
-        const matchesStatus = statusFilter === 'all' || status === statusFilter || display === statusFilter;
+        const matchesStatusSelect = statusFilter === 'all' || status === statusFilter || display === statusFilter;
+        const matchesStatCard = statFilter === 'all'
+            || (statFilter === 'active' && !['delivered','cancelled','rejected'].includes(status))
+            || (statFilter === 'delivered' && status === 'delivered')
+            || (statFilter === 'attention' && (['cancelled','rejected'].includes(status) || ['failed','pending','unverified'].includes(String(order.payment_status || '').toLowerCase())));
+        const matchesStatus = matchesStatusSelect && matchesStatCard;
         const matchesType = typeFilter === 'all' || mfGetOrderCategory(order) === typeFilter;
         const orderDate = mfGetOrderDateValue(order);
         const matchesDate = !fromDate || (orderDate && orderDate >= fromDate);
