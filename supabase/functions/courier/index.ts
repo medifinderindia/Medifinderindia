@@ -255,12 +255,15 @@ async function loadParcel(admin: any, merchant: any, order: any, isReturn: boole
     throw new Error("Dispatch blocked: verified parcel weight is outside the supported range.");
   }
   const custAddr = order.customer_address || order.delivery_address || order.address || "";
-  const { data: whRows, error: whError } = await admin.from("merchant_warehouses")
+  let warehouseQuery = admin.from("merchant_warehouses")
     .select("id,warehouse_name,address,city,state,pincode,status,nimbus_warehouse_id")
     .eq("merchant_id", merchant.id)
-    .eq("status", "verified")
-    .order("reviewed_at", { ascending: false })
-    .limit(1);
+    .eq("status", "verified");
+  // When checkout stored the quote's warehouse on the order, dispatch must use
+  // that exact verified pickup point rather than silently switching warehouses.
+  if (order.merchant_warehouse_id) warehouseQuery = warehouseQuery.eq("id", order.merchant_warehouse_id);
+  else warehouseQuery = warehouseQuery.order("reviewed_at", { ascending: false }).limit(1);
+  const { data: whRows, error: whError } = await warehouseQuery;
   if (whError) throw new Error("Could not verify the merchant warehouse. Dispatch is blocked.");
   const wh = whRows?.[0] || null;
   // Never fall back to the merchant's shop/profile address: forward dispatch and
@@ -344,7 +347,7 @@ Deno.serve(async (req) => {
         .eq("id", mid).maybeSingle();
       if (me || !merchant) return json({ success: false, error: "Merchant pickup details unavailable." }, 409);
       const { data: warehouses, error: whError } = await admin.from("merchant_warehouses")
-        .select("warehouse_name,address,city,state,pincode,status,nimbus_warehouse_id")
+        .select("id,warehouse_name,address,city,state,pincode,status,nimbus_warehouse_id")
         .eq("merchant_id", mid).eq("status", "verified")
         .order("reviewed_at", { ascending: false }).limit(1);
       const wh = warehouses?.[0];
