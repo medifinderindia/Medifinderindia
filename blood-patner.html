@@ -693,7 +693,7 @@ function bStart(b){const d=bDate(b);if(!d)return null;let t=String(bTime(b)||'00
 function dueAt(b){const hrs=(myTests.find(t=>t.id===b.test_id)||{}).report_hours||24;const s=bStart(b)||new Date(b.created_at);return new Date(s.getTime()+hrs*3600000)}
 function leftTxt(ms){const m=Math.max(1,Math.ceil(ms/60000)),h=Math.floor(m/60);return h>=24?Math.floor(h/24)+'d '+(h%24)+'h':h+'h '+(m%60)+'m'}
 function amount(b){return parseFloat(b.test_price)||0}
-async function signedUrl(path){const {data,error}=await sb.storage.from('collector-docs').createSignedUrl(path,300);if(error){fail(error,'Open file');return null}return data.signedUrl}
+async function signedUrl(path){const {data,error}=await supabaseClient.storage.from('collector-docs').createSignedUrl(path,300);if(error){fail(error,'Open file');return null}return data.signedUrl}
 async function viewDoc(path){const u=await signedUrl(path);if(u)window.open(u,'_blank')}
 function fileOk(f,imgOnly){if(!f)return 'Choose a file';if(f.size>10*1024*1024)return 'File must be under 10 MB';const ok=imgOnly?/^image\/(jpeg|png|webp)$/.test(f.type):/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type);return ok?'':(imgOnly?'Only JPG, PNG or WEBP images are allowed':'Only JPG, PNG, WEBP or PDF files are allowed')}
 function extOf(f){return (f.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'')||'bin'}
@@ -751,17 +751,17 @@ function closeModal(){$('overlay').style.display='none'}
 function showModal(title,body,actionText='Close',action=closeModal){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;const btn=$('modalAction');btn.disabled=false;btn.style.opacity='';btn.textContent=actionText;btn.onclick=action;$('overlay').style.display='block'}
 function openForm(title,html){$('formTitle').textContent=title;$('formBody').innerHTML=html;$('formOverlay').style.display='block'}
 function closeForm(){$('formOverlay').style.display='none'}
-async function mfBeforeLogout(){if(collectorRow)await sb.from('sample_collectors').update({online:false,updated_at:new Date().toISOString()}).eq('id',collectorRow.id)}
+async function mfBeforeLogout(){if(collectorRow)await supabaseClient.from('sample_collectors').update({online:false,updated_at:new Date().toISOString()}).eq('id',collectorRow.id)}
 
 async function init(){
-  const {data:{session}}=await sb.auth.getSession();
+  const {data:{session}}=await supabaseClient.auth.getSession();
   if(!session){window.location.href='home.html?panel=login';return}
   currentUser=session.user;
   let profile=null;
   try{
-    const {data}=await sb.from('profiles').select('role,service_type,full_name,phone,email').eq('id',currentUser.id).maybeSingle();
+    const {data}=await supabaseClient.from('profiles').select('role,service_type,full_name,phone,email').eq('id',currentUser.id).maybeSingle();
     profile=data;
-    if(profile&&profile.role==='service'&&profile.service_type&&profile.service_type!=='phlebotomist'){toast('This account is not registered as a sample collector.','error');await sb.auth.signOut();setTimeout(()=>window.location.href='home.html?panel=login',1200);return}
+    if(profile&&profile.role==='service'&&profile.service_type&&profile.service_type!=='phlebotomist'){toast('This account is not registered as a sample collector.','error');await supabaseClient.auth.signOut();setTimeout(()=>window.location.href='home.html?panel=login',1200);return}
   }catch(e){fail(e,'Profile load')}
   await loadOrCreateCollector(profile);
   if(!collectorRow){document.querySelector('.content').innerHTML='<div class="empty">Could not load your collector account. Please log out and log in again.</div>';return}
@@ -770,39 +770,39 @@ async function init(){
   subscribeRealtime();
   refreshTimer=setInterval(()=>{refreshAll(true)},60000);
   setInterval(tick,30000);
-  sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session)window.location.href='home.html?panel=login'});
+  supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session)window.location.href='home.html?panel=login'});
 }
 async function loadOrCreateCollector(profile){
   const phone=profile?.phone||currentUser.user_metadata?.phone_number||'';
   const fullName=profile?.full_name||currentUser.user_metadata?.full_name||'Sample Collector';
-  let r=await sb.from('sample_collectors').select('*').eq('auth_user_id',currentUser.id).maybeSingle();
+  let r=await supabaseClient.from('sample_collectors').select('*').eq('auth_user_id',currentUser.id).maybeSingle();
   if(r.error){fail(r.error,'Collector profile lookup');return}
   let row=r.data;
   if(!row){
     // admin pre-created row: claimed securely on the server (matches verified email / phone only)
-    const c=await sb.rpc('claim_collector_row');
-    if(!c.error&&c.data){const r2=await sb.from('sample_collectors').select('*').eq('auth_user_id',currentUser.id).maybeSingle();row=r2.data}
+    const c=await supabaseClient.rpc('claim_collector_row');
+    if(!c.error&&c.data){const r2=await supabaseClient.from('sample_collectors').select('*').eq('auth_user_id',currentUser.id).maybeSingle();row=r2.data}
   }
   if(!row){
     const code='SC'+Math.random().toString(36).slice(2,8).toUpperCase();
-    const ins=await sb.from('sample_collectors').insert([{auth_user_id:currentUser.id,collector_code:code,full_name:fullName,phone,email:currentUser.email||''}]).select().maybeSingle();
+    const ins=await supabaseClient.from('sample_collectors').insert([{auth_user_id:currentUser.id,collector_code:code,full_name:fullName,phone,email:currentUser.email||''}]).select().maybeSingle();
     if(ins.error){
-      if(ins.error.code==='23505'){const again=await sb.from('sample_collectors').select('*').eq('auth_user_id',currentUser.id).maybeSingle();row=again.data}
+      if(ins.error.code==='23505'){const again=await supabaseClient.from('sample_collectors').select('*').eq('auth_user_id',currentUser.id).maybeSingle();row=again.data}
       else{fail(ins.error,'Collector profile setup');return}
     }else row=ins.data;
   }
   collectorRow=row;
 }
-async function reloadCollector(){const r=await sb.from('sample_collectors').select('*').eq('id',collectorRow.id).maybeSingle();if(r.data)collectorRow=r.data}
-async function loadKyc(){const r=await sb.from('collector_kyc').select('*').eq('collector_id',collectorRow.id).maybeSingle();if(r.error){fail(r.error,'KYC load');return}kycRow=r.data}
-async function loadTests(){const r=await sb.from('lab_tests').select('*').eq('collector_id',collectorRow.id).order('created_at',{ascending:false});if(r.error){fail(r.error,'My tests');return}myTests=r.data||[]}
-async function loadEarnings(){const r=await sb.from('collector_earnings').select('*').eq('collector_id',collectorRow.id).order('created_at',{ascending:false});if(r.error){fail(r.error,'Earnings');return}myEarnings=r.data||[]}
-async function loadNotifications(){const r=await sb.from('notifications').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(30);if(r.error){console.warn('notifications',r.error);return}myNotifs=r.data||[]}
+async function reloadCollector(){const r=await supabaseClient.from('sample_collectors').select('*').eq('id',collectorRow.id).maybeSingle();if(r.data)collectorRow=r.data}
+async function loadKyc(){const r=await supabaseClient.from('collector_kyc').select('*').eq('collector_id',collectorRow.id).maybeSingle();if(r.error){fail(r.error,'KYC load');return}kycRow=r.data}
+async function loadTests(){const r=await supabaseClient.from('lab_tests').select('*').eq('collector_id',collectorRow.id).order('created_at',{ascending:false});if(r.error){fail(r.error,'My tests');return}myTests=r.data||[]}
+async function loadEarnings(){const r=await supabaseClient.from('collector_earnings').select('*').eq('collector_id',collectorRow.id).order('created_at',{ascending:false});if(r.error){fail(r.error,'Earnings');return}myEarnings=r.data||[]}
+async function loadNotifications(){const r=await supabaseClient.from('notifications').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(30);if(r.error){console.warn('notifications',r.error);return}myNotifs=r.data||[]}
 function newRequests(){const seen=new Set();return [...myBookings.filter(b=>b.status==='Pending'),...openBookings].filter(b=>b&&!seen.has(b.id)&&seen.add(b.id))}
 async function refreshBookings(){
   const [m,o]=await Promise.all([
-    sb.from('lab_bookings').select('*').eq('collector_id',collectorRow.id).order('created_at',{ascending:false}).limit(100),
-    sb.rpc('collector_open_bookings')
+    supabaseClient.from('lab_bookings').select('*').eq('collector_id',collectorRow.id).order('created_at',{ascending:false}).limit(100),
+    supabaseClient.rpc('collector_open_bookings')
   ]);
   if(m.error)fail(m.error,'My collections');
   if(o.error)fail(o.error,'New collection requests');
@@ -821,9 +821,9 @@ function renderAll(){
 }
 let rtDebounce=null;
 function subscribeRealtime(){
-  if(realtimeChannel)sb.removeChannel(realtimeChannel);
+  if(realtimeChannel)supabaseClient.removeChannel(realtimeChannel);
   const kick=()=>{clearTimeout(rtDebounce);rtDebounce=setTimeout(()=>refreshAll(true),600)};
-  realtimeChannel=sb.channel('collector-live').on('postgres_changes',{event:'*',schema:'public',table:'lab_bookings'},kick).on('postgres_changes',{event:'*',schema:'public',table:'lab_tests'},kick).on('postgres_changes',{event:'*',schema:'public',table:'collector_earnings'},kick).on('postgres_changes',{event:'*',schema:'public',table:'collector_kyc'},kick).subscribe();
+  realtimeChannel=supabaseClient.channel('collector-live').on('postgres_changes',{event:'*',schema:'public',table:'lab_bookings'},kick).on('postgres_changes',{event:'*',schema:'public',table:'lab_tests'},kick).on('postgres_changes',{event:'*',schema:'public',table:'collector_earnings'},kick).on('postgres_changes',{event:'*',schema:'public',table:'collector_kyc'},kick).subscribe();
   // new Pending bookings are not visible to partners through realtime (RLS) -> poll for them
   if(!window.__collectorPoll)window.__collectorPoll=setInterval(()=>{if(document.visibilityState==='visible')refreshAll(true)},20000);
 }
@@ -860,7 +860,7 @@ function renderKycBanner(){
   el.className='kyc-banner '+cfg[0];el.textContent=cfg[1];el.style.display='flex';
 }
 function renderAvailabilityBadge(){const b=$('availabilityBadge');if(!b)return;const online=!!collectorRow?.online;b.textContent=online?'● Online — Tap to go offline':'● Offline — Tap to go online';b.style.background=online?'#e8f7f1':'#fff';b.style.color=online?'#087f5b':'var(--muted)';const p=$('profileAvailability');if(p)p.textContent=online?'You are currently Online and can receive collection requests.':'You are currently Offline and will not be treated as available for new collection requests.'}
-async function toggleAvailability(){if(!collectorRow)return;const val=!collectorRow.online;const {error}=await sb.from('sample_collectors').update({online:val,updated_at:new Date().toISOString()}).eq('id',collectorRow.id);if(error){fail(error,'Availability update');return}collectorRow.online=val;renderAvailabilityBadge();toast(val?'You are now Online':'You are now Offline','success')}
+async function toggleAvailability(){if(!collectorRow)return;const val=!collectorRow.online;const {error}=await supabaseClient.from('sample_collectors').update({online:val,updated_at:new Date().toISOString()}).eq('id',collectorRow.id);if(error){fail(error,'Availability update');return}collectorRow.online=val;renderAvailabilityBadge();toast(val?'You are now Online':'You are now Offline','success')}
 
 function statusMeta(s){const m={'Pending':['pending','New Request'],'Confirmed':['accepted','Accepted'],'Sample Collected':['collection','Sample Collected'],'Processing':['collection','Processing'],'Completed':['ready','Completed'],'Cancelled':['cancelled','Cancelled']};const x=m[s]||['pending',s||'Unknown'];return{cls:x[0],label:x[1]}}
 function renderStats(){
@@ -931,7 +931,7 @@ function bkPayPending(b){return !!b&&!!b.payment_verification_status&&b.payment_
 async function bkSetStatus(id,status){
   // Only the server function may change status (it enforces who/when). No client-side bypass.
   try{
-    const r=await sb.rpc('collector_set_booking_status',{p_id:id,p_status:status});
+    const r=await supabaseClient.rpc('collector_set_booking_status',{p_id:id,p_status:status});
     if(r.error)return{ok:false,err:r.error};
     if(!r.data)return{ok:false,err:{message:'Status cannot be changed from the current state'}};
     return{ok:true};
@@ -940,13 +940,13 @@ async function bkSetStatus(id,status){
 async function acceptMine(id){
   const b=bookingsById[id];
   if(bkPayPending(b)){toast('UPI payment verification is pending — the admin must verify it before you can accept.','warning');return}
-  const {data,error}=await sb.rpc('collector_accept_booking',{p_id:id});
+  const {data,error}=await supabaseClient.rpc('collector_accept_booking',{p_id:id});
   if(error){console.error('Accept collection',error);toast('Could not accept: '+bkErrText(error),'error');return}
   if(!data){toast('This request can\'t be accepted right now (already accepted or not available).','warning');await refreshBookings();renderAll();return}
   toast('Collection accepted','success');closeModal();await refreshBookings();renderAll();
 }
 async function acceptBooking(id){
-  const {data,error}=await sb.rpc('collector_accept_booking',{p_id:id});
+  const {data,error}=await supabaseClient.rpc('collector_accept_booking',{p_id:id});
   if(error){console.error('Accept collection',error);toast('Could not accept: '+bkErrText(error),'error');return}
   toast(data?'Collection accepted':'This request is no longer available',data?'success':'warning');
   closeModal();await refreshBookings();renderAll();
@@ -954,9 +954,9 @@ async function acceptBooking(id){
 
 async function mfRecordPartnerCOD(serviceType, bookingId){
   try{
-    const {data:{user},error:authError}=await sb.auth.getUser();
+    const {data:{user},error:authError}=await supabaseClient.auth.getUser();
     if(authError||!user)return false;
-    const {error}=await sb.from('partner_cod_remittances').insert({service_type:serviceType,booking_id:bookingId,partner_auth_user_id:user.id});
+    const {error}=await supabaseClient.from('partner_cod_remittances').insert({service_type:serviceType,booking_id:bookingId,partner_auth_user_id:user.id});
     if(error&&error.code!=='23505'){console.warn('[MediFinder COD ledger]',error);return false;}
     await mfMountPartnerCODPanel();
     return true;
@@ -1008,7 +1008,7 @@ document.addEventListener('click',async function(event){
   const reference=(input?.value||'').trim();
   if(!reference){if(input)input.focus();return;}
   button.disabled=true;button.textContent='Submitting…';
-  const {error}=await sb.from('partner_cod_remittances')
+  const {error}=await supabaseClient.from('partner_cod_remittances')
     .update({remittance_status:'submitted',remittance_reference:reference})
     .eq('id',id).eq('remittance_status','due');
   if(error){button.disabled=false;button.textContent='Submit';alert('Could not submit COD remittance: '+error.message);return;}
@@ -1019,7 +1019,7 @@ async function updateBookingStatus(id,status){
   const r=await bkSetStatus(id,status);
   if(!r.ok){console.error('Collection update',r.err);toast('Could not update: '+bkErrText(r.err),'error');return}
   if(String(status).toLowerCase()==='completed'){
-    const {data:paymentRow}=await sb.from('lab_bookings').select('payment_mode,payment_method,payment_status').eq('id',id).maybeSingle();
+    const {data:paymentRow}=await supabaseClient.from('lab_bookings').select('payment_mode,payment_method,payment_status').eq('id',id).maybeSingle();
     const method=String(paymentRow?.payment_method||paymentRow?.payment_mode||paymentRow?.payment_status||'').toLowerCase();
     if(/cod|cash|unpaid/.test(method)){
       const recorded=await mfRecordPartnerCOD('lab_booking',id);
@@ -1047,10 +1047,10 @@ async function uploadReport(id){
   btn.disabled=true;btn.textContent='Uploading…';
   const path=currentUser.id+'/reports/'+id+'-'+Date.now()+'.'+extOf(f);
   try{
-    const up=await sb.storage.from('collector-docs').upload(path,f,{contentType:f.type,upsert:false});
+    const up=await supabaseClient.storage.from('collector-docs').upload(path,f,{contentType:f.type,upsert:false});
     if(up.error)throw up.error;
-    const r=await sb.rpc('collector_upload_report',{p_id:id,p_path:path});
-    if(r.error){await sb.storage.from('collector-docs').remove([path]);throw r.error}
+    const r=await supabaseClient.rpc('collector_upload_report',{p_id:id,p_path:path});
+    if(r.error){await supabaseClient.storage.from('collector-docs').remove([path]);throw r.error}
     toast('Report uploaded. Sent to admin — earning added as Pending.','success');
     await refreshAll(true);
   }catch(e){fail(e,'Report upload');btn.disabled=false;btn.textContent='Upload Report'}
@@ -1067,7 +1067,7 @@ function renderNotifications(){
   const el=$('notificationList');if(!el)return;
   el.innerHTML=myNotifs.length?myNotifs.map(n=>`<div class="item"><div class="circle">${n.type==='kyc'?'📄':n.type==='test'?'🧪':'🔔'}</div><div><b>${esc(n.title||'')}${n.is_read?'':' <span class="dot" style="position:static;display:inline-block;margin-left:4px"></span>'}</b><p>${esc(n.message||'')}</p><time>${safeAgo(n.created_at)}</time></div></div>`).join(''):'<div class="item"><div class="circle">🔔</div><div><b>No new notifications</b><p>KYC, test approval and booking updates will appear here.</p></div></div>';
   if($('page-notifications').classList.contains('active')&&myNotifs.some(n=>!n.is_read)){
-    sb.from('notifications').update({is_read:true}).eq('user_id',currentUser.id).eq('is_read',false).then(()=>{myNotifs.forEach(n=>n.is_read=true);updateBadges()});
+    supabaseClient.from('notifications').update({is_read:true}).eq('user_id',currentUser.id).eq('is_read',false).then(()=>{myNotifs.forEach(n=>n.is_read=true);updateBadges()});
   }
 }
 
@@ -1083,12 +1083,12 @@ async function applyKycPhoto(){
   const put=u=>{const ph=$('profilePhoto'),av=$('avatarInitials');if(u){const h=`<img src="${esc(u)}" alt="">`;if(ph)ph.innerHTML=h;if(av)av.innerHTML=h}else{if(ph)ph.textContent=init}};
   if(!p){put(null);return}
   const c=window.__kp;if(c&&c.path===p&&c.exp>Date.now()){put(c.url);return}
-  try{const r=await sb.storage.from('collector-docs').createSignedUrl(p,3600);const u=r&&r.data&&r.data.signedUrl;if(u){window.__kp={path:p,url:u,exp:Date.now()+3300000};put(u)}else put(null)}catch(e){put(null)}
+  try{const r=await supabaseClient.storage.from('collector-docs').createSignedUrl(p,3600);const u=r&&r.data&&r.data.signedUrl;if(u){window.__kp={path:p,url:u,exp:Date.now()+3300000};put(u)}else put(null)}catch(e){put(null)}
 }
 async function submitSupport(){
   const msg=$('supportMessage').value.trim(),cat=$('supportCategory').value;
   if(!msg){toast('Please describe your issue','warning');return}
-  const {error}=await sb.from('collector_support_tickets').insert([{collector_id:collectorRow.id,category:cat,message:msg}]);
+  const {error}=await supabaseClient.from('collector_support_tickets').insert([{collector_id:collectorRow.id,category:cat,message:msg}]);
   if(error){fail(error,'Support request');return}
   toast('Support request sent. Our team will contact you.','success');$('supportMessage').value='';
 }
@@ -1103,7 +1103,7 @@ function fIn(id,label,val,extra){return `<div class="fg"><label for="k_${id}">${
 function fSel(id,label,list,val){return `<div class="fg"><label for="k_${id}">${label} <b>*</b></label><select class="select" id="k_${id}"><option value="">Select…</option>${list.map(x=>`<option ${x===val?'selected':''}>${esc(x)}</option>`).join('')}</select></div>`}
 function uploadIco(name,f,url,done){const base=name==='photo'?'🤳':name==='passbook'?'🏦':'🪪';let inner=base;if(f&&/^image\//.test(f.type))inner=`<img src="${URL.createObjectURL(f)}" alt="">`;else if(url)inner=`<img src="${esc(url)}" alt="">`;else if(f)inner='📄';else if(done)inner='📄';return inner+(done?'<span class="u-tick">✓</span>':'')}
 function fFile(name,label,accept){const f=kycState.files[name],ex=kycRow&&kycRow[FMAP[name]],done=!!(f||ex);return `<div class="fg"><label>${label} <b>*</b></label><div class="upload ${done?'done':''}" id="ku_${name}"><input type="file" id="kf_${name}" accept="${accept}" onchange="kycPick('${name}',this)"><div class="u-ico">${uploadIco(name,f,null,done)}</div><div class="u-txt"><span class="u-title">${done?'Uploaded ✅':'Tap to upload'}</span><span class="fname ${done?'ok':''}" id="kn_${name}">${f?esc(f.name):(ex?'Already uploaded · choose to replace':'JPG, PNG or PDF')}</span></div><span class="u-btn">${done?'Change':'Browse'}</span></div></div>`}
-async function kycHydrate(){for(const n of Object.keys(FMAP)){const p=kycRow&&kycRow[FMAP[n]];if(!p||kycState.files[n]||!/\.(jpe?g|png|webp|gif|heic|avif)$/i.test(p))continue;try{const r=await sb.storage.from('collector-docs').createSignedUrl(p,300);const u=r&&r.data&&r.data.signedUrl;const ico=u&&$('ku_'+n)&&$('ku_'+n).querySelector('.u-ico');if(ico&&!kycState.files[n])ico.innerHTML=uploadIco(n,null,u,true)}catch(e){}}}
+async function kycHydrate(){for(const n of Object.keys(FMAP)){const p=kycRow&&kycRow[FMAP[n]];if(!p||kycState.files[n]||!/\.(jpe?g|png|webp|gif|heic|avif)$/i.test(p))continue;try{const r=await supabaseClient.storage.from('collector-docs').createSignedUrl(p,300);const u=r&&r.data&&r.data.signedUrl;const ico=u&&$('ku_'+n)&&$('ku_'+n).querySelector('.u-ico');if(ico&&!kycState.files[n])ico.innerHTML=uploadIco(n,null,u,true)}catch(e){}}}
 function kycPick(name,input){
   const f=input.files[0];if(!f)return;
   const err=fileOk(f,name==='photo');
@@ -1181,7 +1181,7 @@ function kycEdit(){kycState.step='form';renderKyc(true);window.scrollTo({top:0,b
 async function kycUpload(name){
   const f=kycState.files[name];if(!f)return kycRow[FMAP[name]];
   const path=currentUser.id+'/kyc/'+name+'-'+Date.now()+'.'+extOf(f);
-  const {error}=await sb.storage.from('collector-docs').upload(path,f,{contentType:f.type,upsert:false});
+  const {error}=await supabaseClient.storage.from('collector-docs').upload(path,f,{contentType:f.type,upsert:false});
   if(error)throw error;return path;
 }
 async function kycSubmit(){
@@ -1190,7 +1190,7 @@ async function kycSubmit(){
     const v=kycState.vals,payload={collector_id:collectorRow.id};
     for(const n of Object.keys(KMAP))payload[KMAP[n]]=v[n];
     for(const n of Object.keys(FMAP))payload[FMAP[n]]=await kycUpload(n);
-    const res=kycRow?await sb.from('collector_kyc').update(payload).eq('id',kycRow.id):await sb.from('collector_kyc').insert([payload]);
+    const res=kycRow?await supabaseClient.from('collector_kyc').update(payload).eq('id',kycRow.id):await supabaseClient.from('collector_kyc').insert([payload]);
     if(res.error)throw res.error;
     kycState={step:'form',vals:{},files:{}};
     toast('KYC submitted. It is now pending admin verification.','success');
@@ -1220,7 +1220,7 @@ function renderTests(){
 async function toggleTest(id){
   const t=myTests.find(x=>x.id===id);if(!t||t._busy)return;
   const nv=!t.active;t._busy=true;t.active=nv;renderTests();
-  const {data,error}=await sb.from('lab_tests').update({active:nv}).eq('id',id).select('id,active,approval_status');
+  const {data,error}=await supabaseClient.from('lab_tests').update({active:nv}).eq('id',id).select('id,active,approval_status');
   t._busy=false;
   if(error||!data||!data.length||data[0].active!==nv){
     t.active=!nv;renderTests();
@@ -1295,16 +1295,16 @@ async function saveTest(){
     let img=t&&t.bg_image_url||null;
     if(testImgFile){
       const path='lab-tests/'+currentUser.id+'/'+Date.now()+'.'+extOf(testImgFile);
-      const up=await sb.storage.from('products').upload(path,testImgFile,{contentType:testImgFile.type,upsert:false});
-      if(up.error)throw up.error;img=sb.storage.from('products').getPublicUrl(path).data.publicUrl;
+      const up=await supabaseClient.storage.from('products').upload(path,testImgFile,{contentType:testImgFile.type,upsert:false});
+      if(up.error)throw up.error;img=supabaseClient.storage.from('products').getPublicUrl(path).data.publicUrl;
     }
     const price=offer!==null?offer:mrp,row={test_name:name,name:name,description:desc,mrp:mrp,offer_price:offer,old_price:mrp,price:price,off_percent:offer!==null?Math.round((mrp-offer)/mrp*100):0,home_collection:true,home_collection_fee:fee,report_hours:hrs,report_time:'Within '+hrs+' hours',sample_type:sample,fasting_required:fast,fasting_hours:fh,fasting:fast?'before':'after',instructions:fast?'Fasting required for '+fh+' hours':'No fasting required',items:params,pincodes:pins,areas:areas,bg_image_url:img,approval_status:'approved'};
-    const res=t?await sb.from('lab_tests').update(row).eq('id',t.id):await sb.from('lab_tests').insert([{...row,active:true,test_code:'LAB-'+Date.now(),collector_id:collectorRow.id}]);
+    const res=t?await supabaseClient.from('lab_tests').update(row).eq('id',t.id):await supabaseClient.from('lab_tests').insert([{...row,active:true,test_code:'LAB-'+Date.now(),collector_id:collectorRow.id}]);
     if(res.error)throw res.error;
     toast(t?'Test updated and live':'Test published and live for users','success');closeForm();await loadTests();renderTests();
   }catch(e){fail(e,'Save test');btn.disabled=false;btn.textContent=t?'Save changes':'Publish test'}
 }
-function confirmDeleteTest(id){const t=myTests.find(x=>x.id===id);if(!t)return;showModal('Delete test?',`<p style="font-size:14px">Delete <b>${esc(t.test_name||t.name)}</b>? This cannot be undone.</p>`,'Delete',async()=>{const {error}=await sb.from('lab_tests').delete().eq('id',id);if(error){fail(error,'Delete test');return}toast('Test deleted','success');closeModal();await loadTests();renderTests()})}
+function confirmDeleteTest(id){const t=myTests.find(x=>x.id===id);if(!t)return;showModal('Delete test?',`<p style="font-size:14px">Delete <b>${esc(t.test_name||t.name)}</b>? This cannot be undone.</p>`,'Delete',async()=>{const {error}=await supabaseClient.from('lab_tests').delete().eq('id',id);if(error){fail(error,'Delete test');return}toast('Test deleted','success');closeModal();await loadTests();renderTests()})}
 
 document.addEventListener('DOMContentLoaded',init);
 document.addEventListener('DOMContentLoaded',()=>{setTimeout(()=>{try{pushState()}catch(e){}},1200)});
@@ -1503,14 +1503,14 @@ window.addEventListener('resize',()=>{if(window.innerWidth>760)closeSide()});
     var a=document.getElementById('mfPw1').value,b=document.getElementById('mfPw2').value;
     if(a.length<8)return toast('Password must be at least 8 characters','warning');
     if(a!==b)return toast('Passwords do not match','warning');
-    var r=await sb.auth.updateUser({password:a});
+    var r=await supabaseClient.auth.updateUser({password:a});
     if(r.error)return toast(r.error.message||'Could not change password','error');
     document.getElementById('mfPw1').value='';document.getElementById('mfPw2').value='';toast('Password changed','success');
   };
   window.mfLogoutAll=async function(){
     if(!confirm('Logout from all devices, including this one?'))return;
     try{if(typeof mfBeforeLogout==='function')await mfBeforeLogout()}catch(e){}
-    try{await sb.auth.signOut({scope:'global'})}catch(e){}
+    try{await supabaseClient.auth.signOut({scope:'global'})}catch(e){}
     location.replace('home.html');
   };
   /* ---- mobile bottom nav ---- */
