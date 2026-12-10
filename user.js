@@ -6796,11 +6796,35 @@ async function setupOrdersPageModules() {
         filter.dataset.bound = '1';
         filter.addEventListener('change', renderOrdersUI);
     }
+    ['mf-order-sort','mf-order-from-date'].forEach(id=>{
+        const el=document.getElementById(id);
+        if(el&&el.dataset.bound!=='1'){el.dataset.bound='1';el.addEventListener('change',renderOrdersUI);}
+    });
+    document.querySelectorAll('.mf-order-category').forEach(btn=>{
+        if(btn.dataset.bound==='1')return;
+        btn.dataset.bound='1';
+        btn.addEventListener('click',()=>{
+            document.querySelectorAll('.mf-order-category').forEach(x=>x.classList.toggle('is-active',x===btn));
+            renderOrdersUI();
+        });
+    });
+    document.querySelectorAll('.mf-orders-stat').forEach(btn=>{
+        if(btn.dataset.bound==='1')return;
+        btn.dataset.bound='1';
+        btn.addEventListener('click',()=>{
+            document.querySelectorAll('.mf-orders-stat').forEach(x=>x.classList.toggle('is-active',x===btn));
+            const key=btn.dataset.orderStat, filter=document.getElementById('mf-order-status-filter');
+            if(filter)filter.value=key==='delivered'?'delivered':key==='active'?'processing':key==='attention'?'cancelled':'all';
+            renderOrdersUI();
+        });
+    });
     const noOrderHelp = document.getElementById('mf-no-order-payment-help');
     if (noOrderHelp && noOrderHelp.dataset.bound !== '1') {
         noOrderHelp.dataset.bound = '1';
         noOrderHelp.addEventListener('click', () => window.openOrderComplaintForm('', 'Payment'));
     }
+    const myComplaints=document.getElementById('mf-open-my-complaints');
+    if(myComplaints&&myComplaints.dataset.bound!=='1'){myComplaints.dataset.bound='1';myComplaints.addEventListener('click',()=>window.openMyComplaintsSheet());}
 }
 
 let userOrdersChannel = null;
@@ -6871,25 +6895,72 @@ function listenToUserOrders() {
     }
 }
 
+function mfGetOrderCategory(order) {
+    const raw = [order?.service_type, order?.order_type, order?.category, order?.service, order?.booking_type, order?.product_category].filter(Boolean).join(' ').toLowerCase();
+    const text = [raw, order?.items_text, order?.product_name, order?.service_name].filter(Boolean).join(' ').toLowerCase();
+    if (order?.is_prescription_order || /medicine|medicin|pharmacy|prescription|tablet|capsule|syrup/.test(text)) return 'medicine';
+    if (/lab|diagnostic|pathology|blood test|sample collection|test report/.test(text)) return 'lab';
+    if (/nurse|nursing|caregiver|home care/.test(text)) return 'nurse';
+    if (/ambulance|emergency vehicle/.test(text)) return 'ambulance';
+    return 'other';
+}
+function mfGetOrderAmount(order) {
+    const n = Number(order?.total_amount ?? String(order?.total_bill || '').replace(/[^0-9.]/g, ''));
+    return Number.isFinite(n) ? n : 0;
+}
+function mfGetOrderDateValue(order) {
+    const d = safeParseOrderDate(order);
+    return d && !Number.isNaN(d.getTime()) ? d : null;
+}
+function mfUpdateOrderOverview(allOrders) {
+    const active = allOrders.filter(o => !['delivered','cancelled','rejected'].includes(String(o.status || '').toLowerCase())).length;
+    const delivered = allOrders.filter(o => String(o.status || '').toLowerCase() === 'delivered').length;
+    const attention = allOrders.filter(o => ['cancelled','rejected'].includes(String(o.status || '').toLowerCase()) || ['failed','pending','unverified'].includes(String(o.payment_status || '').toLowerCase())).length;
+    const values = {'mf-stat-total':allOrders.length,'mf-stat-active':active,'mf-stat-delivered':delivered,'mf-stat-attention':attention};
+    Object.entries(values).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.textContent=String(value);});
+}
+
 function renderOrdersUI() {
     const listContainer = document.getElementById('order-list');
     if (!listContainer) return;
     const allOrders = getUnifiedOrdersList();
+    mfUpdateOrderOverview(allOrders);
     const query = String(document.getElementById('mf-order-search')?.value || '').trim().toLowerCase();
     const statusFilter = String(document.getElementById('mf-order-status-filter')?.value || 'all').toLowerCase();
+    const typeFilter = String(document.querySelector('.mf-order-category.is-active')?.dataset.orderType || 'all').toLowerCase();
+    const fromDateValue = document.getElementById('mf-order-from-date')?.value || '';
+    const fromDate = fromDateValue ? new Date(fromDateValue+'T00:00:00') : null;
     const orders = allOrders.filter(order => {
         const id = String(order.order_id || order.id || '').toLowerCase();
-        const product = String(order.items_text || order.product_name || '').toLowerCase();
+        const product = String([order.items_text,order.product_name,order.service_name,order.merchant_name,order.pharmacy_name,order.awb_number,order.courier_tracking].filter(Boolean).join(' ')).toLowerCase();
         const status = String(order.status || '').toLowerCase();
         const display = String(getOrderDisplayStatus(order) || '').toLowerCase().replace(/\s+/g, '_');
         const matchesQuery = !query || id.includes(query) || product.includes(query);
         const matchesStatus = statusFilter === 'all' || status === statusFilter || display === statusFilter;
-        return matchesQuery && matchesStatus;
+        const matchesType = typeFilter === 'all' || mfGetOrderCategory(order) === typeFilter;
+        const orderDate = mfGetOrderDateValue(order);
+        const matchesDate = !fromDate || (orderDate && orderDate >= fromDate);
+        return matchesQuery && matchesStatus && matchesType && matchesDate;
     });
+    const sortMode = document.getElementById('mf-order-sort')?.value || 'newest';
+    orders.sort((a,b)=>{
+        if(sortMode==='amount_high') return mfGetOrderAmount(b)-mfGetOrderAmount(a);
+        if(sortMode==='amount_low') return mfGetOrderAmount(a)-mfGetOrderAmount(b);
+        const da=mfGetOrderDateValue(a)?.getTime()||0, db=mfGetOrderDateValue(b)?.getTime()||0;
+        return sortMode==='oldest' ? da-db : db-da;
+    });
+    const countLabel=document.getElementById('mf-orders-result-count');
+    if(countLabel) countLabel.textContent=orders.length+' of '+allOrders.length+' orders';
 
     if (orders.length === 0) {
-        const message = allOrders.length ? 'No orders match your search or filter.' : 'No orders yet.';
-        listContainer.innerHTML = `<div class="cart-item-placeholder" style="text-align:center;padding:40px;color:#747d8c;"><p><i class="fa-solid fa-box-open" style="font-size:2rem;color:#ccc;margin-bottom:10px;"></i><br>${message}</p></div>`;
+        const message = allOrders.length ? 'No orders match these filters. Try changing your search or filters.' : 'Your orders and healthcare bookings will appear here after you place an order.';
+        listContainer.innerHTML = `<div class="mf-orders-empty"><span><i class="fa-solid fa-box-open"></i></span><h3>${allOrders.length ? 'No matching orders' : 'Your order journey starts here'}</h3><p>${message}</p>${allOrders.length ? '<button type="button" id="mf-clear-order-filters">Clear filters</button>' : '<button type="button" onclick="navigateTo(\'home\')">Explore MediFinder</button>'}</div>`;
+        document.getElementById('mf-clear-order-filters')?.addEventListener('click',()=>{
+            const q=document.getElementById('mf-order-search'),st=document.getElementById('mf-order-status-filter'),dt=document.getElementById('mf-order-from-date');
+            if(q)q.value='';if(st)st.value='all';if(dt)dt.value='';
+            document.querySelectorAll('.mf-order-category').forEach(b=>b.classList.toggle('is-active',b.dataset.orderType==='all'));
+            renderOrdersUI();
+        });
         return;
     }
 
