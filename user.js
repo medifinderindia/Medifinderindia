@@ -6668,8 +6668,21 @@ window.openOrderTrackingAction = function(orderId) {
     const box = document.createElement('div');
     box.id = 'mf-courier-track-note';
     box.className = 'mf-order-help-overlay';
-    box.innerHTML = '<section class="mf-order-help-sheet"><button type="button" class="mf-sheet-close">Close</button><h3>Courier Tracking</h3><p>Order: '+mfEsc(order.order_id || order.id)+'</p><p>Courier: '+mfEsc(order.courier_name || order.courier_provider || 'NimbusPost')+'</p><p>AWB: '+(awb ? mfEsc(awb) : 'Not generated yet')+'</p><p>'+(awb ? 'Latest courier scan will appear when received.' : 'Your parcel is being prepared. Tracking appears after shipment booking and AWB generation.')+'</p><button type="button" class="mf-help-still">Still need help?</button></section>';
+    box.innerHTML = '<section class="mf-order-help-sheet"><button type="button" class="mf-sheet-close">Close</button><h3>Courier Tracking</h3><p>Order: '+mfEsc(order.order_id || order.id)+'</p><p>Courier: '+mfEsc(order.courier_name || order.courier_provider || 'NimbusPost')+'</p><p>AWB: '+(awb ? mfEsc(awb) : 'Not generated yet')+'</p><div class="mf-track-events">Loading latest courier scans…</div>'+(awb ? '<a class="mf-nimbus-link" href="https://app.nimbuspost.com/" target="_blank" rel="noopener">Open NimbusPost Tracking Portal</a>' : '<p>Your parcel is being prepared. Tracking appears after shipment booking and AWB generation.</p>')+'<button type="button" class="mf-help-still">Still need help?</button></section>';
     document.body.appendChild(box);
+    if (supabase && order.order_id) {
+        supabase.from('order_tracking_events')
+            .select('status,location,description,event_time')
+            .eq('order_id', order.order_id)
+            .order('event_time', { ascending: false })
+            .limit(8)
+            .then(({data,error}) => {
+                const target=box.querySelector('.mf-track-events');
+                if(!target || !box.isConnected) return;
+                if(error || !data || !data.length){target.textContent='No courier scan received yet.';return;}
+                target.innerHTML='<b>Latest tracking updates</b>'+data.map(ev=>'<p><strong>'+mfEsc(ev.status)+'</strong><br>'+mfEsc(ev.location||ev.description||'')+'<br><small>'+mfEsc(ev.event_time?new Date(ev.event_time).toLocaleString('en-IN'):'')+'</small></p>').join('');
+            });
+    }
     box.querySelector('.mf-sheet-close').onclick=()=>box.remove();
     box.addEventListener('click',e=>{if(e.target===box)box.remove();});
     box.querySelector('.mf-help-still').onclick=()=>{box.remove();window.openOrderHelpSheet(orderId,'where');};
