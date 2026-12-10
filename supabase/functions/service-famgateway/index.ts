@@ -231,13 +231,11 @@ Deno.serve(async(req:Request)=>{
     }
     if(action==="cod") {
       const service=cleanText(body.service_type,20);
-      if(!["lab","ambulance"].includes(service)) return json({error:"COD is not available for this service."},400);
-      const q=await quote(service,body.booking_payload||{},user.id);
       if(!["lab","nurse","ambulance"].includes(service)) return json({error:"Unsupported COD service."},400);
       const q=await quote(service,body.booking_payload||{},user.id,userClientFor(req));
       const draft={user_id:user.id,service_type:service,payment_method:"cod",booking_payload:q.payload};
       const booking=await insertBooking(draft,"Unpaid",null);
-      return json({status:"booked",booking_id:booking.id,payment_status:"Unpaid"});
+      return json({status:"booked",booking_id:booking.id,payment_status:"Unpaid",amount:q.amount});
     }
     return json({error:"Unknown action"},400);
   } catch(e) { return json({error:e instanceof Error?e.message:"Service payment failed"},400); }
