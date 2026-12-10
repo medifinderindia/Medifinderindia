@@ -83,7 +83,7 @@ begin
        where o.id=new.booking_id;
     elsif new.service_type = 'nurse_booking' then
       select n.auth_user_id, n.id::text, coalesce(n.name,'Nurse'),
-             coalesce(b.total_amount,0)::numeric, lower(coalesce(b.payment_method,'')), lower(coalesce(b.status,''))
+             coalesce(b.total_amount,0)::numeric, lower(coalesce(b.payment_method,'')), case when b.completed_at is not null then 'completed' else lower(coalesce(b.status,'')) end
         into v_owner,v_partner_id,v_partner_name,v_amount,v_method,v_booking_status
         from public.nurse_bookings b join public.nurses n on n.id=b.nurse_id
        where b.id=new.booking_id;
