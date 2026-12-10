@@ -1551,11 +1551,11 @@ async function mfMountPartnerCODPanel(){
   const {data:{user},error:authError}=await client.auth.getUser();
   if(authError||!user)return;
   const {data,error}=await client.from('partner_cod_remittances')
-    .select('id,service_type,booking_ref,amount,remittance_status,remittance_reference,collected_at,submitted_at')
+    .select('id,service_type,booking_ref,amount,remittance_status,remittance_reference,collected_at,submitted_at,admin_note')
     .eq('partner_auth_user_id',user.id).order('collected_at',{ascending:false}).limit(100);
   if(error){console.warn('[MediFinder COD panel]',error);return;}
   const rows=data||[];
-  const due=rows.filter(r=>r.remittance_status==='due');
+  const due=rows.filter(r=>r.remittance_status==='due'||r.remittance_status==='rejected');
   const submitted=rows.filter(r=>r.remittance_status==='submitted');
   const verified=rows.filter(r=>r.remittance_status==='verified');
   const escText=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1571,10 +1571,10 @@ async function mfMountPartnerCODPanel(){
     </div>
     ${due.length?due.map(r=>`
       <div style="border-top:1px solid #edf1f0;padding:12px 0;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center">
-        <div><b>${escText(r.booking_ref||r.id)}</b><div style="font-size:12px;color:#64748b">${escText(r.service_type.replace('_',' '))} · Collected ₹${Number(r.amount||0).toLocaleString('en-IN')}</div></div>
+        <div><b>${escText(r.booking_ref||r.id)}</b><div style="font-size:12px;color:#64748b">${escText(r.service_type.replace('_',' '))} · Collected ₹${Number(r.amount||0).toLocaleString('en-IN')}${r.remittance_status==='rejected'?' · Rejected: '+escText(r.admin_note||'Please submit again'):''}</div></div>
         <div style="min-width:min(240px,100%);display:flex;gap:6px;flex-wrap:wrap">
           <input data-mf-cod-ref="${escText(r.id)}" maxlength="100" placeholder="Bank / UPI transfer reference" style="flex:1;min-width:140px;padding:9px;border:1px solid #ccd8d5;border-radius:8px">
-          <button type="button" data-mf-cod-submit="${escText(r.id)}" style="padding:9px 12px;border:0;border-radius:8px;background:#0e5c52;color:white;font-weight:700">Submit</button>
+          <button type="button" data-mf-cod-submit="${escText(r.id)}" style="padding:9px 12px;border:0;border-radius:8px;background:#0e5c52;color:white;font-weight:700">${r.remittance_status==='rejected'?'Resubmit':'Submit'}</button>
         </div>
       </div>`).join(''):'<p style="font-size:13px;color:#64748b;margin:14px 0">No COD amount is currently due for remittance.</p>'}
     ${submitted.length?'<div style="font-size:12px;color:#946200;margin-top:8px">Submitted remittances are waiting for MediFinder Admin verification.</div>':''}
