@@ -5427,6 +5427,94 @@ async function mfFamGatewayRequest(action, payload) {
     if (!response.ok) throw new Error(result.error || "FamGateway request failed (" + response.status + ").");
     return result;
 }
+const MF_SERVICE_FAMGATEWAY_FUNCTION_URL = "https://rnpbglinkpsikeszcjcl.supabase.co/functions/v1/service-famgateway";
+async function mfServiceFamGatewayRequest(action,payload){
+    if(!supabase)throw new Error("Secure service checkout is unavailable.");
+    const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+    const session=sessionData?.session;
+    if(sessionError||!session?.access_token)throw new Error("Please sign in again before booking.");
+    const response=await fetch(MF_SERVICE_FAMGATEWAY_FUNCTION_URL+"?action="+encodeURIComponent(action),{
+        method:"POST",
+        headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":(typeof SUPABASE_ANON_KEY!=="undefined"?SUPABASE_ANON_KEY:"")},
+        body:JSON.stringify(payload||{})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"FamGateway service checkout failed ("+response.status+").");
+    return result;
+}
+async function mfStartServiceFamGatewayCheckout(service,payload,mobile,statusEl,popup){
+    if(!popup||popup.closed)throw new Error("Allow pop-ups to open the secure FamGateway payment page.");
+    let draft=null;
+    try{
+        draft=await mfServiceFamGatewayRequest("draft",{service_type:service,payment_method:"online",booking_payload:payload,mobile});
+        if(!draft?.draft_id)throw new Error("Could not create a secure service payment draft.");
+        localStorage.setItem("mf_service_payment_pending",JSON.stringify({draft_id:draft.draft_id,service_type:service,started_at:Date.now()}));
+        const checkout=await mfServiceFamGatewayRequest("create",{draft_id:draft.draft_id,mobile});
+        if(!checkout?.payment_url||!checkout?.gateway_order_id)throw new Error("FamGateway did not return a valid hosted checkout. Do not pay.");
+        popup.location.replace(checkout.payment_url);
+        if(statusEl)statusEl.textContent="FamGateway checkout opened. Waiting for bank-side verification…";
+        const started=Date.now();
+        while(Date.now()-started<360000){
+            try{
+                const result=await mfServiceFamGatewayRequest("status",{draft_id:draft.draft_id});
+                if(result.status==="booked"){
+                    localStorage.removeItem("mf_service_payment_pending");
+                    if(statusEl)statusEl.textContent="Payment verified. Your booking is confirmed.";
+                    try{if(!popup.closed)popup.close();}catch(e){}
+                    return result;
+                }
+                if(["failed","expired","cancelled","canceled"].includes(String(result.status||"").toLowerCase())){
+                    localStorage.removeItem("mf_service_payment_pending");
+                    if(statusEl)statusEl.textContent="Payment failed or expired. No booking was confirmed. Start a new checkout if you still wish to pay.";
+                    try{if(!popup.closed)popup.close();}catch(e){}
+                    return result;
+                }
+                if(statusEl)statusEl.textContent=result.status==="verified"?"Payment verified; booking confirmation is retrying…":"Waiting for FamGateway bank verification…";
+            }catch(e){
+                if(statusEl)statusEl.textContent="Connection interrupted. Retrying the same payment session…";
+            }
+            await new Promise(resolve=>setTimeout(resolve,3000));
+        }
+        if(statusEl)statusEl.textContent="Verification is still pending. Do not pay again; keep this page open or return to check the same session.";
+        return {status:"pending",draft_id:draft.draft_id};
+    }catch(error){
+        localStorage.removeItem("mf_service_payment_pending");
+        try{if(popup&&!popup.closed)popup.close();}catch(e){}
+        throw error;
+    }
+}
+async function mfResumeServiceFamGatewayReturn(){
+    const url=new URL(window.location.href);
+    const pending=JSON.parse(localStorage.getItem("mf_service_payment_pending")||"null");
+    const target=url.searchParams.get("service_draft_id")||pending?.draft_id;
+    if(!target||(!url.searchParams.has("mf_service_payment_return")&&!pending))return;
+    if(window.__mfServicePaymentResumeInProgress)return;
+    window.__mfServicePaymentResumeInProgress=true;
+    try{
+        for(let i=0;i<120;i++){
+            const result=await mfServiceFamGatewayRequest("status",{draft_id:target});
+            if(result.status==="booked"){
+                localStorage.removeItem("mf_service_payment_pending");
+                url.searchParams.delete("service_draft_id");url.searchParams.delete("mf_service_payment_return");
+                history.replaceState({}, "", url.toString());
+                showToast("FamGateway payment verified. Your service booking is confirmed.","success");
+                try{if(typeof loadMyBookings==="function")await loadMyBookings();}catch(e){}
+                try{if(typeof renderBookings==="function")renderBookings();}catch(e){}
+                try{if(typeof refreshBookings==="function")await refreshBookings();}catch(e){}
+                return;
+            }
+            if(["failed","expired","cancelled","canceled"].includes(String(result.status||"").toLowerCase())){
+                localStorage.removeItem("mf_service_payment_pending");
+                showToast("FamGateway service payment failed or expired. No booking was confirmed.","error");
+                return;
+            }
+            await new Promise(resolve=>setTimeout(resolve,3000));
+        }
+        showToast("Payment is still pending. Do not pay again; check the same checkout session later.","info");
+    }catch(e){showToast("Could not verify the service payment yet: "+(e.message||e),"error");}
+    finally{window.__mfServicePaymentResumeInProgress=false;}
+}
+
 
 function mfCartMoney(id) {
     const el = document.getElementById(id);
