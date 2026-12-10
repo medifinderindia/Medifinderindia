@@ -12255,8 +12255,8 @@ $("ab_confirmBookBtn").addEventListener("click", async () => {
     if (typeof window.mfEnsureLoggedIn === "function" && !(await window.mfEnsureLoggedIn({ type: "booking", page: "ambulance", reason: "booking" }))) return;
     const phone=$("ab_bkPhone").value.trim();
     if(!/^\d{10}$/.test(phone))throw new Error("Please enter a valid 10-digit contact number.");
-    if(!userLiveLat)await geocodePickup();
-    if(!userLiveLat)throw new Error("Pickup location / GPS is required.");
+    if(!Number.isFinite(userLiveLat)||!Number.isFinite(userLiveLng))await geocodePickup();
+    if(!Number.isFinite(userLiveLat)||!Number.isFinite(userLiveLng))throw new Error("Pickup location / GPS is required.");
     if(!supabase)throw new Error("Booking service unavailable — please call 9593625498.");
     const dropAddress=$("ab_bkDestination").value.trim();
     if(!dropAddress)throw new Error("Enter the hospital or destination address.");
