@@ -4125,6 +4125,14 @@ function addToCart(product) {
     }
     if (document.getElementById('cart-items-container')) renderCartPage();
     updateCartNavBadge();
+    if (typeof window.mfTrackEvent === 'function') {
+        window.mfTrackEvent('add_to_cart', {
+            currency: 'INR',
+            value: currentCart.reduce((sum, item) => sum + ((Number(item.price) || 0) * (Number(item.qty) || 1)), 0),
+            item_count: currentCart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0),
+            service_category: 'medicine'
+        });
+    }
 }
 
 function promptRxUploadOnAdd(name) {
@@ -5707,6 +5715,16 @@ async function mfFinishFamGatewayOrder(orderId, draftId, provider) {
     if (window.__mfGatewayFinishInProgress) return;
     window.__mfGatewayFinishInProgress = true;
     try {
+        const gaPending = JSON.parse(localStorage.getItem("mf_famgateway_pending") || "null");
+        if (typeof window.mfTrackEvent === 'function') {
+            window.mfTrackEvent('purchase', {
+                currency: 'INR',
+                value: Number(gaPending && gaPending.amount) || 0,
+                item_count: currentCart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0),
+                service_category: 'medicine',
+                payment_method: 'ONLINE'
+            });
+        }
         localStorage.removeItem("mf_famgateway_pending");
         localStorage.removeItem("mf_powerpay_pending");
         mfCompleteCheckoutCart();
@@ -5777,6 +5795,15 @@ async function handlePlaceOrderClick() {
     // Public-home flow: a guest can browse and fill a cart, but placing an order
     // needs an account. The cart (localStorage) survives the login round-trip.
     if (typeof window.mfEnsureLoggedIn === 'function' && !(await window.mfEnsureLoggedIn({ type: 'checkout', reason: 'checkout' }))) return;
+    if (typeof window.mfTrackEvent === 'function') {
+        window.mfTrackEvent('begin_checkout', {
+            currency: 'INR',
+            value: Number(String(document.getElementById('bill-grand-total')?.innerText || '').replace(/[^0-9.]/g, '')) || 0,
+            item_count: currentCart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0),
+            service_category: 'medicine',
+            payment_method: selectedPaymentMethod
+        });
+    }
     if (selectedPaymentMethod === 'ONLINE') {
         await startFamGatewayCheckout();
         return;
@@ -6037,6 +6064,15 @@ async function processFinalOrderPayloadInternal() {
                 throw new Error(codResult?.message || "The secure COD service did not confirm this order.");
             }
             atomicCodCreated = true;
+            if (typeof window.mfTrackEvent === 'function') {
+                window.mfTrackEvent('purchase', {
+                    currency: 'INR',
+                    value: Number(String(grandTotal).replace(/[^0-9.]/g, '')) || 0,
+                    item_count: currentCart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0),
+                    service_category: 'medicine',
+                    payment_method: 'COD'
+                });
+            }
             localStorage.removeItem("mf_cod_pending_request");
             if ((window.__mfCoinDiscount || 0) > 0) {
                 coinUseApplied = 0;
@@ -11317,6 +11353,11 @@ async function finalizeBooking(paymentStatus, utr){
     alert("Could not submit booking: " + error.message);
     return;
   }
+  if (typeof window.mfTrackEvent === 'function') {
+    window.mfTrackEvent('lab_booking_completed', {
+      currency: 'INR', value: Number(currentTest.price) || 0, service_category: 'lab'
+    });
+  }
 
   // Optional WhatsApp copy to the admin/team, same as before.
   const addressParts = [addrHouse.value.trim(), addrStreet.value.trim(), addrLandmark.value.trim(), addrCity.value.trim(), addrState.value, addrPincode.value.trim()].filter(Boolean);
@@ -11942,6 +11983,11 @@ document.getElementById('nb_upiConfirmYes').addEventListener('click', async ()=>
   }
   btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirm & Submit Booking';
   if(error){ alert("Could not save your booking: " + error.message); return; }
+  if (typeof window.mfTrackEvent === 'function') {
+    window.mfTrackEvent('nurse_booking_completed', {
+      currency: 'INR', value: Number(payload.total_amount) || 0, service_category: 'nurse'
+    });
+  }
 
   sendWhatsAppNotification(payload);
   pushHomeNotification("Nurse Booking Received", `Your nurse booking request for ${payload.patient_name} on ${payload.book_date} is pending review.`);
@@ -12278,6 +12324,11 @@ $("ab_confirmBookBtn").addEventListener("click", async () => {
   }
 
   currentBooking = data;
+  if (typeof window.mfTrackEvent === 'function') {
+    window.mfTrackEvent('ambulance_booking_completed', {
+      currency: 'INR', value: Number(payload.fare_estimate) || 0, service_category: 'ambulance'
+    });
+  }
   closeModal("bookingModal");
   openTrackModal();
   subscribeToBooking(currentBooking.id);
