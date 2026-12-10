@@ -243,10 +243,14 @@ async function loadParcel(admin: any, merchant: any, order: any, isReturn: boole
   { const merged: any[] = []; for (const it of items) { const same = it.id ? merged.find((m: any) => String(m.id) === String(it.id)) : null; if (same) same.units += it.units; else merged.push({ ...it }); } items = merged; }
   const ids = [...new Set(items.map((i: any) => i.id).filter(Boolean))]; const w: Record<string, number> = {};
   if (ids.length) { const { data: meds } = await admin.from("medicines").select("id, weight_kg").in("id", ids); (meds || []).forEach((m: any) => { w[m.id] = num(m.weight_kg); }); }
-  if (items.some((i: any) => !i.id || !Number.isFinite(w[i.id]) || w[i.id] <= 0)) {
-    throw new Error("Dispatch blocked: every medicine must have a verified shipping weight before courier booking.");
+  if (items.some((i: any) => !i.id)) {
+    throw new Error("Dispatch blocked: a medicine line is missing its product ID.");
   }
-  const weightKg = items.reduce((s: number, i: any) => s + w[i.id] * i.units, 0);
+  // Use the saved product weight when present; otherwise use the agreed 0.2 kg per unit.
+  const weightKg = items.reduce((s: number, i: any) => {
+    const savedWeight = Number.isFinite(w[i.id]) && w[i.id] > 0 ? w[i.id] : 0.2;
+    return s + savedWeight * i.units;
+  }, 0);
   if (!Number.isFinite(weightKg) || weightKg <= 0 || weightKg > 50) {
     throw new Error("Dispatch blocked: verified parcel weight is outside the supported range.");
   }
@@ -322,11 +326,11 @@ Deno.serve(async (req) => {
       for (const med of meds as any[]) {
         const qty = quantities.get(Number(med.id)) || 0;
         const price = Number(med.selling_price || med.unit_price || med.mrp || 0);
-        const itemWeight = Number(med.weight_kg || 0);
+        const storedWeight = Number(med.weight_kg || 0);
+        const itemWeight = Number.isFinite(storedWeight) && storedWeight > 0 ? storedWeight : 0.2;
         if (!["active", "approved"].includes(String(med.status || "").toLowerCase()) ||
-            Number(med.stock_qty || 0) < qty || !Number.isFinite(price) || price <= 0 ||
-            !Number.isFinite(itemWeight) || itemWeight <= 0) {
-          return json({ success: false, error: "A product is unavailable, out of stock, or missing its verified shipping weight." }, 409);
+            Number(med.stock_qty || 0) < qty || !Number.isFinite(price) || price <= 0) {
+          return json({ success: false, error: "A product is unavailable or out of stock." }, 409);
         }
         weight += itemWeight * qty;
         value += price * qty;
