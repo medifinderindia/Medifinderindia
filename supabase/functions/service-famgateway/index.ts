@@ -139,6 +139,11 @@ async function settle(draft:any) {
     const amount=Number(data?.amount??data?.payable_amount??check.body?.amount);
     const utr=String(data?.utr??data?.bank_utr??data?.bank_utr_id??check.body?.utr??"").trim();
     if(orderId&&orderId!==String(draft.gateway_order_id)) return {status:"pending"};
+    if(["failed","expired","cancelled","canceled"].includes(check.status)) {
+      const {data:failed,error:failedError}=await admin.from("service_payment_drafts").update({status:"failed"}).eq("id",draft.id).eq("status","gateway_opened").select("id").maybeSingle();
+      if(failedError) throw new Error("Could not record failed FamGateway service payment.");
+      return {status:failed?"failed":"pending"};
+    }
     if(check.status!=="success"||!Number.isFinite(amount)||Math.abs(amount-Number(draft.gateway_amount))>=0.01||!/^[0-9]{10,16}$/.test(utr)) return {status:"pending"};
     const {data:claimed,error}=await admin.from("service_payment_drafts").update({status:"verified",utr,verified_at:new Date().toISOString()}).eq("id",draft.id).eq("status","gateway_opened").select("*").maybeSingle();
     if(error) throw new Error("Could not record verified service payment.");
