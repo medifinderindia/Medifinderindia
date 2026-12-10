@@ -3516,7 +3516,7 @@ async function submitKycApplication() {
             }
         });
 
-        showToast('✅ KYC application submitted! We will review it shortly.', 'success');
+        showToast('KYC submitted — Pending Verification. You can accept orders after Admin approval.', 'success');
         await clearKycDraft(); // সফল submit — এখন draft মুছে ফেলা
         closeSubPage('kycWizardPage');
         await loadCurrentRiderProfileStatus();
