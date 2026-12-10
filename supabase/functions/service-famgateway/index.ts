@@ -241,14 +241,14 @@ Deno.serve(async(req:Request)=>{
       const requestId=cleanText(body.request_id,80);
       if(!["lab","nurse","ambulance"].includes(service)) return json({error:"Unsupported COD service."},400);
       if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) return json({error:"A valid booking request ID is required."},400);
-      const q=await quote(service,body.booking_payload||{},user.id,userClientFor(req));
       let {data:existing,error:existingError}=await admin.from("service_payment_drafts")
         .select("id,status,booking_id,booking_claimed_at,amount")
         .eq("user_id",user.id).eq("service_type",service).eq("payment_method","cod")
         .eq("client_request_id",requestId).maybeSingle();
       if(existingError) throw new Error("Could not check COD booking request.");
-      if(existing?.status==="booked"&&existing.booking_id) return json({status:"booked",booking_id:existing.booking_id,payment_status:"Unpaid",amount:Number(existing.amount||q.amount)});
-      if(existing?.booking_claimed_at) return json({status:"processing",draft_id:existing.id,amount:Number(existing.amount||q.amount)});
+      if(existing?.status==="booked"&&existing.booking_id) return json({status:"booked",booking_id:existing.booking_id,payment_status:"Unpaid",amount:Number(existing.amount||0)});
+      if(existing?.booking_claimed_at) return json({status:"processing",draft_id:existing.id,amount:Number(existing.amount||0)});
+      const q=await quote(service,body.booking_payload||{},user.id,userClientFor(req));
       if(!existing){
         const {data:created,error}=await admin.from("service_payment_drafts").insert({
           id:crypto.randomUUID(),user_id:user.id,service_type:service,payment_method:"cod",
