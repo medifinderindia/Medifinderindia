@@ -329,3 +329,19 @@ body.mf-cp-home #mf-offers{display:none!important}
 .cp-header .cp-title{display:none}
 .cp-header{gap:5px;padding:6px 9px;background:#fff;border-bottom:1px solid #eceef1}
 .cp-header .cp-ib{width:36px;height:36px;flex:0 0 36px}
+
+
+/* Homepage deals/sponsored unified horizontal rotator: full-bleed banners */
+#mf-home-campaigns{padding:0!important;margin:10px 0 16px!important}
+#page-home .mf-deal-rotator{margin:12px 12px 18px!important;border-radius:18px!important;overflow:hidden!important;background:#fff!important}
+#page-home .mf-deal-rotator-track{display:flex!important;overflow-x:auto!important;scroll-snap-type:x mandatory!important;gap:0!important;padding:0!important}
+#page-home .mf-deal-rotator-slide{flex:0 0 100%!important;width:100%!important;min-width:100%!important;scroll-snap-align:start!important}
+#page-home .mf-deal-rotator-slide .hm-card{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;width:100%!important}
+#page-home .mf-deal-rotator-slide .hm-open{width:100%!important}
+#page-home .mf-deal-rotator-slide .hm-banner{display:block!important;width:100%!important;height:clamp(170px,36vw,330px)!important;max-width:none!important;object-fit:cover!important}
+#page-home .mf-deal-rotator-slide .hm-sponsored{display:block!important;position:relative!important;width:100%!important;height:clamp(170px,36vw,330px)!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#f6f7f9!important;overflow:hidden!important}
+#page-home .mf-deal-rotator-slide .hm-sponsored img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;aspect-ratio:auto!important;object-fit:cover!important;border-radius:0!important;background:transparent!important}
+#page-home .mf-deal-rotator-slide .hm-sponsored-copy{position:absolute!important;left:14px!important;bottom:12px!important;z-index:2!important;padding:9px 12px!important;border-radius:10px!important;background:rgba(255,255,255,.92)!important;max-width:75%!important}
+#page-home .mf-deal-rotator-slide .hm-sponsored-copy b{color:#1c1f26!important}
+#page-home .mf-deal-rotator-slide .hm-sponsored-label{top:12px!important;left:12px!important;z-index:3!important}
+@media(max-width:480px){#page-home .mf-deal-rotator{margin:10px 12px 14px!important}#page-home .mf-deal-rotator-slide .hm-banner,#page-home .mf-deal-rotator-slide .hm-sponsored{height:190px!important}}
