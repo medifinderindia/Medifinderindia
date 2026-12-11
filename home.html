@@ -183,6 +183,9 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 <script src="btn-loading.js?v=20261130-loadingfix"></script>
 <script src="app-env.js?v=20261130-loadingfix"></script>
 <link rel="stylesheet" href="design-system.css?v=4a936fd9">
+    <link rel="stylesheet" href="home.css?v=20261211-homefix">
+    <link rel="stylesheet" href="offer.css?v=20261211-homefix">
+    <link rel="stylesheet" href="campaign-page.css?v=20261211-homefix">
 </head>
 <body>
 <script id="mf-boot-emergency-watchdog">
@@ -325,6 +328,9 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
             </div>
         </section>
 
+        <div id="mf-offers" hidden></div>
+        <div id="mf-home-campaigns"></div>
+
         <section class="auto-slider-section">
             <div class="slider-container" id="home-slider">
             </div>
@@ -374,38 +380,12 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
         </section>
 
 
-        <section class="categories-section">
-            <h3 class="section-title"><i class="fa-solid fa-grid-2" style="color:var(--primary-color);"></i> Shop by Category</h3>
-            <div class="categories-grid-scroll">
-                <div class="category-item active" data-category="all" title="All Items">
-                    <div class="cat-icon-wrapper cat-all"><i class="fa-solid fa-border-all"></i></div>
-                    <span>All Items</span>
-                </div>
-                <div class="category-item" data-category="medicine" title="Medicines — tablets, capsules, syrups, insulin">
-                    <div class="cat-icon-wrapper cat-medicine"><i class="fa-solid fa-pills"></i></div>
-                    <span>Medicines</span>
-                </div>
-                <div class="category-item" data-category="supplies" title="Medical Supplies &amp; Devices">
-                    <div class="cat-icon-wrapper cat-supplies"><i class="fa-solid fa-kit-medical"></i></div>
-                    <span>Medical Supplies</span>
-                </div>
-                <div class="category-item" data-category="personal" title="Personal Care &amp; Hygiene">
-                    <div class="cat-icon-wrapper cat-personal"><i class="fa-solid fa-pump-soap"></i></div>
-                    <span>Personal Care</span>
-                </div>
-                <div class="category-item" data-category="general" title="Daily Essentials">
-                    <div class="cat-icon-wrapper cat-general"><i class="fa-solid fa-basket-shopping"></i></div>
-                    <span>Daily Essentials</span>
-                </div>
-                <div class="category-item" data-category="grocery" title="Grocery &amp; Packaged Food">
-                    <div class="cat-icon-wrapper cat-grocery"><i class="fa-solid fa-cookie-bite"></i></div>
-                    <span>Grocery &amp; Food</span>
-                </div>
-                <div class="category-item" data-category="baby" title="Baby care &amp; diapers">
-                    <div class="cat-icon-wrapper cat-baby"><i class="fa-solid fa-baby"></i></div>
-                    <span>Baby</span>
-                </div>
+        <section class="categories-section" aria-label="Shop by category">
+            <div class="section-header-row">
+                <h3 class="section-title"><i class="fa-solid fa-grid-2" style="color:var(--primary-color);"></i> Shop by Category</h3>
+                <button type="button" id="cat-viewall-btn" class="cat-clear-btn" style="display:inline-flex;align-items:center;gap:6px;">View all <i class="fa-solid fa-arrow-right"></i></button>
             </div>
+            <div class="categories-grid-scroll" id="home-cat-grid" role="group" aria-label="Choose a product category"></div>
         </section>
 
         <section class="products-showcase-section" id="mf-products">
@@ -2876,5 +2856,8 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 })();
 </script>
 
+<script src="home.js?v=20261211-homefix" defer></script>
+<script src="offer.js?v=20261211-homefix" defer></script>
+<script src="campaign-page.js?v=20261211-homefix" defer></script>
 </body>
 </html>
