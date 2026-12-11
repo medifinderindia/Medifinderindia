@@ -3160,6 +3160,7 @@ function commissionFor(type, partnerId, amount){
   if(!r){ r = rules.find(x=>x.partnerId==null || x.partnerId===""); source = "default"; }
   if(!r){
     if(type==="merchant") r = {rateType:"percent", rate:Number(STATE.settings.commission)||0}, source = "platform setting";
+    else if(type==="lab") r = {rateType:"percent", rate:4}, source = "default platform rate";
     else r = {rateType:"percent", rate:0}, source = "not set";
   }
   const amt = r.rateType==="flat" ? r.rate : (Number(amount)||0) * r.rate / 100;
@@ -4063,7 +4064,7 @@ function commPartnerOptions(type, selected){
 }
 function commForm(type, r){
   return `<div class="field"><label>Applies to</label><select id="cmPartner" ${r?"disabled":""}>${commPartnerOptions(type, r&&r.partnerId)}</select></div>
-    <div class="field-row"><div class="field"><label>Type</label><select id="cmType"><option value="percent" ${r&&r.rateType==="flat"?"":"selected"}>Percent (%) of each order / job</option><option value="flat" ${r&&r.rateType==="flat"?"selected":""}>Flat amount (₹) per order / job</option></select></div>
+    <div class="field-row"><div class="field"><label>Type</label><select id="cmType"><option value="percent" ${type==="lab"||!r||r.rateType!=="flat"?"selected":""}>Percent (%) of each order / job</option>${type==="lab"?"":`<option value="flat" ${r&&r.rateType==="flat"?"selected":""}>Flat amount (₹) per order / job</option>`}</select></div>
     <div class="field"><label>Value</label><input id="cmValue" type="number" step="0.01" min="0" value="${r?r.rate:""}" placeholder="e.g. 12"></div></div>
     <div class="field"><label>Note (optional)</label><input id="cmNote" value="${esc(r?r.note:"")}" placeholder="e.g. Festival offer for new pharmacies"></div>`;
 }
