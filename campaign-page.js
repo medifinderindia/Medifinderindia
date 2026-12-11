@@ -153,10 +153,15 @@
           return '<div class="cp-svc"><div class="pic">' + (safeImg(v.image) ? '<img src="' + esc(v.image) + '" alt="" loading="lazy">' : '<i class="fa-solid ' + SERVICE_ICON[v.type] + '"></i>') + '</div><div class="tx"><b>' + esc(v.label) + '</b><span>' + esc(v.description || '') + '</span></div>' +
             '<button class="cp-btn" data-cp="svc" data-type="' + esc(v.type) + '" data-id="' + esc(v.id) + '">Book now</button></div>'; }).join(''));
       case 'sponsor_strip': case 'sponsor_tiers':
-        var sp = st.data.sponsors || []; if (!sp.length) return '';
-        var logo = function (p) { var im = '<img src="' + esc(safeImg(p.logo)) + '" alt="' + esc(p.name) + '" loading="lazy">'; var u = safeWeb(p.url); return u ? '<a class="cp-logo" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer sponsored" data-cp="sp">' + im + '</a>' : '<span class="cp-logo">' + im + '</span>'; };
-        if (s.type === 'sponsor_strip') return wrap(head(s) + '<div class="cp-sp"><div class="cp-sp-row">' + sp.filter(function (p) { return safeImg(p.logo); }).map(logo).join('') + '</div></div>');
-        return wrap(head(s) + '<div class="cp-sp">' + TIERS.map(function (t) { var rows = sp.filter(function (p) { return p.tier === t[0] && safeImg(p.logo); }); return rows.length ? '<h3>' + t[1] + '</h3><div class="cp-sp-row t-' + t[0] + '">' + rows.map(logo).join('') + '</div>' : ''; }).join('') + '</div>');
+        var sp = (st.data.sponsors || []).filter(function (p) { return safeImg(p.logo); }); if (!sp.length) return '';
+        var tierNames = { presented_by: 'Presented by', powered_by: 'Powered by', co_powered_by: 'Co-powered by', associate: 'Associate', sponsored_by: 'Sponsored by', sponsor: 'Sponsored by' };
+        var partner = function (p) {
+          var im = '<img src="' + esc(safeImg(p.logo)) + '" alt="' + esc(p.name || 'Campaign partner') + '" loading="lazy">';
+          var u = safeWeb(p.url), logo = u ? '<a class="cp-partner-logo" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer sponsored" data-cp="sp">' + im + '</a>' : '<span class="cp-partner-logo">' + im + '</span>';
+          var tag = tierNames[p.tier] || 'Sponsored by';
+          return '<div class="cp-partner">' + logo + '<span class="cp-partner-tag">' + esc(tag) + '</span></div>';
+        };
+        return wrap(head(s) + '<div class="cp-partners" aria-label="Campaign partners">' + sp.map(partner).join('') + '</div>');
       case 'custom_text_image':
         var im0 = imgs[0]; if (!im0 && !cfg.body) return '';
         return wrap(head(s) + (im0 ? imgBox(im0, cfg, false) : '') + (cfg.body ? '<p style="margin:10px 2px 0;font-size:.9rem;line-height:1.5;color:#454b57">' + esc(cfg.body) + '</p>' : '') +
