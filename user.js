@@ -12108,18 +12108,22 @@ function haversineKm(lat1, lng1, lat2, lng2) {
   const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
   return R*2*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
-function calcFare(type, distanceKm){
-  const r = FARE_RULES[type];
-  if (!r || !Number.isFinite(distanceKm) || distanceKm < 0) return null;
-  const extraKm = Math.max(0, distanceKm - r.baseKm);
-  return Math.round(r.base + extraKm * r.perKm);
+function driverFareConfig(driver){
+  const fallback = FARE_RULES[driver && driver.vehicle_type] || FARE_RULES.non_ac;
+  const base = Number(driver && driver.base_fare);
+  const baseKm = Number(driver && driver.base_km);
+  const perKm = Number(driver && driver.charge_per_km);
+  return { base:Number.isFinite(base)&&base>0?base:fallback.base, baseKm:Number.isFinite(baseKm)&&baseKm>0?baseKm:fallback.baseKm, perKm:Number.isFinite(perKm)&&perKm>0?perKm:fallback.perKm };
 }
-function fareBreakdown(type, distanceKm){
-  const r = FARE_RULES[type];
-  if (!r || !Number.isFinite(distanceKm)) return null;
-  const extraKm = Math.max(0, distanceKm - r.baseKm);
-  const extraCharge = Math.round(extraKm * r.perKm);
-  return { base:r.base, baseKm:r.baseKm, extraKm, perKm:r.perKm, extraCharge, total:r.base + extraCharge };
+function calcFare(driver, distanceKm){
+  if (!driver || !Number.isFinite(distanceKm) || distanceKm < 0) return null;
+  const r = driverFareConfig(driver), extraKm = Math.max(0, distanceKm-r.baseKm);
+  return Math.round(r.base + extraKm*r.perKm);
+}
+function fareBreakdown(driver, distanceKm){
+  if (!driver || !Number.isFinite(distanceKm)) return null;
+  const r=driverFareConfig(driver), extraKm=Math.max(0,distanceKm-r.baseKm), extraCharge=Math.round(extraKm*r.perKm);
+  return {base:r.base,baseKm:r.baseKm,extraKm,perKm:r.perKm,extraCharge,total:Math.round(r.base+extraCharge)};
 }
 
 (function(){
@@ -12263,7 +12267,7 @@ function renderAmbulances(){
     if (userLiveLat && d.current_lat && d.current_lon) {
       dist = haversineKm(userLiveLat, userLiveLng, d.current_lat, d.current_lon);
     }
-    const fare = tripDistanceKm != null ? calcFare(d.vehicle_type, tripDistanceKm) : null;
+    const fare = tripDistanceKm != null ? calcFare(d, tripDistanceKm) : null;
     return { ...d, _dist: dist, _fare: fare };
   });
   items.sort((a,b) => (a._dist ?? 999) - (b._dist ?? 999));
@@ -12303,9 +12307,9 @@ function openBookingModal(driverId, items){
   $("ab_bookingAmbInfo").innerHTML =
     `🚑 <b>${escapeHtml(selectedDriver.driver_name)}</b> — ${TYPE_LABEL[selectedDriver.vehicle_type]} — Plate ${escapeHtml(selectedDriver.plate_number)}`;
   $("ab_fareDisplay").textContent = selectedDriver._fare != null ? `₹${selectedDriver._fare}` : "Enter destination";
-  const fb = fareBreakdown(selectedDriver.vehicle_type, tripDistanceKm);
+  const fb = fareBreakdown(selectedDriver, tripDistanceKm);
   $("ab_fareBreakdown").innerHTML = fb ? `
-    <div class="ab-fare-line"><span>Base fare (first ${fb.baseKm} km)</span><b>₹${fb.base}</b></div>
+    <div class="ab-fare-line"><span>Driver base fare (first ${fb.baseKm} km)</span><b>₹${fb.base}</b></div>
     <div class="ab-fare-line"><span>Extra distance (${fb.extraKm.toFixed(1)} km × ₹${fb.perKm}/km)</span><b>₹${fb.extraCharge}</b></div>
     <div class="ab-fare-note">Trip distance: ${tripDistanceKm.toFixed(1)} km · ${tripRouteSource === "road" ? "Road route estimate" : "Approximate route estimate"}</div>
   ` : '<div class="ab-fare-note">Enter pickup and hospital location to calculate the trip fare.</div>';
