@@ -354,7 +354,7 @@ html[data-theme=dark] input::placeholder,html[data-theme=dark] textarea::placeho
 <main class="main">
 <header class="topbar">
 <div style="display:flex;align-items:center;gap:12px"><button class="mobile" onclick="toggleSide()">☰</button><div class="title" id="pageTitle">Ambulance Dashboard</div></div>
-<div class="actions"><div class="mf-lang notranslate"><button class="icon" id="langBtn" type="button" onclick="mfLangMenu(event)" aria-label="Change language" title="Change language" aria-haspopup="true">🌐<span class="mf-code" id="langCode">EN</span></button><div class="mf-lang-menu" id="langMenu" role="menu"><button type="button" data-l="en" onclick="mfLang('en')">English</button><button type="button" data-l="bn" onclick="mfLang('bn')">বাংলা</button><button type="button" data-l="hi" onclick="mfLang('hi')">हिन्दी</button></div></div><button class="icon" id="themeBtn" type="button" onclick="mfToggleTheme()" aria-label="Toggle dark mode" title="Toggle dark mode">🌙</button><button class="icon" onclick="goToNotifications()" aria-label="Notifications">🔔<span class="dot" id="bellDot" style="display:none"></span></button><div class="avatar" id="avatarInitials">--</div></div>
+<div class="actions"><button class="icon" id="themeBtn" type="button" onclick="mfToggleTheme()" aria-label="Toggle dark mode" title="Toggle dark mode">🌙</button><button class="icon" onclick="goToNotifications()" aria-label="Notifications">🔔<span class="dot" id="bellDot" style="display:none"></span></button><div class="avatar" id="avatarInitials">--</div></div>
 </header>
 
 <section class="content">
@@ -1893,7 +1893,7 @@ function renderProfileView(){
         <div class="vf-field"><label>Full Name</label><input type="text" id="pfName" value="${MedUtils.escapeAttr(driverRow.driver_name||'')}" ${kycLocked()?'disabled':''}></div>
         <div class="vf-field"><label>Phone</label><input type="text" id="pfPhone" inputmode="numeric" maxlength="10" data-fmt="digits" data-max="10" value="${MedUtils.escapeAttr(ph10(driverRow.phone))}" ${kycLocked()?'disabled':''}></div>
         <div class="vf-field"><label>Email</label><input type="text" value="${MedUtils.escapeAttr(currentUser?.email||'')}" disabled style="background:#f4f6f5;color:var(--muted)"></div>
-        <div class="vf-field"><label>Language</label><select id="pfLang">
+        <div class="vf-field"><label>Language</label><select id="pfLang" onchange="mfLang(this.value)">
           <option value="bn" ${driverRow.language!=='en'?'selected':''}>বাংলা</option>
           <option value="en" ${driverRow.language==='en'?'selected':''}>English</option>
         </select></div>
