@@ -881,6 +881,9 @@ const DATA = {
   merchantSettlements: [
     // Per-order merchant/company settlement ledger from public.merchant_payouts.
   ],
+  collectorCommissionPayments: [
+    // FamGateway receipts for COD commission remitted by sample collectors.
+  ],
   riderPayouts: [
     // Loaded live from Supabase (public.admin_payout_requests) by loadRiderPayoutsFromDB() — see bottom of file.
   ],
@@ -2333,6 +2336,12 @@ async function loadPartnerExtras(){
   const nurseByUid = {}; DATA.nurses.forEach(n=>{ if(n.authUserId) nurseByUid[n.authUserId] = n.name; });
   R.nurseKyc.forEach(k=>{ if(k.full_name) nurseByUid[k.user_id] = k.full_name; });
   const colName = {}; R.collectors.forEach(c=>{ colName[c.id] = c.full_name || ("Collector #"+String(c.id).slice(0,6)); });
+  const commissionPayments = await safeSelect("collector_commission_payments");
+  DATA.collectorCommissionPayments = commissionPayments.map(p=>({
+    id:p.id, collectorId:p.collector_id, collector:colName[p.collector_id] || ("Collector #"+String(p.collector_id).slice(0,6)),
+    amount:Number(p.amount||0), status:String(p.status||"pending").toLowerCase(),
+    gatewayOrderId:p.gateway_order_id||"", requestedAt:p.created_at||null, verifiedAt:p.verified_at||null, utr:p.utr||""
+  }));
   const colKyc = {}; R.collectorKyc.forEach(k=>{ colKyc[k.collector_id] = k; });
   const drvById = {}; R.ambulance.forEach(d=>{ drvById[d.id] = d; });
 
@@ -2373,7 +2382,7 @@ async function loadPartnerExtras(){
   DATA.payouts.collector = (await safeSelect("collector_earnings")).map(p=>{ const k = colKyc[p.collector_id] || {};
     return base({
       kind:"collector", id:p.id, recipient: colName[p.collector_id] || ("Collector "+String(p.collector_id).slice(0,6)),
-      period:(p.created_at||"").slice(0,10), gross:Number(p.gross_amount||0), commission:Number(p.commission_amount||0), net:Number(p.net_amount||0), paymentMode:p.payment_mode||"—",
+      period:(p.created_at||"").slice(0,10), gross:Number(p.gross_amount||0), commission:Number(p.commission_amount||0), net:Number(p.net_amount||0), paymentMode:p.payment_mode||"—", commissionPaymentId:p.commission_payment_id||null,
       ref:[p.booking_ref, p.test_name, p.payment_mode||""].filter(Boolean).join(" · "), bank: bankLine(k.upi_id, k.bank_account_no, k.ifsc, ""),
       requestedAt:p.created_at, paidAt:p.settled_at, txn:p.txn_ref, note:p.admin_note, status:normPayStatus(p.status),
     }); });
@@ -2529,8 +2538,27 @@ VIEWS.payout = () => {
   }
   const sub = vs("payoutstatus",{tab:"all"});
   let rows = payoutRows(st.tab); if(sub.tab!=="all") rows = rows.filter(r=>r.status===sub.tab);
+  let commissionPanel = "";
+  if(st.tab==="collector"){
+    const collectorRows = payoutRows("collector");
+    const codDue = collectorRows.filter(p=>/^(cod|cash|cash on delivery)$/i.test(String(p.paymentMode||"").trim())&&!p.commissionPaymentId&&!["failed","paid"].includes(p.status)).reduce((sum,p)=>sum+Number(p.commission||0),0);
+    const payments = DATA.collectorCommissionPayments||[];
+    const openAmount = payments.filter(p=>["pending","gateway_opened"].includes(p.status)).reduce((sum,p)=>sum+Number(p.amount||0),0);
+    const paymentRows = payments.length ? payments.map(p=>{
+      const label=p.status==="verified"?"Paid":p.status==="gateway_opened"?"Checkout opened":p.status==="failed"?"Failed":"Pending";
+      const tone=p.status==="verified"?"green":p.status==="failed"?"red":"gold";
+      return `<tr><td>${esc(p.collector)}</td><td>${money(p.amount)}</td><td>${esc(p.gatewayOrderId||"—")}</td><td>${badge(label,tone)}</td><td>${esc(fmtTs(p.requestedAt))}</td><td>${esc(p.utr||"—")}</td></tr>`;
+    }).join("") : `<tr><td colspan="6" class="empty">No FamGateway commission receipts yet.</td></tr>`;
+    commissionPanel=`
+    <div class="stat-grid" style="margin-bottom:14px">
+      <div class="stat-card"><div class="lbl">Unpaid COD commission</div><div class="val">${money(codDue)}</div></div>
+      <div class="stat-card"><div class="lbl">COD commission awaiting verification</div><div class="val">${money(openAmount)}</div></div>
+    </div>
+    <div class="card" style="margin-bottom:16px"><div class="card-head"><h3>COD Commission — FamGateway Receipts</h3><span class="cell-sub">Online orders are excluded</span></div><div class="card-body pad0"><div class="table-wrap"><table class="data-table"><thead><tr><th>Collector</th><th>Amount</th><th>Gateway Order</th><th>Status</th><th>Created</th><th>UTR</th></tr></thead><tbody>${paymentRows}</tbody></table></div></div></div>`;
+  }
   return `
   <div class="view-head"><h1>${PAY_KIND_TITLE[st.tab]} Payout</h1><p>Pending → earning details → approve payout → paid → transaction history.</p></div>
+  ${commissionPanel}
   ${toolbarTabs("payoutstatus", PAY_STATUS_TABS)}
   <div class="card"><div class="card-body pad0" id="tablewrap-payout">
   ${renderTable("payout",[
@@ -3304,6 +3332,7 @@ subscribeLiveData = function(){
     loadErrorLogsFromDB().then(()=>{ render(); if(payload.eventType==="INSERT" && payload.new){ toast("New error: "+explainError(payload.new.message,payload.new.source).title,"danger"); } });
   }).subscribe();
   supabase.channel("admin-commission-live").on("postgres_changes",{event:"*",schema:"public",table:"commission_rules"},reload(loadCommissionRules)).subscribe();
+  supabase.channel("admin-collector-commission-live").on("postgres_changes",{event:"*",schema:"public",table:"collector_commission_payments"},()=>{loadPartnerExtras().then(renderSoft)}).subscribe();
   supabase.channel("admin-controls-live").on("postgres_changes",{event:"*",schema:"public",table:"platform_controls"},reload(loadPlatformControls)).subscribe();
 };
 
