@@ -340,8 +340,14 @@
   }
   function paintHome(host) {
     if (!hm.items.length && !hm.ads.length) { host.innerHTML = ''; document.body.classList.remove('mf-cp-home'); return; }
-    host.innerHTML = (hm.ads.length ? '<section class="hm-sponsored-wrap"><h2 class="hm-title">Featured for you</h2><div class="hm-sponsored-grid">' + hm.ads.map(homeSponsoredCard).join('') + '</div></section>' : '') + (hm.items.length ? '<h2 class="hm-title"><span aria-hidden="true">🔥</span> Today’s Health Deals</h2>' + hm.items.map(homeCard).join('') : '');
-    document.body.classList.add('mf-cp-home');                 // hides the old #mf-offers strip only after this one rendered
+    var slides = hm.items.map(function(c){return '<div class="mf-deal-rotator-slide">'+homeCard(c)+'</div>';}).concat(hm.ads.map(function(a){return '<div class="mf-deal-rotator-slide">'+homeSponsoredCard(a)+'</div>'; }));
+    host.innerHTML = '<section class="mf-deal-rotator" aria-label="Today’s Health Deals and sponsored banners"><div class="mf-deal-rotator-heading"><h2>🔥 Today’s Health Deals</h2><span>Sponsored offers</span></div><div class="mf-deal-rotator-track">' + slides.join('') + '</div></section>';
+    document.body.classList.add('mf-cp-home');
+    var track=host.querySelector('.mf-deal-rotator-track'), index=0, timer=null;
+    function stop(){if(timer){clearInterval(timer);timer=null;}}
+    function start(){stop();if(!track||slides.length<2||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;timer=setInterval(function(){index=(index+1)%slides.length;var slide=track.children[index];if(slide)track.scrollTo({left:slide.offsetLeft-track.offsetLeft,behavior:'smooth'});},5200);}
+    if(track){track.addEventListener('touchstart',stop,{passive:true});track.addEventListener('touchend',start,{passive:true});track.addEventListener('mouseenter',stop);track.addEventListener('mouseleave',start);}
+    start();
     homeTick(); if (!hm.timer) hm.timer = setInterval(homeTick, 1000);
   }
   function loadHome(force) {
