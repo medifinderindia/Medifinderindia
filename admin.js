@@ -2554,7 +2554,7 @@ VIEWS.payout = () => {
       <div class="stat-card"><div class="lbl">Unpaid COD commission</div><div class="val">${money(codDue)}</div></div>
       <div class="stat-card"><div class="lbl">COD commission awaiting verification</div><div class="val">${money(openAmount)}</div></div>
     </div>
-    <div class="card" style="margin-bottom:16px"><div class="card-head"><h3>COD Commission — FamGateway Receipts</h3><span class="cell-sub">Online orders are excluded</span></div><div class="card-body pad0"><div class="table-wrap"><table class="data-table"><thead><tr><th>Collector</th><th>Amount</th><th>Gateway Order</th><th>Status</th><th>Created</th><th>UTR</th></tr></thead><tbody>${paymentRows}</tbody></table></div></div></div>`;
+    <div class="card" style="margin-bottom:16px"><div class="card-head"><h3>COD Commission — FamGateway Receipts</h3><span class="cell-sub">Online orders are excluded</span></div><div class="card-body pad0"><div class="table-wrap"><table><thead><tr><th>Collector</th><th>Amount</th><th>Gateway Order</th><th>Status</th><th>Created</th><th>UTR</th></tr></thead><tbody>${paymentRows}</tbody></table></div></div></div>`;
   }
   return `
   <div class="view-head"><h1>${PAY_KIND_TITLE[st.tab]} Payout</h1><p>Pending → earning details → approve payout → paid → transaction history.</p></div>
