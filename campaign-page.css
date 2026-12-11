@@ -317,3 +317,15 @@ body.mf-cp-home #mf-offers{display:none!important}
 #mf-home-campaigns .hm-sponsored-copy small{font-size:.72rem;font-weight:700;color:#d6334a}
 #mf-home-campaigns .hm-sponsored-label{position:absolute;top:13px;left:13px;padding:3px 7px;border-radius:6px;background:#17212bdc;color:#fff;font-size:9px;font-weight:800;letter-spacing:.5px}
 @media(min-width:680px){#mf-home-campaigns .hm-sponsored-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#mf-home-campaigns .hm-sponsored img{width:58%}}
+
+/* Compact campaign identity: genuine MediFinder favicon, horizontal Search / Connect / Care tagline */
+.cp-brand{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
+.cp-brand img{width:30px;height:30px;object-fit:contain;flex:0 0 30px}
+.cp-brand-copy{display:flex;flex-direction:column;min-width:0;line-height:1.05}
+.cp-brand-name{font-size:.82rem;font-weight:850;white-space:nowrap;color:#20232b}
+.cp-brand-name b{color:#d71920}
+.cp-brand-tagline{display:flex;gap:3px;align-items:center;margin-top:3px;font-size:.55rem;font-weight:750;letter-spacing:.15px;color:#68717d;white-space:nowrap}
+.cp-brand-tagline i{font-style:normal;color:#d71920}
+.cp-header .cp-title{display:none}
+.cp-header{gap:5px;padding:6px 9px;background:#fff;border-bottom:1px solid #eceef1}
+.cp-header .cp-ib{width:36px;height:36px;flex:0 0 36px}
