@@ -6,7 +6,7 @@
   var home=document.getElementById('page-home');if(!home||home.dataset.mfnewReady)return;home.dataset.mfnewReady='1';
   var header=document.getElementById('home-only-header');
   if(header&&!header.querySelector('.mf-new-brand')){
-   var brand=document.createElement('div');brand.className='mf-new-brand';brand.innerHTML='<i class="fa-solid fa-heart-pulse mfbrand-mark" aria-hidden="true"></i><div class="mfbrand-name">MEDI<span>FINDER</span><small>India · Your Health, Our Priority</small></div>';
+   var brand=document.createElement('a');brand.className='mf-new-brand';brand.href='home.html';brand.setAttribute('aria-label','MediFinder India home');brand.innerHTML='<img class="mfbrand-logo" src="favicon.png" alt=""><span class="mfbrand-wordmark"><span class="mfbrand-name">MEDI<span>FINDER</span> <b>India</b></span><small class="mfbrand-tagline">Search <i>•</i> Connect <i>•</i> Care</small></span>';
    header.insertBefore(brand,header.firstChild);
   }
   var oldHero=document.getElementById('mf-live-home-demo-structure');
@@ -29,6 +29,12 @@
   }
   if(categories&&!home.querySelector('.mf-new-trust')){
    var trust=document.createElement('section');trust.className='mf-new-trust';trust.setAttribute('aria-label','MediFinder India trust benefits');trust.innerHTML='<div><i class="fa-solid fa-shield-check"></i>Partner Pharmacy Network</div><div><i class="fa-solid fa-truck-fast"></i>Delivery Availability</div><div><i class="fa-solid fa-headset"></i>Customer Support Options</div><div><i class="fa-solid fa-lock"></i>Secure Checkout</div><div><i class="fa-solid fa-rotate"></i>Policy-Based Returns</div>';categories.insertAdjacentElement('afterend',trust);
+  }
+  var footer=document.querySelector('#page-home .mf-public-footer');
+  if(footer&&!footer.querySelector('.mf-public-health-links')){
+   var refs=document.createElement('section');refs.className='mf-public-health-links';refs.setAttribute('aria-label','Public health information resources');
+   refs.innerHTML='<div class="mf-health-links-title"><b>Public Health Information</b><span>Useful official health resources</span></div><div class="mf-health-links-row"><a href="https://www.who.int/" target="_blank" rel="noopener noreferrer">WHO <small>World Health Organization</small></a><a href="https://nhm.gov.in/" target="_blank" rel="noopener noreferrer">NHM <small>National Health Mission</small></a><a href="https://mohfw.gov.in/" target="_blank" rel="noopener noreferrer">MoHFW <small>Govt. of India</small></a><a href="https://wbhealth.gov.in/" target="_blank" rel="noopener noreferrer">West Bengal Health <small>Health &amp; Family Welfare</small></a></div><p>Independent public information links. MediFinder India is not affiliated with or endorsed by these organisations.</p>';
+   var legal=footer.querySelector('.mf-footer-legal');if(legal)footer.insertBefore(refs,legal);else footer.appendChild(refs);
   }
   var trust=document.querySelector('.mf-new-trust'),products=document.getElementById('mf-products');
   if(trust&&products&&!home.querySelector('.mf-new-promos')){
