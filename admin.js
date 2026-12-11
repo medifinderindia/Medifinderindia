@@ -2373,8 +2373,8 @@ async function loadPartnerExtras(){
   DATA.payouts.collector = (await safeSelect("collector_earnings")).map(p=>{ const k = colKyc[p.collector_id] || {};
     return base({
       kind:"collector", id:p.id, recipient: colName[p.collector_id] || ("Collector "+String(p.collector_id).slice(0,6)),
-      period:(p.created_at||"").slice(0,10), gross:Number(p.gross_amount||0), commission:Number(p.commission_amount||0), net:Number(p.net_amount||0),
-      ref:[p.booking_ref, p.test_name].filter(Boolean).join(" · "), bank: bankLine(k.upi_id, k.bank_account_no, k.ifsc, ""),
+      period:(p.created_at||"").slice(0,10), gross:Number(p.gross_amount||0), commission:Number(p.commission_amount||0), net:Number(p.net_amount||0), paymentMode:p.payment_mode||"—",
+      ref:[p.booking_ref, p.test_name, p.payment_mode||""].filter(Boolean).join(" · "), bank: bankLine(k.upi_id, k.bank_account_no, k.ifsc, ""),
       requestedAt:p.created_at, paidAt:p.settled_at, txn:p.txn_ref, note:p.admin_note, status:normPayStatus(p.status),
     }); });
   /* ambulance — one settlement per completed ride */
@@ -2850,7 +2850,7 @@ Object.assign(Actions, {
     const m = (v)=> v==null ? "—" : money(v);
     openModal(`Payout — ${p.recipient}`, `
       ${detailRow("Recipient", esc(p.recipient))}${p.ref?detailRow("Reference", esc(p.ref)):""}${detailRow("Period", esc(p.period||"—"))}
-      ${detailRow("Gross earnings", m(p.gross))}${detailRow("Commission", m(p.commission))}${detailRow("Fees", m(p.fees))}${detailRow("Adjustments", m(p.adj))}
+      ${p.paymentMode?detailRow("Payment mode", esc(p.paymentMode)):""}${detailRow("Gross earnings", m(p.gross))}${detailRow("Commission", m(p.commission))}${detailRow("Fees", m(p.fees))}${detailRow("Adjustments", m(p.adj))}
       ${detailRow("Net payable", `<b>${money(p.net)}</b>`)}${detailRow("Bank / UPI", esc(p.bank))}
       ${detailRow("Requested at", esc(fmtTs(p.requestedAt)))}${detailRow("Paid at", esc(fmtTs(p.paidAt)))}${detailRow("Transaction ID", esc(dash(p.txn)))}${p.note?detailRow("Admin note", esc(p.note)):""}${detailRow("Status", badge(PAY_LABEL[p.status], payTone(p.status)))}
       ${open ? `<div class="field" style="margin-top:12px"><label>Transaction ID / UTR (needed for Paid) · reason (needed for Hold / Fail)</label><input id="payNote"></div>` : ""}`,
