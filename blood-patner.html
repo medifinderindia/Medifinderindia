@@ -668,7 +668,8 @@ const supabaseClient=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{pers
 const sb=supabaseClient;
 const COMMISSION=8;
 let currentUser=null,collectorRow=null,kycRow=null,myBookings=[],openBookings=[],myTests=[],myEarnings=[],myNotifs=[],bookingsById={},realtimeChannel=null,lastDueKey='',refreshTimer=null;
-let kycState={step:'form',vals:{},files:{}},testEditId=null,testImgFile=null;
+let kycState={step:'form',vals:{},files:{},accepted:false},testEditId=null,testImgFile=null;
+const COLLECTOR_TERMS_VERSION='sample-collector-2026-11-27-v1', COLLECTOR_PRIVACY_VERSION='sample-collector-2026-11-27-v1';
 const $=id=>document.getElementById(id);
 const esc=v=>{try{return MedUtils.escapeAttr(v??'')}catch{return String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}};
 function toast(m,t){try{MedUtils.toast(m,t||'success')}catch{alert(m)}}
@@ -1052,7 +1053,8 @@ document.addEventListener('change',e=>{const r=$('kycRoot');if(r&&r.dataset.mode
 function kycFormHTML(st){
   let h='';
   if(st==='rejected')h+=`<div class="kyc-banner bad" style="cursor:default">❌ Your KYC was rejected${collectorRow.kyc_rejection_reason?': '+esc(collectorRow.kyc_rejection_reason):''}. Please correct the details and submit again.</div>`;
-  h+=`<div class="kyc-note"><i>🔒</i><div>KYC is a one-time process and your documents are stored securely. All fields marked <b class="req">*</b> are required. After admin verification you cannot edit these details.</div></div>`;
+  h+=`<div class="kyc-note"><i>🔒</i><div>KYC is a one-time process. Your documents are used for identity, safety, settlement and lawful compliance. All fields marked <b class="req">*</b> are required. After admin verification you cannot edit these details.</div></div>`;
+  h+=`<div class="form-card"><label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.55;color:var(--text)"><input id="kycLegalAccept" type="checkbox" style="margin-top:3px;accent-color:var(--primary)" ${kycState.accepted?'checked':''} onchange="kycState.accepted=this.checked"><span>I have read and agree to the <a href="#sample-collector-legal" style="color:var(--primary);font-weight:700">Sample Collection Partner Terms and Privacy</a>. I will obtain patient consent, follow hygiene, sample labelling, storage and transport requirements, protect patient data, and work within my training and legal scope.</span></label></div>`;
   h+=`<div class="form-card"><h3><span class="step-no">1</span>Personal details</h3>${fFile('photo','Your photo (selfie or gallery)','image/*')}<div class="fgrid">${fIn('full_name','Full name',kv('full_name'))}${fIn('mobile','Mobile number (10 digits)',kv('mobile'),'inputmode="numeric" maxlength="10" placeholder="10-digit mobile"')}${fIn('whatsapp','WhatsApp number (10 digits)',kv('whatsapp'),'inputmode="numeric" maxlength="10" placeholder="10-digit WhatsApp"')}</div></div>`;
   h+=`<div class="form-card"><h3><span class="step-no">2</span>Address</h3>${fIn('address','Full address (house, street, area)',kv('address'))}<div class="fgrid">${fIn('city','City / Town',kv('city'))}${fIn('state','State',kv('state'))}${fIn('pincode','Pincode (6 digits)',kv('pincode'),'inputmode="numeric" maxlength="6" placeholder="e.g. 700001"')}</div></div>`;
   h+=`<div class="form-card"><h3><span class="step-no">3</span>Identity proof</h3><div class="fgrid">${fSel('id_type','Document type',ID_TYPES,kv('id_type'))}${fIn('id_number','Document number',kv('id_number'),'placeholder="Select type first"')}</div>${fFile('id_file','Upload identity document','image/*,application/pdf')}</div>`;
@@ -1086,7 +1088,9 @@ function validateKyc(v){
   return checks.find(Boolean)||null;
 }
 function kycPreview(){
-  collectKyc();const bad=validateKyc(kycState.vals);
+  collectKyc();
+  if(!kycState.accepted){toast('Please accept the Sample Collection Partner Terms and Privacy before continuing.','warning');return}
+  const bad=validateKyc(kycState.vals);
   document.querySelectorAll('.err').forEach(x=>x.classList.remove('err'));
   if(bad){const el=$(bad.id);if(el){el.classList.add('err');el.scrollIntoView({behavior:'smooth',block:'center'})}toast(bad.msg,'warning');return}
   kycState.step='preview';renderKyc(true);window.scrollTo({top:0,behavior:'smooth'});
@@ -1111,12 +1115,16 @@ async function kycUpload(name){
 async function kycSubmit(){
   const btn=$('kycSubmitBtn');btn.disabled=true;btn.textContent='Submitting…';
   try{
+    if(!kycState.accepted)throw new Error('Please accept the Sample Collection Partner Terms and Privacy first.');
     const v=kycState.vals,payload={collector_id:collectorRow.id};
+    const accepted=await sb.from('partner_policy_acceptances').select('id').eq('partner_type','sample_collector').eq('partner_id',String(collectorRow.id)).eq('terms_version',COLLECTOR_TERMS_VERSION).eq('privacy_version',COLLECTOR_PRIVACY_VERSION).limit(1);
+    if(accepted.error)throw accepted.error;
+    if(!accepted.data||!accepted.data.length){const consent=await sb.from('partner_policy_acceptances').insert([{partner_type:'sample_collector',partner_id:String(collectorRow.id),terms_version:COLLECTOR_TERMS_VERSION,privacy_version:COLLECTOR_PRIVACY_VERSION,acceptance_source:'collector_kyc_submission'}]);if(consent.error)throw consent.error}
     for(const n of Object.keys(KMAP))payload[KMAP[n]]=v[n];
     for(const n of Object.keys(FMAP))payload[FMAP[n]]=await kycUpload(n);
     const res=kycRow?await sb.from('collector_kyc').update(payload).eq('id',kycRow.id):await sb.from('collector_kyc').insert([payload]);
     if(res.error)throw res.error;
-    kycState={step:'form',vals:{},files:{}};
+    kycState={step:'form',vals:{},files:{},accepted:false};
     toast('KYC submitted. It is now pending admin verification.','success');
     await reloadCollector();await loadKyc();renderAll();renderKyc(true);window.scrollTo({top:0,behavior:'smooth'});
   }catch(e){fail(e,'KYC submit');btn.disabled=false;btn.textContent='Confirm & Submit'}
