@@ -131,9 +131,7 @@
     var wrap = function (inner) { return '<section class="cp-sec' + theme + '" id="cp-s-' + esc(s.id) + '" style="' + css + '">' + inner + '</section>'; };
     switch (s.type) {
       case 'hero_carousel': case 'single_banner':
-        if (!imgs.length) return '';
-        if (imgs.length === 1 || s.type === 'single_banner') return wrap(head(s) + imgBox(imgs[0], cfg, true));
-        return wrap(head(s) + '<div class="cp-carousel"><div class="cp-track" data-cp="track" aria-roledescription="carousel">' + imgs.map(function (i, k) { return '<div>' + imgBox(i, cfg, k === 0) + '</div>'; }).join('') + '</div><div class="cp-dots">' + imgs.map(function (_, k) { return '<span class="cp-dot' + (k ? '' : ' on') + '"></span>'; }).join('') + '</div></div>');
+        return ''; // campaign artwork is used as a soft full-page background instead of a separate zoomed hero
       case 'grid_2': case 'grid_multi':
         if (!imgs.length) return '';
         if (imgs.length === 1) return wrap(head(s) + imgBox(imgs[0], cfg, false));
@@ -169,13 +167,19 @@
     }
     return '';
   }
+  function campaignTags(c) {
+    var raw = Array.isArray(c.tags) ? c.tags : (c.tagline ? [c.tagline] : []);
+    if (!raw.length && c.category) raw = [c.category];
+    return raw.filter(Boolean).slice(0, 8).map(function (t) { return '<span class="cp-campaign-tag">' + esc(t) + '</span>'; }).join('');
+  }
   function infoCard(c) {
     var s = status(c), lbl = { live: 'Live now', scheduled: 'Starts soon', ended: 'Ended' }[s];
-    var cta = c.cta_label && c.cta_url ? '<div style="margin-top:12px"><button class="cp-btn" data-cp="act" data-act="' + esc(c.cta_url) + '">' + esc(c.cta_label) + '</button></div>' : '';
-    return '<div class="cp-info"><h1>' + esc(c.title) + '</h1>' + (c.discount_text ? '<p style="color:var(--cp-red);font-weight:800">' + esc(c.discount_text) + '</p>' : '') + (c.description ? '<p>' + esc(c.description) + '</p>' : '') +
+    return '<section class="cp-info"><div class="cp-campaign-kicker">MEDIFINDER INDIA CAMPAIGN</div><h1>' + esc(c.title) + '</h1>' +
+      (campaignTags(c) ? '<div class="cp-campaign-tags">' + campaignTags(c) + '</div>' : '') +
+      (c.discount_text ? '<p class="cp-campaign-discount">' + esc(c.discount_text) + '</p>' : '') +
+      (c.description ? '<p class="cp-campaign-description">' + esc(c.description) + '</p>' : '') +
       '<div class="cp-meta"><span class="cp-status ' + s + '" id="cp-status">' + lbl + '</span><span>' + fmt(c.start_at) + ' – ' + fmt(c.end_at) + '</span></div>' +
-      (c.show_countdown && s !== 'ended' ? '<div class="cp-count" id="cp-count" role="timer" aria-live="off"></div>' : '') + cta +
-      (c.terms ? '<details class="cp-terms"><summary>Terms &amp; conditions</summary><div>' + esc(c.terms) + '</div></details>' : '') + '</div>';
+      (c.show_countdown && s !== 'ended' ? '<div class="cp-count" id="cp-count" role="timer" aria-live="off"></div>' : '') + '</section>';
   }
   function chips() {
     var cs = cats(); if (cs.length < 2) return '';
@@ -193,11 +197,11 @@
     var names = Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length; });
     var out = '', th = ['teal', 'brand', 'royal'];
     if (names.length > 1) {
-      out += wrapSec('cp-a-cats', 'brand', head({ title: 'Shop by health need', subtitle: 'Tap a category to see all deals' }),
-        '<div class="cp-tiles">' + names.slice(0, 9).map(function (c) {
-          var l = by[c], im = l.filter(function (p) { return safeImg(p.img); })[0], mp = minPrice(l);
+      out += wrapSec('cp-a-cats', 'brand', head({ title: 'Explore campaign categories', subtitle: 'Choose a category to view every available offer' }),
+        '<div class="cp-tiles">' + names.slice(0, 12).map(function (c) {
+          var l = by[c], im = l.filter(function (p) { return safeImg(p.img); })[0], mp = minPrice(l), off = maxPct(l);
           return '<button type="button" class="cp-tile" data-cp="viewall" data-cat="' + esc(c) + '"><span class="ph">' + (im ? '<img src="' + esc(im.img) + '" alt="" loading="lazy">' : '<i class="fa-solid fa-capsules"></i>') + '</span>' +
-            (mp ? '<span class="pr">From ' + inr(mp) + '</span>' : '') + '<span class="nm">' + esc(c) + '</span></button>'; }).join('') + '</div>');
+            '<span class="cp-tile-off">' + (off ? 'UP TO ' + off + '% OFF' : 'EXPLORE') + '</span><span class="nm">' + esc(c) + '</span><span class="cp-tile-cta">Explore now <i class="fa-solid fa-arrow-right"></i></span></button>'; }).join('') + '</div>');
     }
     var disc = all.filter(function (p) { return pct(p) > 0; }).sort(function (a, b) { return pct(b) - pct(a); }).slice(0, 6);
     if (disc.length >= 2) out += wrapSec('cp-a-top', 'royal', head({ title: 'Biggest savings', subtitle: 'Up to ' + maxPct(all) + '% off on health essentials' }), '<div class="cp-pgrid">' + disc.map(productCard).join('') + '</div>');
@@ -211,6 +215,16 @@
     if (cheap.length >= 3) out += wrapSec('cp-a-cheap', 'brand', head({ title: 'Everyday care under ₹99', subtitle: 'Pocket-friendly picks' }), '<div class="cp-prow">' + cheap.map(productCard).join('') + '</div>');
     return out;
   }
+  function campaignLegal(c) {
+    var terms = c.terms || c.terms_text || '';
+    var privacy = c.privacy_policy || c.privacy_text || '';
+    var privacyUrl = safeWeb(c.privacy_url || c.privacy_policy_url || '');
+    return '<footer class="cp-campaign-legal"><span>Campaign-specific policies apply:</span>' +
+      (terms ? '<details><summary>Terms &amp; Conditions</summary><div>' + esc(terms) + '</div></details>' : '') +
+      (privacyUrl ? '<a href="' + esc(privacyUrl) + '" target="_blank" rel="noopener noreferrer">Privacy Policy</a>' :
+        (privacy ? '<details><summary>Privacy Policy</summary><div>' + esc(privacy) + '</div></details>' : '<span class="cp-legal-pending">Privacy Policy</span>')) +
+      '</footer>';
+  }
   function buildHTML() {
     var d = st.data, c = d.campaign, h = infoCard(c), secs = (d.sections || []).map(section).join('');
     var hasProdSec = (d.sections || []).some(function (s) { return s.type === 'product_carousel' || s.type === 'product_grid'; });
@@ -218,22 +232,21 @@
     var auto = !hasProdSec ? autoLayout() : '';
     var hasSvSec = (d.sections || []).some(function (s) { return s.type === 'service_collection'; });
     var autoSv = !hasSvSec && (d.services || []).length ? section({ id: 'a-svc', type: 'service_collection', title: 'Healthcare services', subtitle: 'Book in a few taps', config: {}, images: [] }) : '';
-    var fallback = !hasProdSec && prods.length ? '<section class="cp-sec" id="cp-prods"><div class="cp-sec-h"><h2>' + (auto ? 'All deals' : 'Deals for you') + '</h2></div><div class="cp-pgrid" id="cp-pg">' + filtered().map(productCard).join('') + '</div></section>' : '';
-    var hero = !(d.sections || []).some(function (s) { return s.type === 'hero_carousel' || s.type === 'single_banner'; }) && safeImg(c.image_url)
-      ? '<div class="cp-sec" style="--cp-img-r:16px;--cp-fit:contain"><div class="cp-img-btn"><div class="cp-img-box auto"><img src="' + esc(c.image_url) + '" alt="' + esc(c.title) + '" fetchpriority="high" decoding="async"></div></div></div>' : '';
-    var empty = !secs && !fallback && !hero && !((d.sponsors || []).length) ? '<div class="cp-state"><i class="fa-regular fa-clock"></i><h3>Nothing here yet</h3><p>' + (status(c) === 'scheduled' ? 'Deals appear when the offer starts.' : 'No eligible products or services are available right now.') + '</p></div>' : '';
+    var fallback = !hasProdSec && prods.length ? '<section class="cp-sec" id="cp-prods"><div class="cp-sec-h"><h2>All campaign products</h2></div><div class="cp-pgrid" id="cp-pg">' + filtered().map(productCard).join('') + '</div></section>' : '';
+    var empty = !secs && !fallback && !auto && !autoSv && !((d.sponsors || []).length) ? '<div class="cp-state"><i class="fa-regular fa-clock"></i><h3>Nothing here yet</h3><p>' + (status(c) === 'scheduled' ? 'Deals appear when the offer starts.' : 'No eligible products or services are available right now.') + '</p></div>' : '';
     var hasSpSec = (d.sections || []).some(function (s) { return s.type === 'sponsor_tiers' || s.type === 'sponsor_strip'; });
-    var autoSp = !hasSpSec && (d.sponsors || []).length ? section({ id: 'auto-sponsors', type: 'sponsor_tiers', title: '', config: {}, images: [] }) : '';
-    var trust = '<div class="cp-trust"><span><i class="fa-solid fa-shield-halved"></i>Verified pharmacy partners</span><span><i class="fa-solid fa-truck-fast"></i>Fast home delivery</span><span><i class="fa-solid fa-file-prescription"></i>Prescription-safe ordering</span></div>';
-    return hero + h + trust + (auto ? '' : chips()) + secs + autoSv + auto + fallback + autoSp + empty;
+    var autoSp = !hasSpSec && (d.sponsors || []).length ? section({ id: 'auto-sponsors', type: 'sponsor_tiers', title: 'Campaign partners', config: {}, images: [] }) : '';
+    var bg = safeImg(c.image_url), backdrop = bg ? ' style="--cp-campaign-bg:url(&quot;' + esc(bg) + '&quot;)"' : '';
+    return '<div class="cp-campaign-surface"' + backdrop + '>' + h + (auto ? '' : chips()) + secs + autoSv + auto + fallback + autoSp + empty + campaignLegal(c) + '</div>';
   }
   function render() { $('cp-root').innerHTML = buildHTML(); bindTracks(); startTimer(); paintCart(); }
   // Admin live preview: same renderer, no page state touched. Returns HTML only.
   function preview(data) { var keep = { d: st.data, c: st.cat, q: st.q, o: st.offset }; st.data = data; st.cat = 'all'; st.q = ''; st.offset = 0; try { return buildHTML(); } finally { st.data = keep.d; st.cat = keep.c; st.q = keep.q; st.offset = keep.o; } }
   function renderAll(cat) {
-    st.view = 'all'; var list = filtered(cat);
-    $('cp-root').innerHTML = '<div class="cp-sec-h"><div><h2>' + (cat && cat !== 'all' ? esc(cat) : 'All deals') + '</h2><p>' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</p></div></div>' + chips() +
-      (list.length ? '<div class="cp-pgrid" id="cp-pg">' + list.map(productCard).join('') + '</div>' : '<div class="cp-state"><i class="fa-solid fa-box-open"></i><h3>No products found</h3><p>Try another category or search.</p></div>');
+    st.view = 'all'; var list = filtered(cat), m = maxPct(list);
+    $('cp-root').innerHTML = '<div class="cp-category-view"><button type="button" class="cp-category-back" data-cp="back"><i class="fa-solid fa-arrow-left"></i><span>Back</span></button>' +
+      '<div class="cp-category-heading"><h1>' + esc(cat && cat !== 'all' ? cat : 'Campaign offers') + '</h1><p>' + (m ? 'Up to ' + m + '% OFF' : 'Explore campaign offers') + '</p><small>' + list.length + ' products</small></div>' + chips() +
+      (list.length ? '<div class="cp-pgrid" id="cp-pg">' + list.map(productCard).join('') + '</div>' : '<div class="cp-state"><i class="fa-solid fa-box-open"></i><h3>No products found</h3><p>Try another category or search.</p></div>') + '</div>';
     $('cp-root').scrollTop = 0;
   }
   function showMain() { st.view = 'main'; st.cat = 'all'; render(); }
