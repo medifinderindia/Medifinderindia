@@ -7101,6 +7101,16 @@ window.openOrderDetailModal = async function (orderId) {
           .mf-od-payment-row strong{color:#273449;text-align:right;font-weight:750}
           .mf-od-payment-row strong.is-paid{color:#16865b}
           .mf-od-action-panel{background:#fff;border:1px solid #edf0f5;border-radius:17px;padding:16px;margin:0 0 14px;box-shadow:0 5px 20px rgba(26,42,67,.045)}
+          .mf-od-product-link{width:100%;display:flex;align-items:center;gap:11px;padding:10px 0;border:0;border-bottom:1px solid #f0f2f6;background:transparent;text-align:left;color:#273449;cursor:pointer}
+          .mf-od-product-link:last-child{border-bottom:0;padding-bottom:0}
+          .mf-od-product-thumb{width:58px;height:58px;flex:0 0 58px;border:1px solid #edf0f4;border-radius:12px;background:#f8fafc;display:grid;place-items:center;overflow:hidden;color:#d6334a}
+          .mf-od-product-thumb img{width:100%;height:100%;object-fit:contain}
+          .mf-od-product-copy{display:grid;gap:4px;flex:1;min-width:0}
+          .mf-od-product-copy b{font-size:.79rem;line-height:1.35;white-space:normal}
+          .mf-od-product-copy small{font-size:.67rem;color:#8490a0}
+          .mf-od-product-copy .mf-od-product-hint{color:#c33249;font-weight:700}
+          .mf-od-product-link>strong{font-size:.78rem;white-space:nowrap}
+          .mf-od-product-chevron{font-size:.68rem;color:#a4adba}
           .mf-od-action-panel h4{margin:0 0 4px;font-size:.92rem;color:#202b3c}
           .mf-od-action-panel>p{margin:0 0 13px;font-size:.76rem;color:#8490a0}
           .mf-od-action-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -7156,8 +7166,18 @@ window.openOrderDetailModal = async function (orderId) {
         }).join('');
 
         const itemsListHtml = items.length > 0
-            ? items.map(it => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:0.8rem;color:#57606f;padding:3px 0;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.product_name || 'Item'} × ${it.quantity || 1}</span><span style="flex-shrink:0;">${formatRupees(it.total_price ?? (safeParseCurrency(it.unit_price) * (it.quantity || 1)))}</span></div>`).join('')
-            : `<p style="margin:0;font-size:0.8rem;color:#57606f;">${order.items_text || 'Item details unavailable'}</p>`;
+            ? items.map((it, idx) => {
+                const itemName = mfEsc(it.product_name || 'Item');
+                const itemImage = mfEsc(it.product_image || it.image_url || '');
+                const itemPrice = formatRupees(it.total_price ?? (safeParseCurrency(it.unit_price) * (it.quantity || 1)));
+                return `<button type="button" class="mf-od-product-link" data-order-item-index="${idx}" aria-label="View ${itemName} details">
+                    <span class="mf-od-product-thumb">${itemImage ? `<img src="${itemImage}" alt="${itemName}" loading="lazy" onerror="this.style.display='none'">` : '<i class="fa-solid fa-capsules"></i>'}</span>
+                    <span class="mf-od-product-copy"><b>${itemName}</b><small>Quantity: ${Number(it.quantity || 1)}</small><small class="mf-od-product-hint">View product details <i class="fa-solid fa-arrow-up-right-from-square"></i></small></span>
+                    <strong>${itemPrice}</strong>
+                    <i class="fa-solid fa-chevron-right mf-od-product-chevron"></i>
+                </button>`;
+            }).join('')
+            : `<p style="margin:0;font-size:0.8rem;color:#57606f;">${mfEsc(order.items_text || 'Item details unavailable')}</p>`;
 
         const bodyEl = document.getElementById('order-detail-body');
         if (!bodyEl) return;
@@ -7262,6 +7282,47 @@ window.openOrderDetailModal = async function (orderId) {
             <button type="button" id="od-feedback-submit" style="width:100%;padding:10px;border:none;border-radius:10px;background:#1c82aa;color:#fff;font-weight:600;cursor:pointer;">Submit Feedback</button>
           </div>` : ''}
         `;
+
+        // Open the real product detail page from an item in this order.
+        bodyEl.querySelectorAll('.mf-od-product-link').forEach((productBtn) => {
+            productBtn.addEventListener('click', async () => {
+                const idx = Number(productBtn.getAttribute('data-order-item-index'));
+                const line = items[idx];
+                if (!line) return;
+                const originalHtml = productBtn.innerHTML;
+                productBtn.disabled = true;
+                productBtn.style.opacity = '.65';
+                try {
+                    let product = null;
+                    if (line.medicine_id) {
+                        const byId = await supabase.from('medicines').select('*').eq('id', line.medicine_id).maybeSingle();
+                        if (!byId.error && byId.data) product = byId.data;
+                    }
+                    if (!product && line.product_name) {
+                        let query = supabase.from('medicines').select('*').ilike('product_name', line.product_name).limit(1);
+                        if (line.merchant_id || order.merchant_id) query = query.eq('merchant_id', line.merchant_id || order.merchant_id);
+                        const byName = await query.maybeSingle();
+                        if (!byName.error && byName.data) product = byName.data;
+                    }
+                    if (!product) {
+                        showToast('Product details are currently unavailable.', 'warning');
+                        return;
+                    }
+                    document.getElementById('order-detail-modal')?.remove();
+                    document.getElementById('mf-order-detail-premium-style')?.remove();
+                    if (typeof navigateToProductDetail === 'function') navigateToProductDetail(product);
+                    else showToast('Could not open product details. Please try again.', 'error');
+                } catch (err) {
+                    console.error('[Order product details]', err);
+                    showToast('Could not load product details. Please try again.', 'error');
+                } finally {
+                    if (productBtn.isConnected) {
+                        productBtn.disabled = false;
+                        productBtn.style.opacity = '1';
+                    }
+                }
+            });
+        });
 
         // Premium order actions: use the real order values and existing handlers.
         const mfOrderEsc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
