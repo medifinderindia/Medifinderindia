@@ -1023,7 +1023,7 @@ function renderStats(){
   const todayMine = myBookings.filter(b => isToday(b.created_at));
   const active = myBookings.filter(b => ['accepted','arriving','picked_up'].includes(b.status));
   const completedToday = myBookings.filter(b => b.status === 'completed' && isToday(b.completed_at || b.created_at));
-  const earnings = completedToday.reduce((sum,b) => sum + parseFloat(b.fare_final || b.fare_estimate || 0), 0);
+  const earnings = completedToday.reduce((sum,b) => sum + driverShare(b), 0);
 
   document.getElementById('statNewRequests').textContent = String(openBookings.length).padStart(2,'0');
   document.getElementById('statNewRequestsSub').textContent = openBookings.length ? `${openBookings.length} awaiting a driver` : 'No pending requests';
@@ -1547,11 +1547,16 @@ async function acceptBooking(id){
 }
 
 async function updateBookingStatus(id, status){
-  const fields = { status, updated_at: new Date().toISOString() };
-  if (status === 'picked_up') fields.picked_up_at = new Date().toISOString();
-  if (status === 'completed') fields.completed_at = new Date().toISOString();
-  const { error } = await supabaseClient.from('ambulance_bookings').update(fields).eq('id', id).eq('driver_id', driverRow.id);
-  if (error) { MedUtils.handleError(error, 'Update trip'); return; }
+  if(status==='completed'){
+    const {data,error}=await supabaseClient.functions.invoke('ambulance-trip-complete',{body:{booking_id:id}});
+    if(error||data?.error){MedUtils.toast(data?.error||error?.message||'Could not complete trip.','error');return;}
+    if(data?.status!=='completed'){MedUtils.toast('Trip completion is not confirmed. Refresh and try again.','warning');return;}
+  }else{
+    const fields={status};
+    if(status==='picked_up')fields.picked_up_at=new Date().toISOString();
+    const {error}=await supabaseClient.from('ambulance_bookings').update(fields).eq('id',id).eq('driver_id',driverRow.id);
+    if(error){MedUtils.handleError(error,'Update trip');return;}
+  }
   MedUtils.toast('Trip updated', 'success');
   closeModal();
   refreshBookings();
