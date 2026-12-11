@@ -1,0 +1,54 @@
+/* MediFinder India — premium orders dashboard */
+#page-order{background:#f5f7fb!important;min-height:100dvh;box-sizing:border-box}
+#page-order .order-screen{width:min(100%,1040px);margin:0 auto;padding:18px 16px calc(104px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+#page-order .orders-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 18px}
+#page-order .orders-kicker{display:block;color:#d6334a;font-size:10px;letter-spacing:.14em;font-weight:850;margin-bottom:5px}
+#page-order .orders-main-title{font-size:clamp(23px,5vw,30px);line-height:1.15;margin:0;color:#182230;font-weight:850;letter-spacing:-.04em}
+#page-order .orders-help-btn{width:42px;height:42px;flex:0 0 42px;border:1px solid #e8eaf0;border-radius:14px;background:#fff;color:#d6334a;box-shadow:0 3px 12px rgba(20,30,50,.05)}
+#page-order .mf-orders-dashboard{display:grid;gap:14px;margin:0 0 16px}
+#page-order .mf-orders-welcome{padding:17px;border-radius:20px;background:linear-gradient(130deg,#b90012,#ed263c 72%,#ff6b6b);color:#fff;box-shadow:0 10px 24px rgba(190,0,18,.15)}
+#page-order .mf-orders-welcome small{display:block;font-size:11px;font-weight:700;opacity:.86;letter-spacing:.06em}
+#page-order .mf-orders-welcome strong{display:block;margin-top:5px;font-size:25px;line-height:1.2;font-weight:850}
+#page-order .mf-orders-welcome span{display:block;margin-top:5px;font-size:12px;opacity:.88}
+#page-order .mf-order-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#page-order .mf-order-stat{min-width:0;padding:12px 9px;background:#fff;border:1px solid #edf0f4;border-radius:15px;box-shadow:0 3px 12px rgba(20,30,50,.035)}
+#page-order .mf-order-stat i{display:grid;place-items:center;width:29px;height:29px;border-radius:10px;background:#fff0f1;color:#d6334a;font-size:13px;margin-bottom:8px}
+#page-order .mf-order-stat strong{display:block;font-size:20px;line-height:1.1;color:#17202e;font-weight:850;font-variant-numeric:tabular-nums}
+#page-order .mf-order-stat span{display:block;margin-top:4px;color:#778292;font-size:10px;font-weight:700;white-space:nowrap}
+#page-order .mf-orders-tools{padding:13px;background:#fff;border:1px solid #edf0f4;border-radius:17px;box-shadow:0 3px 12px rgba(20,30,50,.035);margin-bottom:14px}
+#page-order .mf-orders-search{display:flex;align-items:center;gap:9px;min-height:45px;padding:0 12px;border:1px solid #e7eaf0;border-radius:12px;background:#f9fafc;color:#8993a2}
+#page-order .mf-orders-search:focus-within{border-color:#e38a96;box-shadow:0 0 0 3px rgba(214,51,74,.08)}
+#page-order .mf-orders-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#202938;font-family:inherit;font-size:13px;font-weight:600}
+#page-order .mf-orders-search input::placeholder{color:#9aa3af}
+#page-order .mf-orders-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+#page-order .mf-orders-filters select{width:100%;min-width:0;min-height:41px;padding:0 10px;border:1px solid #e7eaf0;border-radius:10px;background:#fff;color:#485365;font-family:inherit;font-size:11px;font-weight:700;outline:0}
+#page-order .mf-orders-results{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 10px;color:#7c8796;font-size:11px;font-weight:700}
+#page-order .mf-orders-results strong{color:#273244}
+#page-order #order-list{display:grid;gap:10px;min-width:0}
+#page-order .single-order-card{margin:0!important;padding:14px!important;border:1px solid #e9edf2!important;border-radius:17px!important;box-shadow:0 4px 14px rgba(20,30,50,.045)!important;transition:transform .16s,border-color .16s,box-shadow .16s}
+#page-order .single-order-card:active{transform:scale(.99)}
+#page-order .single-order-card .order-id-text{font-size:13px!important;color:#202938!important}
+#page-order .single-order-card .order-img-box{width:62px!important;height:62px!important;border-radius:13px!important;background:#f7f8fa!important}
+#page-order .single-order-card .order-action-area>span:first-child{padding:5px 9px!important;font-size:10px!important}
+#page-order .mf-orders-empty-filter{padding:30px 16px;text-align:center;background:#fff;border:1px dashed #dfe4ec;border-radius:16px;color:#7b8795;font-size:13px}
+#page-order .mf-orders-empty-filter i{display:block;margin-bottom:8px;color:#d6334a;font-size:24px}
+@media(min-width:700px){#page-order .order-screen{padding:26px 26px 50px}#page-order .mf-orders-dashboard{grid-template-columns:minmax(240px,.9fr) 1.4fr;align-items:stretch}#page-order .mf-orders-welcome{display:flex;flex-direction:column;justify-content:center}#page-order .mf-order-stats{align-content:stretch}#page-order .mf-order-stat{padding:16px}#page-order .mf-orders-tools{padding:16px}#page-order .mf-orders-filters{grid-template-columns:1fr 1fr;max-width:460px;margin-left:auto;margin-top:-45px;position:relative}#page-order .mf-orders-search{max-width:440px}}
+@media(max-width:380px){#page-order .order-screen{padding-left:12px;padding-right:12px}#page-order .mf-order-stats{gap:6px}#page-order .mf-order-stat{padding:10px 7px}#page-order .mf-order-stat strong{font-size:18px}#page-order .mf-order-stat span{font-size:9px}}
+/* Order-related overlays are real full-screen pages, not bottom sheets. */
+#page-order #tracking-modal{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:0!important;z-index:100050!important;background:#f5f7fb!important;align-items:stretch!important;justify-content:stretch!important;overflow-y:auto!important;border-radius:0!important}
+#page-order #tracking-modal .tracking-premium-modal{width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;min-height:100dvh!important;margin:0!important;padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box!important;border-radius:0!important;background:#f5f7fb!important;overflow-y:auto!important;box-shadow:none!important}
+#page-order #tracking-modal .modal-header{position:sticky;top:0;z-index:3;background:#fff;padding:13px 14px;border:1px solid #edf0f4;border-radius:14px;margin-bottom:15px}
+#page-order #tracking-modal .modal-header h3{color:#202938;font-weight:850}
+#page-order #tracking-modal #close-tracking-modal{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#f2f4f7;color:#344054;font-size:24px;cursor:pointer}
+#page-order #tracking-modal .map-container{min-height:240px;border-radius:17px;overflow:hidden;background:#e8edf3}
+#page-order #tracking-modal .timeline{padding:18px 12px;background:#fff;border:1px solid #edf0f4;border-radius:16px;margin:14px 0}
+body>#order-detail-modal{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:100060!important}
+body>#order-detail-modal #order-detail-sheet{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))!important;background:#f5f7fb!important}
+body>#order-detail-modal #order-detail-sheet>div:first-child{padding-top:calc(14px + env(safe-area-inset-top,0px))!important;border-radius:0!important}
+@media(min-width:700px){#page-order #tracking-modal .tracking-premium-modal{max-width:900px!important;margin:0 auto!important;padding-left:32px!important;padding-right:32px!important}body>#order-detail-modal #order-detail-sheet{max-width:900px!important;margin:0 auto!important}}
+
+#page-order .mf-order-reset{grid-column:1/-1;min-height:38px;border:1px solid #f1c9ce;border-radius:10px;background:#fff7f8;color:#c62e43;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer}
+#page-order #order-list .single-order-card[hidden]{display:none!important}
+#page-order #mf-orders-filter-empty[hidden]{display:none!important}
+#page-order .mf-orders-empty-filter span{display:inline-block;margin-top:6px;font-size:11px;color:#9aa3af}
+#page-order .mf-orders-tools select:focus,#page-order .mf-order-reset:focus-visible{outline:2px solid rgba(214,51,74,.35);outline-offset:2px}
