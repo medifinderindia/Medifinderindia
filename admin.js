@@ -2388,7 +2388,7 @@ async function loadPartnerExtras(){
     }); });
   /* ambulance — one settlement per completed ride */
   const rides = await safeSelect("ambulance_bookings");
-  DATA.payouts.ambulance = rides.filter(b=>b.status==="completed" && String(b.payment_method||"").toLowerCase()!=="cod").map(b=>{ const d = drvById[b.driver_id] || {};
+  DATA.payouts.ambulance = rides.filter(b=>b.status==="completed" && String(b.payment_method||"").toLowerCase()!=="cod" && String(b.payment_status||"").toLowerCase()==="paid").map(b=>{ const d = drvById[b.driver_id] || {};
     return base({
       kind:"ambulance", id:b.id, recipient: d.driver_name || "Driver", period:(b.completed_at||b.created_at||"").slice(0,10),
       gross:Number(b.fare_final ?? b.fare_estimate ?? 0), commission:Number(b.commission_amount||0), net:Number(b.driver_earning||0),
