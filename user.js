@@ -6844,34 +6844,25 @@ function renderOrdersUI() {
             : `window.openLiveTrackingModal('${id}','${order.transit_mode || 'Bike'}',${order.shop_lat || 22.578},${order.shop_lng || 88.365},${order.eta_minutes || 30},'${s}',${order.rider_id ? `'${order.rider_id}'` : 'null'})`;
 
         return `
-            <div class="single-order-card" id="order-card-${id}" onclick="openOrderDetailModal('${id}')" style="cursor:pointer;margin-bottom:12px;padding:14px;background:#ffffff;border-radius:16px;border:1px solid #eef2f5;box-shadow:0 4px 6px rgba(0,0,0,0.05);box-sizing:border-box;max-width:100%;overflow:hidden;">
-                <div style="display:flex;flex-direction:row;justify-content:space-between;align-items:center;min-width:0;max-width:100%;">
-                    <div class="order-info-wrapper" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;">
-                        <div class="order-img-box" style="width:60px;height:60px;background:#f8f9fa;border-radius:10px;padding:4px;display:flex;justify-content:center;align-items:center;flex-shrink:0;border:1px solid #f1f2f6;">
-                            <img src="${safeImg}" alt="${isRx ? 'Prescription' : 'Medicine'}" style="max-width:100%;max-height:100%;object-fit:${isRx ? 'cover' : 'contain'};${isRx ? 'border-radius:8px;' : ''}">
-                        </div>
-                        <div class="order-meta" style="min-width:0;flex:1 1 auto;">
-                            <h4 class="order-id-text" title="${String(id).replace(/"/g, '&quot;')}" style="font-size:0.85rem;color:#2f3542;font-weight:700;margin-bottom:2px;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">ID: ${id}${isRx ? ' <i class="fa-solid fa-file-prescription" style="color:#ff4d4d;"></i>' : ''}</h4>
-                            <p style="margin:0;font-size:0.75rem;color:#747d8c;overflow-wrap:anywhere;">${dateLabel}${itemCountLabel ? ' • ' + itemCountLabel : ''}</p>
-                            <p style="margin:1px 0 0;font-size:0.72rem;color:#a4b0be;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="order-shop-${id}" data-merchant-id="${order.merchant_id || ''}">${isRx ? 'Prescription order' : ''}</p>
-                            <p style="font-weight:700;color:#1c82aa;margin-top:2px;overflow-wrap:anywhere;">Total: ${order.total_bill || formatRupees(order.total_amount)}</p>
-                        </div>
+            <div class="single-order-card" id="order-card-${id}" onclick="openOrderDetailModal('${id}')" style="cursor:pointer;margin-bottom:12px;padding:14px;background:#fff;border-radius:16px;border:1px solid #eef2f5;box-shadow:0 4px 10px rgba(0,0,0,.045);box-sizing:border-box;width:100%;max-width:100%;overflow:hidden;">
+                <div style="display:grid;grid-template-columns:60px minmax(0,1fr);gap:12px;align-items:center;width:100%;min-width:0;">
+                    <div class="order-img-box" style="width:60px;height:60px;background:#f8f9fa;border-radius:10px;padding:4px;display:flex;justify-content:center;align-items:center;flex-shrink:0;border:1px solid #f1f2f6;">
+                        <img src="${safeImg}" alt="${isRx ? 'Prescription' : 'Medicine'}" style="max-width:100%;max-height:100%;object-fit:${isRx ? 'cover' : 'contain'};${isRx ? 'border-radius:8px;' : ''}">
                     </div>
-                    <div class="order-action-area" style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;margin-left:8px;flex-shrink:0;">
-                        <span style="font-size:0.65rem;font-weight:700;padding:3px 8px;border-radius:20px;white-space:nowrap;${statusStyle}">${displayStatus}</span>
-                        ${etaLabel ? `<span style="font-size:0.65rem;color:#747d8c;white-space:nowrap;"><i class="fa-solid fa-clock"></i> ${etaLabel}</span>` : ''}
-                        <i class="fa-solid fa-chevron-right" style="color:#ccc;"></i>
+                    <div class="order-meta" style="min-width:0;width:100%;overflow:hidden;">
+                        <h4 class="order-id-text" title="${String(id).replace(/"/g, '&quot;')}" style="font-size:.78rem;line-height:1.35;color:#2f3542;font-weight:800;margin:0 0 4px;min-width:0;width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">ID: ${id}${isRx ? ' · Prescription' : ''}</h4>
+                        <p style="margin:0;font-size:.74rem;line-height:1.4;color:#747d8c;">${dateLabel}${itemCountLabel ? ' · ' + itemCountLabel : ''}</p>
+                        <p style="margin:2px 0 0;font-size:.72rem;line-height:1.35;color:#87919d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="order-shop-${id}" data-merchant-id="${order.merchant_id || ''}">${isRx ? 'Prescription order' : ''}</p>
+                        <p style="font-size:.88rem;line-height:1.35;font-weight:800;color:#1c82aa;margin:5px 0 0;">Total: ${order.total_bill || formatRupees(order.total_amount)}</p>
                     </div>
                 </div>
-                <!-- ✅ Item 4 fix: removed the Track Order / Invoice quick-action
-                     buttons that used to sit directly on this list card —
-                     they duplicated the same Track / Invoice buttons already
-                     inside the full Order Details sheet opened by tapping the
-                     card (see showTrack/showInvoice below), which is what
-                     "track r invoice bar hoye গেছে" (Track & Invoice showing
-                     up twice) was about. One clear entry point now: tap the
-                     card to see full details, tracking and the invoice. -->
-                ${showQuickActions ? `<p style="margin:8px 0 0;padding-top:8px;border-top:1px solid #f4f6f8;font-size:0.7rem;color:#a4b0be;text-align:center;"><i class="fa-solid fa-hand-pointer"></i> Tap for tracking${!isRx ? ' & invoice' : ''}</p>` : ''}
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:11px;padding-top:9px;border-top:1px solid #f0f2f4;min-width:0;">
+                    <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;">
+                        <span style="display:inline-flex;align-items:center;font-size:.68rem;line-height:1.2;font-weight:800;padding:5px 9px;border-radius:20px;white-space:nowrap;${statusStyle}">${displayStatus}</span>
+                        ${etaLabel ? `<span style="font-size:.68rem;line-height:1.2;color:#667482;white-space:nowrap;"><i class="fa-solid fa-clock"></i> ${etaLabel}</span>` : ''}
+                    </div>
+                    <span style="display:inline-flex;align-items:center;gap:5px;font-size:.68rem;color:#667482;white-space:nowrap;"><i class="fa-solid fa-arrow-right"></i> View details</span>
+                </div>
             </div>
         `;
     }).join('');
