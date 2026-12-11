@@ -12110,9 +12110,16 @@ function haversineKm(lat1, lng1, lat2, lng2) {
 }
 function calcFare(type, distanceKm){
   const r = FARE_RULES[type];
-  if (!r) return 0;
+  if (!r || !Number.isFinite(distanceKm) || distanceKm < 0) return null;
   const extraKm = Math.max(0, distanceKm - r.baseKm);
   return Math.round(r.base + extraKm * r.perKm);
+}
+function fareBreakdown(type, distanceKm){
+  const r = FARE_RULES[type];
+  if (!r || !Number.isFinite(distanceKm)) return null;
+  const extraKm = Math.max(0, distanceKm - r.baseKm);
+  const extraCharge = Math.round(extraKm * r.perKm);
+  return { base:r.base, baseKm:r.baseKm, extraKm, perKm:r.perKm, extraCharge, total:r.base + extraCharge };
 }
 
 (function(){
@@ -12126,6 +12133,7 @@ function calcFare(type, distanceKm){
 })();
 
 let userLiveLat = null, userLiveLng = null;
+let tripDistanceKm = null, tripEtaMin = null, tripRouteSource = "";
 let allDrivers = [];
 let activeTypeFilter = "all";
 let selectedDriver = null;
@@ -12182,13 +12190,49 @@ function subscribeDrivers(){
   driversChannel = setInterval(() => { if (!document.hidden) loadDrivers(); }, 15000);
 }
 
-$("ab_searchBtn").addEventListener("click", async () => {
-  if (!userLiveLat) {
-    showToast("Finding pickup location...");
-    await geocodePickup();
+async function geocodeAddress(query){
+  const q = String(query || "").trim();
+  if (!q) return null;
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(q)}`);
+    const rows = await r.json();
+    if (rows && rows[0]) return { lat:parseFloat(rows[0].lat), lng:parseFloat(rows[0].lon) };
+  } catch(e) { console.warn("Address lookup failed", e); }
+  return null;
+}
+async function calculateTripRoute(){
+  const destination = $("ab_destinationInput").value.trim();
+  if (!destination) { tripDistanceKm = null; tripEtaMin = null; return false; }
+  const dest = await geocodeAddress(destination);
+  if (!dest) { tripDistanceKm = null; tripEtaMin = null; return false; }
+  const route = await fetchRoadRoute(userLiveLat, userLiveLng, dest.lat, dest.lng);
+  if (route && route.distanceKm > 0) {
+    tripDistanceKm = route.distanceKm;
+    tripEtaMin = route.durationMin;
+    tripRouteSource = "road";
+  } else {
+    tripDistanceKm = haversineKm(userLiveLat, userLiveLng, dest.lat, dest.lng) * 1.25;
+    tripEtaMin = null;
+    tripRouteSource = "estimated";
   }
-  if (!userLiveLat) { showToast("Tap GPS or enter a valid pickup location"); return; }
-  await loadDrivers();   // fresh list + render with distance/fare
+  return Number.isFinite(tripDistanceKm) && tripDistanceKm > 0;
+}
+$("ab_searchBtn").addEventListener("click", async () => {
+  $("ab_searchBtn").disabled = true;
+  $("ab_searchBtn").textContent = "Calculating route...";
+  try {
+    if (!userLiveLat) {
+      showToast("Finding pickup location...");
+      await geocodePickup();
+    }
+    if (!userLiveLat) { showToast("Tap GPS or enter a valid pickup location"); return; }
+    if (!$("ab_destinationInput").value.trim()) { showToast("Enter hospital / drop location to calculate fare"); $("ab_destinationInput").focus(); return; }
+    if (!(await calculateTripRoute())) { showToast("Could not calculate trip route. Check the hospital address."); return; }
+    await loadDrivers();
+  } finally {
+    $("ab_searchBtn").disabled = false;
+    $("ab_searchBtn").textContent = "Find Ambulance";
+  }
 });
 document.querySelectorAll(".type-chip").forEach(chip => {
   chip.addEventListener("click", () => {
@@ -12206,13 +12250,13 @@ function renderAmbulances(){
 
   if (activeTypeFilter !== "all") items = items.filter(d => d.vehicle_type === activeTypeFilter);
 
-  // attach distance + fare if we have user's location
+  // Driver proximity is shown separately; fare is based on the patient's pickup-to-hospital road trip.
   items = items.map(d => {
-    let dist = null, fare = null;
+    let dist = null;
     if (userLiveLat && d.current_lat && d.current_lon) {
       dist = haversineKm(userLiveLat, userLiveLng, d.current_lat, d.current_lon);
-      fare = calcFare(d.vehicle_type, dist);
     }
+    const fare = tripDistanceKm != null ? calcFare(d.vehicle_type, tripDistanceKm) : null;
     return { ...d, _dist: dist, _fare: fare };
   });
   items.sort((a,b) => (a._dist ?? 999) - (b._dist ?? 999));
@@ -12230,7 +12274,8 @@ function renderAmbulances(){
       <div class="amb-info">
         <div class="amb-type-row"><span class="amb-type-tag ${d.vehicle_type}">${TYPE_LABEL[d.vehicle_type]}</span></div>
         <div class="amb-driver-name">${escapeHtml(d.driver_name)}</div>
-        <div class="amb-meta"><i class="fa-solid fa-location-dot"></i> ${d._dist != null ? d._dist.toFixed(1)+" km away" : "Add pickup location to see distance"}</div>
+        <div class="amb-meta"><i class="fa-solid fa-location-dot"></i> ${d._dist != null ? d._dist.toFixed(1)+" km from pickup" : "Distance unavailable"}</div>
+        <div class="amb-meta"><i class="fa-solid fa-route"></i> Trip: ${tripDistanceKm != null ? tripDistanceKm.toFixed(1)+" km" : "Enter drop location"}</div>
         <div class="amb-meta"><i class="fa-solid fa-star" style="color:#f5b301;"></i> ${(d.rating||5).toFixed(1)} · ${d.total_rides||0} rides</div>
       </div>
       <div class="amb-price-book">
@@ -12250,7 +12295,13 @@ function openBookingModal(driverId, items){
   if (!selectedDriver) return;
   $("ab_bookingAmbInfo").innerHTML =
     `🚑 <b>${escapeHtml(selectedDriver.driver_name)}</b> — ${TYPE_LABEL[selectedDriver.vehicle_type]} — Plate ${escapeHtml(selectedDriver.plate_number)}`;
-  $("ab_fareDisplay").textContent = `₹${selectedDriver._fare}`;
+  $("ab_fareDisplay").textContent = selectedDriver._fare != null ? `₹${selectedDriver._fare}` : "Enter destination";
+  const fb = fareBreakdown(selectedDriver.vehicle_type, tripDistanceKm);
+  $("ab_fareBreakdown").innerHTML = fb ? `
+    <div class="ab-fare-line"><span>Base fare (first ${fb.baseKm} km)</span><b>₹${fb.base}</b></div>
+    <div class="ab-fare-line"><span>Extra distance (${fb.extraKm.toFixed(1)} km × ₹${fb.perKm}/km)</span><b>₹${fb.extraCharge}</b></div>
+    <div class="ab-fare-note">Trip distance: ${tripDistanceKm.toFixed(1)} km · ${tripRouteSource === "road" ? "Road route estimate" : "Approximate route estimate"}</div>
+  ` : '<div class="ab-fare-note">Enter pickup and hospital location to calculate the trip fare.</div>';
   $("ab_bkDestination").value = $("ab_destinationInput").value || "";
   $("ab_bkPatientName").value = "";
   $("ab_bkPhone").value = "";
@@ -12268,6 +12319,8 @@ $("ab_confirmBookBtn").addEventListener("click", async () => {
   if (!/^\d{10}$/.test(phone)) { $("ab_bookingMsg").textContent = "Please enter a valid 10-digit contact number."; return; }
   if (!userLiveLat) { await geocodePickup(); }
   if (!userLiveLat) { $("ab_bookingMsg").textContent = "Pickup location / GPS is required."; return; }
+  if (!$("ab_bkDestination").value.trim()) { $("ab_bookingMsg").textContent = "Hospital / drop location is required."; return; }
+  if (tripDistanceKm == null || selectedDriver._fare == null) { $("ab_bookingMsg").textContent = "Please calculate the trip route and fare first."; return; }
   if (!supabase) { $("ab_bookingMsg").textContent = "Booking service unavailable — please call 9593625498."; return; }
 
   $("ab_confirmBookBtn").disabled = true;
@@ -12286,7 +12339,7 @@ $("ab_confirmBookBtn").addEventListener("click", async () => {
     pickup_lon: userLiveLng,
     drop_address: $("ab_bkDestination").value.trim() || "To be confirmed",
     vehicle_type: selectedDriver.vehicle_type,
-    distance_km: selectedDriver._dist,
+    distance_km: tripDistanceKm,
     fare_estimate: selectedDriver._fare,
     otp,
     status: "searching"
