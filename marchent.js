@@ -3906,11 +3906,10 @@ console.log("marchent.js v15 loaded");
       return `
       <div class="card panel">
         <div class="panel-head"><h3>Promote products ⭐</h3></div>
-        <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Featured products are shown first to customers. Rate: <b>₹${RATE_PER_DAY} / product / day</b>.</p>
+        <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Your selected products will appear first on Home, relevant Search and Category pages. Rate: <b>₹${RATE_PER_DAY} / product / 24 hours</b>. Placement starts only after FamGateway payment verification.</p>
         <form id="featForm">
           <div class="field"><span>Select products</span>${pickerHtml(products, [], 'feat')}</div>
-          <label class="field"><span>How many days?</span><input type="number" name="days" min="1" max="90" step="1" value="7" required></label>
-          <div class="calc-box"><span><b id="fCount" style="color:var(--ink-900)">0</b> products × <b id="fDays" style="color:var(--ink-900)">7</b> days × ₹${RATE_PER_DAY}</span><span>Total: <b id="fTotal">₹0</b></span></div>
+          <div class="calc-box"><span><b id="fCount" style="color:var(--ink-900)">0</b> products × <b id="fDays" style="color:var(--ink-900)">1</b> day × ₹${RATE_PER_DAY}</span><span>Total: <b id="fTotal">₹0</b></span></div>
           <button class="btn btn-primary" id="featGo" style="width:100%">Pay Now</button>
         </form>
       </div>
@@ -3925,14 +3924,12 @@ console.log("marchent.js v15 loaded");
     after: () => {
       const form = document.getElementById('featForm');
       if (form) {
-        const upd = () => { const n = pickerValues(form).length, d = Math.max(0, Math.floor(Number(form.days.value) || 0)); document.getElementById('fCount').textContent = n; document.getElementById('fDays').textContent = d; document.getElementById('fTotal').textContent = money(n * d * RATE_PER_DAY); };
+        const upd = () => { const n = pickerValues(form).length, d = 1; document.getElementById('fCount').textContent = n; document.getElementById('fDays').textContent = d; document.getElementById('fTotal').textContent = money(n * d * RATE_PER_DAY); };
         wirePicker(form.querySelector('.picker'), upd);
-        form.days.addEventListener('input', upd);
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
-          const ids = pickerValues(form), days = Math.floor(Number(form.days.value));
+          const ids = pickerValues(form), days = 1;
           if (!ids.length) return showToast('Select at least one product', 'error');
-          if (!(days >= 1 && days <= 90)) return showToast('Choose between 1 and 90 days', 'error');
           const total = ids.length * days * RATE_PER_DAY;
           const btn = document.getElementById('featGo'); BtnState.start(btn, 'Preparing…');
           try {
