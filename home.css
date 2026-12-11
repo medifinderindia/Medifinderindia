@@ -176,3 +176,43 @@
 #page-home .mf-health-links-row a small{margin-top:3px;color:#aeb8c5;font-size:10px;font-weight:500}
 #page-home .mf-public-health-links>p{margin:10px 0 0;color:#9aa6b4;font-size:10px;line-height:1.5}
 @media(max-width:560px){#page-home .mf-new-brand .mfbrand-logo{width:42px;height:42px;flex-basis:42px}#page-home .mf-new-brand .mfbrand-name{font-size:18px}#page-home .mf-new-brand .mfbrand-tagline{font-size:10px;gap:4px}#page-home .mf-health-links-row{grid-template-columns:repeat(2,minmax(0,1fr))}#page-home .mf-health-links-title{align-items:flex-start;flex-direction:column;gap:3px}}
+
+
+/* 2026-12-11 homepage header, rotating deals and full-bleed promotion cards */
+#page-home #home-only-header{position:relative!important;top:auto!important;z-index:5!important;box-shadow:0 2px 10px rgba(20,30,50,.05)!important}
+#page-home #home-only-header .mf-new-brand{gap:9px}
+#page-home #home-only-header .mfbrand-logo{width:48px;height:48px;flex:0 0 48px;object-fit:contain}
+#page-home #home-only-header .mfbrand-name{display:block;color:#E10600!important;font-size:clamp(19px,4.5vw,25px)!important;font-weight:850;letter-spacing:-.5px}
+#page-home #home-only-header .mfbrand-name>span{color:#E10600!important}
+#page-home #home-only-header .mfbrand-name b{color:#171717!important;font-size:.86em}
+#page-home #home-only-header .mfbrand-tagline{color:#667085!important;font-size:10px!important;font-weight:700;letter-spacing:.45px;margin-top:4px}
+#page-home .mf-new-brandstrip{padding:12px 0!important;overflow:hidden}
+#page-home .mf-new-chips{justify-content:flex-start!important;flex-wrap:nowrap!important;overflow-x:auto!important;padding:3px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#page-home .mf-new-chips::-webkit-scrollbar{display:none}
+#page-home .mf-new-chip{flex:0 0 auto;white-space:nowrap;padding:9px 13px;font-size:11px}
+#page-home .mf-new-promos{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px!important;overflow:visible!important}
+#page-home .mf-new-promo{position:relative;isolation:isolate;min-width:0!important;min-height:220px!important;padding:20px!important;border:0!important;border-radius:18px!important;overflow:hidden!important;color:#fff!important;background:#6b1820!important}
+#page-home .mf-new-promo:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(15,20,30,.78),rgba(15,20,30,.35) 65%,rgba(15,20,30,.12))}
+#page-home .mf-new-promo img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;opacity:1!important;z-index:-2!important;right:auto!important;bottom:auto!important}
+#page-home .mf-new-promo h3,#page-home .mf-new-promo p,#page-home .mf-new-promo strong{position:relative;z-index:1;color:#fff!important;max-width:85%}
+#page-home .mf-new-promo h3{font-size:clamp(17px,2vw,23px)!important;line-height:1.2}
+#page-home .mf-new-promo p{font-size:12px;line-height:1.45}
+#page-home .mf-new-promo a{position:relative;z-index:2;background:#fff!important;color:#B30000!important;margin-top:12px}
+#page-home .mf-new-promo.promo-welcome{background:linear-gradient(135deg,#a90019,#e10600)!important;justify-content:center;align-items:flex-start}
+#page-home .mf-new-promo.promo-welcome:before{background:radial-gradient(circle at 88% 15%,rgba(255,255,255,.24),transparent 38%),linear-gradient(120deg,rgba(110,0,10,.18),rgba(0,0,0,.18))}
+#page-home .promo-welcome .welcome-kicker{font-size:9px;font-weight:800;letter-spacing:1.1px}
+#page-home .promo-welcome h3{margin:7px 0 3px}
+#page-home .promo-welcome strong{font-size:26px;color:#ffe28a!important;font-weight:900}
+#page-home .promo-welcome p{margin:4px 0 8px}
+#page-home .mf-welcome-code{position:relative;z-index:3;border:1px dashed rgba(255,255,255,.8);background:#fff;color:#a90019;border-radius:10px;padding:10px 13px;font-weight:900;letter-spacing:1px;cursor:pointer}
+#page-home .mf-welcome-code.copied{background:#e9fff1;color:#087a37}
+#page-home .welcome-copy-hint{font-size:10px;color:#fff;opacity:.9;margin-top:5px}
+#page-home #mf-home-campaigns .hm-title{display:none!important}
+#page-home #mf-home-campaigns .hm-sponsored-wrap{margin:0!important}
+#page-home #mf-home-campaigns .hm-sponsored-grid{display:flex!important;gap:0!important;overflow-x:auto!important;scroll-snap-type:x mandatory!important;scrollbar-width:none!important}
+#page-home #mf-home-campaigns .hm-sponsored-grid::-webkit-scrollbar{display:none}
+#page-home #mf-home-campaigns .hm-sponsored{flex:0 0 100%!important;width:100%!important;max-width:none!important;min-height:180px!important;scroll-snap-align:start!important;border:0!important;border-radius:0!important}
+#page-home #mf-home-campaigns .hm-sponsored img{width:100%!important;height:100%!important;object-fit:cover!important}
+#page-home #mf-home-campaigns .hm-campaign-card{scroll-snap-align:start}
+@media(max-width:768px){#page-home .mf-new-promos{display:flex!important;overflow-x:auto!important;scroll-snap-type:x mandatory!important;padding-bottom:5px}#page-home .mf-new-promo{flex:0 0 88%!important;min-width:88%!important;min-height:210px!important;scroll-snap-align:start!important}}
+@media(max-width:560px){#page-home #home-only-header .mfbrand-logo{width:44px;height:44px;flex-basis:44px}#page-home #home-only-header .mfbrand-name{font-size:19px!important}#page-home .mf-new-chip{padding:8px 11px}}
