@@ -126,3 +126,33 @@
  #page-lab-test .section-title{flex-wrap:wrap}
  #page-lab-test .pincode-note{grid-column:1/-1}
 }
+
+
+/* Final spacing and content cleanup for Lab Test */
+#page-lab-test .ribbon .sub{display:none!important}
+#page-lab-test .section-title p{display:none!important}
+#page-lab-test footer{display:none!important}
+#page-lab-test .content-wrap{padding-top:0;padding-bottom:0}
+#page-lab-test .pincode-bar{margin-top:12px;margin-bottom:17px}
+#page-lab-test .section-title{margin-top:17px;margin-bottom:12px}
+#page-lab-test #lb_liveBooking:empty{display:none}
+#page-lab-test #lb_liveBooking:not(:empty){padding:0!important;margin:10px 0 14px}
+#page-lab-test #lb_histWrap{margin-top:18px}
+#page-lab-test #lb_inlineHistory{padding:0 0 12px!important}
+#page-lab-test .sheet-body{padding:16px 16px calc(22px + env(safe-area-inset-bottom,0px))}
+#page-lab-test .field-group-title{margin:17px 0 9px}
+#page-lab-test .field{margin-bottom:11px}
+#page-lab-test .row2{gap:10px}
+#page-lab-test .lb-gps-btn#lb_gpsBtn{display:none!important}
+#page-lab-test .gps-status{margin:12px 0 8px;border-radius:10px;line-height:1.45}
+#page-lab-test .confirm-btn{margin-top:10px;min-height:46px;border-radius:12px}
+#page-lab-test .overlay .sheet{max-height:min(90dvh,850px);overflow:hidden}
+#page-lab-test .overlay .sheet-body{max-height:calc(min(90dvh,850px) - 64px);overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:480px){
+ #page-lab-test .pincode-bar{margin-top:10px;margin-bottom:14px}
+ #page-lab-test .section-title{margin-top:14px;margin-bottom:10px}
+ #page-lab-test .cat-strip{padding-bottom:11px}
+ #page-lab-test .lb-hero{height:78px}
+ #page-lab-test #lb_histWrap{margin-top:14px;padding-left:13px;padding-right:13px}
+ #page-lab-test .sheet-body{padding-left:14px;padding-right:14px}
+}
