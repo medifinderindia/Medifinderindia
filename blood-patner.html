@@ -733,7 +733,7 @@ html[data-theme=dark] [style*="color:#718078"],html[data-theme=dark] [style*="co
 <script>
 const supabaseClient=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
 const sb=supabaseClient;
-const COMMISSION=8;
+
 let currentUser=null,collectorRow=null,kycRow=null,myBookings=[],openBookings=[],myTests=[],myEarnings=[],myNotifs=[],bookingsById={},realtimeChannel=null,lastDueKey='',refreshTimer=null;
 let kycState={step:'form',vals:{},files:{},accepted:false},testEditId=null,testImgFile=null;
 const COLLECTOR_TERMS_VERSION='sample-collector-2026-11-27-v1', COLLECTOR_PRIVACY_VERSION='sample-collector-2026-11-27-v1';
@@ -929,7 +929,7 @@ function renderStats(){
   $('statNewOrders').textContent=String(newRequests().length).padStart(2,'0');$('statNewOrdersSub').textContent=newRequests().length?newRequests().length+' waiting for you':'No new requests';
   $('statPending').textContent=String(pending.length).padStart(2,'0');$('statPendingSub').textContent='Assigned collection jobs';
   $('statCompleted').textContent=String(done.length).padStart(2,'0');$('statCompletedSub').textContent='Completed today';
-  $('statRevenue').textContent=fmt(rev);$('statRevenueSub').textContent='After '+COMMISSION+'% platform fee';
+  $('statRevenue').textContent=fmt(rev);$('statRevenueSub').textContent='After platform commission';
 }
 function row(b){const m=statusMeta(b.status);return `<tr><td><b>#${esc(ref(b))}</b><span class="sub">${esc(fmtDate(bDate(b)||b.created_at))} · ${esc(fmtT(bTime(b)))}</span></td><td><span class="patient">${esc(b.patient_name||'Unknown')}</span><span class="sub">${esc(b.addr_city||b.city||'—')}</span></td><td>${esc(b.test_name||'—')}</td><td><span class="status ${m.cls}">${m.label}</span></td><td><button class="action" onclick="openOrder('${esc(b.id)}')">View</button></td></tr>`}
 function renderOrdersTable(){const rows=[...new Map([...openBookings,...myBookings].map(x=>[x.id,x])).values()].slice(0,12),tb=$('ordersTableBody');tb.innerHTML=rows.length?rows.map(row).join(''):'<tr><td colspan="5" class="empty">No collection bookings yet.</td></tr>'}
