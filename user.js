@@ -11059,7 +11059,7 @@ const gateNote = document.getElementById('lb_gateNote');
 gatePincodeInput.value = userPincode;
 function applyGatePincode(){
   const pin = gatePincodeInput.value.trim();
-  if(pin && !/^\\d{6}$/.test(pin)){
+  if(pin && !/^\d{6}$/.test(pin)){
     gateNote.className = 'pincode-note err';
     gateNote.textContent = 'Please enter a valid 6-digit pincode.';
     gatePincodeInput.focus();
