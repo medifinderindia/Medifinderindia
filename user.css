@@ -7876,3 +7876,48 @@ html[data-theme="dark"] picture {
  .pg-amb .amb-card { grid-template-columns:100px minmax(0,1fr) 112px; padding:14px; }
  .pg-amb .amb-photo-wrap { width:100px; height:82px; }
 }
+
+
+/* MediFinder Orders — premium mobile-first dashboard */
+.mf-orders-v2{background:#f5f6fa;padding:18px 16px calc(112px + env(safe-area-inset-bottom,0px))}
+.mf-orders-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 18px}
+.mf-orders-subtitle{margin:5px 0 0;color:#87909c;font-size:.75rem;line-height:1.4}
+.mf-orders-hero-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:16px;background:#fff0f1;color:#D6334A;font-size:1.2rem;box-shadow:0 5px 15px rgba(214,51,74,.08);flex-shrink:0}
+.mf-orders-tools{background:#fff;padding:12px;border:1px solid #edf0f3;border-radius:17px;box-shadow:0 4px 14px rgba(30,40,55,.035);margin-bottom:12px}
+.mf-orders-search{display:flex;align-items:center;gap:9px;background:#f6f7f9;border:1px solid #edf0f3;border-radius:11px;padding:0 12px;height:42px;color:#8c95a0}
+.mf-orders-search input{border:0;outline:0;background:transparent;min-width:0;width:100%;font-size:.8rem;color:#26313b}
+.mf-orders-filter{display:flex;gap:7px;overflow-x:auto;padding:11px 0 0;scrollbar-width:none}
+.mf-orders-filter button{border:1px solid #edf0f3;background:#fff;color:#697380;border-radius:999px;padding:7px 13px;font-size:.7rem;font-weight:750;white-space:nowrap}
+.mf-orders-filter button.active{background:#D6334A;border-color:#D6334A;color:#fff}
+.mf-orders-summary{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;scrollbar-width:none}
+.mf-orders-summary span{background:#fff;border:1px solid #edf0f3;border-radius:10px;padding:8px 11px;font-size:.67rem;color:#7c8590;white-space:nowrap}
+.mf-orders-summary b{color:#29313b;font-size:.78rem;margin-right:3px}
+.mf-order-card{background:#fff;border:1px solid #edf0f3;border-radius:18px;padding:12px;margin:0 0 12px;box-shadow:0 5px 16px rgba(30,40,55,.045);min-width:0;overflow:hidden}
+.mf-order-main{display:grid;grid-template-columns:58px minmax(0,1fr) 15px;gap:11px;align-items:center;width:100%;border:0;background:transparent;padding:0;text-align:left;cursor:pointer;min-width:0}
+.mf-order-image{width:58px;height:58px;border-radius:13px;background:#f7f8fa;border:1px solid #eef0f2;object-fit:contain;padding:4px}
+.mf-order-info{display:flex;flex-direction:column;gap:3px;min-width:0}
+.mf-order-id{font-size:.79rem;line-height:1.35;color:#242b34;font-weight:850;overflow-wrap:anywhere;word-break:break-word}
+.mf-order-date,.mf-order-shop{font-size:.68rem;line-height:1.35;color:#87909b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mf-order-total{font-size:.83rem;color:#167f9f;margin-top:2px}
+.mf-order-chevron{color:#b6bdc5;font-size:.8rem}
+.mf-order-status-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid #f0f2f4}
+.mf-status-pill,.mf-payment-pill,.mf-eta-pill{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border-radius:999px;font-size:.65rem;line-height:1.2;font-weight:800;white-space:nowrap}
+.mf-status-pill.pending{background:#fff6df;color:#a96b00}.mf-status-pill.out{background:#eaf7fb;color:#167c99}.mf-status-pill.delivered{background:#e9f8ef;color:#17884a}.mf-status-pill.cancelled{background:#fff0f0;color:#cb3446}
+.mf-payment-pill{background:#f4f5f7;color:#596574}.mf-eta-pill{background:#f1f7ff;color:#3674ad}
+.mf-order-timeline{display:flex;align-items:flex-start;justify-content:space-between;gap:3px;margin:13px 2px 11px;position:relative}
+.mf-order-timeline:before{content:"";position:absolute;left:8%;right:8%;top:8px;height:2px;background:#e9edf0}
+.mf-mini-step{position:relative;z-index:1;display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;gap:5px;text-align:center;color:#aab2bb}
+.mf-mini-step i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:#edf0f3;color:#aab2bb;font-size:.56rem;border:2px solid #fff}
+.mf-mini-step small{font-size:.56rem;line-height:1.25;max-width:75px;overflow-wrap:anywhere}
+.mf-mini-step.done{color:#168a55}.mf-mini-step.done i{background:#1e9e6b;color:#fff}.mf-mini-step.current i{box-shadow:0 0 0 3px #dff4e9}.mf-mini-step.cancelled{color:#cb3446}.mf-mini-step.cancelled i{background:#D6334A;color:#fff}
+.mf-order-actions{display:flex;align-items:center;gap:7px;border-top:1px solid #f0f2f4;padding-top:10px}
+.mf-order-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;padding:9px 11px;font-size:.68rem;font-weight:800;cursor:pointer;min-height:36px}
+.mf-track-btn{border:0;background:#D6334A;color:#fff;flex:1;box-shadow:0 3px 8px rgba(214,51,74,.16)}
+.mf-help-btn{border:1px solid #e7eaee;background:#fff;color:#47515d}
+.mf-details-btn{border:1px solid #f3d7db;background:#fff7f7;color:#bf2d43}
+.mf-cancel-note{font-size:.68rem;color:#c33a4b;font-weight:700;flex:1}
+.mf-payment-help{display:flex;align-items:center;gap:11px;background:#fff;border:1px solid #edf0f3;border-radius:16px;padding:13px;margin-top:16px}
+.mf-payment-help-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:#f0f7fb;color:#237d9c;flex-shrink:0}
+.mf-payment-help div:nth-child(2){min-width:0;flex:1}.mf-payment-help h3{font-size:.76rem;margin:0 0 3px;color:#303943}.mf-payment-help p{font-size:.65rem;line-height:1.35;margin:0;color:#89929d}.mf-payment-help>a{color:#D6334A;padding:8px}
+.mf-orders-v2 .order-empty{background:#fff;border:1px dashed #e0e5e9;border-radius:17px;margin-top:8px}
+@media(min-width:700px){.mf-orders-v2{max-width:760px;margin:0 auto;padding-left:24px;padding-right:24px}.mf-order-card{padding:16px}.mf-order-main{grid-template-columns:66px minmax(0,1fr) 18px}.mf-order-image{width:66px;height:66px}}
