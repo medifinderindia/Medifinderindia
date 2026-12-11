@@ -31,7 +31,7 @@
    function stopChipSlide(){if(chipTimer){clearInterval(chipTimer);chipTimer=null;}}
    function startChipSlide(){stopChipSlide();if(chipPaused||!chipTrack||chipTrack.scrollWidth<=chipTrack.clientWidth||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;chipTimer=setInterval(function(){var chips=chipTrack.querySelectorAll('.mf-new-chip');if(!chips.length)return;chipIndex=(chipIndex+1)%chips.length;var target=chips[chipIndex];chipTrack.scrollTo({left:chipIndex===0?0:Math.max(0,target.offsetLeft-chipTrack.offsetLeft-8),behavior:'smooth'});},2400);}
    chipTrack.addEventListener('touchstart',function(){chipPaused=true;stopChipSlide();},{passive:true});
-   chipTrack.addEventListener('touchend',function(){chipIndex=0;chipPaused=false;startChipSlide();},{passive:true});
+   chipTrack.addEventListener('touchend',function(){var chips=Array.from(chipTrack.querySelectorAll('.mf-new-chip'));if(chips.length){var best=0,dist=Infinity;chips.forEach(function(node,i){var d=Math.abs(node.offsetLeft-chipTrack.offsetLeft-chipTrack.scrollLeft);if(d<dist){dist=d;best=i;}});chipIndex=best;}chipPaused=false;startChipSlide();},{passive:true});
    chipTrack.addEventListener('mouseenter',function(){chipPaused=true;stopChipSlide();});
    chipTrack.addEventListener('mouseleave',function(){chipPaused=false;startChipSlide();});
    chipTrack.addEventListener('focusin',function(){chipPaused=true;stopChipSlide();});
