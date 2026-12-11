@@ -35,3 +35,94 @@
 .pd-pack-row b{color:#1f2937;font-weight:700;text-align:right;min-width:0;overflow-wrap:anywhere}
 .pd-pack-total{padding-top:8px;border-top:1px dashed #f3c4c4}
 .pd-pack-total b{color:#D6334A}
+
+/* =========================================================
+   MediFinder Lab Test — premium responsive UI refresh
+   Scoped to the existing Lab Test page; no booking logic changed.
+   ========================================================= */
+#page-lab-test{--lab-red:#e10600;--lab-deep:#b30000;--lab-ink:#202633;--lab-muted:#697386;--lab-line:#edf0f4;--lab-soft:#fff5f4;background:#f7f8fa;color:var(--lab-ink)}
+#page-lab-test .main-content-scrollable{background:#f7f8fa}
+#page-lab-test .ribbon{background:linear-gradient(110deg,#a90000,#e10600 58%,#f04438);color:#fff;padding:11px 14px 9px;box-shadow:0 5px 16px rgba(177,0,0,.13)}
+#page-lab-test .ribbon .sub{font-size:10px;letter-spacing:.8px;font-weight:800;opacity:.9}
+#page-lab-test header{background:rgba(255,255,255,.97);border-bottom:1px solid #f0e7e7;box-shadow:0 5px 20px rgba(25,35,50,.035)}
+#page-lab-test .content-wrap{max-width:1120px;margin-inline:auto;padding-left:16px;padding-right:16px}
+#page-lab-test .header-top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 0 14px}
+#page-lab-test .page-title{font-size:clamp(23px,5vw,29px);font-weight:900;letter-spacing:-.8px;color:#202633;margin:0}
+#page-lab-test .back-home-btn{display:inline-flex;align-items:center;gap:7px;border:1px solid #f3cccc;border-radius:999px;background:#fff7f6;color:#b30000;padding:9px 13px;font-size:12px;font-weight:800;text-decoration:none;white-space:nowrap}
+#page-lab-test .search-bar{height:52px;margin:0 0 13px;border:1.5px solid #e7eaf0;border-radius:15px;background:#f8fafc;box-shadow:inset 0 1px 2px rgba(20,30,50,.025);display:flex;align-items:center;gap:10px;padding:0 13px;transition:border-color .2s,box-shadow .2s}
+#page-lab-test .search-bar:focus-within{background:#fff;border-color:#e10600;box-shadow:0 0 0 4px rgba(225,6,0,.08)}
+#page-lab-test .search-icon{color:#e10600;font-size:16px}
+#page-lab-test .search-bar input{flex:1;min-width:0;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;font-size:14px;color:#202633}
+#page-lab-test .search-bar input::placeholder{color:#9aa3b2}
+#page-lab-test .mic-btn{width:36px;height:36px;border:0;border-radius:11px;background:#fff0ef;color:#c40000;display:grid;place-items:center}
+#page-lab-test .cat-strip{display:flex;gap:9px;overflow-x:auto;padding:4px 0 15px;scrollbar-width:none;overscroll-behavior-x:contain}
+#page-lab-test .cat-strip::-webkit-scrollbar{display:none}
+#page-lab-test .cat-item{flex:0 0 auto;min-width:91px;padding:9px 11px;border:1px solid #edf0f4;border-radius:14px;background:#fff;display:flex;flex-direction:row;align-items:center;gap:8px;color:#566071;text-decoration:none;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 2px 8px rgba(20,30,50,.035)}
+#page-lab-test .cat-item.active{border-color:#ffc8c5;background:#fff4f3;color:#b30000;box-shadow:0 4px 12px rgba(225,6,0,.08)}
+#page-lab-test .cat-icon{width:30px;height:30px;min-width:30px;border-radius:10px!important;display:grid;place-items:center;color:#fff;font-size:13px}
+#page-lab-test .pincode-bar{margin:18px 0 21px;padding:13px;border:1px solid #f2d6d4;border-radius:16px;background:linear-gradient(110deg,#fff7f6,#fff 70%);box-shadow:0 4px 14px rgba(120,20,20,.04);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+#page-lab-test .pincode-bar>i{color:#d71920;font-size:17px}
+#page-lab-test .pincode-bar input{min-width:0;height:40px;border:1px solid #e8eaf0;border-radius:10px;background:#fff;padding:0 11px;font-size:13px;outline:none}
+#page-lab-test .pincode-bar input:focus{border-color:#e10600;box-shadow:0 0 0 3px rgba(225,6,0,.07)}
+#page-lab-test .pincode-bar button{height:40px;padding:0 17px;border:0;border-radius:10px;background:linear-gradient(135deg,#e10600,#b30000);color:#fff;font-weight:800;font-size:12px;box-shadow:0 4px 9px rgba(179,0,0,.16)}
+#page-lab-test .pincode-note{grid-column:2/-1;font-size:10.5px;line-height:1.4;color:#7a8494}
+#page-lab-test .pincode-note.ok{color:#16834a;font-weight:700}
+#page-lab-test .pincode-note.err{color:#c62828;font-weight:700}
+#page-lab-test .section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 14px}
+#page-lab-test .section-title h2{margin:0;color:#202633;font-size:18px;font-weight:900;letter-spacing:-.35px}
+#page-lab-test .section-title p{margin:5px 0 0;color:#7b8492;font-size:11.5px;line-height:1.45}
+#page-lab-test .my-bookings-btn{flex:0 0 auto;border:1px solid #f3c7c5;border-radius:11px;background:#fff;color:#b30000;padding:10px 12px;font-size:11px;font-weight:800;box-shadow:0 2px 8px rgba(179,0,0,.045)}
+#page-lab-test .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:14px;align-items:stretch}
+#page-lab-test .card.lb-pro{border:1px solid #e9edf2;border-radius:18px;box-shadow:0 5px 18px rgba(28,39,56,.055);background:#fff;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+#page-lab-test .card.lb-pro:active{transform:scale(.985);box-shadow:0 2px 8px rgba(28,39,56,.07)}
+#page-lab-test .lb-hero{height:112px;background:radial-gradient(circle at 50% 45%,#fff 0,#fff5f4 72%,#ffedeb 100%);color:#d71920}
+#page-lab-test .lb-hero svg{width:43px;height:43px;opacity:.9}
+#page-lab-test .lb-title{padding:12px 13px 0;min-height:43px;font-size:14px;line-height:1.35;color:#222b38}
+#page-lab-test .lb-body{padding:8px 13px 13px;gap:8px}
+#page-lab-test .lb-meta{font-size:11px;color:#758092;line-height:1.45;white-space:normal;min-height:0}
+#page-lab-test .card.lb-pro .price-row{display:flex;align-items:baseline;gap:8px;margin-top:2px}
+#page-lab-test .card.lb-pro .price-new{font-size:20px;font-weight:900;color:#b30000;letter-spacing:-.4px}
+#page-lab-test .card.lb-pro .price-old{font-size:12px;color:#9aa1ac;text-decoration:line-through}
+#page-lab-test .card.lb-pro .fasting-note{font-size:10px;font-weight:800;padding:5px 8px;border-radius:8px;background:#f2faf4;color:#16834a}
+#page-lab-test .card.lb-pro .buy-btn{min-height:41px;margin-top:3px;border-radius:11px;background:linear-gradient(110deg,#e10600,#bd0000);font-size:12px;font-weight:900;letter-spacing:.55px;box-shadow:0 4px 10px rgba(189,0,0,.14)}
+#page-lab-test .lb-off{top:8px;left:8px;background:#16834a;font-size:10px;box-shadow:0 2px 7px rgba(0,0,0,.1)}
+#page-lab-test .lb-share-btn{top:8px;right:8px;width:31px;height:31px;background:rgba(255,255,255,.96);color:#b30000}
+#page-lab-test .empty-msg{grid-column:1/-1;padding:30px 18px;border:1px dashed #e4e8ef;border-radius:16px;background:#fff;color:#7b8492;text-align:center;font-size:13px;line-height:1.6}
+#page-lab-test #lb_histWrap{max-width:1120px;margin:24px auto 0;padding:0 16px}
+#page-lab-test footer{padding:22px 14px 95px;text-align:center;color:#929aa7;font-size:10.5px}
+#page-lab-test .svc-tabs{background:rgba(255,255,255,.97);border-top:1px solid #e9edf2;box-shadow:0 -5px 20px rgba(25,35,50,.045);backdrop-filter:blur(14px)}
+#page-lab-test .overlay{backdrop-filter:blur(5px);background:rgba(17,24,39,.48)}
+#page-lab-test .sheet{border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(15,23,42,.18);overflow:hidden}
+#page-lab-test .sheet-header{background:#fff;border-bottom:1px solid #f0edf0}
+#page-lab-test .sheet-header h3{font-weight:900;color:#202633}
+#page-lab-test .close-x{border-radius:10px;background:#fff1f0;color:#b30000}
+@media(min-width:700px){
+ #page-lab-test .content-wrap{padding-left:24px;padding-right:24px}
+ #page-lab-test .pincode-bar{grid-template-columns:auto minmax(220px,1fr) auto;max-width:650px}
+ #page-lab-test .grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:17px}
+ #page-lab-test .lb-hero{height:128px}
+ #page-lab-test .section-title h2{font-size:20px}
+}
+@media(max-width:480px){
+ #page-lab-test .content-wrap{padding-left:13px;padding-right:13px}
+ #page-lab-test .header-top-row{padding-top:14px}
+ #page-lab-test .back-home-btn{padding:8px 10px;font-size:10.5px}
+ #page-lab-test .pincode-bar{grid-template-columns:auto minmax(0,1fr) auto;gap:8px;padding:10px}
+ #page-lab-test .pincode-bar input{font-size:12px}
+ #page-lab-test .pincode-bar button{padding:0 12px}
+ #page-lab-test .section-title{align-items:flex-start}
+ #page-lab-test .section-title h2{font-size:16px}
+ #page-lab-test .section-title p{max-width:245px;font-size:10.5px}
+ #page-lab-test .my-bookings-btn{padding:9px 9px;font-size:10px}
+ #page-lab-test .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #page-lab-test .lb-hero{height:82px}
+ #page-lab-test .lb-title{padding:9px 10px 0;font-size:12.5px;min-height:42px}
+ #page-lab-test .lb-body{padding:7px 10px 10px;gap:7px}
+ #page-lab-test .card.lb-pro .price-new{font-size:17px}
+ #page-lab-test .card.lb-pro .buy-btn{min-height:38px;font-size:11px}
+}
+@media(max-width:350px){
+ #page-lab-test .grid{grid-template-columns:1fr}
+ #page-lab-test .section-title{flex-wrap:wrap}
+ #page-lab-test .pincode-note{grid-column:1/-1}
+}
