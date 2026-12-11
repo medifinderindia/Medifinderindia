@@ -307,6 +307,12 @@ html[data-theme=dark] input::placeholder,html[data-theme=dark] textarea::placeho
 
 <style id="ambulance-settings-legal-polish">
 /* Keep the language choice inside Profile & Settings; prevent the shared script's extra page-top dropdown. */
+/* Stable layout: no hover lift, press scaling or page entrance motion. */
+.stat:hover,.quick button:hover,.cc a:hover,.fc:hover{transform:none!important}
+.btn:active,.action:active,.quick button:active{transform:none!important}
+.page-in,#dashboardView,#hubView,#requestsView,#myTripsView,#earningsView,#ratingsView,#notifView,#profileView,#supportView,#activeView,#liveView,#vehicleKycView{animation:none!important}
+.stat,.req-card,.trip-card,.card,.quick button,.cc a,.fc,.btn,.action{transition:none!important}
+
 #language-select[hidden]{display:none!important}
 .legal-links-card{padding:16px!important}
 .legal-links-intro{font-size:12px;line-height:1.5;color:var(--muted);margin:5px 0 10px}
@@ -1619,11 +1625,19 @@ async function loadEarningsData(){
   renderEarningsView();
 }
 
+function tripNetValue(b){
+  const fare = Number(b.fare_final ?? b.fare_estimate ?? 0);
+  return Number.isFinite(fare) && fare > 0 ? fare : 0;
+}
+function tripCommission(b){
+  const stored = Number(b.commission_amount);
+  if (b.commission_amount != null && Number.isFinite(stored) && stored >= 0) return stored;
+  return Math.round((tripNetValue(b) * 0.03 + Number.EPSILON) * 100) / 100;
+}
 function driverShare(b){
-  const fare = parseFloat(b.fare_final || b.fare_estimate || 0);
-  if (b.driver_earning != null) return parseFloat(b.driver_earning);
-  if (b.commission_amount != null) return fare - parseFloat(b.commission_amount);
-  return fare;
+  const fare = tripNetValue(b), stored = Number(b.driver_earning);
+  if (b.driver_earning != null && Number.isFinite(stored) && stored >= 0) return stored;
+  return Math.max(0, Math.round((fare - tripCommission(b) + Number.EPSILON) * 100) / 100);
 }
 
 function computeEarningsStats(){
@@ -1639,48 +1653,47 @@ function computeEarningsStats(){
 }
 
 function renderEarningsView(){
-  const content = document.getElementById('earningsContent');
-  if (!content || !driverRow) return;
-  const stats = computeEarningsStats();
-  const rowsHtml = earningsBookings.length ? earningsBookings.map(b => {
-    const shortId = '#AB-' + String(b.id).slice(0,5).toUpperCase();
-    const when = b.completed_at ? new Date(b.completed_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}) : '—';
-    const settle = b.settlement_status || 'pending';
-    return `<tr>
-      <td>${MedUtils.escapeAttr(when)}</td>
-      <td>${shortId}</td>
-      <td>${MedUtils.escapeAttr(b.patient_name||'—')}</td>
-      <td>${MedUtils.formatCurrency(driverShare(b))}</td>
-      <td><span class="status ${b.payment_status==='paid'?'accepted':'new'}">${b.payment_status==='paid'?'Paid':'Pending'}</span></td>
-      <td><span class="status ${settle==='paid'?'accepted':'new'}">${settle==='paid'?'Settled':'Pending'}</span></td>
-    </tr>`;
-  }).join('') : `<tr><td colspan="6" style="text-align:center;color:#718078;padding:22px">No completed trips yet.</td></tr>`;
-
-  content.innerHTML = `
+  const content=document.getElementById('earningsContent');
+  if(!content||!driverRow)return;
+  const gross=earningsBookings.reduce((s,b)=>s+tripNetValue(b),0);
+  const commission=earningsBookings.reduce((s,b)=>s+tripCommission(b),0);
+  const codDue=earningsBookings.filter(b=>String(b.payment_method||'').toLowerCase()==='cod'&&!['paid','verified'].includes(String(b.payment_verification_status||'').toLowerCase())).reduce((s,b)=>s+tripCommission(b),0);
+  const onlineDue=earningsBookings.filter(b=>String(b.payment_method||'').toLowerCase()!=='cod'&&String(b.payment_status||'').toLowerCase()==='paid'&&String(b.settlement_status||'').toLowerCase()!=='paid').reduce((s,b)=>s+driverShare(b),0);
+  const rows=earningsBookings.length?earningsBookings.map(b=>{
+    const when=b.completed_at?new Date(b.completed_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'—';
+    const mode=String(b.payment_method||'online').toLowerCase()==='cod'?'COD':'ONLINE';
+    const cs=mode==='COD'?(['paid','verified'].includes(String(b.payment_verification_status||'').toLowerCase())?'Paid':'Due'):'Deducted';
+    const ps=String(b.settlement_status||'pending').toLowerCase()==='paid'?'Paid':'Pending';
+    return `<tr><td>${MedUtils.escapeAttr(when)}</td><td>#AB-${String(b.id).slice(0,5).toUpperCase()}</td><td>${MedUtils.escapeAttr(b.patient_name||'—')}</td><td>${MedUtils.formatCurrency(tripNetValue(b))}</td><td>${MedUtils.formatCurrency(tripCommission(b))}</td><td>${MedUtils.formatCurrency(driverShare(b))}</td><td>${mode}</td><td><span class="status ${cs==='Due'?'new':'accepted'}">${cs}</span></td><td><span class="status ${ps==='Paid'?'accepted':'new'}">${ps}</span></td></tr>`;
+  }).join(''):`<tr><td colspan="9" style="text-align:center;color:#718078;padding:22px">No completed trips yet.</td></tr>`;
+  content.innerHTML=`
     <div class="stats s4" id="earningsStatsSection">
-      <div class="stat"><div class="stat-top"><span>Today</span><div class="ico">💰</div></div><h2>${MedUtils.formatCurrency(stats.today)}</h2></div>
-      <div class="stat"><div class="stat-top"><span>Last 7 Days</span><div class="ico">📅</div></div><h2>${MedUtils.formatCurrency(stats.week)}</h2></div>
-      <div class="stat"><div class="stat-top"><span>This Month</span><div class="ico">🗓️</div></div><h2>${MedUtils.formatCurrency(stats.month)}</h2></div>
-      <div class="stat"><div class="stat-top"><span>Total</span><div class="ico">🏆</div></div><h2>${MedUtils.formatCurrency(stats.total)}</h2></div>
+      <div class="stat"><div class="stat-top"><span>Gross Trip Value</span><div class="ico">₹</div></div><h2>${MedUtils.formatCurrency(gross)}</h2></div>
+      <div class="stat"><div class="stat-top"><span>Company Commission (3%)</span><div class="ico">%</div></div><h2>${MedUtils.formatCurrency(commission)}</h2></div>
+      <div class="stat"><div class="stat-top"><span>COD Commission Due</span><div class="ico">⌛</div></div><h2>${MedUtils.formatCurrency(codDue)}</h2></div>
+      <div class="stat"><div class="stat-top"><span>Online Partner Payout Due</span><div class="ico">↗</div></div><h2>${MedUtils.formatCurrency(onlineDue)}</h2></div>
     </div>
     <div class="req-card">
-      <div class="head" style="padding:0 0 12px;border:0"><h3>Settlement History</h3><button class="link" onclick="downloadStatement()">⬇ Download Statement</button></div>
-      <div style="overflow-x:auto"><table class="trips"><thead><tr><th>Date</th><th>Trip ID</th><th>Patient</th><th>Your Share</th><th>Payment</th><th>Settlement</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
-      <p style="font-size:11px;color:var(--muted);margin-top:10px">Your share is after MediFinder India's commission. Settlement shows 'Settled' once the payout is sent to your account.</p>
+      <div class="head" style="padding:0 0 12px;border:0"><h3>Trip-wise Commission & Settlement Ledger</h3><button class="link" onclick="downloadStatement()">⬇ Download Statement</button></div>
+      <div style="overflow-x:auto"><table class="trips"><thead><tr><th>Date</th><th>Trip ID</th><th>Patient</th><th>Net Value</th><th>Company 3%</th><th>Partner 97%</th><th>Mode</th><th>Commission</th><th>Payout</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p style="font-size:11px;color:var(--muted);margin-top:10px">COD commission remains due until a verified company payment is recorded. Online partner share remains payable until settlement is confirmed by MediFinder India.</p>
     </div>
     ${bankFormHtml('eb')}`;
 }
 
 function downloadStatement(){
-  const rows = [['Date','Trip ID','Patient','Fare','Your Share','Payment Status','Settlement Status']];
+  const rows = [['Date','Trip ID','Patient','Net Trip Value','Company Commission 3%','Partner Share 97%','Payment Method','Payment Status','Commission Status','Settlement Status']];
   earningsBookings.forEach(b => {
     rows.push([
       new Date(b.completed_at || b.created_at).toLocaleString('en-IN'),
       '#AB-' + String(b.id).slice(0,5).toUpperCase(),
       b.patient_name || '—',
-      parseFloat(b.fare_final || b.fare_estimate || 0).toFixed(2),
+      tripNetValue(b).toFixed(2),
+      tripCommission(b).toFixed(2),
       driverShare(b).toFixed(2),
+      b.payment_method || 'online',
       b.payment_status || 'pending',
+      String(b.payment_method||'').toLowerCase()==='cod' ? (['paid','verified'].includes(String(b.payment_verification_status||'').toLowerCase())?'paid':'due') : 'deducted',
       b.settlement_status || 'pending'
     ]);
   });
@@ -1917,8 +1930,8 @@ function renderProfileView(){
     <div class="req-card legal-links-card">
       <div class="head" style="padding:0 0 4px;border:0"><h3>Legal &amp; Privacy</h3></div>
       <p class="legal-links-intro">Read how MediFinder India protects your information and the terms that apply to ambulance partners.</p>
-      <a class="legal-link-row" href="/privacy"><span class="legal-link-icon">🔒</span><span><b>Privacy Policy</b><small>How your account, location and trip information is handled.</small></span><span class="legal-chevron">›</span></a>
-      <a class="legal-link-row" href="/terms"><span class="legal-link-icon">📄</span><span><b>Terms &amp; Conditions</b><small>Platform use, partner responsibilities and applicable conditions.</small></span><span class="legal-chevron">›</span></a>
+      <a class="legal-link-row" href="/ambulance-partner-privacy.html"><span class="legal-link-icon">🔒</span><span><b>Privacy Policy</b><small>Ambulance partner data, GPS, KYC and payment information.</small></span><span class="legal-chevron">›</span></a>
+      <a class="legal-link-row" href="/ambulance-partner-terms.html"><span class="legal-link-icon">📄</span><span><b>Terms &amp; Conditions</b><small>Trip rules, safety, 3% commission and settlement conditions.</small></span><span class="legal-chevron">›</span></a>
     </div>
     <div class="req-card" style="border-color:#ffd5d2">
       <div class="head" style="padding:0 0 4px;border:0"><h3 style="color:var(--red)">Delete Account</h3></div>
