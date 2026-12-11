@@ -10908,8 +10908,17 @@ function testMatchesPincode(t){
 const grid = document.getElementById("lb_testGrid");
 function renderGrid(filter=""){
   grid.innerHTML = "";
+  const query = String(filter || '').trim().toLocaleLowerCase();
   const visible = allTests
-    .filter(t => t.name.toLowerCase().includes(filter.toLowerCase()))
+    .filter(t => {
+      if (!query) return true;
+      const searchable = [
+        t.name, t.description, t.about, t.details, t.sample_type,
+        t.report_time, t.preparation, t.instructions,
+        ...(Array.isArray(t.items) ? t.items : [])
+      ].filter(Boolean).join(' ').toLocaleLowerCase();
+      return searchable.includes(query);
+    })
     .filter(testMatchesPincode);
 
   if(!visible.length){
@@ -10920,9 +10929,19 @@ function renderGrid(filter=""){
   }
 
   if(!document.getElementById('lbProCss')){const st=document.createElement('style');st.id='lbProCss';st.textContent=`
-.pg-lab .grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
-.pg-lab .card.lb-pro{padding:0;gap:0;overflow:hidden;border-radius:14px;background:#fff;border:1px solid #f3dede;box-shadow:0 4px 12px rgba(160,30,30,.08);display:flex;flex-direction:column;cursor:pointer;position:relative;align-self:start}
-.lb-hero{position:relative;height:84px;background:linear-gradient(135deg,#fdecec,#fff5f5) center/cover no-repeat;display:grid;place-items:center}
+.pg-lab .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr));gap:13px;align-items:stretch}
+.pg-lab .card.lb-pro{padding:0;gap:0;overflow:hidden;border-radius:17px;background:#fff;border:1px solid #f0dada;box-shadow:0 5px 18px rgba(120,20,20,.075);display:flex;flex-direction:column;cursor:pointer;position:relative;align-self:stretch;transition:transform .18s ease,box-shadow .18s ease}
+.pg-lab .card.lb-pro:active{transform:scale(.985)}
+.lb-hero{position:relative;height:96px;background:linear-gradient(135deg,#fff0f0,#fff9f7) center/cover no-repeat;display:grid;place-items:center;overflow:hidden}
+.lb-hero:after{content:"";position:absolute;inset:auto 0 0;height:26px;background:linear-gradient(transparent,rgba(255,255,255,.32));pointer-events:none}
+.lb-title{padding:10px 11px 0;font-size:13.5px;min-height:36px}
+.lb-body{padding:7px 11px 11px;gap:7px}
+.lb-meta{white-space:normal;line-height:1.4;min-height:15px}
+.pg-lab .card.lb-pro .buy-btn{padding:10px 9px;border-radius:11px;background:linear-gradient(135deg,#d92d20,#b91c1c);box-shadow:0 3px 8px rgba(185,28,28,.15)}
+.pg-lab .card.lb-pro .price-row{display:flex;align-items:baseline;gap:7px}
+.pg-lab .card.lb-pro .price-new{font-size:18px;font-weight:900;color:#b91c1c}
+.pg-lab .card.lb-pro .fasting-note{align-self:flex-start;border-radius:7px}
+@media(max-width:380px){.pg-lab .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.lb-hero{height:78px}.lb-title{font-size:12.5px}}
 .lb-hero svg{width:38px;height:38px}
 .lb-off{position:absolute;top:6px;left:6px;z-index:2;background:#d92d20;color:#fff;font-weight:800;font-size:10px;padding:3px 8px;border-radius:20px}
 .lb-share-btn{position:absolute;top:6px;right:6px;z-index:3;width:28px;height:28px;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#a11212;font-size:12px;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.15);cursor:pointer}
@@ -11040,6 +11059,12 @@ const gateNote = document.getElementById('lb_gateNote');
 gatePincodeInput.value = userPincode;
 function applyGatePincode(){
   const pin = gatePincodeInput.value.trim();
+  if(pin && !/^\\d{6}$/.test(pin)){
+    gateNote.className = 'pincode-note err';
+    gateNote.textContent = 'Please enter a valid 6-digit pincode.';
+    gatePincodeInput.focus();
+    return;
+  }
   userPincode = pin;
   localStorage.setItem('labGatePincode', pin);
   if(!pin){
