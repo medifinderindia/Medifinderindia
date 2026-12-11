@@ -158,3 +158,21 @@
 #page-home .categories-grid-scroll .category-item:after{content:none!important}
 #page-home .categories-grid-scroll .cat-icon-wrapper{margin:0 auto!important;flex-shrink:0!important}
 @media(max-width:700px){#page-home #prescription-upload-section{margin:12px 0!important;padding:0 12px!important}#page-home #presc-default-state{min-height:170px!important;padding:18px 14px!important}#page-home .categories-grid-scroll .category-item{flex-basis:104px!important;width:104px!important;min-width:104px!important;max-width:104px!important}}
+
+/* MediFinder official wordmark header and compact public-health resource footer */
+#page-home .mf-new-brand{display:flex;align-items:center;gap:9px;min-width:0;text-decoration:none;color:#20232b}
+#page-home .mf-new-brand .mfbrand-logo{width:48px;height:48px;object-fit:contain;flex:0 0 48px}
+#page-home .mf-new-wordmark,#page-home .mfbrand-wordmark{display:flex;flex-direction:column;min-width:0;line-height:1.05}
+#page-home .mf-new-brand .mfbrand-name{font-size:clamp(18px,4vw,23px);font-weight:850;letter-spacing:-.7px;white-space:nowrap}
+#page-home .mf-new-brand .mfbrand-name>span{color:#d71920}
+#page-home .mf-new-brand .mfbrand-name b{font-size:.82em;color:#d71920}
+#page-home .mf-new-brand .mfbrand-tagline{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:11px;font-weight:700;letter-spacing:.35px;color:#68717d;white-space:nowrap}
+#page-home .mf-new-brand .mfbrand-tagline i{font-style:normal;color:#d71920}
+#page-home .mf-public-health-links{max-width:1200px;margin:18px auto 0;padding:16px clamp(14px,3vw,28px);border-top:1px solid #283342;border-bottom:1px solid #283342}
+#page-home .mf-health-links-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;color:#fff;margin-bottom:12px}
+#page-home .mf-health-links-title b{font-size:14px}#page-home .mf-health-links-title span{font-size:11px;color:#aeb8c5}
+#page-home .mf-health-links-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#page-home .mf-health-links-row a{display:flex;flex-direction:column;justify-content:center;min-height:54px;padding:8px 10px;border:1px solid #3a4655;border-radius:10px;color:#fff;text-decoration:none;font-size:13px;font-weight:800;background:#202a37}
+#page-home .mf-health-links-row a small{margin-top:3px;color:#aeb8c5;font-size:10px;font-weight:500}
+#page-home .mf-public-health-links>p{margin:10px 0 0;color:#9aa6b4;font-size:10px;line-height:1.5}
+@media(max-width:560px){#page-home .mf-new-brand .mfbrand-logo{width:42px;height:42px;flex-basis:42px}#page-home .mf-new-brand .mfbrand-name{font-size:18px}#page-home .mf-new-brand .mfbrand-tagline{font-size:10px;gap:4px}#page-home .mf-health-links-row{grid-template-columns:repeat(2,minmax(0,1fr))}#page-home .mf-health-links-title{align-items:flex-start;flex-direction:column;gap:3px}}
