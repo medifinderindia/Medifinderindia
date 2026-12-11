@@ -3862,6 +3862,9 @@ function renderShopProducts() {
     const noMsg = document.getElementById('sd-no-products-msg');
     const countEl = document.getElementById('sd-products-count');
     if (!grid) return;
+    if (supabase && !__mfFeaturedProductIdsPromise) {
+        mfLoadFeaturedProductIds().then(() => { if (document.getElementById('sd-products-grid')) renderShopProducts(); });
+    }
 
     const q = (document.getElementById('sd-search-input')?.value || '').trim().toLowerCase();
 
