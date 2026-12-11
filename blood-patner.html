@@ -740,10 +740,6 @@ function mfLogoutConfirm(){
   };
 }
 window.logoutPartner=mfLogoutConfirm;
-document.addEventListener('click',function(e){
-  const btn=e.target.closest('.nav button[data-page]');
-  if(btn){e.preventDefault();navigate(btn.dataset.page);}
-});
 function closeModal(){$('overlay').style.display='none'}
 function showModal(title,body,actionText='Close',action=closeModal){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;const btn=$('modalAction');btn.disabled=false;btn.style.opacity='';btn.textContent=actionText;btn.onclick=action;$('overlay').style.display='block'}
 function openForm(title,html){$('formTitle').textContent=title;$('formBody').innerHTML=html;$('formOverlay').style.display='block'}
@@ -758,10 +754,11 @@ async function init(){
   try{
     const {data}=await sb.from('profiles').select('role,service_type,full_name,phone,email').eq('id',currentUser.id).maybeSingle();
     profile=data;
-    if(profile&&profile.role==='service'&&profile.service_type&&profile.service_type!=='phlebotomist'){toast('This account is not registered as a sample collector.','error');await sb.auth.signOut();setTimeout(()=>window.location.href='home.html?panel=login',1200);return}
+    if(!profile||profile.role!=='service'||profile.service_type!=='phlebotomist'){toast('This account is not registered as a Blood Collector. Please sign in with your Blood Collector account.','error');await sb.auth.signOut();setTimeout(()=>window.location.href='home.html?panel=login',1200);return}
   }catch(e){fail(e,'Profile load')}
   await loadOrCreateCollector(profile);
   if(!collectorRow){document.querySelector('.content').innerHTML='<div class="empty">Could not load your collector account. Please log out and log in again.</div>';return}
+  if(collectorRow.active===false){toast('Your Blood Collector account is inactive. Please contact MediFinder support.','error');await sb.auth.signOut();window.location.replace('home.html?panel=login');return}
   await refreshAll();
   lastDueKey=dueKey();
   subscribeRealtime();
@@ -857,7 +854,7 @@ function renderKycBanner(){
   el.className='kyc-banner '+cfg[0];el.textContent=cfg[1];el.style.display='flex';
 }
 function renderAvailabilityBadge(){const b=$('availabilityBadge');if(!b)return;const online=!!collectorRow?.online;b.textContent=online?'● Online — Tap to go offline':'● Offline — Tap to go online';b.style.background=online?'#e8f7f1':'#fff';b.style.color=online?'#087f5b':'var(--muted)';const p=$('profileAvailability');if(p)p.textContent=online?'You are currently Online and can receive collection requests.':'You are currently Offline and will not be treated as available for new collection requests.'}
-async function toggleAvailability(){if(!collectorRow)return;const val=!collectorRow.online;const {error}=await sb.from('sample_collectors').update({online:val,updated_at:new Date().toISOString()}).eq('id',collectorRow.id);if(error){fail(error,'Availability update');return}collectorRow.online=val;renderAvailabilityBadge();toast(val?'You are now Online':'You are now Offline','success')}
+async function toggleAvailability(){if(!collectorRow)return;if(collectorRow.active===false||collectorRow.available===false){toast('Your account is currently unavailable. Please contact MediFinder support.','warning');return}if(!isVerified()){toast('Please complete KYC and wait for admin verification before going online.','warning');navigate('kyc');return}const val=!collectorRow.online;const {error}=await sb.from('sample_collectors').update({online:val,updated_at:new Date().toISOString()}).eq('id',collectorRow.id);if(error){fail(error,'Availability update');return}collectorRow.online=val;renderAvailabilityBadge();toast(val?'You are now Online':'You are now Offline','success')}
 
 function statusMeta(s){const m={'Pending':['pending','New Request'],'Confirmed':['accepted','Accepted'],'Sample Collected':['collection','Sample Collected'],'Processing':['collection','Processing'],'Completed':['ready','Completed'],'Cancelled':['cancelled','Cancelled']};const x=m[s]||['pending',s||'Unknown'];return{cls:x[0],label:x[1]}}
 function renderStats(){
@@ -1448,7 +1445,7 @@ window.addEventListener('resize',()=>{if(window.innerWidth>760)closeSide()});
   /* ---- mobile bottom nav ---- */
   function syncBnav(p){document.querySelectorAll('#bnav button[data-p]').forEach(function(b){b.classList.toggle('on',b.dataset.p===p)})}
   var _nav=window.navigate;
-  if(typeof _nav==='function'){window.navigate=function(p){var r=_nav.apply(this,arguments);if(r!==false)syncBnav(p);return r}}
+  if(typeof _nav==='function'){window.navigate=function(p){var r=_nav.apply(this,arguments);var active=document.getElementById('page-'+p);if(active&&active.classList.contains('active'))syncBnav(p);return r}}
   syncBnav('dashboard');
   function init(){obs=new MutationObserver(onMut);syncThemeUi();applyLang();start()}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
