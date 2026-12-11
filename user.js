@@ -6699,11 +6699,12 @@ async function setupOrdersPageModules() {
 }
 
 function setupOrdersHelpButton() { /* Per-order Help is rendered inside each order card. */ }
-function openOrdersHelpSheet(orderId = '') {
+function openOrdersHelpSheet(orderId = '', mode = 'help') {
  document.getElementById('orders-help-modal')?.remove();
- const msg=encodeURIComponent('Hi, I need help with my MediFinder order.'+(orderId?'\nOrder ID: '+orderId:'')+'\nProblem: ');
+ const isReport = mode === 'report';
+ const msg=encodeURIComponent((isReport?'Hi, I want to report a problem with my MediFinder order.':'Hi, I need help with my MediFinder order.')+(orderId?'\nOrder ID: '+orderId:'')+'\nProblem: ');
  const modal=document.createElement('div'); modal.id='orders-help-modal'; modal.style.cssText='position:fixed;inset:0;background:rgba(20,25,35,.48);z-index:10000;display:flex;align-items:flex-end;justify-content:center;';
- modal.innerHTML=`<div style="background:#fff;border-radius:22px 22px 0 0;padding:22px 20px 28px;width:100%;max-width:440px;box-sizing:border-box;"><div style="width:42px;height:4px;border-radius:9px;background:#dfe3e8;margin:-8px auto 18px;"></div><h3 style="margin:0 0 5px;color:#252b34;font-size:1.05rem;">Order support</h3><p style="margin:0 0 16px;color:#7b8490;font-size:.8rem;">Get help with delivery, payment, return or refund issues.</p><a href="https://api.whatsapp.com/send?phone=919382262825&text=${msg}" target="_blank" rel="noopener" style="display:block;padding:13px;border:1px solid #edf0f3;border-radius:13px;margin-bottom:10px;text-decoration:none;color:#26313b;font-weight:700;"><i class="fa-brands fa-whatsapp" style="color:#20b66a;"></i> Chat on WhatsApp</a><a href="mailto:support@medifinderindia.com?subject=${encodeURIComponent('MediFinder order support '+orderId)}" style="display:block;padding:13px;border:1px solid #edf0f3;border-radius:13px;margin-bottom:15px;text-decoration:none;color:#26313b;font-weight:700;"><i class="fa-solid fa-envelope" style="color:#D6334A;"></i> Email support</a><button id="orders-help-close" style="width:100%;padding:12px;border:0;border-radius:12px;background:#f3f5f7;font-weight:700;">Close</button></div>`;
+ modal.innerHTML=`<div style="background:#fff;border-radius:22px 22px 0 0;padding:22px 20px 28px;width:100%;max-width:440px;box-sizing:border-box;"><div style="width:42px;height:4px;border-radius:9px;background:#dfe3e8;margin:-8px auto 18px;"></div><h3 style="margin:0 0 5px;color:#252b34;font-size:1.05rem;">${isReport ? 'Report a problem' : 'Order support'}</h3><p style="margin:0 0 16px;color:#7b8490;font-size:.8rem;">${isReport ? 'Tell our team about a delivery, product, payment or refund issue.' : 'Get help with delivery, payment, return or refund issues.'}</p><a href="https://api.whatsapp.com/send?phone=919382262825&text=${msg}" target="_blank" rel="noopener" style="display:block;padding:13px;border:1px solid #edf0f3;border-radius:13px;margin-bottom:10px;text-decoration:none;color:#26313b;font-weight:700;"><i class="fa-brands fa-whatsapp" style="color:#20b66a;"></i> Chat on WhatsApp</a><a href="mailto:support@medifinderindia.com?subject=${encodeURIComponent('MediFinder order support '+orderId)}" style="display:block;padding:13px;border:1px solid #edf0f3;border-radius:13px;margin-bottom:15px;text-decoration:none;color:#26313b;font-weight:700;"><i class="fa-solid fa-envelope" style="color:#D6334A;"></i> Email support</a><button id="orders-help-close" style="width:100%;padding:12px;border:0;border-radius:12px;background:#f3f5f7;font-weight:700;">Close</button></div>`;
  document.body.appendChild(modal); modal.querySelector('#orders-help-close').onclick=()=>modal.remove(); modal.onclick=e=>{if(e.target===modal)modal.remove();};
 }
 
@@ -7084,8 +7085,37 @@ window.openOrderDetailModal = async function (orderId) {
              <div style="text-align:center;padding:30px 0;color:#747d8c;"><i class="fa-solid fa-spinner fa-spin"></i> Loading order...</div>
            </div>
         </div>`;
+        const premiumStyle = document.createElement('style');
+        premiumStyle.id = 'mf-order-detail-premium-style';
+        premiumStyle.textContent = `
+          #order-detail-modal{background:rgba(15,23,42,.42)!important;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);padding:0 0 env(safe-area-inset-bottom);overflow:hidden}
+          #order-detail-sheet{background:#f5f7fb!important;max-width:620px!important;margin:0 auto!important;box-shadow:0 18px 70px rgba(15,23,42,.16);padding-bottom:calc(28px + env(safe-area-inset-bottom))!important}
+          #order-detail-sheet>div:first-child{border-radius:0!important;padding:17px 20px!important;box-shadow:0 3px 16px rgba(15,23,42,.045)}
+          #order-detail-sheet>div:first-child h3{font-size:1.05rem!important;font-weight:800!important;letter-spacing:-.02em}
+          #order-detail-body{padding:16px 16px 30px!important}
+          #order-detail-body>div[style*="background:#fff"]{border:1px solid #edf0f5;box-shadow:0 5px 20px rgba(26,42,67,.045);border-radius:17px!important}
+          #order-detail-body button{transition:transform .15s ease,filter .15s ease}
+          #order-detail-body button:active{transform:scale(.98)}
+          .mf-od-payment-panel{border-top:1px dashed #e6eaf0;margin-top:12px;padding-top:10px;display:grid;gap:9px}
+          .mf-od-payment-row{display:flex;justify-content:space-between;gap:12px;font-size:.78rem;color:#64748b}
+          .mf-od-payment-row strong{color:#273449;text-align:right;font-weight:750}
+          .mf-od-payment-row strong.is-paid{color:#16865b}
+          .mf-od-action-panel{background:#fff;border:1px solid #edf0f5;border-radius:17px;padding:16px;margin:0 0 14px;box-shadow:0 5px 20px rgba(26,42,67,.045)}
+          .mf-od-action-panel h4{margin:0 0 4px;font-size:.92rem;color:#202b3c}
+          .mf-od-action-panel>p{margin:0 0 13px;font-size:.76rem;color:#8490a0}
+          .mf-od-action-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+          .mf-od-action-grid button{display:flex;align-items:center;gap:10px;text-align:left;padding:12px 10px;border:1px solid #edf0f4;border-radius:13px;background:#fbfcfe;color:#273449;min-width:0}
+          .mf-od-action-grid button>i{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:#fff0f1;color:#d6334a;flex:0 0 34px}
+          .mf-od-action-grid button span{display:grid;gap:3px;min-width:0}
+          .mf-od-action-grid button b{font-size:.76rem;font-weight:800}
+          .mf-od-action-grid button small{font-size:.65rem;color:#8490a0;line-height:1.3}
+          @media(min-width:700px){#order-detail-sheet{height:min(94vh,900px)!important;margin:auto!important;border-radius:22px!important}#order-detail-modal{align-items:center!important;padding:3vh 16px!important}#order-detail-sheet>div:first-child{border-radius:22px 22px 0 0!important}}
+          @media(max-width:380px){.mf-od-action-grid{grid-template-columns:1fr}}
+        `;
+        document.head.appendChild(premiumStyle);
         document.body.appendChild(modal);
-        document.getElementById('order-detail-close').addEventListener('click', () => modal.remove());
+        document.getElementById('order-detail-close').addEventListener('click', () => { modal.remove(); premiumStyle.remove(); });
+        modal.addEventListener('click', e => { if (e.target === modal) { modal.remove(); premiumStyle.remove(); } });
         
         // Real per-item prices (for the bill box + ₹299 return-eligibility
         // rule) — fetched async so the sheet can open instantly above.
@@ -7232,6 +7262,49 @@ window.openOrderDetailModal = async function (orderId) {
             <button type="button" id="od-feedback-submit" style="width:100%;padding:10px;border:none;border-radius:10px;background:#1c82aa;color:#fff;font-weight:600;cursor:pointer;">Submit Feedback</button>
           </div>` : ''}
         `;
+
+        // Premium order actions: use the real order values and existing handlers.
+        const mfOrderEsc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const paymentMethodRaw = String(order.payment_mode || order.payment_method || order.payment_type || '').trim();
+        const paymentMethod = /cod|cash/i.test(paymentMethodRaw) ? 'Cash on Delivery' : (paymentMethodRaw || 'Not available');
+        const paymentRaw = String(order.payment_status || order.payment_verification_status || order.payment_state || '').trim();
+        const paymentLower = paymentRaw.toLowerCase();
+        const paymentLabel = /paid|verified|success|captured/i.test(paymentLower) ? 'Paid'
+            : /refund/i.test(paymentLower) ? (paymentRaw || 'Refund status')
+            : /pending|initiated|processing/i.test(paymentLower) ? 'Pending'
+            : paymentRaw || 'Not available';
+        const billCard = Array.from(bodyEl.children).find(card => (card.querySelector('h4')?.textContent || '').trim() === 'Bill Details');
+        if (billCard) {
+            const paymentPanel = document.createElement('div');
+            paymentPanel.className = 'mf-od-payment-panel';
+            paymentPanel.innerHTML = '<div class="mf-od-payment-row"><span>Payment method</span><strong>' + mfOrderEsc(paymentMethod) + '</strong></div><div class="mf-od-payment-row"><span>Payment status</span><strong class="' + (/paid/i.test(paymentLabel) ? 'is-paid' : '') + '">' + mfOrderEsc(paymentLabel) + '</strong></div>';
+            billCard.appendChild(paymentPanel);
+        }
+
+        const actionPanel = document.createElement('section');
+        actionPanel.className = 'mf-od-action-panel';
+        actionPanel.innerHTML = '<h4>Order assistance</h4><p>Need help with this order?</p><div class="mf-od-action-grid">'
+            + '<button type="button" id="od-help-btn"><i class="fa-solid fa-headset"></i><span><b>Order Support</b><small>Contact MediFinder</small></span></button>'
+            + '<button type="button" id="od-report-btn"><i class="fa-solid fa-flag"></i><span><b>Report a Problem</b><small>Tell us what went wrong</small></span></button>'
+            + (s === 'delivered' && !isRx ? '<button type="button" id="od-reorder-action"><i class="fa-solid fa-rotate-right"></i><span><b>Reorder</b><small>Check availability and buy again</small></span></button>' : '')
+            + (showInvoice ? '<button type="button" id="od-invoice-action"><i class="fa-solid fa-file-pdf"></i><span><b>Invoice</b><small>Open / download PDF</small></span></button>' : '')
+            + (showFeedback ? '<button type="button" id="od-rate-action"><i class="fa-solid fa-star"></i><span><b>Rate Order</b><small>Share your experience</small></span></button>' : '')
+            + '</div>';
+        bodyEl.appendChild(actionPanel);
+
+        const helpBtn = bodyEl.querySelector('#od-help-btn');
+        if (helpBtn) helpBtn.addEventListener('click', () => openOrdersHelpSheet(id, 'help'));
+        const reportBtn = bodyEl.querySelector('#od-report-btn');
+        if (reportBtn) reportBtn.addEventListener('click', () => openOrdersHelpSheet(id, 'report'));
+        const reorderAction = bodyEl.querySelector('#od-reorder-action');
+        if (reorderAction) reorderAction.addEventListener('click', () => window.buyAgainFromOrder(id, reorderAction));
+        const invoiceAction = bodyEl.querySelector('#od-invoice-action');
+        if (invoiceAction) invoiceAction.addEventListener('click', () => window.openOrderInvoice(id, order.merchant_id || ''));
+        const rateAction = bodyEl.querySelector('#od-rate-action');
+        if (rateAction) rateAction.addEventListener('click', () => bodyEl.querySelector('#od-feedback-stars')?.scrollIntoView({behavior:'smooth',block:'center'}));
+
+        // The compact top action row stays focused on the current order stage.
+        bodyEl.querySelector('#od-reorder-btn')?.remove();
 
         if (showTrack) {
             const trackBtn = document.getElementById('od-track-btn');
