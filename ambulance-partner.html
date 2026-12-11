@@ -1664,14 +1664,14 @@ function renderEarningsView(){
   if(!content||!driverRow)return;
   const gross=earningsBookings.reduce((s,b)=>s+tripNetValue(b),0);
   const commission=earningsBookings.reduce((s,b)=>s+tripCommission(b),0);
-  const codDue=earningsBookings.filter(b=>String(b.payment_method||'').toLowerCase()==='cod'&&String(b.commission_payment_status||'due').toLowerCase()!=='paid').reduce((s,b)=>s+tripCommission(b),0);
+  const codDue=earningsBookings.filter(b=>String(b.payment_method||'').toLowerCase()==='cod'&&String(b.commission_payment_status||'due').toLowerCase()==='due'&&!b.commission_payment_id).reduce((s,b)=>s+tripCommission(b),0);
   const onlineDue=earningsBookings.filter(b=>String(b.payment_method||'').toLowerCase()!=='cod'&&String(b.payment_status||'').toLowerCase()==='paid'&&!['paid','settled'].includes(String(b.settlement_status||'').toLowerCase())).reduce((s,b)=>s+driverShare(b),0);
   const rows=earningsBookings.length?earningsBookings.map(b=>{
     const when=b.completed_at?new Date(b.completed_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'—';
     const mode=String(b.payment_method||'online').toLowerCase()==='cod'?'COD':'ONLINE';
-    const cs=mode==='COD'?(String(b.commission_payment_status||'due').toLowerCase()==='paid'?'Paid':'Due'):'Deducted';
+    const commissionState=String(b.commission_payment_status||'due').toLowerCase(); const cs=mode==='COD'?(commissionState==='paid'?'Paid':commissionState==='processing'?'Payment Pending':'Due'):'Deducted';
     const ps=['paid','settled'].includes(String(b.settlement_status||'pending').toLowerCase())?'Paid':'Pending';
-    return `<tr><td>${MedUtils.escapeAttr(when)}</td><td>#AB-${String(b.id).slice(0,5).toUpperCase()}</td><td>${MedUtils.escapeAttr(b.patient_name||'—')}</td><td>${MedUtils.formatCurrency(tripNetValue(b))}</td><td>${MedUtils.formatCurrency(tripCommission(b))}</td><td>${MedUtils.formatCurrency(driverShare(b))}</td><td>${mode}</td><td><span class="status ${cs==='Due'?'new':'accepted'}">${cs}</span></td><td><span class="status ${ps==='Paid'?'accepted':'new'}">${ps}</span></td></tr>`;
+    return `<tr><td>${MedUtils.escapeAttr(when)}</td><td>#AB-${String(b.id).slice(0,5).toUpperCase()}</td><td>${MedUtils.escapeAttr(b.patient_name||'—')}</td><td>${MedUtils.formatCurrency(tripNetValue(b))}</td><td>${MedUtils.formatCurrency(tripCommission(b))}</td><td>${MedUtils.formatCurrency(driverShare(b))}</td><td>${mode}</td><td><span class="status ${cs==='Paid'||cs==='Deducted'?'accepted':'new'}">${cs}</span></td><td><span class="status ${ps==='Paid'?'accepted':'new'}">${ps}</span></td></tr>`;
   }).join(''):`<tr><td colspan="9" style="text-align:center;color:#718078;padding:22px">No completed trips yet.</td></tr>`;
   content.innerHTML=`
     <div class="stats s4" id="earningsStatsSection">
@@ -1685,7 +1685,7 @@ function renderEarningsView(){
       <div style="overflow-x:auto"><table class="trips"><thead><tr><th>Date</th><th>Trip ID</th><th>Patient</th><th>Net Value</th><th>Company 3%</th><th>Partner 97%</th><th>Mode</th><th>Commission</th><th>Payout</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p style="font-size:11px;color:var(--muted);margin-top:10px">COD commission remains due until FamGateway payment is verified. Online partner share remains payable until settlement is confirmed by MediFinder India.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
-        <button class="btn primary" id="payCodCommissionBtn" onclick="startAmbulanceCommissionPayment()" ${codDue<=0?'disabled':''}>Pay COD Commission</button>
+        <button class="btn primary" id="payCodCommissionBtn" onclick="startAmbulanceCommissionPayment()" ${codDue<=0?'disabled':''}>Pay Company Commission</button>
         <button class="btn light" type="button" onclick="checkAmbulanceCommissionPayment()">Check Payment Status</button>
       </div>
     </div>
@@ -1703,7 +1703,7 @@ async function startAmbulanceCommissionPayment(){
     if(data.payment_url){window.location.assign(data.payment_url);return;}
     MedUtils.toast(data.notice||'Payment session is processing. Use Check Payment Status shortly.','warning');
   }catch(e){MedUtils.toast(e.message||'Commission checkout could not be opened.','error');}
-  finally{if(btn){btn.disabled=false;btn.textContent='Pay COD Commission';}}
+  finally{if(btn){btn.disabled=false;btn.textContent='Pay Company Commission';}}
 }
 async function checkAmbulanceCommissionPayment(){
   let id='';try{id=localStorage.getItem('mf_ambulance_commission_payment_id')||''}catch(e){}
