@@ -163,7 +163,7 @@
       case 'custom_text_image':
         var im0 = imgs[0]; if (!im0 && !cfg.body) return '';
         return wrap(head(s) + (im0 ? imgBox(im0, cfg, false) : '') + (cfg.body ? '<p style="margin:10px 2px 0;font-size:.9rem;line-height:1.5;color:#454b57">' + esc(cfg.body) + '</p>' : '') +
-          (cfg.cta_label && cfg.cta_target ? '<div style="margin-top:10px"><button class="cp-btn" data-cp="act" data-act="' + esc(cfg.cta_target) + '">' + esc(cfg.cta_label) + '</button></div>' : ''));
+          (cfg.cta_label && cfg.cta_target && !/^visit\\s*now$/i.test(String(cfg.cta_label).trim()) ? '<div style="margin-top:10px"><button class="cp-btn" data-cp="act" data-act="' + esc(cfg.cta_target) + '">' + esc(cfg.cta_label) + '</button></div>' : ''));
     }
     return '';
   }
@@ -234,9 +234,10 @@
   function preview(data) { var keep = { d: st.data, c: st.cat, q: st.q, o: st.offset }; st.data = data; st.cat = 'all'; st.q = ''; st.offset = 0; try { return buildHTML(); } finally { st.data = keep.d; st.cat = keep.c; st.q = keep.q; st.offset = keep.o; } }
   function renderAll(cat) {
     st.view = 'all'; var list = filtered(cat), m = maxPct(list);
-    $('cp-root').innerHTML = '<div class="cp-category-view"><button type="button" class="cp-category-back" data-cp="back"><i class="fa-solid fa-arrow-left"></i><span>Back</span></button>' +
+    var bg = safeImg(st.data.campaign.image_url), backdrop = bg ? ' style="--cp-campaign-bg:url(&quot;' + esc(bg) + '&quot;)"' : '';
+    $('cp-root').innerHTML = '<div class="cp-campaign-surface"' + backdrop + '><div class="cp-category-view"><button type="button" class="cp-category-back" data-cp="back"><i class="fa-solid fa-arrow-left"></i><span>Back</span></button>' +
       '<div class="cp-category-heading"><h1>' + esc(cat && cat !== 'all' ? cat : 'Campaign offers') + '</h1><p>' + (m ? 'Up to ' + m + '% OFF' : 'Explore campaign offers') + '</p><small>' + list.length + ' products</small></div>' + chips() +
-      (list.length ? '<div class="cp-pgrid" id="cp-pg">' + list.map(productCard).join('') + '</div>' : '<div class="cp-state"><i class="fa-solid fa-box-open"></i><h3>No products found</h3><p>Try another category or search.</p></div>') + '</div>';
+      (list.length ? '<div class="cp-pgrid" id="cp-pg">' + list.map(productCard).join('') + '</div>' : '<div class="cp-state"><i class="fa-solid fa-box-open"></i><h3>No products found</h3><p>Try another category or search.</p></div>') + '</div></div>';
     $('cp-root').scrollTop = 0;
   }
   function showMain() { st.view = 'main'; st.cat = 'all'; render(); }
