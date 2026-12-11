@@ -47,7 +47,7 @@ body>#order-detail-modal #order-detail-sheet{padding-bottom:calc(24px + env(safe
 body>#order-detail-modal #order-detail-sheet>div:first-child{padding-top:calc(14px + env(safe-area-inset-top,0px))!important;border-radius:0!important}
 @media(min-width:700px){#page-order #tracking-modal .tracking-premium-modal{max-width:900px!important;margin:0 auto!important;padding-left:32px!important;padding-right:32px!important}body>#order-detail-modal #order-detail-sheet{max-width:900px!important;margin:0 auto!important}}
 
-#page-order .mf-order-reset{grid-column:1/-1;min-height:38px;border:1px solid #f1c9ce;border-radius:10px;background:#fff7f8;color:#c62e43;font:700 11px inherit;cursor:pointer}
+#page-order .mf-order-reset{grid-column:1/-1;min-height:38px;border:1px solid #f1c9ce;border-radius:10px;background:#fff7f8;color:#c62e43;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer}
 #page-order #order-list .single-order-card[hidden]{display:none!important}
 #page-order #mf-orders-filter-empty[hidden]{display:none!important}
 #page-order .mf-orders-empty-filter span{display:inline-block;margin-top:6px;font-size:11px;color:#9aa3af}
