@@ -2541,7 +2541,7 @@ VIEWS.payout = () => {
   let commissionPanel = "";
   if(st.tab==="collector"){
     const collectorRows = DATA.payouts.collector||[];
-    const codDue = collectorRows.filter(p=>/^(cod|cash|cash on delivery)$/i.test(String(p.paymentMode||"").trim())&&!p.commissionPaymentId&&!["failed","paid"].includes(p.status)).reduce((sum,p)=>sum+Number(p.commission||0),0);
+    const codDue = collectorRows.filter(p=>/^(cod|cash|cash on delivery)$/i.test(String(p.paymentMode||"").trim().replace(/[_-]+/g," "))&&!p.commissionPaymentId&&!["failed","paid"].includes(p.status)).reduce((sum,p)=>sum+Number(p.commission||0),0);
     const payments = DATA.collectorCommissionPayments||[];
     const openAmount = payments.filter(p=>["pending","gateway_opened"].includes(p.status)).reduce((sum,p)=>sum+Number(p.amount||0),0);
     const paymentRows = payments.length ? payments.map(p=>{
