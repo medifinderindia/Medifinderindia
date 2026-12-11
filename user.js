@@ -12268,7 +12268,7 @@ function renderAmbulances(){
       dist = haversineKm(userLiveLat, userLiveLng, d.current_lat, d.current_lon);
     }
     const fare = tripDistanceKm != null ? calcFare(d, tripDistanceKm) : null;
-    return { ...d, _dist: dist, _fare: fare };
+    return { ...d, _dist: dist, _fare: fare, _pricing: driverFareConfig(d) };
   });
   items.sort((a,b) => (a._dist ?? 999) - (b._dist ?? 999));
 
@@ -12290,7 +12290,7 @@ function renderAmbulances(){
         <div class="amb-meta"><i class="fa-solid fa-star" style="color:#f5b301;"></i> ${(d.rating||5).toFixed(1)} · ${d.total_rides||0} rides</div>
       </div>
       <div class="amb-price-book">
-        <div class="amb-price">${d._fare != null ? "₹"+d._fare : "Fare after pickup"}</div>
+        <div class="amb-price">${d._fare != null ? "₹"+d._fare : "Fare after pickup"}<small style="display:block;margin-top:3px;font-size:10px;font-weight:600;color:#687386">Base ₹${d._pricing.base} / ${d._pricing.baseKm} km · ₹${d._pricing.perKm}/km extra</small></div>
         <button class="amb-book-btn" data-id="${d.id}" ${d._fare==null ? "disabled" : ""}>${d._fare==null ? "Set pickup" : "Book"}</button>
       </div>
     </div>
