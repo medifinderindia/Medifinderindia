@@ -913,7 +913,7 @@ let rtDebounce=null;
 function subscribeRealtime(){
   if(realtimeChannel)sb.removeChannel(realtimeChannel);
   const kick=()=>{clearTimeout(rtDebounce);rtDebounce=setTimeout(()=>refreshAll(true),600)};
-  realtimeChannel=sb.channel('collector-live').on('postgres_changes',{event:'*',schema:'public',table:'lab_bookings'},kick).on('postgres_changes',{event:'*',schema:'public',table:'lab_tests'},kick).on('postgres_changes',{event:'*',schema:'public',table:'collector_earnings'},kick).on('postgres_changes',{event:'*',schema:'public',table:'collector_kyc'},kick).subscribe();
+  realtimeChannel=sb.channel('collector-live').on('postgres_changes',{event:'*',schema:'public',table:'lab_bookings'},kick).on('postgres_changes',{event:'*',schema:'public',table:'lab_tests'},kick).on('postgres_changes',{event:'*',schema:'public',table:'collector_earnings'},kick).on('postgres_changes',{event:'*',schema:'public',table:'collector_commission_payments'},kick).on('postgres_changes',{event:'*',schema:'public',table:'collector_kyc'},kick).subscribe();
   // new Pending bookings are not visible to partners through realtime (RLS) -> poll for them
   if(!window.__collectorPoll)window.__collectorPoll=setInterval(()=>{if(document.visibilityState==='visible')refreshAll(true)},20000);
 }
@@ -1075,11 +1075,35 @@ async function uploadReport(id){
 }
 
 function eStatus(s){const m={pending:['pending','Pending'],approved:['accepted','Approved'],paid:['ready','Paid'],rejected:['cancelled','Rejected']}[s]||['pending',s||'Pending'];return `<span class="status ${m[0]}">${m[1]}</span>`}
-function renderEarnings(){
-  const total=myEarnings.filter(e=>e.status!=='rejected').reduce((s,e)=>s+Number(e.net_amount||0),0),today=myEarnings.filter(e=>isTodayTs(e.created_at)&&e.status!=='rejected').reduce((s,e)=>s+Number(e.net_amount||0),0),pend=myEarnings.filter(e=>['pending','approved'].includes(e.status)).reduce((s,e)=>s+Number(e.net_amount||0),0),paid=myEarnings.filter(e=>e.status==='paid').reduce((s,e)=>s+Number(e.net_amount||0),0);
-  $('earnToday').textContent=fmt(today);$('earnCompleted').textContent=myEarnings.length;$('earnTotal').textContent=fmt(total);$('earnPending').textContent=fmt(pend);$('earnPaid').textContent=fmt(paid);
-  $('earningsTable').innerHTML=myEarnings.length?myEarnings.map(e=>`<tr><td>#${esc(String(e.booking_ref||e.booking_uuid).slice(0,8).toUpperCase())}</td><td>${esc(e.patient_name||'Unknown')}</td><td>${esc(e.test_name||'—')}</td><td>${fmtDate(e.created_at)}</td><td>${fmt(e.gross_amount)}</td><td>− ${fmt(e.commission_amount)} <span class="sub">${esc(e.commission_pct)}%</span></td><td><b>${fmt(e.net_amount)}</b></td><td>${eStatus(e.status)}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No completed collection earnings yet.</td></tr>';
+function isCodMode(v){return ['cod','cash','cash on delivery'].includes(String(v||'').trim().toLowerCase())}
+function latestOpenCommissionPayment(){return myCommissionPayments.find(p=>['pending','gateway_opened'].includes(String(p.status||'').toLowerCase()))||null}
+function renderCommissionPayment(){
+ const dueRows=myEarnings.filter(e=>isCodMode(e.payment_mode)&&!e.commission_payment_id&&!['rejected','paid'].includes(String(e.status||'').toLowerCase()));
+ const due=dueRows.reduce((sum,e)=>sum+Number(e.commission_amount||0),0),active=latestOpenCommissionPayment(),latest=myCommissionPayments[0]||null;
+ const status=$('commissionPaymentStatus'),summary=$('commissionPaymentSummary'),pay=$('payCommissionBtn'),check=$('checkCommissionBtn');if(!status||!summary||!pay||!check)return;
+ if(active){const ready=active.status==='gateway_opened'&&!!active.payment_url;status.className='status pending';status.textContent=ready?'Payment pending':'Preparing payment';summary.textContent='COD commission payment of '+fmt(active.amount)+' is '+(ready?'waiting for FamGateway confirmation. Continue the same checkout or check its status.':'being prepared. Please refresh shortly; do not create another payment.');pay.style.display=ready?'inline-block':'none';pay.textContent='Continue FamGateway Payment';check.style.display='inline-block';pay.disabled=false}
+ else if(due>0){status.className='status pending';status.textContent='Commission due';summary.textContent='COD company commission due: '+fmt(due)+'. Pay securely through FamGateway. Online orders are already adjusted in the company payment and are excluded from this bill.';pay.style.display='inline-block';pay.textContent='Pay COD Commission Online';pay.disabled=false;check.style.display=latest?'inline-block':'none'}
+ else{const wasPaid=latest&&latest.status==='verified';status.className='status '+(wasPaid?'ready':'accepted');status.textContent=wasPaid?'Paid':'No COD dues';summary.textContent=wasPaid?'Your latest COD company commission payment is verified. No unpaid COD commission is currently due.':'No unpaid COD company commission is currently due. Online commission is already retained by MediFinder and will not be charged again.';pay.style.display='none';check.style.display=latest&&latest.status==='gateway_opened'?'inline-block':'none'}
 }
+function renderEarnings(){
+ const total=myEarnings.filter(e=>e.status!=='rejected').reduce((s,e)=>s+Number(e.net_amount||0),0),today=myEarnings.filter(e=>isTodayTs(e.created_at)&&e.status!=='rejected').reduce((s,e)=>s+Number(e.net_amount||0),0),pend=myEarnings.filter(e=>['pending','approved'].includes(e.status)).reduce((s,e)=>s+Number(e.net_amount||0),0),paid=myEarnings.filter(e=>e.status==='paid').reduce((s,e)=>s+Number(e.net_amount||0),0);
+ $('earnToday').textContent=fmt(today);$('earnCompleted').textContent=myEarnings.length;$('earnTotal').textContent=fmt(total);$('earnPending').textContent=fmt(pend);$('earnPaid').textContent=fmt(paid);renderCommissionPayment();
+ $('earningsTable').innerHTML=myEarnings.length?myEarnings.map(e=>{const mode=isCodMode(e.payment_mode)?'COD':String(e.payment_mode||'').trim()?'Online':'—';return `<tr><td>#${esc(String(e.booking_ref||e.booking_uuid).slice(0,8).toUpperCase())}</td><td>${esc(e.patient_name||'Unknown')}</td><td>${esc(e.test_name||'—')}</td><td>${fmtDate(e.created_at)}</td><td>${mode}</td><td>${fmt(e.gross_amount)}</td><td>− ${fmt(e.commission_amount)} <span class="sub">${esc(e.commission_pct)}%</span></td><td><b>${fmt(e.net_amount)}</b></td><td>${eStatus(e.status)}</td></tr>`}).join(''):'<tr><td colspan="9" class="empty">No completed collection earnings yet.</td></tr>';
+}
+async function payCollectorCommission(){
+ const active=latestOpenCommissionPayment();if(active&&active.status==='gateway_opened'&&active.payment_url){location.assign(active.payment_url);return}
+ const btn=$('payCommissionBtn');if(btn){btn.disabled=true;btn.textContent='Opening secure checkout…'}
+ try{const {data,error}=await sb.functions.invoke('collector-commission-payment',{body:{action:'create'}});if(error)throw error;if(!data||!data.payment_url)throw new Error(data?.error||'FamGateway checkout is not ready. Check payment status before retrying.');location.assign(data.payment_url)}
+ catch(e){toast(e?.message||'Could not open FamGateway checkout','error');if(btn){btn.disabled=false;btn.textContent='Pay COD Commission Online'}await loadEarnings();renderCommissionPayment()}
+}
+async function checkCommissionPayment(paymentId,silent){
+ try{const {data,error}=await sb.functions.invoke('collector-commission-payment',{body:{action:'status',payment_id:paymentId}});if(error)throw error;
+  if(data?.status==='paid'){if(!silent)toast('Company commission payment verified successfully.','success');await loadEarnings();renderEarnings();return true}
+  if(data?.status==='failed'){if(!silent)toast('FamGateway payment failed. Your COD commission is available to retry.','warning');await loadEarnings();renderEarnings();return false}
+  if(!silent)toast('Payment is not verified yet. Please check again shortly.','warning');await loadEarnings();renderEarnings();return false
+ }catch(e){if(!silent)toast(e?.message||'Could not verify payment status','error');return false}
+}
+async function checkLatestCommissionPayment(){const p=latestOpenCommissionPayment()||myCommissionPayments[0];if(!p){toast('No commission payment is waiting for verification.','warning');return}await checkCommissionPayment(p.id,false)}
 
 function renderNotifications(){
   try{if(window.MFPush&&window.MFPush.mountSwitch)window.MFPush.mountSwitch('#mf-push-switch')}catch(e){}
@@ -1350,7 +1374,7 @@ window.addEventListener('resize',()=>{if(window.innerWidth>760)closeSide()});
 'Completed and past sample collection records.':['সম্পন্ন ও অতীত স্যাম্পল কালেকশনের রেকর্ড।','पूर्ण और पिछले सैंपल कलेक्शन के रिकॉर्ड।'],
 'Patients connected to your assigned collection bookings.':['আপনার কালেকশন বুকিংয়ের সাথে যুক্ত রোগী।','आपकी कलेक्शन बुकिंग से जुड़े मरीज़।'],
 'Phone':['ফোন','फ़ोन'],'City':['শহর','शहर'],'Bookings':['বুকিং','बुकिंग'],'Latest Status':['সর্বশেষ অবস্থা','नवीनतम स्थिति'],
-'Today\'s earnings (after 8%)':['আজকের আয় (৮% এর পর)','आज की कमाई (8% के बाद)'],'Completed collections':['সম্পন্ন কালেকশন','पूर्ण कलेक्शन'],'Total earnings (after 8%)':['মোট আয় (৮% এর পর)','कुल कमाई (8% के बाद)'],
+'Today\'s earnings (after commission)':['আজকের আয় (কমিশন এর পর)','आज की कमाई (commission के बाद)'],'Completed collections':['সম্পন্ন কালেকশন','पूर्ण कलेक्शन'],'Total earnings (after commission)':['মোট আয় (কমিশন এর পর)','कुल कमाई (commission के बाद)'],
 'Pending settlement':['অপেক্ষমাণ সেটেলমেন্ট','लंबित सेटलमेंट'],'Paid':['পরিশোধিত','भुगतान हुआ'],'Completed Collection Earnings':['সম্পন্ন কালেকশনের আয়','पूर्ण कलेक्शन की कमाई'],
 'Platform fee':['প্ল্যাটফর্ম ফি','प्लेटफ़ॉर्म शुल्क'],'You get':['আপনি পাবেন','आपको मिलेगा'],
 'Updates related to your collection work and account.':['আপনার কালেকশন কাজ ও অ্যাকাউন্ট সংক্রান্ত আপডেট।','आपके कलेक्शन काम और खाते से जुड़े अपडेट।'],
