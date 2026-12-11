@@ -170,6 +170,7 @@
   function campaignTags(c) {
     var raw = Array.isArray(c.tags) ? c.tags : (c.tagline ? [c.tagline] : []);
     if (!raw.length && c.category) raw = [c.category];
+    if (!raw.length) raw = cats();
     return raw.filter(Boolean).slice(0, 8).map(function (t) { return '<span class="cp-campaign-tag">' + esc(t) + '</span>'; }).join('');
   }
   function infoCard(c) {
@@ -195,25 +196,14 @@
     var all = healthList(); if (!all.length) return '';
     var by = {}; all.forEach(function (p) { var c = p.category || 'Health essentials'; (by[c] = by[c] || []).push(p); });
     var names = Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length; });
-    var out = '', th = ['teal', 'brand', 'royal'];
-    if (names.length > 0) {
-      out += wrapSec('cp-a-cats', 'brand', head({ title: 'Explore campaign categories', subtitle: 'Choose a category to view every available offer' }),
-        '<div class="cp-tiles">' + names.slice(0, 12).map(function (c) {
-          var l = by[c], im = l.filter(function (p) { return safeImg(p.img); })[0], mp = minPrice(l), off = maxPct(l);
-          return '<button type="button" class="cp-tile" data-cp="viewall" data-cat="' + esc(c) + '"><span class="ph">' + (im ? '<img src="' + esc(im.img) + '" alt="" loading="lazy">' : '<i class="fa-solid fa-capsules"></i>') + '</span>' +
-            '<span class="cp-tile-off">' + (off ? 'UP TO ' + off + '% OFF' : 'EXPLORE') + '</span><span class="nm">' + esc(c) + '</span><span class="cp-tile-cta">Explore now <i class="fa-solid fa-arrow-right"></i></span></button>'; }).join('') + '</div>');
-    }
-    var disc = all.filter(function (p) { return pct(p) > 0; }).sort(function (a, b) { return pct(b) - pct(a); }).slice(0, 6);
-    if (disc.length >= 2) out += wrapSec('cp-a-top', 'royal', head({ title: 'Biggest savings', subtitle: 'Up to ' + maxPct(all) + '% off on health essentials' }), '<div class="cp-pgrid">' + disc.map(productCard).join('') + '</div>');
-    var big = names.filter(function (c) { return by[c].length >= 3; });
-    if (!big.length && all.length >= 2) out += wrapSec('cp-a-all', 'teal', head({ title: 'Top health deals', subtitle: 'Hand-picked offers for you' }), '<div class="cp-prow">' + all.slice(0, 12).map(productCard).join('') + '</div>');
-    big.slice(0, 4).forEach(function (c, i) {
-      var l = by[c], m = maxPct(l), mp = minPrice(l);
-      out += section({ id: 'a-cat-' + i, type: 'product_carousel', title: 'Deals on ' + c, subtitle: (mp ? 'From ' + inr(mp) : '') + (m ? (mp ? ' · ' : '') + 'up to ' + m + '% off' : ''), config: { category: c, theme: th[i % 3] }, images: [] });
-    });
-    var cheap = all.filter(function (p) { return Number(p.price) > 0 && Number(p.price) <= 99; }).slice(0, 10);
-    if (cheap.length >= 3) out += wrapSec('cp-a-cheap', 'brand', head({ title: 'Everyday care under ₹99', subtitle: 'Pocket-friendly picks' }), '<div class="cp-prow">' + cheap.map(productCard).join('') + '</div>');
-    return out;
+    return wrapSec('cp-a-cats', 'brand', head({ title: 'Explore campaign categories', subtitle: 'Choose a category to view all available offers' }),
+      '<div class="cp-tiles">' + names.map(function (c) {
+        var l = by[c], im = l.filter(function (p) { return safeImg(p.img); })[0], off = maxPct(l);
+        return '<button type="button" class="cp-tile" data-cp="viewall" data-cat="' + esc(c) + '"><span class="ph">' +
+          (im ? '<img src="' + esc(im.img) + '" alt="" loading="lazy">' : '<i class="fa-solid fa-capsules"></i>') +
+          '</span><span class="cp-tile-off">' + (off ? 'UP TO ' + off + '% OFF' : 'EXPLORE') +
+          '</span><span class="nm">' + esc(c) + '</span><span class="cp-tile-cta">Explore now <i class="fa-solid fa-arrow-right"></i></span></button>';
+      }).join('') + '</div>');
   }
   function campaignLegal(c) {
     var terms = c.terms || c.terms_text || '';
@@ -222,7 +212,7 @@
     return '<footer class="cp-campaign-legal"><span>Campaign-specific policies apply:</span>' +
       (terms ? '<details><summary>Terms &amp; Conditions</summary><div>' + esc(terms) + '</div></details>' : '') +
       (privacyUrl ? '<a href="' + esc(privacyUrl) + '" target="_blank" rel="noopener noreferrer">Privacy Policy</a>' :
-        (privacy ? '<details><summary>Privacy Policy</summary><div>' + esc(privacy) + '</div></details>' : '<span class="cp-legal-pending">Privacy Policy</span>')) +
+        (privacy ? '<details><summary>Privacy Policy</summary><div>' + esc(privacy) + '</div></details>' : '<details><summary>Privacy Policy</summary><div>This campaign follows the privacy policy published for this campaign by its organiser. Contact MediFinder India support if the campaign-specific notice is not available.</div></details>')) +
       '</footer>';
   }
   function buildHTML() {
