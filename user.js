@@ -6692,56 +6692,19 @@ async function setupOrdersPageModules() {
     }
 
     renderOrdersUI();
+    const searchInput=document.getElementById('orders-search-input');
+    if(searchInput&&!searchInput.dataset.bound){searchInput.dataset.bound='1';searchInput.addEventListener('input',renderOrdersUI);}
+    document.querySelectorAll('[data-order-filter]').forEach(btn=>{if(btn.dataset.bound)return;btn.dataset.bound='1';btn.addEventListener('click',()=>{document.querySelectorAll('[data-order-filter]').forEach(b=>b.classList.toggle('active',b===btn));renderOrdersUI();});});
     listenToUserOrders();
-    setupOrdersHelpButton();
 }
 
-function setupOrdersHelpButton() {
-    const ordersPage = document.getElementById('page-order') || document.getElementById('order-list')?.closest('.app-page');
-    if (!ordersPage) return;
-    if (document.getElementById('orders-help-btn')) { _ordersHelpButtonBound = true; return; }
-
-    // Make sure the page can host an absolutely-positioned corner button
-    // without disturbing its existing layout.
-    const computedPos = window.getComputedStyle(ordersPage).position;
-    if (computedPos === 'static') ordersPage.style.position = 'relative';
-
-    const helpBtn = document.createElement('button');
-    helpBtn.id = 'orders-help-btn';
-    helpBtn.type = 'button';
-    helpBtn.setAttribute('aria-label', 'Help');
-    helpBtn.innerHTML = '<i class="fa-solid fa-circle-question"></i>';
-    helpBtn.style.cssText = 'position:absolute;top:14px;right:14px;z-index:40;width:38px;height:38px;border-radius:50%;border:none;background:#1c82aa;color:#fff;font-size:1rem;box-shadow:0 3px 10px rgba(28,130,170,0.35);cursor:pointer;display:flex;align-items:center;justify-content:center;';
-    ordersPage.insertBefore(helpBtn, ordersPage.firstChild);
-
-    if (!_ordersHelpButtonBound) {
-        helpBtn.addEventListener('click', openOrdersHelpSheet);
-        _ordersHelpButtonBound = true;
-    }
-}
-
-function openOrdersHelpSheet() {
-    document.getElementById('orders-help-modal')?.remove();
-    const whatsappMsg = encodeURIComponent("Hi, I am medifinderina's user\nI need help\nProblem: ");
-    const modal = document.createElement('div');
-    modal.id = 'orders-help-modal';
-    modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:10000;display:flex;align-items:flex-end;justify-content:center;';
-    modal.innerHTML = `
-        <div style="background:#fff;border-radius:20px 20px 0 0;padding:22px 20px 26px;width:100%;max-width:420px;box-sizing:border-box;">
-            <h3 style="margin:0 0 4px;font-size:1.05rem;color:#2f3542;"><i class="fa-solid fa-headset" style="color:#1c82aa;"></i> Need help with an order?</h3>
-            <p style="margin:0 0 16px;font-size:0.8rem;color:#747d8c;">Reach out to MediFinder India support any time.</p>
-            <a href="mailto:medifinderindia@gmail.com" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #eef2f5;border-radius:12px;margin-bottom:10px;text-decoration:none;color:#2f3542;font-weight:600;font-size:0.85rem;">
-                <i class="fa-solid fa-envelope" style="color:#1c82aa;width:20px;text-align:center;"></i> medifinderindia@gmail.com
-            </a>
-            <a href="https://api.whatsapp.com/send?phone=919382262825&text=${whatsappMsg}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #eef2f5;border-radius:12px;margin-bottom:16px;text-decoration:none;color:#2f3542;font-weight:600;font-size:0.85rem;">
-                <i class="fa-brands fa-whatsapp" style="color:#25D366;width:20px;text-align:center;"></i> Chat on WhatsApp
-            </a>
-            <button type="button" id="orders-help-close" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;background:#fff;font-weight:600;cursor:pointer;">Close</button>
-        </div>`;
-    document.body.appendChild(modal);
-    const close = () => modal.remove();
-    modal.querySelector('#orders-help-close').addEventListener('click', close);
-    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+function setupOrdersHelpButton() { /* Per-order Help is rendered inside each order card. */ }
+function openOrdersHelpSheet(orderId = '') {
+ document.getElementById('orders-help-modal')?.remove();
+ const msg=encodeURIComponent('Hi, I need help with my MediFinder order.'+(orderId?'\nOrder ID: '+orderId:'')+'\nProblem: ');
+ const modal=document.createElement('div'); modal.id='orders-help-modal'; modal.style.cssText='position:fixed;inset:0;background:rgba(20,25,35,.48);z-index:10000;display:flex;align-items:flex-end;justify-content:center;';
+ modal.innerHTML=`<div style="background:#fff;border-radius:22px 22px 0 0;padding:22px 20px 28px;width:100%;max-width:440px;box-sizing:border-box;"><div style="width:42px;height:4px;border-radius:9px;background:#dfe3e8;margin:-8px auto 18px;"></div><h3 style="margin:0 0 5px;color:#252b34;font-size:1.05rem;">Order support</h3><p style="margin:0 0 16px;color:#7b8490;font-size:.8rem;">Get help with delivery, payment, return or refund issues.</p><a href="https://api.whatsapp.com/send?phone=919382262825&text=${msg}" target="_blank" rel="noopener" style="display:block;padding:13px;border:1px solid #edf0f3;border-radius:13px;margin-bottom:10px;text-decoration:none;color:#26313b;font-weight:700;"><i class="fa-brands fa-whatsapp" style="color:#20b66a;"></i> Chat on WhatsApp</a><a href="mailto:support@medifinderindia.com?subject=${encodeURIComponent('MediFinder order support '+orderId)}" style="display:block;padding:13px;border:1px solid #edf0f3;border-radius:13px;margin-bottom:15px;text-decoration:none;color:#26313b;font-weight:700;"><i class="fa-solid fa-envelope" style="color:#D6334A;"></i> Email support</a><button id="orders-help-close" style="width:100%;padding:12px;border:0;border-radius:12px;background:#f3f5f7;font-weight:700;">Close</button></div>`;
+ document.body.appendChild(modal); modal.querySelector('#orders-help-close').onclick=()=>modal.remove(); modal.onclick=e=>{if(e.target===modal)modal.remove();};
 }
 
 let userOrdersChannel = null;
@@ -6811,72 +6774,28 @@ function listenToUserOrders() {
 function renderOrdersUI() {
     const listContainer = document.getElementById('order-list');
     if (!listContainer) return;
-    const orders = getUnifiedOrdersList();
-
-    if (orders.length === 0) {
-        listContainer.innerHTML = `<div class="cart-item-placeholder" style="text-align:center;padding:40px;color:#747d8c;"><p><i class="fa-solid fa-box-open" style="font-size:2rem;color:#ccc;margin-bottom:10px;"></i><br>No orders yet.</p></div>`;
-        return;
-    }
-
-    listContainer.innerHTML = orders.map(order => {
-        const id = order.order_id || order.id;
-        const isRx = !!order.is_prescription_order;
-        const s = (order.status || '').toLowerCase();
-        const displayStatus = getOrderDisplayStatus(order);
-        const statusColors = {
-            'Accepted': 'background:#e3faf2;color:#1E9E6B;',
-            'Delivered': 'background:#fff1e0;color:#e8590c;',
-            'Cancelled': 'background:#ffe3e3;color:#D6334A;',
-            'Pending': 'background:#fff9db;color:#f59f00;'
-        };
-        const statusStyle = statusColors[displayStatus] || 'background:#e7f4fb;color:#1c82aa;';
-        const safeImg = order.items_img || 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400';
-        const dateLabel = order.date_string || (safeParseOrderDate(order) ? safeParseOrderDate(order).toLocaleDateString('en-GB') : '');
-
-        const itemCount = (order.items_text || '').split(',').map(t => t.trim()).filter(Boolean).length;
-        const itemCountLabel = itemCount > 0 ? `${itemCount} item${itemCount > 1 ? 's' : ''}` : '';
-        const inTransit = ['picked_up', 'shipped', 'broadcasted', 'out_for_delivery'].includes(s);
-        const etaVal = parseFloat(order.eta_minutes);
-        const etaLabel = (inTransit && !isNaN(etaVal) && etaVal > 0 && etaVal <= 1440) ? `ETA ${Math.max(30, Math.round(etaVal))}+ min` : '';
-        const showQuickActions = s !== 'cancelled';
-        const trackOnclick = isRx
-            ? `window.openRxOrderTrackingModal('${(order.rx_id || '').toString().replace(/'/g, "\\'")}','${s}')`
-            : `window.openLiveTrackingModal('${id}','${order.transit_mode || 'Bike'}',${order.shop_lat || 22.578},${order.shop_lng || 88.365},${order.eta_minutes || 30},'${s}',${order.rider_id ? `'${order.rider_id}'` : 'null'})`;
-
-        return `
-            <div class="single-order-card" id="order-card-${id}" onclick="openOrderDetailModal('${id}')" style="cursor:pointer;margin-bottom:12px;padding:14px;background:#fff;border-radius:16px;border:1px solid #eef2f5;box-shadow:0 4px 10px rgba(0,0,0,.045);box-sizing:border-box;width:100%;max-width:100%;overflow:hidden;">
-                <div style="display:grid;grid-template-columns:60px minmax(0,1fr);gap:12px;align-items:center;width:100%;min-width:0;">
-                    <div class="order-img-box" style="width:60px;height:60px;background:#f8f9fa;border-radius:10px;padding:4px;display:flex;justify-content:center;align-items:center;flex-shrink:0;border:1px solid #f1f2f6;">
-                        <img src="${safeImg}" alt="${isRx ? 'Prescription' : 'Medicine'}" style="max-width:100%;max-height:100%;object-fit:${isRx ? 'cover' : 'contain'};${isRx ? 'border-radius:8px;' : ''}">
-                    </div>
-                    <div class="order-meta" style="min-width:0;width:100%;overflow:hidden;">
-                        <h4 class="order-id-text" title="${String(id).replace(/"/g, '&quot;')}" style="font-size:.78rem;line-height:1.35;color:#2f3542;font-weight:800;margin:0 0 4px;min-width:0;width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">ID: ${id}${isRx ? ' · Prescription' : ''}</h4>
-                        <p style="margin:0;font-size:.74rem;line-height:1.4;color:#747d8c;">${dateLabel}${itemCountLabel ? ' · ' + itemCountLabel : ''}</p>
-                        <p style="margin:2px 0 0;font-size:.72rem;line-height:1.35;color:#87919d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="order-shop-${id}" data-merchant-id="${order.merchant_id || ''}">${isRx ? 'Prescription order' : ''}</p>
-                        <p style="font-size:.88rem;line-height:1.35;font-weight:800;color:#1c82aa;margin:5px 0 0;">Total: ${order.total_bill || formatRupees(order.total_amount)}</p>
-                    </div>
-                </div>
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:11px;padding-top:9px;border-top:1px solid #f0f2f4;min-width:0;">
-                    <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;">
-                        <span style="display:inline-flex;align-items:center;font-size:.68rem;line-height:1.2;font-weight:800;padding:5px 9px;border-radius:20px;white-space:nowrap;${statusStyle}">${displayStatus}</span>
-                        ${etaLabel ? `<span style="font-size:.68rem;line-height:1.2;color:#667482;white-space:nowrap;"><i class="fa-solid fa-clock"></i> ${etaLabel}</span>` : ''}
-                    </div>
-                    <span style="display:inline-flex;align-items:center;gap:5px;font-size:.68rem;color:#667482;white-space:nowrap;"><i class="fa-solid fa-arrow-right"></i> View details</span>
-                </div>
-            </div>
-        `;
+    const allOrders = getUnifiedOrdersList();
+    const search = (document.getElementById('orders-search-input')?.value || '').trim().toLowerCase();
+    const filter = document.querySelector('[data-order-filter].active')?.dataset.orderFilter || 'all';
+    const activeCount = allOrders.filter(o => !['delivered','cancelled'].includes(String(o.status || '').toLowerCase())).length;
+    const deliveredCount = allOrders.filter(o => String(o.status || '').toLowerCase() === 'delivered').length;
+    const summary = document.getElementById('orders-summary');
+    if (summary) summary.innerHTML = `<span><b>${allOrders.length}</b> total orders</span><span><b>${activeCount}</b> active</span><span><b>${deliveredCount}</b> delivered</span>`;
+    const orders = allOrders.filter(order => { const st=String(order.status||'').toLowerCase(), id=String(order.order_id||order.id||'').toLowerCase(), shop=String(order.merchant_name||order.shop_name||'').toLowerCase(); const match=!search||id.includes(search)||shop.includes(search)||String(order.items_text||'').toLowerCase().includes(search); return match&&(filter==='all'||(filter==='active'&&!['delivered','cancelled'].includes(st))||(filter==='delivered'&&st==='delivered')||(filter==='cancelled'&&st==='cancelled')); });
+    if (!allOrders.length) { listContainer.innerHTML=`<div class="order-empty"><i class="fa-solid fa-box-open"></i><h3>No orders yet</h3><p>Your placed orders will appear here.</p></div>`; return; }
+    if (!orders.length) { listContainer.innerHTML=`<div class="order-empty"><i class="fa-solid fa-magnifying-glass"></i><h3>No matching orders</h3><p>Try another Order ID or status filter.</p></div>`; return; }
+    listContainer.innerHTML=orders.map(order=>{
+      const id=order.order_id||order.id, safeId=String(id).replace(/\\/g,'\\\\').replace(/'/g,"\\'"), rx=!!order.is_prescription_order, st=String(order.status||'').toLowerCase(), label=getOrderDisplayStatus(order);
+      const cls=st==='delivered'?'delivered':st==='cancelled'?'cancelled':['picked_up','shipped','broadcasted','out_for_delivery'].includes(st)?'out':'pending';
+      const img=order.items_img||'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400', date=order.date_string||(safeParseOrderDate(order)?safeParseOrderDate(order).toLocaleDateString('en-GB'):''), count=(order.items_text||'').split(',').map(x=>x.trim()).filter(Boolean).length;
+      const etaN=parseFloat(order.eta_minutes), eta=(['picked_up','shipped','broadcasted','out_for_delivery'].includes(st)&&Number.isFinite(etaN)&&etaN>0&&etaN<=1440)?`ETA ${Math.max(30,Math.round(etaN))}+ min`:'';
+      const pay=String(order.payment_status||order.payment_verification_status||'').toLowerCase(), payLabel=pay.includes('paid')||pay.includes('verified')||pay==='success'?'Paid':String(order.payment_mode||'').toUpperCase().includes('COD')?'Cash on Delivery':pay?(pay.includes('pending')?'Payment pending':order.payment_status):'Payment status unavailable';
+      const steps=buildOrderStatusTimeline(order).map(t=>`<span class="mf-mini-step ${t.done?'done':''} ${t.active?'current':''} ${t.isCancelled?'cancelled':''}"><i class="fa-solid ${t.isCancelled?'fa-xmark':t.done?'fa-check':'fa-circle'}"></i><small>${t.label}</small></span>`).join('');
+      const track=rx?`window.openRxOrderTrackingModal('${String(order.rx_id||id).replace(/'/g,"\\'")}','${st}')`:`window.openLiveTrackingModal('${safeId}','${String(order.transit_mode||'Bike').replace(/'/g,"\\'")}',${Number(order.shop_lat)||22.578},${Number(order.shop_lng)||88.365},${Number(order.eta_minutes)||30},'${st}',${order.rider_id?`'${String(order.rider_id).replace(/'/g,"\\'")}'`:'null'})`;
+      return `<article class="mf-order-card" id="order-card-${safeId}"><button type="button" class="mf-order-main" onclick="openOrderDetailModal('${safeId}')"><img class="mf-order-image" src="${img}" alt="Order item" loading="lazy"><span class="mf-order-info"><strong class="mf-order-id">ID: ${String(id)}</strong><small class="mf-order-date">${date} · ${count||1} item${count===1?'':'s'}</small><small class="mf-order-shop" id="order-shop-${id}" data-merchant-id="${order.merchant_id||''}">${rx?'Prescription order':(order.shop_name||order.merchant_name||'MediFinder partner')}</small><b class="mf-order-total">Total: ${order.total_bill||formatRupees(order.total_amount)}</b></span><span class="mf-order-chevron"><i class="fa-solid fa-chevron-right"></i></span></button><div class="mf-order-status-row"><span class="mf-status-pill ${cls}">${label}</span><span class="mf-payment-pill"><i class="fa-solid fa-wallet"></i> ${payLabel}</span>${eta?`<span class="mf-eta-pill"><i class="fa-regular fa-clock"></i> ${eta}</span>`:''}</div><div class="mf-order-timeline">${steps}</div><div class="mf-order-actions">${st!=='cancelled'?`<button type="button" class="mf-track-btn" onclick="event.stopPropagation();${track}"><i class="fa-solid fa-location-crosshairs"></i> Track Now</button>`:'<span class="mf-cancel-note">This order was cancelled</span>'}<button type="button" class="mf-help-btn" onclick="event.stopPropagation();openOrdersHelpSheet('${safeId}')"><i class="fa-solid fa-headset"></i> Help</button><button type="button" class="mf-details-btn" onclick="event.stopPropagation();openOrderDetailModal('${safeId}')">Details</button></div></article>`;
     }).join('');
-
-    const uniqueMerchantIds = [...new Set(orders.map(o => o.merchant_id).filter(Boolean))];
-    uniqueMerchantIds.forEach(async (mid) => {
-        const name = await getMerchantNameCached(mid);
-        if (!name) return;
-        document.querySelectorAll(`[data-merchant-id="${mid}"]`).forEach(el => {
-            if (el && !el.textContent.trim()) el.textContent = name;
-        });
-    });
+    [...new Set(orders.map(o=>o.merchant_id).filter(Boolean))].forEach(async mid=>{const name=await getMerchantNameCached(mid);if(name)document.querySelectorAll(`[data-merchant-id="${mid}"]`).forEach(el=>{if(el&&(!el.textContent.trim()||el.textContent.trim()==='MediFinder partner'))el.textContent=name;});});
 }
-
 window.handleCancelOrderFlow = function(orderId, pipelineStatus) {
     // Prescription orders route to their own, much simpler cancel path — they
     // live in `prescription_orders`, not `orders`, and can only be cancelled
