@@ -427,7 +427,70 @@ html[data-theme=dark] [style*="color:#718078"],html[data-theme=dark] [style*="co
   <div class="page" id="page-earnings"><div class="section-head"><div><h1>Earnings & Settlement</h1><p>Earnings from reports you have uploaded. A 8% platform fee is deducted; amounts stay Pending until admin approves and settles them.</p></div></div><div class="earn-grid"><div class="info"><small>Today's earnings (after 8%)</small><strong id="earnToday">₹0</strong></div><div class="info"><small>Completed collections</small><strong id="earnCompleted">0</strong></div><div class="info"><small>Total earnings (after 8%)</small><strong id="earnTotal">₹0</strong></div><div class="info"><small>Pending settlement</small><strong id="earnPending">₹0</strong></div><div class="info"><small>Paid</small><strong id="earnPaid">₹0</strong></div></div><div class="card"><div class="card-head"><h3>Completed Collection Earnings</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Booking</th><th>Patient</th><th>Test</th><th>Date</th><th>Amount</th><th>Platform fee</th><th>You get</th><th>Status</th></tr></thead><tbody id="earningsTable"></tbody></table></div></div></div>
   <div class="page" id="page-notifications"><div class="section-head"><div><h1>Notifications</h1><p>Updates related to your collection work and account.</p></div></div><div class="card"><div id="mf-push-switch" style="padding:14px 16px 4px"></div><div class="activity" id="notificationList"><div class="item"><div class="circle">🔔</div><div><b>No new notifications</b><p>New booking and collection updates will appear here.</p></div></div></div></div></div>
   <div class="page" id="page-kyc"><div class="section-head"><div><h1>KYC & Documents</h1><p>One-time identity and bank verification. Required before you can receive collection assignments.</p></div></div><div id="kycRoot"></div></div>
-  <div class="page" id="page-profile"><div class="section-head"><div><h1>Profile & Settings</h1><p>Your sample collection partner profile and availability.</p></div></div><div class="pf-hero"><div class="pf-photo" id="profilePhoto">R</div><div class="pf-id"><h2 id="profileHeroName">—</h2><p id="profileHeroCode">—</p><span class="pf-badge" id="profileHeroKyc">KYC —</span></div></div><div class="profile-grid"><div class="pf-card"><h3>Profile</h3><div class="pf-grid"><div class="pf-item"><small>Name</small><strong id="profileName">—</strong></div><div class="pf-item"><small>Collector code</small><strong id="profileCode">—</strong></div><div class="pf-item"><small>Phone</small><strong id="profilePhone">—</strong></div><div class="pf-item"><small>WhatsApp</small><strong id="profileWhatsapp">—</strong></div><div class="pf-item full"><small>Email</small><strong id="profileEmail">—</strong></div><div class="pf-item full"><small>Address</small><strong id="profileAddress">—</strong></div></div></div><div class="pf-card"><h3>Availability</h3><p id="profileAvailability" style="font-size:14px;margin-bottom:14px">Loading…</p><button class="btn primary" onclick="toggleAvailability()">Toggle Online / Offline</button><div class="pf-card"><h3>Appearance &amp; Language</h3><span class="mf-lbl">Theme</span><div class="mf-chips" id="mfThemeChips"><button type="button" data-t="light" onclick="mfTheme('light')">☀️ Light</button><button type="button" data-t="dark" onclick="mfTheme('dark')">🌙 Dark</button><button type="button" data-t="system" onclick="mfTheme('system')">📱 System</button></div><span class="mf-lbl">Language</span><div class="mf-chips notranslate" id="mfLangChips"><button type="button" data-l="en" onclick="mfLang('en')">English</button><button type="button" data-l="bn" onclick="mfLang('bn')">বাংলা</button><button type="button" data-l="hi" onclick="mfLang('hi')">हिन्दी</button></div></div><div class="pf-card"><h3>Security</h3><label class="mf-lbl" for="mfPw1">New password (min 8)</label><input class="mf-in" id="mfPw1" type="password" autocomplete="new-password"><label class="mf-lbl" for="mfPw2">Confirm password</label><input class="mf-in" id="mfPw2" type="password" autocomplete="new-password"><button type="button" class="mf-sec-btn main" onclick="mfPw()">Change password</button><button type="button" class="mf-sec-btn" onclick="mfLogoutAll()">Logout from all devices</button></div></div></div><button type="button" class="mf-logout-card" onclick="logoutPartner()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Logout</button></div>
+  <div class="page" id="page-profile">
+    <div class="section-head"><div><h1>Profile &amp; Settings</h1><p>Manage your collector profile, availability, appearance, language and account security.</p></div></div>
+    <div class="pf-hero">
+      <div class="pf-photo" id="profilePhoto">R</div>
+      <div class="pf-id"><h2 id="profileHeroName">—</h2><p id="profileHeroCode">—</p><span class="pf-badge" id="profileHeroKyc">KYC —</span></div>
+    </div>
+    <div class="profile-grid">
+      <div class="pf-card">
+        <h3>Profile Information</h3>
+        <div class="pf-grid">
+          <div class="pf-item"><small>Name</small><strong id="profileName">—</strong></div>
+          <div class="pf-item"><small>Collector code</small><strong id="profileCode">—</strong></div>
+          <div class="pf-item"><small>Phone</small><strong id="profilePhone">—</strong></div>
+          <div class="pf-item"><small>WhatsApp</small><strong id="profileWhatsapp">—</strong></div>
+          <div class="pf-item full"><small>Email</small><strong id="profileEmail">—</strong></div>
+          <div class="pf-item full"><small>Address</small><strong id="profileAddress">—</strong></div>
+        </div>
+        <button type="button" class="mf-sec-btn" style="margin-top:14px" onclick="navigate('kyc')">View KYC &amp; Documents</button>
+      </div>
+      <div class="pf-card">
+        <h3>Availability Settings</h3>
+        <p id="profileAvailability" style="font-size:14px;margin-bottom:14px">Loading…</p>
+        <button type="button" class="btn primary" id="availabilitySettingsBtn" onclick="toggleAvailability()">Toggle Online / Offline</button>
+      </div>
+      <div class="pf-card">
+        <h3>Appearance &amp; Language</h3>
+        <span class="mf-lbl">Theme</span>
+        <div class="mf-chips" id="mfThemeChips">
+          <button type="button" data-t="light" onclick="mfTheme('light')">☀️ Light</button>
+          <button type="button" data-t="dark" onclick="mfTheme('dark')">🌙 Dark</button>
+          <button type="button" data-t="system" onclick="mfTheme('system')">📱 System</button>
+        </div>
+        <span class="mf-lbl">Language</span>
+        <div class="mf-chips notranslate" id="mfLangChips">
+          <button type="button" data-l="en" onclick="mfLang('en')">English</button>
+          <button type="button" data-l="bn" onclick="mfLang('bn')">বাংলা</button>
+          <button type="button" data-l="hi" onclick="mfLang('hi')">हिन्दी</button>
+        </div>
+      </div>
+      <div class="pf-card">
+        <h3>Notification Settings</h3>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Manage booking updates, collection alerts and push notification preferences.</p>
+        <button type="button" class="mf-sec-btn main" onclick="navigate('notifications')">Open Notification Centre</button>
+      </div>
+      <div class="pf-card">
+        <h3>Account Security</h3>
+        <label class="mf-lbl" for="mfPw1">New password (minimum 8 characters)</label>
+        <input class="mf-in" id="mfPw1" type="password" autocomplete="new-password" minlength="8">
+        <label class="mf-lbl" for="mfPw2">Confirm new password</label>
+        <input class="mf-in" id="mfPw2" type="password" autocomplete="new-password" minlength="8">
+        <button type="button" class="mf-sec-btn main" onclick="mfPw()">Change Password</button>
+        <button type="button" class="mf-sec-btn" onclick="mfLogoutAll()">Logout from All Devices</button>
+      </div>
+      <div class="pf-card">
+        <h3>Legal &amp; Privacy</h3>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Review the policies that apply to your sample collection partner account.</p>
+        <div class="toolbar">
+          <a class="btn light" href="/terms">Terms &amp; Conditions</a>
+          <a class="btn light" href="/privacy">Privacy Policy</a>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="mf-logout-card" onclick="logoutPartner()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Logout</button>
+  </div>
   <div class="page" id="page-support"><div class="section-head"><div><h1>Help & Support</h1><p>Get help with collection bookings, payments, patients, or your account.</p></div></div><div class="grid"><div class="card"><div class="card-head"><h3>Common Help</h3></div><div class="activity"><div class="item"><div class="circle">🩸</div><div><b>Collection issue</b><p>For patient unavailable, address, sample, or booking problems.</p></div></div><div class="item"><div class="circle">₹</div><div><b>Payment issue</b><p>For missing or incorrect collection earnings.</p></div></div><div class="item"><div class="circle">📄</div><div><b>KYC/account issue</b><p>For profile verification or account access problems.</p></div></div></div></div><div class="card"><div class="card-head"><h3>Contact Support</h3></div><div style="padding:18px"><select class="select" id="supportCategory" style="width:100%;margin-bottom:10px"><option>Collection issue</option><option>Payment issue</option><option>KYC / account issue</option><option>Other</option></select><textarea class="textarea" id="supportMessage" placeholder="Describe your issue..."></textarea><button class="btn primary" style="margin-top:10px" onclick="submitSupport()">Send Support Request</button></div></div></div></div>
 </section>
 </main>
