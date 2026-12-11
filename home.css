@@ -216,3 +216,17 @@
 #page-home #mf-home-campaigns .hm-campaign-card{scroll-snap-align:start}
 @media(max-width:768px){#page-home .mf-new-promos{display:flex!important;overflow-x:auto!important;scroll-snap-type:x mandatory!important;padding-bottom:5px}#page-home .mf-new-promo{flex:0 0 88%!important;min-width:88%!important;min-height:210px!important;scroll-snap-align:start!important}}
 @media(max-width:560px){#page-home #home-only-header .mfbrand-logo{width:44px;height:44px;flex-basis:44px}#page-home #home-only-header .mfbrand-name{font-size:19px!important}#page-home .mf-new-chip{padding:8px 11px}}
+
+/* Homepage refinements: natural header flow, animated topics and image-backed welcome offer */
+#page-home #home-only-header{position:static!important;top:auto!important;inset-block-start:auto!important}
+#page-home #home-only-header .mfbrand-tagline{display:flex!important;align-items:center;gap:5px;white-space:nowrap;text-transform:uppercase;letter-spacing:.6px}
+#page-home #home-only-header .mfbrand-tagline i{font-style:normal;color:#E10600;font-weight:900}
+#page-home .mf-new-brandstrip{overflow:hidden!important}
+#page-home .mf-new-chips{justify-content:flex-start!important;flex-wrap:nowrap!important;overflow-x:auto!important;scroll-behavior:smooth!important;scrollbar-width:none!important;touch-action:pan-x}
+#page-home .mf-new-chips::-webkit-scrollbar{display:none!important}
+#page-home .mf-new-chip{flex:0 0 auto!important;white-space:nowrap!important}
+#page-home .mf-new-promo.promo-welcome{isolation:isolate!important;position:relative!important;background:#a90019!important}
+#page-home .mf-new-promo.promo-welcome:before{z-index:0!important;background:linear-gradient(90deg,rgba(18,12,18,.78),rgba(18,12,18,.42) 68%,rgba(18,12,18,.2))!important}
+#page-home .mf-new-promo.promo-welcome>img{z-index:-1!important;opacity:1!important;object-fit:cover!important}
+#page-home .mf-new-promo.promo-welcome>*:not(img){position:relative!important;z-index:2!important}
+#page-home .mf-new-promo.promo-delivery>img{object-fit:cover!important}
