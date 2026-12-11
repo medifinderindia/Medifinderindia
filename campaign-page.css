@@ -393,3 +393,7 @@ body.mf-cp-home #mf-offers{display:none!important}
 @media(min-width:600px){.cp-tiles{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(min-width:900px){.cp-tiles{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 @media(max-width:480px){.cp-campaign-surface{padding:10px 12px 18px}.cp-info{padding:8px 0 13px!important}.cp-partner{flex-basis:44%!important;min-width:130px!important}.cp-partner-logo{height:58px!important}}
+
+/* Campaign name stays in the top app header; campaign artwork keeps its original proportions */
+.cp-header .cp-title{display:block!important;min-width:0;max-width:clamp(90px,24vw,260px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:850;color:#b51e35}
+.cp-campaign-surface:before{background-size:100% auto!important;background-position:center top!important;background-repeat:repeat-y!important;filter:none!important;opacity:.12!important}
