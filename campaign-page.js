@@ -196,7 +196,7 @@
     var by = {}; all.forEach(function (p) { var c = p.category || 'Health essentials'; (by[c] = by[c] || []).push(p); });
     var names = Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length; });
     var out = '', th = ['teal', 'brand', 'royal'];
-    if (names.length > 1) {
+    if (names.length > 0) {
       out += wrapSec('cp-a-cats', 'brand', head({ title: 'Explore campaign categories', subtitle: 'Choose a category to view every available offer' }),
         '<div class="cp-tiles">' + names.slice(0, 12).map(function (c) {
           var l = by[c], im = l.filter(function (p) { return safeImg(p.img); })[0], mp = minPrice(l), off = maxPct(l);
@@ -226,13 +226,13 @@
       '</footer>';
   }
   function buildHTML() {
-    var d = st.data, c = d.campaign, h = infoCard(c), secs = (d.sections || []).map(section).join('');
+    var d = st.data, c = d.campaign, h = infoCard(c), secs = (d.sections || []).filter(function (s) { return s.type !== 'product_carousel' && s.type !== 'product_grid' && s.type !== 'hero_carousel' && s.type !== 'single_banner'; }).map(section).join('');
     var hasProdSec = (d.sections || []).some(function (s) { return s.type === 'product_carousel' || s.type === 'product_grid'; });
     var prods = (d.products || []).filter(healthy);
-    var auto = !hasProdSec ? autoLayout() : '';
+    var auto = autoLayout();
     var hasSvSec = (d.sections || []).some(function (s) { return s.type === 'service_collection'; });
     var autoSv = !hasSvSec && (d.services || []).length ? section({ id: 'a-svc', type: 'service_collection', title: 'Healthcare services', subtitle: 'Book in a few taps', config: {}, images: [] }) : '';
-    var fallback = !hasProdSec && prods.length ? '<section class="cp-sec" id="cp-prods"><div class="cp-sec-h"><h2>All campaign products</h2></div><div class="cp-pgrid" id="cp-pg">' + filtered().map(productCard).join('') + '</div></section>' : '';
+    var fallback = !auto && prods.length ? '<section class="cp-sec" id="cp-prods"><div class="cp-sec-h"><h2>All campaign products</h2></div><div class="cp-pgrid" id="cp-pg">' + filtered().map(productCard).join('') + '</div></section>' : '';
     var empty = !secs && !fallback && !auto && !autoSv && !((d.sponsors || []).length) ? '<div class="cp-state"><i class="fa-regular fa-clock"></i><h3>Nothing here yet</h3><p>' + (status(c) === 'scheduled' ? 'Deals appear when the offer starts.' : 'No eligible products or services are available right now.') + '</p></div>' : '';
     var hasSpSec = (d.sections || []).some(function (s) { return s.type === 'sponsor_tiers' || s.type === 'sponsor_strip'; });
     var autoSp = !hasSpSec && (d.sponsors || []).length ? section({ id: 'auto-sponsors', type: 'sponsor_tiers', title: 'Campaign partners', config: {}, images: [] }) : '';
@@ -310,7 +310,7 @@
       else if (a === 'retry') load();
       else if (a === 'home') window.navigateTo('home');
       else if (a === 'chip') { st.cat = t.getAttribute('data-cat'); if (st.view === 'main' && !$('cp-pg')) { renderAll(st.cat); } else repaintProducts(); var c = document.querySelector('#cp-chips .cp-chip.on'); if (c && c.scrollIntoView) c.scrollIntoView({ inline: 'center', block: 'nearest' }); }
-      else if (a === 'viewall') { try { history.pushState({ mfCampaign: st.ref, all: 1 }, '', location.hash); } catch (x) {} renderAll(t.getAttribute('data-cat')); }
+      else if (a === 'viewall') { try { history.pushState({ mfCampaign: st.ref, all: 1 }, '', location.hash); } catch (x) {} st.cat = t.getAttribute('data-cat') || 'all'; renderAll(st.cat); }
       else if (a === 'add') { e.stopPropagation(); var p = (st.data.products || []).filter(function (x) { return String(x.id) === t.getAttribute('data-id'); })[0]; if (p && typeof window.addToCart === 'function') { track('product_click', String(p.id)); window.addToCart({ id: p.id, name: p.name, price: p.price, mrp: p.mrp, img: p.img, merchantId: p.merchantId, isRx: !!p.isRx }); paintCart(); } }
       else if (a === 'prod') goProduct(t.getAttribute('data-id'));
       else if (a === 'svc') runLink('service', t.getAttribute('data-type'));
