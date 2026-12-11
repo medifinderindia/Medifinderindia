@@ -1665,12 +1665,12 @@ function renderEarningsView(){
   const gross=earningsBookings.reduce((s,b)=>s+tripNetValue(b),0);
   const commission=earningsBookings.reduce((s,b)=>s+tripCommission(b),0);
   const codDue=earningsBookings.filter(b=>String(b.payment_method||'').toLowerCase()==='cod'&&String(b.commission_payment_status||'due').toLowerCase()!=='paid').reduce((s,b)=>s+tripCommission(b),0);
-  const onlineDue=earningsBookings.filter(b=>String(b.payment_method||'').toLowerCase()!=='cod'&&String(b.payment_status||'').toLowerCase()==='paid'&&String(b.settlement_status||'').toLowerCase()!=='paid').reduce((s,b)=>s+driverShare(b),0);
+  const onlineDue=earningsBookings.filter(b=>String(b.payment_method||'').toLowerCase()!=='cod'&&String(b.payment_status||'').toLowerCase()==='paid'&&!['paid','settled'].includes(String(b.settlement_status||'').toLowerCase())).reduce((s,b)=>s+driverShare(b),0);
   const rows=earningsBookings.length?earningsBookings.map(b=>{
     const when=b.completed_at?new Date(b.completed_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'—';
     const mode=String(b.payment_method||'online').toLowerCase()==='cod'?'COD':'ONLINE';
     const cs=mode==='COD'?(String(b.commission_payment_status||'due').toLowerCase()==='paid'?'Paid':'Due'):'Deducted';
-    const ps=String(b.settlement_status||'pending').toLowerCase()==='paid'?'Paid':'Pending';
+    const ps=['paid','settled'].includes(String(b.settlement_status||'pending').toLowerCase())?'Paid':'Pending';
     return `<tr><td>${MedUtils.escapeAttr(when)}</td><td>#AB-${String(b.id).slice(0,5).toUpperCase()}</td><td>${MedUtils.escapeAttr(b.patient_name||'—')}</td><td>${MedUtils.formatCurrency(tripNetValue(b))}</td><td>${MedUtils.formatCurrency(tripCommission(b))}</td><td>${MedUtils.formatCurrency(driverShare(b))}</td><td>${mode}</td><td><span class="status ${cs==='Due'?'new':'accepted'}">${cs}</span></td><td><span class="status ${ps==='Paid'?'accepted':'new'}">${ps}</span></td></tr>`;
   }).join(''):`<tr><td colspan="9" style="text-align:center;color:#718078;padding:22px">No completed trips yet.</td></tr>`;
   content.innerHTML=`
