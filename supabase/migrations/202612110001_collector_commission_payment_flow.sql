@@ -61,7 +61,7 @@ begin
   perform id from public.collector_earnings
   where collector_id=cid
     and commission_payment_id is null
-    and lower(trim(coalesce(payment_mode,''))) in ('cod','cash','cash on delivery')
+    and regexp_replace(lower(trim(coalesce(payment_mode,''))),'[_-]+',' ','g') in ('cod','cash','cash on delivery')
     and coalesce(status,'pending') not in ('rejected','paid')
   for update;
 
@@ -69,7 +69,7 @@ begin
   from public.collector_earnings
   where collector_id=cid
     and commission_payment_id is null
-    and lower(trim(coalesce(payment_mode,''))) in ('cod','cash','cash on delivery')
+    and regexp_replace(lower(trim(coalesce(payment_mode,''))),'[_-]+',' ','g') in ('cod','cash','cash on delivery')
     and coalesce(status,'pending') not in ('rejected','paid');
 
   if due<=0 then raise exception 'No outstanding COD company commission'; end if;
@@ -80,7 +80,7 @@ begin
   update public.collector_earnings set commission_payment_id=pid
   where collector_id=cid
     and commission_payment_id is null
-    and lower(trim(coalesce(payment_mode,''))) in ('cod','cash','cash on delivery')
+    and regexp_replace(lower(trim(coalesce(payment_mode,''))),'[_-]+',' ','g') in ('cod','cash','cash on delivery')
     and coalesce(status,'pending') not in ('rejected','paid');
 
   return jsonb_build_object('payment_id',pid,'amount',due);
