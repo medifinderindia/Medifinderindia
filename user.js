@@ -12168,7 +12168,14 @@ async function geocodePickup(){
   return false;
 }
 // If the user edits the pickup text by hand, old GPS coords are stale -> drop them
-$("ab_pickupInput").addEventListener("input", () => { userLiveLat = null; userLiveLng = null; });
+$("ab_pickupInput").addEventListener("input", () => {
+  userLiveLat = null; userLiveLng = null; tripDistanceKm = null; tripEtaMin = null;
+  if (allDrivers.length) renderAmbulances();
+});
+$("ab_destinationInput").addEventListener("input", () => {
+  tripDistanceKm = null; tripEtaMin = null;
+  if (allDrivers.length) renderAmbulances();
+});
 $("ab_pickupInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("ab_searchBtn").click(); } });
 
 async function loadDrivers(){
