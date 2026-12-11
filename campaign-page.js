@@ -349,7 +349,11 @@
     host.addEventListener('click', function (e) {
       var t = e.target.closest('[data-hm="open"]'); if (!t) return;
       e.preventDefault(); e.stopPropagation();
-      var id = t.getAttribute('data-id'); st.tracked = {}; st.ref = id;
+      var id = t.getAttribute('data-id');
+      // The public home page has the campaign feed but not the in-app campaign view.
+      // Open the same published campaign inside the full user app instead of routing to a missing page.
+      if (!$('page-campaign')) { window.location.href = 'user.html#campaign/' + encodeURIComponent(id); return; }
+      st.tracked = {}; st.ref = id;
       track('click', 'home'); st.ref = null; open(id);
     });
     loadHome(true);
