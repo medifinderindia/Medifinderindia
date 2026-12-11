@@ -1109,9 +1109,28 @@ async function renderShopInfoCard(m, merchantId) {
 }
 
 
-// ---- Home grid: instant paint from cache + skeleton + single paint function (PERF) ----
+// ---- Verified paid Featured products: shared ordering for Home, search and shop catalogues ----
+let __mfFeaturedProductIds = new Set();
+let __mfFeaturedProductIdsPromise = null;
+async function mfLoadFeaturedProductIds(force) {
+    if (!supabase) return __mfFeaturedProductIds;
+    if (__mfFeaturedProductIdsPromise && !force) return __mfFeaturedProductIdsPromise;
+    __mfFeaturedProductIdsPromise = (async () => {
+        try {
+            const { data, error } = await supabase.rpc('get_active_featured_product_ids');
+            if (error) throw error;
+            __mfFeaturedProductIds = new Set((data || []).map(row => String(row.product_id)));
+        } catch (err) {
+            console.warn('[featured-products] Could not load verified sponsored placements:', err);
+            __mfFeaturedProductIds = new Set();
+        }
+        return __mfFeaturedProductIds;
+    })();
+    return __mfFeaturedProductIdsPromise;
+}
+window.mfRefreshFeaturedProducts = () => mfLoadFeaturedProductIds(true);
 function mfHomeGridSig(products, coords) {
-    return JSON.stringify([products, coords, products.map(p => { const r = mfRealRatings[p.id]; return r && r.count > 0 ? [r.avg, r.count] : 0; })]);
+    return JSON.stringify([products, coords, Array.from(__mfFeaturedProductIds).sort(), products.map(p => { const r = mfRealRatings[p.id]; return r && r.count > 0 ? [r.avg, r.count] : 0; })]);
 }
 function mfClearSkeleton(grid) {
     if (grid && grid.querySelector('.skeleton-card')) grid.innerHTML = '';
@@ -1138,6 +1157,7 @@ function mfShowGridError(grid, msgEl, isInstrumentMode, merchantFilterId) {
     }
 }
 function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFilterId, isInstrumentMode, noProductsMsg) {
+                dbProducts = (dbProducts || []).slice().sort((a, b) => Number(__mfFeaturedProductIds.has(String(b.id))) - Number(__mfFeaturedProductIds.has(String(a.id))));
                 productsGrid.innerHTML = dbProducts.map(prod => {
                     const sellingPrice = parseFloat(prod.selling_price || prod.unit_price || prod.price || 0);
                     const mrp = parseFloat(prod.mrp || 0);
@@ -1167,6 +1187,7 @@ function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFi
                             expressBadge = '<div class="badge-express express-20min-badge" style="position:static;"><i class="fa-solid fa-bolt"></i> 30+ Min</div>';
                         }
                     }
+                    if (__mfFeaturedProductIds.has(String(prod.id))) overlayBadges += '<div class="mf-sponsored-tag" style="position:absolute;z-index:3;left:8px;top:8px;background:#7c2d12;color:#fff;padding:4px 8px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.2px;box-shadow:0 2px 7px rgba(0,0,0,.15)">Sponsored</div>';
                     if (discount > 0) {
                         overlayBadges += `<div class="badge-express" style="background:#28a745; left:auto; right:8px; top:8px; font-size:0.7rem;"><i class="fa-solid fa-tag"></i> ${discount}% OFF</div>`;
                     }
@@ -1182,7 +1203,7 @@ function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFi
                     const disabledBtn = isOutOfStock ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : '';
                     
                     return `
-                    <div class="product-card" data-id="${prod.id}" data-category="${categoryKey}" data-name="${mfEsc(productName)}" data-price="${sellingPrice}" data-mrp-orig="${prod.mrp || ''}" data-img="${mfEsc(img)}" data-img2="${mfEsc(prod.image_url_2 || '')}" data-img3="${mfEsc(prod.image_url_3 || '')}" data-img4="${mfEsc(prod.image_url_4 || '')}" data-expiry="${mfEsc(prod.expiry_date || prod.expiry || '')}" data-rating="${rating}" data-manufacturer="${manufacturer}" data-desc="${mfEsc(prod.description || '')}" data-is-rx="${isRx}" data-prescription-req="${prod.prescription_req || (isRx ? 'Yes' : 'No')}" data-merchant-id="${prod.merchant_id || ''}" data-mrp="${mrp}" data-stock="${stock}" data-likes="${prod.likes_count || 0}" data-composition="${(prod.composition || '').replace(/"/g,'&quot;')}" data-dosage-form="${prod.dosage_form || ''}" data-strength="${prod.strength || ''}" data-category-raw="${categoryLabel}" data-product-type="${prod.product_type || 'Medicine'}" data-weight-kg="${prod.weight_kg || ''}">
+                    <div class="product-card" data-id="${prod.id}" data-sponsored="${__mfFeaturedProductIds.has(String(prod.id)) ? 'true' : 'false'}" data-category="${categoryKey}" data-name="${mfEsc(productName)}" data-price="${sellingPrice}" data-mrp-orig="${prod.mrp || ''}" data-img="${mfEsc(img)}" data-img2="${mfEsc(prod.image_url_2 || '')}" data-img3="${mfEsc(prod.image_url_3 || '')}" data-img4="${mfEsc(prod.image_url_4 || '')}" data-expiry="${mfEsc(prod.expiry_date || prod.expiry || '')}" data-rating="${rating}" data-manufacturer="${manufacturer}" data-desc="${mfEsc(prod.description || '')}" data-is-rx="${isRx}" data-prescription-req="${prod.prescription_req || (isRx ? 'Yes' : 'No')}" data-merchant-id="${prod.merchant_id || ''}" data-mrp="${mrp}" data-stock="${stock}" data-likes="${prod.likes_count || 0}" data-composition="${(prod.composition || '').replace(/"/g,'&quot;')}" data-dosage-form="${prod.dosage_form || ''}" data-strength="${prod.strength || ''}" data-category-raw="${categoryLabel}" data-product-type="${prod.product_type || 'Medicine'}" data-weight-kg="${prod.weight_kg || ''}">
                         <!-- ✅ FIX: the opening <div class="product-card" ...> tag above was
                              never actually closed with a ">" before this point — every
                              attribute list ran straight into the badge/image markup that
@@ -1239,6 +1260,7 @@ function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFi
 }
 
 async function loadHomeProductGrid(isInstrumentMode, merchantFilterId) {
+    await mfLoadFeaturedProductIds();
     const productsGrid = document.getElementById('main-products-grid');
     const noProductsMsg = document.getElementById('no-products-msg');
     const embeddedCards = productsGrid ? productsGrid.querySelectorAll('.product-card') : [];
@@ -1778,7 +1800,7 @@ async function setupHomePageModules() {
                 if (desc.includes(query)) score += 20;
                 if (mfg.includes(query)) score += 15;
                 if (score > 0) {
-                    score += (Number(card.dataset.stock) > 0 ? 5 : 0) + Math.min(5, Number(card.dataset.rating) || 0);
+                    score += (card.dataset.sponsored === 'true' ? 10000 : 0) + (Number(card.dataset.stock) > 0 ? 5 : 0) + Math.min(5, Number(card.dataset.rating) || 0);
                     card.style.display = "block"; matchedCount++;
                     card.style.order = String(-score);                   // higher score -> earlier in the grid
                 } else {
@@ -3869,6 +3891,7 @@ function renderShopProducts() {
         list = list.slice().sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0));
     }
 
+    list.sort((a, b) => Number(__mfFeaturedProductIds.has(String(b.id))) - Number(__mfFeaturedProductIds.has(String(a.id))));
     if (countEl) countEl.textContent = `(${list.length})`;
 
     if (list.length === 0) {
@@ -3901,7 +3924,8 @@ function renderShopProducts() {
         const hasRealRating = rating > 0;
 
         return `
-        <div class="product-card" data-id="${prod.id}" data-category="${categoryKey}" data-name="${mfEsc(productName)}" data-price="${sellingPrice}" data-mrp-orig="${prod.mrp || ''}" data-img="${mfEsc(img)}" data-img2="${mfEsc(prod.image_url_2 || '')}" data-img3="${mfEsc(prod.image_url_3 || '')}" data-img4="${mfEsc(prod.image_url_4 || '')}" data-expiry="${mfEsc(prod.expiry_date || prod.expiry || '')}" data-rating="${rating}" data-manufacturer="${manufacturer}" data-desc="${mfEsc(prod.description || '')}" data-is-rx="${isRx}" data-prescription-req="${prod.prescription_req || (isRx ? 'Yes' : 'No')}" data-merchant-id="${prod.merchant_id || ''}" data-mrp="${mrp}" data-stock="${stock}" data-likes="${prod.likes_count || 0}" data-composition="${(prod.composition || '').replace(/"/g,'&quot;')}" data-dosage-form="${prod.dosage_form || ''}" data-strength="${prod.strength || ''}" data-category-raw="${categoryLabel}" data-product-type="${prod.product_type || 'Medicine'}" data-weight-kg="${prod.weight_kg || ''}">
+        <div class="product-card" data-id="${prod.id}" data-sponsored="${__mfFeaturedProductIds.has(String(prod.id)) ? 'true' : 'false'}" data-category="${categoryKey}" data-name="${mfEsc(productName)}" data-price="${sellingPrice}" data-mrp-orig="${prod.mrp || ''}" data-img="${mfEsc(img)}" data-img2="${mfEsc(prod.image_url_2 || '')}" data-img3="${mfEsc(prod.image_url_3 || '')}" data-img4="${mfEsc(prod.image_url_4 || '')}" data-expiry="${mfEsc(prod.expiry_date || prod.expiry || '')}" data-rating="${rating}" data-manufacturer="${manufacturer}" data-desc="${mfEsc(prod.description || '')}" data-is-rx="${isRx}" data-prescription-req="${prod.prescription_req || (isRx ? 'Yes' : 'No')}" data-merchant-id="${prod.merchant_id || ''}" data-mrp="${mrp}" data-stock="${stock}" data-likes="${prod.likes_count || 0}" data-composition="${(prod.composition || '').replace(/"/g,'&quot;')}" data-dosage-form="${prod.dosage_form || ''}" data-strength="${prod.strength || ''}" data-category-raw="${categoryLabel}" data-product-type="${prod.product_type || 'Medicine'}" data-weight-kg="${prod.weight_kg || ''}">
+            ${__mfFeaturedProductIds.has(String(prod.id)) ? '<div class="mf-sponsored-tag" style="position:absolute;z-index:3;left:8px;top:8px;background:#7c2d12;color:#fff;padding:4px 8px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.2px;box-shadow:0 2px 7px rgba(0,0,0,.15)">Sponsored</div>' : ''}
             ${discount > 0 ? `<div class="badge-express" style="background:#28a745;left:auto;right:8px;top:8px;font-size:0.7rem;"><i class="fa-solid fa-tag"></i> ${discount}% OFF</div>` : ''}
             <div class="img-container"><img src="${mfEsc(img)}" alt="${mfEsc(productName)}" loading="lazy"></div>
             ${isLowStock ? `<div class="badge-express-row" style="display:flex;justify-content:flex-end;padding:4px 6px 0;"><div class="badge-express" style="position:static;background:#e67e22;"><i class="fa-solid fa-triangle-exclamation"></i> Only ${stock} left</div></div>` : ''}
