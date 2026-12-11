@@ -230,3 +230,13 @@
 #page-home .mf-new-promo.promo-welcome>img{z-index:-1!important;opacity:1!important;object-fit:cover!important}
 #page-home .mf-new-promo.promo-welcome>*:not(img){position:relative!important;z-index:2!important}
 #page-home .mf-new-promo.promo-delivery>img{object-fit:cover!important}
+
+/* Homepage promo cards: one auto-sliding horizontal rail */
+#page-home .mf-new-promos{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory!important;scroll-behavior:smooth!important;scrollbar-width:none!important;-webkit-overflow-scrolling:touch!important;gap:12px!important;padding:4px 12px 12px!important;touch-action:pan-x!important}
+#page-home .mf-new-promos::-webkit-scrollbar{display:none!important}
+#page-home .mf-new-promo{flex:0 0 min(86%,360px)!important;width:min(86%,360px)!important;min-width:min(86%,360px)!important;max-width:420px!important;min-height:210px!important;scroll-snap-align:center!important;cursor:pointer!important}
+#page-home .mf-new-promo.promo-referral{cursor:pointer!important}
+@media(min-width:769px){#page-home .mf-new-promos{gap:16px!important;padding-inline:22px!important}#page-home .mf-new-promo{flex-basis:340px!important;width:340px!important;min-width:340px!important}}
+#page-home .mf-public-health-links .mf-health-links-row a{display:flex!important;align-items:center!important;gap:10px!important;min-height:68px!important}
+#page-home .mf-public-health-links .mf-health-links-row img{width:42px!important;height:42px!important;flex:0 0 42px!important;object-fit:contain!important;background:#fff!important;border-radius:7px!important}
+#page-home .mf-public-health-links .mf-health-links-row a span{display:flex;flex-direction:column;min-width:0}
