@@ -91,6 +91,36 @@ Deno.serve(async(req:Request)=>{
       // FamGateway dashboard's signed test-delivery uses a synthetic TEST-* order ID.
       // Acknowledge it without touching any real payment draft or order.
       if(/^TEST[-_]/i.test(gatewayId)) return json({status:"test_received",test:true});
+
+      // Collector COD commission receipts share the existing FamGateway webhook.
+      // A signed success event must match the saved gateway order, exact amount,
+      // and bank UTR before the commission is marked paid.
+      const {data:commissionPayment,error:commissionLookupError}=await admin
+        .from("collector_commission_payments")
+        .select("id,collector_id,amount,status,gateway_order_id")
+        .eq("gateway_order_id",gatewayId)
+        .maybeSingle();
+      if(commissionLookupError) return json({error:"Could not look up collector commission payment"},500);
+      if(commissionPayment) {
+        if(commissionPayment.status==="verified") return json({status:"commission_already_verified",payment_id:commissionPayment.id});
+        if(commissionPayment.status!=="gateway_opened") return json({status:commissionPayment.status||"pending"});
+        const commissionAmount=Number(event?.payable_amount??event?.amount);
+        const commissionUtr=String(event?.utr||"").trim();
+        if(!Number.isFinite(commissionAmount)||Math.abs(commissionAmount-Number(commissionPayment.amount))>=0.01||!/^\d{10,16}$/.test(commissionUtr)) {
+          console.warn("FamGateway collector commission webhook mismatch",{amount_matches:Number.isFinite(commissionAmount)&&Math.abs(commissionAmount-Number(commissionPayment.amount))<0.01,utr_valid:/^\d{10,16}$/.test(commissionUtr)});
+          return json({error:"Collector commission webhook details did not match the payment"},422);
+        }
+        const {data:savedCommission,error:commissionSaveError}=await admin
+          .from("collector_commission_payments")
+          .update({status:"verified",utr:commissionUtr,verified_at:new Date().toISOString()})
+          .eq("id",commissionPayment.id)
+          .eq("status","gateway_opened")
+          .select("id")
+          .maybeSingle();
+        if(commissionSaveError) return json({error:"Could not save verified collector commission payment"},500);
+        return json({status:savedCommission?"commission_verified":"commission_already_verified",payment_id:commissionPayment.id,amount:commissionAmount,utr:commissionUtr});
+      }
+
       const {data:draft,error}=await admin.from("gateway_payment_drafts").select("id,order_id,status,gateway_order_id,gateway_amount").eq("gateway_order_id",gatewayId).maybeSingle();
       if(error) return json({error:"Could not look up payment draft"},500);
       if(!draft) return json({error:"Payment draft not found"},404);
