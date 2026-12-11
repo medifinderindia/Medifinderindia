@@ -1075,7 +1075,7 @@ async function uploadReport(id){
 }
 
 function eStatus(s){const m={pending:['pending','Pending'],approved:['accepted','Approved'],paid:['ready','Paid'],rejected:['cancelled','Rejected']}[s]||['pending',s||'Pending'];return `<span class="status ${m[0]}">${m[1]}</span>`}
-function isCodMode(v){return ['cod','cash','cash on delivery'].includes(String(v||'').trim().toLowerCase())}
+function isCodMode(v){return ['cod','cash','cash on delivery'].includes(String(v||'').trim().toLowerCase().replace(/[_-]+/g,' '))}
 function latestOpenCommissionPayment(){return myCommissionPayments.find(p=>['pending','gateway_opened'].includes(String(p.status||'').toLowerCase()))||null}
 function renderCommissionPayment(){
  const dueRows=myEarnings.filter(e=>isCodMode(e.payment_mode)&&!e.commission_payment_id&&!['rejected','paid'].includes(String(e.status||'').toLowerCase()));
