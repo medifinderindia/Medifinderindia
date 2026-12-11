@@ -35,7 +35,7 @@ Deno.serve(async(req:Request)=>{
      if(checked.status==="verified"){
       const now=new Date().toISOString();
       await admin.from("featured_promotion_payments").update({status:"verified",utr:checked.utr,verified_at:now,updated_at:now}).eq("id",pay.id).eq("status","gateway_opened");
-      await admin.from("promotions").update({status:"active",is_active:true}).eq("id",pay.promotion_id).eq("merchant_id",pay.merchant_id).eq("status","pending_payment");
+      await admin.from("promotions").update({status:"active",is_active:true,start_date:now,end_date:new Date(Date.now()+24*60*60*1000).toISOString()}).eq("id",pay.promotion_id).eq("merchant_id",pay.merchant_id).eq("status","pending_payment");
      }else if(checked.status==="failed"){
       await admin.from("featured_promotion_payments").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",pay.id);
      }
@@ -85,7 +85,7 @@ Deno.serve(async(req:Request)=>{
    const now=new Date().toISOString();
    const {error:ue}=await admin.from("featured_promotion_payments").update({status:"verified",utr:checked.utr,verified_at:now,updated_at:now}).eq("id",row.id).eq("status","gateway_opened");
    if(ue)throw ue;
-   const {error:fe}=await admin.from("promotions").update({status:"active",is_active:true}).eq("id",row.promotion_id).eq("merchant_id",merchant.id).eq("status","pending_payment");
+   const {error:fe}=await admin.from("promotions").update({status:"active",is_active:true,start_date:now,end_date:new Date(Date.now()+24*60*60*1000).toISOString()}).eq("id",row.promotion_id).eq("merchant_id",merchant.id).eq("status","pending_payment");
    if(fe)throw fe;
    return json({status:"active",amount:checked.amount});
   }
