@@ -844,43 +844,18 @@
     </div>
 
     <div id="page-order" class="app-page" data-page="order">
-        <div class="order-screen premium-orders-screen">
-            <div class="orders-title-row">
-                <div>
-                    <span class="orders-kicker">YOUR SHOPPING JOURNEY</span>
-                    <h2 class="orders-main-title">My Orders</h2>
-                </div>
-                <button type="button" class="orders-help-btn" id="orders-help-btn" aria-label="Help">
-                    <i class="fa-solid fa-headset"></i>
-                </button>
-            </div>
-            <div id="order-list" class="dynamic-order-list"></div>
+      <div class="order-screen premium-orders-screen mf-orders-v2">
+        <header class="mf-orders-hero"><div><span class="orders-kicker">YOUR SHOPPING JOURNEY</span><h2 class="orders-main-title">My Orders</h2><p class="mf-orders-subtitle">Track, manage and get help with your orders.</p></div><span class="mf-orders-hero-icon"><i class="fa-solid fa-box-open"></i></span></header>
+        <div class="mf-orders-tools">
+          <label class="mf-orders-search"><i class="fa-solid fa-magnifying-glass"></i><input id="orders-search-input" type="search" placeholder="Search order ID or shop" autocomplete="off"></label>
+          <div class="mf-orders-filter" role="group" aria-label="Filter orders"><button type="button" class="active" data-order-filter="all">All</button><button type="button" data-order-filter="active">Active</button><button type="button" data-order-filter="delivered">Delivered</button><button type="button" data-order-filter="cancelled">Cancelled</button></div>
         </div>
-
-        <div id="tracking-modal" class="modal">
-            <div class="modal-content tracking-premium-modal">
-                <div class="modal-handle"></div>
-                <div class="modal-header">
-                    <h3><i class="fa-solid fa-map-location-dot"></i> Live Tracking</h3>
-                    <span class="close-btn" id="close-tracking-modal">&times;</span>
-                </div>
-                <p id="modal-order-id" class="order-id-tag"></p>
-                <div class="map-container"></div>
-                <div class="timeline">
-                    <div class="timeline-step" id="step-placed"><div class="circle"><i class="fa-solid fa-check"></i></div><div class="text">Ordered</div></div>
-                    <div class="timeline-step" id="step-shipping"><div class="circle"><i class="fa-solid fa-box-open"></i></div><div class="text">Shipped</div></div>
-                    <div class="timeline-step" id="step-delivery"><div class="circle"><i class="fa-solid fa-house-medical"></i></div><div class="text">Delivered</div></div>
-                </div>
-                <div id="tracking-billing-container" class="tracking-billing-container"></div>
-            </div>
-        </div>
-
-        <div id="order-detail-modal" class="modal" style="display:none;">
-            <div class="modal-content order-detail-modal-content">
-                <div class="modal-handle"></div>
-                <div id="order-detail-body"></div>
-            </div>
-        </div>
+        <div id="orders-summary" class="mf-orders-summary" aria-live="polite"></div>
+        <div id="order-list" class="dynamic-order-list"></div>
+        <section class="mf-payment-help"><span class="mf-payment-help-icon"><i class="fa-solid fa-shield-halved"></i></span><div><h3>Payment or refund issue?</h3><p>Contact MediFinder support and share your Order ID.</p></div><a href="mailto:support@medifinderindia.com?subject=MediFinder%20order%20payment%20help" aria-label="Email support"><i class="fa-solid fa-arrow-up-right-from-square"></i></a></section>
+      </div>
+      <div id="tracking-modal" class="modal"><div class="modal-content tracking-premium-modal"><div class="modal-handle"></div><div class="modal-header"><h3><i class="fa-solid fa-map-location-dot"></i> Live Tracking</h3><span class="close-btn" id="close-tracking-modal">&times;</span></div><p id="modal-order-id" class="order-id-tag"></p><div class="map-container"></div><div class="timeline"><div class="timeline-step" id="step-placed"><div class="circle"><i class="fa-solid fa-check"></i></div><div class="text">Ordered</div></div><div class="timeline-step" id="step-shipping"><div class="circle"><i class="fa-solid fa-box-open"></i></div><div class="text">Shipped</div></div><div class="timeline-step" id="step-delivery"><div class="circle"><i class="fa-solid fa-house-medical"></i></div><div class="text">Delivered</div></div></div><div id="tracking-billing-container" class="tracking-billing-container"></div></div></div>
+      <div id="order-detail-modal" class="modal" style="display:none;"><div class="modal-content order-detail-modal-content"><div class="modal-handle"></div><div id="order-detail-body"></div></div></div>
     </div>
 
     <div id="page-cart" class="app-page" data-page="cart">
@@ -2283,7 +2258,7 @@
     </nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=00ded7fb" defer></script>
-    <script src="user.js?v=20261211-order-card-layout-v2" defer></script>
+    <script src="user.js?v=20261212-orders-dashboard-v3" defer></script>
     <script src="ux-final.js?v=346553eb" defer></script>
 <script src="offer.js?v=ee17ca87" defer></script>
 <script src="campaign-page.js?v=20261211-sponsored-banner-home-v2" defer></script>
