@@ -1623,6 +1623,8 @@ async function loadEarningsData(){
   earningsBookings = data || [];
   earningsLoaded = true;
   renderEarningsView();
+  const returnedPayment = new URLSearchParams(window.location.search).get('commission_payment_id');
+  if (returnedPayment) { try { localStorage.setItem('mf_ambulance_commission_payment_id', returnedPayment); } catch(e) {} await checkAmbulanceCommissionPayment(); }
 }
 
 function tripNetValue(b){
@@ -1657,12 +1659,12 @@ function renderEarningsView(){
   if(!content||!driverRow)return;
   const gross=earningsBookings.reduce((s,b)=>s+tripNetValue(b),0);
   const commission=earningsBookings.reduce((s,b)=>s+tripCommission(b),0);
-  const codDue=earningsBookings.filter(b=>String(b.payment_method||'').toLowerCase()==='cod'&&!['paid','verified'].includes(String(b.payment_verification_status||'').toLowerCase())).reduce((s,b)=>s+tripCommission(b),0);
+  const codDue=earningsBookings.filter(b=>String(b.payment_method||'').toLowerCase()==='cod'&&String(b.commission_payment_status||'due').toLowerCase()!=='paid').reduce((s,b)=>s+tripCommission(b),0);
   const onlineDue=earningsBookings.filter(b=>String(b.payment_method||'').toLowerCase()!=='cod'&&String(b.payment_status||'').toLowerCase()==='paid'&&String(b.settlement_status||'').toLowerCase()!=='paid').reduce((s,b)=>s+driverShare(b),0);
   const rows=earningsBookings.length?earningsBookings.map(b=>{
     const when=b.completed_at?new Date(b.completed_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'—';
     const mode=String(b.payment_method||'online').toLowerCase()==='cod'?'COD':'ONLINE';
-    const cs=mode==='COD'?(['paid','verified'].includes(String(b.payment_verification_status||'').toLowerCase())?'Paid':'Due'):'Deducted';
+    const cs=mode==='COD'?(String(b.commission_payment_status||'due').toLowerCase()==='paid'?'Paid':'Due'):'Deducted';
     const ps=String(b.settlement_status||'pending').toLowerCase()==='paid'?'Paid':'Pending';
     return `<tr><td>${MedUtils.escapeAttr(when)}</td><td>#AB-${String(b.id).slice(0,5).toUpperCase()}</td><td>${MedUtils.escapeAttr(b.patient_name||'—')}</td><td>${MedUtils.formatCurrency(tripNetValue(b))}</td><td>${MedUtils.formatCurrency(tripCommission(b))}</td><td>${MedUtils.formatCurrency(driverShare(b))}</td><td>${mode}</td><td><span class="status ${cs==='Due'?'new':'accepted'}">${cs}</span></td><td><span class="status ${ps==='Paid'?'accepted':'new'}">${ps}</span></td></tr>`;
   }).join(''):`<tr><td colspan="9" style="text-align:center;color:#718078;padding:22px">No completed trips yet.</td></tr>`;
@@ -1676,9 +1678,49 @@ function renderEarningsView(){
     <div class="req-card">
       <div class="head" style="padding:0 0 12px;border:0"><h3>Trip-wise Commission & Settlement Ledger</h3><button class="link" onclick="downloadStatement()">⬇ Download Statement</button></div>
       <div style="overflow-x:auto"><table class="trips"><thead><tr><th>Date</th><th>Trip ID</th><th>Patient</th><th>Net Value</th><th>Company 3%</th><th>Partner 97%</th><th>Mode</th><th>Commission</th><th>Payout</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p style="font-size:11px;color:var(--muted);margin-top:10px">COD commission remains due until a verified company payment is recorded. Online partner share remains payable until settlement is confirmed by MediFinder India.</p>
+      <p style="font-size:11px;color:var(--muted);margin-top:10px">COD commission remains due until FamGateway payment is verified. Online partner share remains payable until settlement is confirmed by MediFinder India.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn primary" id="payCodCommissionBtn" onclick="startAmbulanceCommissionPayment()" ${codDue<=0?'disabled':''}>Pay COD Commission</button>
+        <button class="btn light" type="button" onclick="checkAmbulanceCommissionPayment()">Check Payment Status</button>
+      </div>
     </div>
     ${bankFormHtml('eb')}`;
+}
+
+async function startAmbulanceCommissionPayment(){
+  const btn=document.getElementById('payCodCommissionBtn');
+  if(btn){btn.disabled=true;btn.textContent='Preparing secure checkout…';}
+  try{
+    const {data,error}=await supabaseClient.functions.invoke('ambulance-commission-payment',{body:{action:'create'}});
+    if(error)throw error;
+    if(!data||data.error)throw new Error(data?.error||'Could not prepare commission payment.');
+    if(data.payment_id){try{localStorage.setItem('mf_ambulance_commission_payment_id',data.payment_id)}catch(e){}}
+    if(data.payment_url){window.location.assign(data.payment_url);return;}
+    MedUtils.toast(data.notice||'Payment session is processing. Use Check Payment Status shortly.','warning');
+  }catch(e){MedUtils.toast(e.message||'Commission checkout could not be opened.','error');}
+  finally{if(btn){btn.disabled=false;btn.textContent='Pay COD Commission';}}
+}
+async function checkAmbulanceCommissionPayment(){
+  let id='';try{id=localStorage.getItem('mf_ambulance_commission_payment_id')||''}catch(e){}
+  id=new URLSearchParams(window.location.search).get('commission_payment_id')||id;
+  if(!id)return MedUtils.toast('No pending commission payment found.','warning');
+  try{
+    const {data,error}=await supabaseClient.functions.invoke('ambulance-commission-payment',{body:{action:'status',payment_id:id}});
+    if(error)throw error;
+    if(data?.status==='paid'){
+      try{localStorage.removeItem('mf_ambulance_commission_payment_id')}catch(e){}
+      if(window.history?.replaceState)window.history.replaceState(null,'',window.location.pathname);
+      MedUtils.toast('COD commission payment verified successfully.','success');
+      await loadEarningsData();
+      return;
+    }
+    if(data?.status==='failed'){
+      try{localStorage.removeItem('mf_ambulance_commission_payment_id')}catch(e){}
+      MedUtils.toast('Commission payment failed or expired. You can start a new checkout.','error');
+      return;
+    }
+    MedUtils.toast(data?.notice||'Payment is not verified yet. Please check again shortly.','warning');
+  }catch(e){MedUtils.toast(e.message||'Could not verify commission payment.','error');}
 }
 
 function downloadStatement(){
@@ -1693,7 +1735,7 @@ function downloadStatement(){
       driverShare(b).toFixed(2),
       b.payment_method || 'online',
       b.payment_status || 'pending',
-      String(b.payment_method||'').toLowerCase()==='cod' ? (['paid','verified'].includes(String(b.payment_verification_status||'').toLowerCase())?'paid':'due') : 'deducted',
+      String(b.payment_method||'').toLowerCase()==='cod' ? (String(b.commission_payment_status||'due').toLowerCase()==='paid'?'paid':'due') : 'deducted',
       b.settlement_status || 'pending'
     ]);
   });
