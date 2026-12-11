@@ -311,7 +311,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 
   /* ---------- home "Today's Health Deals" feed (replaces the offer.js strip when it loads OK) ---------- */
-  var hm = { off: 0, items: [], timer: null, at: 0, busy: false };
+  var hm = { off: 0, items: [], ads: [], timer: null, at: 0, busy: false };
   function homeTile(p) {
     var d = pct(p);
     return '<div class="hm-tile"><div class="pic">' + (safeImg(p.img) ? '<img src="' + esc(p.img) + '" alt="" loading="lazy" decoding="async">' : '') + '</div><b>' + inr(p.price) + '</b>' + (d ? '<em>' + d + '% off</em>' : '<em class="n">&nbsp;</em>') + '</div>';
@@ -335,23 +335,30 @@
       if (ms === 0 && !pre && !hm.busy) { hm.busy = true; setTimeout(function () { hm.busy = false; loadHome(true); }, 1500); }
     });
   }
+  function homeSponsoredCard(a) {
+    return '<button type="button" class="hm-sponsored" data-hm="sponsored" data-product="' + esc(a.product_id) + '" aria-label="Open sponsored product ' + esc(a.title || 'product') + '"><span class="hm-sponsored-label">SPONSORED</span><img src="' + esc(a.image_url) + '" alt="' + esc(a.title || 'Sponsored product') + '" loading="lazy" decoding="async"><span class="hm-sponsored-copy"><b>' + esc(a.title || 'Featured health product') + '</b><small>View product <i class="fa-solid fa-arrow-right"></i></small></span></button>';
+  }
   function paintHome(host) {
-    if (!hm.items.length) { host.innerHTML = ''; document.body.classList.remove('mf-cp-home'); return; }
-    host.innerHTML = '<h2 class="hm-title"><span aria-hidden="true">🔥</span> Today’s Health Deals</h2>' + hm.items.map(homeCard).join('');
+    if (!hm.items.length && !hm.ads.length) { host.innerHTML = ''; document.body.classList.remove('mf-cp-home'); return; }
+    host.innerHTML = (hm.ads.length ? '<section class="hm-sponsored-wrap"><h2 class="hm-title">Featured for you</h2><div class="hm-sponsored-grid">' + hm.ads.map(homeSponsoredCard).join('') + '</div></section>' : '') + (hm.items.length ? '<h2 class="hm-title"><span aria-hidden="true">🔥</span> Today’s Health Deals</h2>' + hm.items.map(homeCard).join('') : '');
     document.body.classList.add('mf-cp-home');                 // hides the old #mf-offers strip only after this one rendered
     homeTick(); if (!hm.timer) hm.timer = setInterval(homeTick, 1000);
   }
   function loadHome(force) {
     var host = $('mf-home-campaigns'); if (!host || !sb()) return;
     if (!force && Date.now() - hm.at < 30000) return; hm.at = Date.now();
-    sb().rpc('mf_campaign_home').then(function (r) {
-      if (r.error || !r.data) return;                          // keep whatever is on screen (old strip stays as fallback)
-      hm.off = Date.parse(r.data.server_now) - Date.now(); hm.items = r.data.items || []; paintHome(host);
+    Promise.all([sb().rpc('mf_campaign_home'), sb().from('sponsored_banner_ads').select('id,product_id,image_url,title,expires_at').eq('status','active').gt('expires_at',new Date().toISOString()).order('verified_at',{ascending:false}).limit(4)]).then(function (results) {
+      var r = results[0], b = results[1];
+      if (!r.error && r.data) { hm.off = Date.parse(r.data.server_now) - Date.now(); hm.items = r.data.items || []; }
+      if (!b.error) hm.ads = (b.data || []).filter(function (a) { return safeImg(a.image_url) && a.product_id; });
+      paintHome(host);
     }, function () {});
   }
   function wireHome() {
     var host = $('mf-home-campaigns'); if (!host || host.__mfWired) return; host.__mfWired = true;
     host.addEventListener('click', function (e) {
+      var sponsored = e.target.closest('[data-hm="sponsored"]');
+      if (sponsored) { e.preventDefault(); e.stopPropagation(); var pid = sponsored.getAttribute('data-product'); if (!$('page-campaign')) { window.location.href = 'user.html#sponsored/' + encodeURIComponent(pid); return; } openSponsoredProduct(pid); return; }
       var t = e.target.closest('[data-hm="open"]'); if (!t) return;
       e.preventDefault(); e.stopPropagation();
       var id = t.getAttribute('data-id');
@@ -365,5 +372,21 @@
     window.addEventListener('mf:page-enter', function (e) { if (e.detail && e.detail.page === 'home') loadHome(false); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireHome); else wireHome();
-    window.MFCampaign = { open: open, reload: load, preview: preview };
+  
+  function openSponsoredProduct(id) {
+    if (!sb() || !id) return;
+    sb().from('medicines').select('id,product_name,name,selling_price,unit_price,mrp,image_url,merchant_id,category,is_rx,prescription_req').eq('id',id).maybeSingle().then(function(r){
+      if(r.error || !r.data) return;
+      var p=r.data, go=function(){ if(typeof window.navigateToProductDetail==='function') window.navigateToProductDetail({id:p.id,name:p.product_name||p.name,price:Number(p.selling_price!=null?p.selling_price:p.unit_price||0),mrp:Number(p.mrp||p.selling_price||p.unit_price||0),img:p.image_url||'',merchantId:p.merchant_id,category:p.category||'',isRx:String(!!p.is_rx||p.prescription_req==='Yes')}); };
+      go(); if(typeof window.navigateToProductDetail!=='function') setTimeout(go,500);
+    });
+  }
+  function openSponsoredHash() {
+    var m=/^#sponsored\/(\d+)$/.exec(location.hash||''); if(!m || !$('page-campaign')) return;
+    openSponsoredProduct(m[1]);
+  }
+  window.addEventListener('hashchange',openSponsoredHash);
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(openSponsoredHash,350);}); else setTimeout(openSponsoredHash,350);
+
+  window.MFCampaign = { open: open, reload: load, preview: preview };
 })();
