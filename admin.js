@@ -2518,7 +2518,7 @@ const PAY_STATUSES = ["pending","processing","paid","failed","on_hold"];
 const PAY_LABEL = {pending:"Pending",processing:"Processing",paid:"Paid",failed:"Failed",on_hold:"On Hold"};
 const PAY_STATUS_TABS = [{key:"all",label:"All"}, ...PAY_STATUSES.map(k=>({key:k,label:PAY_LABEL[k]}))];
 const PAY_KIND_TITLE = {merchant:"Merchant", rider:"Rider", nurse:"Nurse", collector:"Lab / Blood Collector", ambulance:"Ambulance"};
-const payoutRows = (kind)=> DATA.payouts[kind] || [];
+const payoutRows = (kind)=> kind==="collector" ? (DATA.payouts.collector||[]).filter(p=>String(p.paymentMode||"").trim().toLowerCase()==="online") : (DATA.payouts[kind] || []);
 const payTone = (s)=> s==="paid"?"green":s==="failed"?"red":s==="on_hold"?"gray":"gold";
 VIEWS.payout = () => {
   const st = vs("payout",{tab:"overview"});
@@ -2540,7 +2540,7 @@ VIEWS.payout = () => {
   let rows = payoutRows(st.tab); if(sub.tab!=="all") rows = rows.filter(r=>r.status===sub.tab);
   let commissionPanel = "";
   if(st.tab==="collector"){
-    const collectorRows = payoutRows("collector");
+    const collectorRows = DATA.payouts.collector||[];
     const codDue = collectorRows.filter(p=>/^(cod|cash|cash on delivery)$/i.test(String(p.paymentMode||"").trim())&&!p.commissionPaymentId&&!["failed","paid"].includes(p.status)).reduce((sum,p)=>sum+Number(p.commission||0),0);
     const payments = DATA.collectorCommissionPayments||[];
     const openAmount = payments.filter(p=>["pending","gateway_opened"].includes(p.status)).reduce((sum,p)=>sum+Number(p.amount||0),0);
