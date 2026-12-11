@@ -345,3 +345,51 @@ body.mf-cp-home #mf-offers{display:none!important}
 #page-home .mf-deal-rotator-slide .hm-sponsored-copy b{color:#1c1f26!important}
 #page-home .mf-deal-rotator-slide .hm-sponsored-label{top:12px!important;left:12px!important;z-index:3!important}
 @media(max-width:480px){#page-home .mf-deal-rotator{margin:10px 12px 14px!important}#page-home .mf-deal-rotator-slide .hm-banner,#page-home .mf-deal-rotator-slide .hm-sponsored{height:190px!important}}
+
+
+/* Campaign detail: branded backdrop, category-first browsing and balanced partner logos */
+#page-campaign{background:#f4f6f8!important}
+#cp-root{max-width:100%!important;padding:0 0 calc(96px + var(--cp-safe-b))!important}
+.cp-campaign-surface{position:relative;isolation:isolate;min-height:100%;padding:14px clamp(12px,3vw,30px) 22px;overflow:hidden}
+.cp-campaign-surface:before{content:"";position:fixed;inset:0;z-index:-2;background-image:var(--cp-campaign-bg);background-position:center top;background-repeat:no-repeat;background-size:cover;opacity:.13;filter:saturate(.78)}
+.cp-campaign-surface:after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(255,255,255,.86),rgba(248,250,252,.95) 42%,rgba(248,250,252,.98))}
+.cp-info{max-width:1120px;margin:0 auto 14px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:10px 2px 16px!important}
+.cp-campaign-kicker{font-size:10px;font-weight:850;letter-spacing:1.35px;color:#d71920;margin-bottom:8px}
+.cp-info h1{font-size:clamp(25px,5vw,38px)!important;line-height:1.12!important;letter-spacing:-.8px;color:#17212b!important;margin:0 0 10px!important}
+.cp-campaign-tags{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 12px}
+.cp-campaign-tag{display:inline-flex;align-items:center;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid #e8dfe1;color:#9e1c31;font-size:11px;font-weight:750;box-shadow:0 2px 8px rgba(50,20,30,.04)}
+.cp-campaign-discount{margin:6px 0!important;color:#bd1730!important;font-size:clamp(17px,3vw,22px)!important;font-weight:900!important}
+.cp-campaign-description{max-width:760px;margin:7px 0!important;color:#596574;font-size:14px;line-height:1.65}
+.cp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:12px;color:#697586;font-size:11px}
+.cp-count{max-width:540px;margin-top:12px!important;padding:11px 13px!important;border-radius:15px!important;background:rgba(255,255,255,.9)!important;box-shadow:0 4px 16px rgba(20,30,45,.06)}
+.cp-sec{max-width:1120px;margin:0 auto 14px!important;background:rgba(255,255,255,.91)!important;backdrop-filter:blur(5px);border:1px solid rgba(230,234,239,.88)!important;border-radius:18px!important}
+.cp-campaign-surface>.cp-sec-h,.cp-campaign-surface>.cp-chips{max-width:1120px;margin:0 auto 12px}
+.cp-campaign-surface>.cp-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.cp-campaign-surface>.cp-chips::-webkit-scrollbar{display:none}
+.cp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}
+.cp-tile{position:relative;overflow:hidden;border:1px solid #e8ebef!important;border-radius:16px!important;background:#fff!important;padding:10px!important;color:#26313c!important;box-shadow:0 4px 14px rgba(20,30,45,.045);text-align:left!important}
+.cp-tile .ph{width:100%;aspect-ratio:1.35/1!important;border:0!important;border-radius:11px!important;background:#f6f8fa!important;padding:5px!important}
+.cp-tile .ph img{object-fit:contain!important}
+.cp-tile .nm{display:block;margin:9px 0 4px!important;color:#202b36!important;font-size:14px!important;font-weight:850!important;line-height:1.25}
+.cp-tile-off{display:inline-flex;margin-top:8px;padding:5px 8px;border-radius:7px;background:#e9f8ef;color:#128347;font-size:10px;font-weight:900;letter-spacing:.2px}
+.cp-tile-cta{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid #edf0f2;color:#d21f3b;font-size:12px;font-weight:850}
+.cp-category-view{max-width:1120px;margin:0 auto;padding:6px 0 20px}
+.cp-category-back{display:inline-flex;align-items:center;gap:9px;border:0;background:#fff;border-radius:999px;padding:10px 15px;color:#273442;font-size:13px;font-weight:750;box-shadow:0 3px 12px rgba(20,30,45,.07)}
+.cp-category-heading{padding:18px 2px 12px}
+.cp-category-heading h1{margin:0;color:#17212b;font-size:clamp(23px,4vw,32px);font-weight:900}
+.cp-category-heading p{margin:6px 0;color:#128347;font-size:19px;font-weight:900}
+.cp-category-heading small{color:#6b7280}
+.cp-category-view .cp-chips{margin:8px 0 14px}
+.cp-campaign-legal{max-width:1120px;margin:18px auto 0;padding:14px 4px 4px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;border-top:1px solid rgba(30,50,70,.13);color:#16834a;font-size:11px;font-weight:700}
+.cp-campaign-legal a,.cp-campaign-legal details summary{color:#16834a;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cp-campaign-legal details{position:relative}
+.cp-campaign-legal details>div{position:absolute;z-index:20;bottom:24px;left:50%;transform:translateX(-50%);width:min(88vw,420px);max-height:45vh;overflow:auto;padding:14px;border-radius:12px;background:#fff;color:#394452;box-shadow:0 8px 28px #17212b24;font-weight:500;line-height:1.55}
+.cp-legal-pending{color:#16834a;text-decoration:underline;text-underline-offset:3px;opacity:.75}
+.cp-partners{display:flex!important;justify-content:center!important;align-items:center!important;flex-wrap:wrap!important;gap:14px 18px!important}
+.cp-partner{flex:0 1 42%!important;max-width:220px!important;min-width:120px!important;align-items:center!important;text-align:center!important}
+.cp-partner-logo{width:100%!important;max-width:190px!important;height:66px!important;background:#fff!important;border:1px solid #edf0f2!important;border-radius:12px!important;padding:9px!important}
+.cp-partner-logo img{max-width:100%!important;max-height:100%!important;object-fit:contain!important}
+.cp-partner-tag{font-size:11px!important;font-weight:800!important;color:#5e6875!important}
+@media(min-width:600px){.cp-tiles{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(min-width:900px){.cp-tiles{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+@media(max-width:480px){.cp-campaign-surface{padding:10px 12px 18px}.cp-info{padding:8px 0 13px!important}.cp-partner{flex-basis:44%!important;min-width:130px!important}.cp-partner-logo{height:58px!important}}
