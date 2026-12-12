@@ -405,6 +405,10 @@ Deno.serve(async (req) => {
     if (body.action === "dispatch") {
       const { data: order } = await admin.from("orders").select("*").eq("order_id", body.order_id).eq("merchant_id", merchant.id).maybeSingle();
       if (!order) return json({ success: false, error: "Order not found" }, 404);
+      const { data: complianceSettings } = await admin.from("dispatch_compliance_settings")
+        .select("invoice_gate_enabled,label_compliance_enabled").eq("id", true).maybeSingle();
+      const invoiceGateEnabled = complianceSettings?.invoice_gate_enabled === true;
+      const labelComplianceEnabled = complianceSettings?.label_compliance_enabled === true;
       // Standard 5–7 day shipping is the only order type eligible for NimbusPost.
       // Express / same-day orders must be dispatched through MediFinder's rider network.
       if (String(order.delivery_speed || "manual").toLowerCase() !== "manual") {
@@ -415,7 +419,7 @@ Deno.serve(async (req) => {
       }
       if (order.courier_tracking && order.courier_provider) return json({ success: true, already: true, awb_code: order.courier_tracking, courier_name: order.courier_name, provider: order.courier_provider });
       if (order.status !== "accepted") return json({ success: false, error: "Order must be accepted before dispatch" }, 409);
-      if (!order.invoice_verified_at) {
+      if (invoiceGateEnabled && !order.invoice_verified_at) {
         await admin.from("dispatch_compliance_alerts").upsert({
           order_id: order.order_id, merchant_id: merchant.id,
           shop_name: String(merchant.shop_name || merchant.merchant_name || "Merchant"),
@@ -440,7 +444,7 @@ Deno.serve(async (req) => {
           courier_name: booking.courierName, courier_tracking: booking.awb,
           courier_shipment_id: booking.shipmentId, courier_order_id: booking.providerOrderId || null,
           courier_cost: booking.rate, courier_quotes: quotes,
-          label_reminder_at: new Date(Date.now() + 2 * 60 * 1000).toISOString()
+          label_reminder_at: labelComplianceEnabled ? new Date(Date.now() + 2 * 60 * 1000).toISOString() : null
         }).eq("id", order.id).eq("status", "dispatching");
         if (saveErr) throw new Error("Courier created a shipment but saving AWB failed. Do not retry before checking courier panel. " + saveErr.message);
         return json({ success: true, provider: booking.provider, courier_name: booking.courierName, awb_code: booking.awb, cost: booking.rate, quotes, errors });
