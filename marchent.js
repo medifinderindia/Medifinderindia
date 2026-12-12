@@ -682,23 +682,6 @@ console.log("marchent.js v15 loaded");
       } catch (e) { console.warn('Warehouse details could not be loaded', e); }
       return merchant;
     },
-    verifyWarehouse: async () => {
-      const mid = await requireMerchantId();
-      const { data: rows, error: readError } = await sb.from('merchant_warehouses')
-        .select('id,warehouse_name,address,city,state,pincode,proof_url,status')
-        .eq('merchant_id', mid).order('created_at', { ascending: false }).limit(1);
-      if (readError) throw readError;
-      const w = rows && rows[0];
-      if (!w || !w.warehouse_name || !w.address || !w.city || !w.state || !/^\\d{6}$/.test(String(w.pincode || '')) || !w.proof_url) {
-        throw new Error('Complete warehouse name, full address, 6-digit PIN and upload warehouse proof before verification.');
-      }
-      if (String(w.status || '').toLowerCase() === 'verified') return true;
-      const { error } = await sb.from('merchant_warehouses').update({ status: 'verified', rejection_reason: null, reviewed_at: new Date().toISOString(), reviewed_by: null }).eq('id', w.id).eq('merchant_id', mid);
-      if (error) throw error;
-      merchantRowCache = null;
-      state.merchant = await DB.getMerchant();
-      return true;
-    },
     updateMerchant: async (patch) => {
       const mid = await requireMerchantId();
       const { error } = await sb.from('merchants').update(patch).eq('id', mid);
@@ -2206,13 +2189,9 @@ console.log("marchent.js v15 loaded");
   }
 
   AFTER.dashboard = () => {
-    document.querySelector('[data-warehouse-verify]')?.addEventListener('click', async (e) => {
-      const b=e.currentTarget;
-      const w=state.merchant?.warehouse||{};
-      if (!w.warehouseName || !w.address || !w.city || !w.state || !/^\\d{6}$/.test(String(w.pincode||'')) || !w.proof) { navigate('kyc-wizard'); return; }
-      BtnState.start(b, 'Verifying…');
-      try { await DB.verifyWarehouse(); await BtnState.ok(b, 'Verified ✓', 600); showToast('Warehouse verified. Dispatch is now enabled.'); render(); }
-      catch(err) { BtnState.fail(b, 'Verify warehouse'); showToast(err.message || 'Warehouse verification failed', 'error'); }
+    // Warehouse details and verification are Admin-controlled. Merchants can only view status.
+    document.querySelector('[data-warehouse-verify]')?.addEventListener('click', () => {
+      showToast('Warehouse changes and verification are managed by MediFinder Admin. Please contact Support.', 'error');
     });
   };
   AFTER.orders = () => {
@@ -4849,7 +4828,21 @@ console.log("marchent.js v15 loaded");
                 const r = await nimbusWh({ action: 'create', otp: f.otp.value });
                 await BtnState.ok(go, 'Pickup Connected', 700); showToast('Pickup point connected'); done(r.warehouse_id);
               }
-            } catch (err) { BtnState.fail(go, wasSent ? 'Verify Failed — Retry' : 'OTP Failed — Retry'); showToast(err.message || 'Failed', 'error'); }
+            } catch (err) {
+              console.error('[NimbusPost pickup OTP]', err);
+              if (wasSent) {
+                // OTP expiry / delivery failures must allow a fresh OTP instead of retrying the stale code.
+                sent = false;
+                f.otp.value = '';
+                f.querySelector('#nbOtpRow').style.display = 'none';
+                BtnState.reset(go);
+                go.textContent = 'Resend OTP';
+                showToast('OTP expired or not received. Request a new OTP and use the latest code.', 'error');
+              } else {
+                BtnState.fail(go, 'OTP Failed — Retry');
+                showToast(err.message || 'OTP could not be sent. Please retry.', 'error');
+              }
+            }
           });
         } catch (err) { body().innerHTML = `<p class="cell-muted">${esc(err.message || 'Could not load')}</p>`; }
       }
