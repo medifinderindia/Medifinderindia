@@ -682,6 +682,23 @@ console.log("marchent.js v15 loaded");
       } catch (e) { console.warn('Warehouse details could not be loaded', e); }
       return merchant;
     },
+    verifyWarehouse: async () => {
+      const mid = await requireMerchantId();
+      const { data: rows, error: readError } = await sb.from('merchant_warehouses')
+        .select('id,warehouse_name,address,city,state,pincode,proof_url,status')
+        .eq('merchant_id', mid).order('created_at', { ascending: false }).limit(1);
+      if (readError) throw readError;
+      const w = rows && rows[0];
+      if (!w || !w.warehouse_name || !w.address || !w.city || !w.state || !/^\\d{6}$/.test(String(w.pincode || '')) || !w.proof_url) {
+        throw new Error('Complete warehouse name, full address, 6-digit PIN and upload warehouse proof before verification.');
+      }
+      if (String(w.status || '').toLowerCase() === 'verified') return true;
+      const { error } = await sb.from('merchant_warehouses').update({ status: 'verified', rejection_reason: null, reviewed_at: new Date().toISOString(), reviewed_by: null }).eq('id', w.id).eq('merchant_id', mid);
+      if (error) throw error;
+      merchantRowCache = null;
+      state.merchant = await DB.getMerchant();
+      return true;
+    },
     updateMerchant: async (patch) => {
       const mid = await requireMerchantId();
       const { error } = await sb.from('merchants').update(patch).eq('id', mid);
@@ -874,6 +891,8 @@ console.log("marchent.js v15 loaded");
     },
     // partner: 'medifinder' -> MediFinder India riders pick it up | 'courier' -> a third-party courier company delivers it
     dispatchOrder: async (order, partner, courierName, tracking) => {
+      const merchant = await DB.getMerchant();
+      if (String(merchant.warehouse?.status || '').toLowerCase() !== 'verified') throw new Error('Warehouse verification required. Verify your warehouse before dispatch.');
       const patch = { status: 'shipped', delivery_partner: partner };
       if (partner === 'courier') { patch.courier_name = courierName || 'Courier'; patch.courier_tracking = tracking || ''; }
       await DB.updateOrder(order.id, patch);
@@ -882,6 +901,8 @@ console.log("marchent.js v15 loaded");
       await notifyCustomer(order, { title: 'Order on the way', message: `Your order ${order.code} has been handed over to ${who}.`, orderCode: order.code });
     },
     autoDispatch: async (order, preferredProvider) => {
+      const merchant = await DB.getMerchant();
+      if (String(merchant.warehouse?.status || '').toLowerCase() !== 'verified') return { ok: false, error: new Error('Warehouse verification required. Verify your warehouse before dispatch.') };
       if (!COURIER_AUTO) return { ok: false, manual: true };
       try {
         const { data, error } = await sb.functions.invoke('courier', { body: { action: 'dispatch', order_id: order.code, provider_preference: preferredProvider || 'auto' } });
@@ -1866,6 +1887,14 @@ console.log("marchent.js v15 loaded");
       </div>`).join('');
     const os = week ? week.orderStatus : null;
 
+    const warehouseVerified = String(m?.warehouse?.status || '').toLowerCase() === 'verified';
+    const warehouseReady = !!(m?.warehouse?.warehouseName && m?.warehouse?.address && m?.warehouse?.city && m?.warehouse?.state && /^\\d{6}$/.test(String(m?.warehouse?.pincode || '')) && m?.warehouse?.proof);
+    const warehouseBanner = warehouseVerified ? '' : `
+      <div class="card" style="border-left:4px solid #dc2626;background:#fff5f5;margin-bottom:14px;padding:14px">
+        <b style="color:#b91c1c">⚠ Warehouse verification required</b>
+        <p class="cell-muted" style="font-size:13px;margin:5px 0 10px">Without a verified warehouse, you cannot dispatch any order. ${warehouseReady ? 'Verify your warehouse now to enable dispatch.' : 'Complete your warehouse details and upload proof, then verify it.'}</p>
+        <button class="btn btn-primary btn-sm" data-warehouse-verify>${warehouseReady ? 'Verify warehouse' : 'Complete warehouse details'}</button>
+      </div>`;
     const notVerifiedBanner = (m && m.kyc.status !== 'verified') ? `
     <div class="card" style="border-left:4px solid var(--amber-500,#f59e0b);margin-bottom:14px">
       <b>Your products are hidden from customers</b>
@@ -1874,6 +1903,7 @@ console.log("marchent.js v15 loaded");
     </div>` : '';
     return `
     ${notVerifiedBanner}
+    ${warehouseBanner}
     <div class="page-head">
       <div><h1>Dashboard</h1><p class="page-sub">Welcome back${m && m.ownerName ? ', ' + esc(m.ownerName.split(' ')[0]) : ''}</p></div>
       <div class="page-head-actions">
@@ -2072,10 +2102,10 @@ console.log("marchent.js v15 loaded");
           ${!courier && !order.rider && order.status === 'shipped' ? '<div class="review-row"><span>Rider</span><span>Waiting for a rider to accept</span></div>' : ''}
         </div>` : ''}
 
-        ${['shipped', 'picked_up', 'delivered'].includes(order.status) ? `
+        ${['accepted', 'shipped', 'picked_up', 'delivered'].includes(order.status) ? `
         <div class="card panel">
-          <div class="panel-head"><h3>${courier ? 'Receipts (2)' : 'Receipt'}</h3></div>
-          ${courier ? `<div class="review-row"><span>${esc(order.courierName || 'Courier')} shipping label${order.courierTracking ? ' · AWB ' + esc(order.courierTracking) : ''}</span><span><button class="btn btn-outline btn-sm" data-order-action="label" data-order-id="${order.id}"${order.courierProvider ? '' : ' disabled title="Shipment was entered manually - no courier label exists"'}>${icon('truck')}<span>Download label</span></button></span></div>` : ''}
+          <div class="panel-head"><h3>${courier && ['shipped', 'picked_up', 'delivered'].includes(order.status) ? 'Receipts (2)' : 'MediFinder Invoice'}</h3></div>
+          ${courier && ['shipped', 'picked_up', 'delivered'].includes(order.status) ? `<div class="review-row"><span>${esc(order.courierName || 'Courier')} shipping label${order.courierTracking ? ' · AWB ' + esc(order.courierTracking) : ''}</span><span><button class="btn btn-outline btn-sm" data-order-action="label" data-order-id="${order.id}"${order.courierProvider ? '' : ' disabled title="Shipment was entered manually - no courier label exists"'}>${icon('truck')}<span>Download label</span></button></span></div>` : ''}
           <div class="review-row"><span>MediFinder India order receipt<br><small>Open it to download, or to verify / sign as the seller</small></span><span><button class="btn btn-primary btn-sm" data-order-action="receipt" data-order-id="${order.id}"><span>Open receipt</span></button></span></div>
         </div>` : ''}
 
@@ -2174,6 +2204,15 @@ console.log("marchent.js v15 loaded");
     });
   }
 
+  AFTER.dashboard = () => {
+    document.querySelector('[data-warehouse-verify]')?.addEventListener('click', async (e) => {
+      const b=e.currentTarget;
+      if (!state.merchant?.warehouse?.warehouseName) { navigate('kyc-wizard'); return; }
+      BtnState.start(b, 'Verifying…');
+      try { await DB.verifyWarehouse(); await BtnState.ok(b, 'Verified ✓', 600); showToast('Warehouse verified. Dispatch is now enabled.'); render(); }
+      catch(err) { BtnState.fail(b, 'Verify warehouse'); showToast(err.message || 'Warehouse verification failed', 'error'); }
+    });
+  };
   AFTER.orders = () => {
     document.getElementById('orderSearch')?.addEventListener('input', (e) => { state.filters.orders.q = e.target.value; renderOrdersOnly('orderSearch'); });
     document.querySelectorAll('[data-order-filter]').forEach(b => b.addEventListener('click', () => { state.filters.orders.status = b.dataset.orderFilter; renderOrdersOnly(); }));
@@ -4902,7 +4941,7 @@ console.log("marchent.js v15 loaded");
 
     <div class="nav-section-label">BUSINESS</div>
     <div class="profile-list">${businessRows}
-      <div class="profile-row card" data-profile-action="warehouse">${icon('store')}<span class="profile-row-label"><b>Warehouse Name</b><small style="display:block;color:var(--ink-500);font-size:11.5px;margin-top:2px">${esc(m.warehouse?.warehouseName || 'Add from KYC warehouse')}</small></span><span class="cell-muted" style="font-size:12px">${String(m.warehouse?.status || 'pending').toLowerCase() === 'verified' ? 'Verify OTP' : 'KYC pending'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
+      <div class="profile-row card" data-profile-action="warehouse">${icon('store')}<span class="profile-row-label"><b>Warehouse Name</b><small style="display:block;color:var(--ink-500);font-size:11.5px;margin-top:2px">${esc(m.warehouse?.warehouseName || 'Add from KYC warehouse')}</small></span><span class="cell-muted" style="font-size:12px">${String(m.warehouse?.status || 'pending').toLowerCase() === 'verified' ? 'Verified ✓' : 'Verify now'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="hours">${icon('clock')}<span class="profile-row-label">Opening / Closing Hours</span><span class="cell-muted" style="font-size:12.5px">${esc(String(m.openingTime || '09:00').slice(0,5))} – ${esc(String(m.closingTime || '21:00').slice(0,5))}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
     </div>
 
