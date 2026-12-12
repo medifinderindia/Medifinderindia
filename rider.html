@@ -192,6 +192,14 @@
                     <small style="display:block; margin-top:8px; text-align:center; color:var(--text-muted); font-size:0.72rem;">Only today's earning (not already requested) can be requested for payout.</small>
                 </div>
 
+                <section class="rider-cod-settlement-card" id="riderCodSettlementCard" aria-labelledby="riderCodTitle">
+                    <div class="rider-cod-settlement-head"><div><p class="rider-cod-eyebrow">COD REMITTANCE</p><h3 id="riderCodTitle">Submit collected COD</h3><p class="rider-cod-subtitle">Send the full COD amount collected from customers to MediFinder India. Your delivery earnings stay separate.</p></div><span class="rider-cod-icon" aria-hidden="true">₹</span></div>
+                    <div class="rider-cod-metrics"><div><small>Amount to submit</small><strong id="riderCodDueAmount">₹0.00</strong></div><div><small>Delivered COD orders</small><strong id="riderCodDueOrders">0</strong></div></div>
+                    <div class="rider-cod-note">Your rider earnings are not deducted from COD remittance.</div>
+                    <div class="rider-cod-actions"><button type="button" id="riderCodPayBtn" onclick="createRiderCodPayment()">Pay full COD via FamGateway</button><button type="button" id="riderCodRefreshBtn" onclick="loadRiderCodSettlement()">Refresh status</button></div>
+                    <p class="rider-cod-status" id="riderCodStatus" role="status" aria-live="polite">Loading COD settlement…</p>
+                    <div class="rider-cod-history-wrap"><h4>COD settlement history</h4><div id="riderCodHistory"><p>No settlement history yet.</p></div></div>
+                </section>
                 <div class="graph-box trend-up" id="trendGraphContainer">
                     <div class="graph-header">
                         <span class="trend-title">Profit Analysis</span>
