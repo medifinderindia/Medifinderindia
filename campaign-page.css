@@ -459,7 +459,7 @@ body.mf-cp-home #mf-offers{display:none!important}
 #page-campaign .cp-info-content{position:relative;z-index:1}
 #page-campaign .cp-info.cp-info-art h1{margin:0 0 8px!important;font-size:clamp(21px,4.8vw,32px)!important}
 #page-campaign .cp-campaign-marquee{overflow:hidden;width:100%;margin:8px 0 10px;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
-#page-campaign .cp-campaign-marquee-track{display:flex;align-items:center;gap:8px;width:max-content;animation:cpCampaignTicker 18s linear infinite;will-change:transform}
+#page-campaign .cp-campaign-marquee-track{display:flex;align-items:center;gap:8px;width:max-content;animation:cpCampaignTicker 12s linear infinite;will-change:transform}
 #page-campaign .cp-campaign-marquee:hover .cp-campaign-marquee-track{animation-play-state:paused}
 #page-campaign .cp-campaign-tag{flex:0 0 auto;white-space:nowrap}
 @keyframes cpCampaignTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
