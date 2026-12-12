@@ -109,8 +109,17 @@
             if (isHome) {
                 var dest = routeFor(readUser());
                 // keep a shared product link (?product=ID) when sending a logged-in user to user.html
-                var pm = location.search.match(/[?&]product=([^&#]+)/);
-                if (dest === 'user.html' && pm) dest += '?product=' + pm[1];
+                var productParams = new URLSearchParams(location.search);
+                var pm = productParams.get('product');
+                if (dest === 'user.html' && pm) {
+                    var resumeParams = new URLSearchParams();
+                    resumeParams.set('product', pm);
+                    var pendingAction = productParams.get('action');
+                    if (pendingAction === 'add' || pendingAction === 'buy') resumeParams.set('action', pendingAction);
+                    var pendingQty = productParams.get('qty');
+                    if (pendingQty && /^[1-9][0-9]?$/.test(pendingQty)) resumeParams.set('qty', pendingQty);
+                    dest += '?' + resumeParams.toString();
+                }
                 go(dest || 'index.html');       // unknown service type -> splash resolves it from the DB
             }
         }
