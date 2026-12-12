@@ -151,21 +151,51 @@
           return '<div class="cp-svc"><div class="pic">' + (safeImg(v.image) ? '<img src="' + esc(v.image) + '" alt="" loading="lazy">' : '<i class="fa-solid ' + SERVICE_ICON[v.type] + '"></i>') + '</div><div class="tx"><b>' + esc(v.label) + '</b><span>' + esc(v.description || '') + '</span></div>' +
             '<button class="cp-btn" data-cp="svc" data-type="' + esc(v.type) + '" data-id="' + esc(v.id) + '">Book now</button></div>'; }).join(''));
       case 'sponsor_strip': case 'sponsor_tiers':
-        var sp = (st.data.sponsors || []).filter(function (p) { return safeImg(p.logo); }); if (!sp.length) return '';
-        var tierNames = { presented_by: 'Presented by', powered_by: 'Powered by', co_powered_by: 'Co-powered by', associate: 'Associate', sponsored_by: 'Sponsored by', sponsor: 'Sponsored by' };
-        var partner = function (p) {
-          var im = '<img src="' + esc(safeImg(p.logo)) + '" alt="' + esc(p.name || 'Campaign partner') + '" loading="lazy">';
-          var u = safeWeb(p.url), logo = u ? '<a class="cp-partner-logo" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer sponsored" data-cp="sp">' + im + '</a>' : '<span class="cp-partner-logo">' + im + '</span>';
-          var tag = tierNames[p.tier] || 'Sponsored by';
-          return '<div class="cp-partner">' + logo + '<span class="cp-partner-tag">' + esc(tag) + '</span></div>';
-        };
-        return wrap(head(s) + '<div class="cp-partners" aria-label="Campaign partners">' + sp.map(partner).join('') + '</div>');
+        return sponsorSection(s);
       case 'custom_text_image':
         var im0 = imgs[0]; if (!im0 && !cfg.body) return '';
         return wrap(head(s) + (im0 ? imgBox(im0, cfg, false) : '') + (cfg.body ? '<p style="margin:10px 2px 0;font-size:.9rem;line-height:1.5;color:#454b57">' + esc(cfg.body) + '</p>' : '') +
           (cfg.cta_label && cfg.cta_target && !/^visit\\s*now$/i.test(String(cfg.cta_label).trim()) ? '<div style="margin-top:10px"><button class="cp-btn" data-cp="act" data-act="' + esc(cfg.cta_target) + '">' + esc(cfg.cta_label) + '</button></div>' : ''));
     }
     return '';
+  }
+  function campaignHero(c) {
+    var u = safeImg(c.image_url);
+    if (!u) return '';
+    return '<section class="cp-campaign-hero" aria-label="Campaign banner"><img src="' + esc(u) + '" alt="' + esc(c.title || 'MediFinder India campaign') + '" fetchpriority="high" decoding="async"></section>';
+  }
+  function sponsorSection(s) {
+    var all = (st.data.sponsors || []).filter(function (p) { return safeImg(p.logo); });
+    if (!all.length) return '';
+    var labels = {
+      presented_by: 'Presented by', presented: 'Presented by',
+      powered_by: 'Powered by', powered: 'Powered by',
+      co_powered_by: 'Co-powered by', co_powered: 'Co-powered by', 'co-powered_by': 'Co-powered by',
+      associate: 'Associate partners', associate_sponsor: 'Associate partners',
+      sponsored_by: 'Sponsored by', sponsor: 'Sponsored by', sponsored: 'Sponsored by'
+    };
+    var order = ['presented_by','presented','powered_by','powered','co_powered_by','co_powered','co-powered_by','associate','associate_sponsor','sponsored_by','sponsor','sponsored'];
+    var groups = [], seen = {};
+    all.forEach(function (p) {
+      var raw = String(p.tier || 'sponsored_by').toLowerCase().replace(/[ -]+/g, '_');
+      var key = labels[raw] ? raw : 'sponsored_by';
+      if (!seen[key]) { seen[key] = { label: labels[key] || 'Sponsored by', items: [] }; groups.push(key); }
+      seen[key].items.push(p);
+    });
+    groups.sort(function(a,b){ return order.indexOf(a)-order.indexOf(b); });
+    function item(p) {
+      var im = '<img src="' + esc(safeImg(p.logo)) + '" alt="' + esc(p.name || 'Campaign partner') + '" loading="lazy">';
+      var u = safeWeb(p.url);
+      var logo = u ? '<a class="cp-partner-logo" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer sponsored" data-cp="sp">' + im + '</a>' : '<span class="cp-partner-logo">' + im + '</span>';
+      return '<div class="cp-partner">' + logo + (p.name ? '<span class="cp-partner-name">' + esc(p.name) + '</span>' : '') + '</div>';
+    }
+    var rows = groups.map(function(k) {
+      var g = seen[k], cards = g.items.map(item).join('');
+      var moving = g.items.length > 4;
+      return '<div class="cp-sponsor-tier"><div class="cp-sponsor-tier-title">' + esc(g.label) + '</div><div class="cp-sponsor-viewport"><div class="cp-sponsor-track' + (moving ? ' is-moving' : '') + '">' + cards + (moving ? cards : '') + '</div></div></div>';
+    }).join('');
+    return '<section class="cp-sec cp-sponsor-section" aria-label="Campaign sponsors">' +
+      '<div class="cp-sec-h"><h2>' + esc(s.title || 'Campaign partners') + '</h2></div>' + rows + '</section>';
   }
   function campaignTags(c) {
     var raw = Array.isArray(c.tags) ? c.tags : (c.tagline ? [c.tagline] : []);
@@ -227,7 +257,7 @@
     var hasSpSec = (d.sections || []).some(function (s) { return s.type === 'sponsor_tiers' || s.type === 'sponsor_strip'; });
     var autoSp = !hasSpSec && (d.sponsors || []).length ? section({ id: 'auto-sponsors', type: 'sponsor_tiers', title: 'Campaign partners', config: {}, images: [] }) : '';
     var bg = safeImg(c.image_url), backdrop = bg ? ' style="--cp-campaign-bg:url(&quot;' + esc(bg) + '&quot;)"' : '';
-    return '<div class="cp-campaign-surface"' + backdrop + '>' + h + (auto ? '' : chips()) + secs + autoSv + auto + fallback + autoSp + empty + campaignLegal(c) + '</div>';
+    return '<div class="cp-campaign-surface">' + campaignHero(c) + h + (auto ? '' : chips()) + secs + autoSv + auto + fallback + autoSp + empty + campaignLegal(c) + '</div>';
   }
   function render() { $('cp-root').innerHTML = buildHTML(); bindTracks(); startTimer(); paintCart(); }
   // Admin live preview: same renderer, no page state touched. Returns HTML only.
