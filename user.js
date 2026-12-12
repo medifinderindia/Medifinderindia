@@ -2411,7 +2411,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
                     mrp: row.mrp,
                     img: row.image_url || row.image_url_2 || row.image_url_3 || row.image_url_4,
                     image_url: row.image_url || row.image_url_2 || row.image_url_3 || row.image_url_4,
-                    images: [row.image_url, row.image_url_2, row.image_url_3, row.image_url_4].filter(function (x) { return typeof x === 'string' && /^https?:\\/\\//i.test(x); }),
+                    images: [row.image_url, row.image_url_2, row.image_url_3, row.image_url_4].filter(function (x) { return typeof x === 'string' && /^https?:\/\//i.test(x); }),
                     merchantId: row.merchant_id,
                     category: row.category,
                     isRx: row.is_rx === true || String(row.is_rx).toLowerCase() === 'true' || String(row.prescription_req || '').toLowerCase() === 'yes',
