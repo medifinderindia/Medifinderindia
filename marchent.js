@@ -183,24 +183,43 @@ console.log("marchent.js v15 loaded");
   const PRODUCT_BUCKET = 'products';   // existing public storage bucket (authenticated upload)
   let productsCache = null;
   let merchantIdCache = null;
-  if (sb) sb.auth.onAuthStateChange((evt) => { if (evt === 'SIGNED_OUT') { merchantIdCache = null; productsCache = null; } });
+  let merchantAuthUidCache = null;
+  if (sb) sb.auth.onAuthStateChange((evt, session) => {
+    const nextUid = session && session.user ? session.user.id : null;
+    if (evt === 'SIGNED_OUT' || (merchantAuthUidCache && nextUid && nextUid !== merchantAuthUidCache)) {
+      merchantIdCache = null;
+      merchantAuthUidCache = null;
+      productsCache = null;
+    }
+  });
 
   function appError(code, message) { const e = new Error(message); e.code = code; return e; }
 
   async function requireMerchantId() {
-    if (merchantIdCache) return merchantIdCache;
     if (!sb) throw appError('NO_SUPABASE', 'The Supabase library could not be loaded.');
     const { data: s, error: sErr } = await sb.auth.getSession();
     if (sErr) throw sErr;
     const user = s && s.session ? s.session.user : null;
     if (!user) throw appError('AUTH_REQUIRED', 'Please sign in.');
-    // same relationship the RLS policies use: merchants.auth_user_id = auth.uid() OR merchants.email = auth.email()
-    const filters = [`auth_user_id.eq.${user.id}`];
-    if (user.email) filters.push(`email.eq."${user.email}"`);
-    const { data, error } = await sb.from('merchants').select('id').or(filters.join(',')).order('id', { ascending: true }).limit(1);
+
+    // Cache by the active Auth UID, never reuse a merchant ID from a previous login.
+    if (merchantIdCache && merchantAuthUidCache === user.id) return merchantIdCache;
+
+    // Prefer the exact Auth UID relationship. Only fall back to email for legacy merchant accounts.
+    let { data, error } = await sb.from('merchants').select('id')
+      .eq('auth_user_id', user.id).order('id', { ascending: true }).limit(1);
     if (error) throw error;
+    if (!data || !data.length) {
+      if (!user.email) throw appError('NO_MERCHANT', 'No merchant account is linked to this login.');
+      const fallback = await sb.from('merchants').select('id')
+        .eq('email', user.email).order('id', { ascending: true }).limit(1);
+      data = fallback.data;
+      error = fallback.error;
+      if (error) throw error;
+    }
     if (!data || !data.length) throw appError('NO_MERCHANT', 'No merchant account is linked to this login.');
     merchantIdCache = data[0].id;
+    merchantAuthUidCache = user.id;
     return merchantIdCache;
   }
 
