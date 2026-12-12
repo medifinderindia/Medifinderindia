@@ -1,0 +1,6 @@
+grant select on public.dispatch_compliance_settings to authenticated;
+drop policy if exists dispatch_compliance_settings_authenticated_read on public.dispatch_compliance_settings;
+create policy dispatch_compliance_settings_authenticated_read
+on public.dispatch_compliance_settings
+for select to authenticated
+using (true);

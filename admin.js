@@ -272,6 +272,10 @@ async function loadOrdersFromDB(){
     created: o.created_at,
     _raw: o,
   }));
+  const { data: changeRequests, error: changeError } = await supabase.from('order_help_requests')
+    .select('*').in('request_type',['address','date']).order('created_at',{ascending:false}).limit(300);
+  if(changeError) console.warn('[Admin] Order change requests could not load:',changeError);
+  DATA.orderChangeRequests = changeRequests || [];
 }
 
 async function loadRidersFromDB(){
@@ -864,6 +868,7 @@ const DATA = {
   orders: [
     // Loaded live from Supabase (public.orders) by loadOrdersFromDB() — see bottom of file.
   ],
+  orderChangeRequests: [], // Customer address/date change requests awaiting Admin review.
   products: [
     // Loaded live from Supabase (public.medicines) by loadProductsFromDB() — see bottom of file.
   ],
@@ -1202,6 +1207,17 @@ VIEWS.orders = () => {
           ${['pending','accepted'].includes(r.status) ? `<button class="btn sm danger" data-act="order-reject" data-id="${r.id}">Reject</button>` : ''}
         </div>`},
     ], rows, {emptyText:"No orders in this filter."})}
+  </div></div>
+  <div class="view-head" style="margin-top:22px"><h2>Customer delivery change requests</h2><p>Review address and delivery date/time changes. Approved changes are applied to the order only before dispatch.</p></div>
+  <div class="card"><div class="card-body pad0">
+    ${renderTable("order-change-requests",[
+      {key:"order_id",label:"Order"},
+      {key:"request_type",label:"Request",render:r=>r.request_type==="address"?"Address change":"Delivery date"},
+      {key:"customer_message",label:"Details",render:r=>esc(r.customer_message||"—")},
+      {key:"created_at",label:"Requested",render:r=>fmtDateTime(r.created_at)},
+      {key:"status",label:"Status",render:r=>statusBadge(r.status)},
+      {key:"_actions",label:"",sortable:false,render:r=>r.status==="pending"?`<button class="btn sm primary" data-act="order-change-review" data-id="${r.id}">Review</button>`:"—"},
+    ],DATA.orderChangeRequests,{emptyText:"No customer change requests."})}
   </div></div>`;
 };
 
@@ -1899,10 +1915,19 @@ const Actions = {
     m.status="active"; m.license="verified"; m.kycReason=""; render(); toast("Merchant approved / KYC verified");   // instant
     const { error } = await supabase.rpc('approve_merchant_license', { merchant_id_input: m.id });
     if(error){ Object.assign(m, prev); render(); toast("Approve failed: "+error.message,"danger"); return; }
-    Promise.all([
-      supabase.from('merchants').update({ kyc_status:'approved', kyc_rejection_reason:'', signature_status: m.signature ? 'verified' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id),
-      supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Shop verified', message:'Your shop & drug licence have been verified. You are now live on MediFinder India.', type:'success', category:'kyc' })
-    ]).catch(e=>console.warn("[admin] merchant approve follow-up", e));
+    // approve_merchant_license is the single source of truth: it validates every required
+    // document and atomically sets license_status, bank_status, signature_status,
+    // signature_reviewed_at, kyc_status and merchant_kyc. Do not overwrite those fields
+    // here from the possibly stale client-side DATA.merchants cache.
+    const { error: notificationError } = await supabase.from('merchant_notifications').insert({
+      merchant_id:m.id, title:'Shop verified',
+      message:'Your shop & required documents, including receipt signature, have been verified. Your shop is now active on MediFinder India.',
+      type:'success', category:'kyc'
+    });
+    if (notificationError) console.warn("[admin] merchant verification notification failed", notificationError);
+    await loadMerchantsFromDB();
+    render();
+    toast("Merchant KYC and receipt signature verified");
   },
   "merchant-reject": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
     openModal(`Reject — ${m.name}`, `
@@ -1971,6 +1996,49 @@ const Actions = {
     if(error){ if(r0) r0.status=prev; render(); toast("Activate failed: "+error.message,"danger"); }
   },
 
+  "order-change-review": (el)=>{
+    const req=DATA.orderChangeRequests.find(x=>String(x.id)===String(el.dataset.id)); if(!req) return;
+    const d=req.request_data||{};
+    const details=req.request_type==="address"
+      ? '<div class="field"><label>Requested address</label><div class="cell-strong">'+esc(d.address||"—")+'</div></div>'
+      : '<div class="field"><label>Requested delivery slot</label><div class="cell-strong">'+esc((d.date||"")+" "+(d.time||""))+'</div></div>';
+    openModal("Review delivery change · "+esc(req.order_id),details+
+      '<div class="field"><label>Admin note (optional)</label><textarea id="orderChangeAdminNote" rows="2" maxlength="500"></textarea></div>',
+      '<button class="btn" data-close-modal>Close</button><button class="btn danger" data-act="order-change-decide" data-id="'+esc(req.id)+'" data-decision="rejected">Reject</button><button class="btn primary" data-act="order-change-decide" data-id="'+esc(req.id)+'" data-decision="approved">Approve &amp; apply</button>');
+  },
+  "order-change-decide": async (el)=>{
+    const req=DATA.orderChangeRequests.find(x=>String(x.id)===String(el.dataset.id)); if(!req||req.status!=="pending") return;
+    const note=$("#orderChangeAdminNote")?.value.trim()||"";
+    if(el.dataset.decision==="rejected"){
+      const {error}=await supabase.from("order_help_requests").update({status:"rejected",admin_notes:note||"Request rejected by Admin"}).eq("id",req.id).eq("status","pending");
+      if(error){toast("Could not reject request: "+error.message,"danger");return;}
+      await logAdminAction("Rejected "+req.request_type+" change request for "+req.order_id);
+      closeModal(); await refreshLiveData(); render(); toast("Change request rejected"); return;
+    }
+    const {data:order,error:loadError}=await supabase.from("orders").select("*").eq("order_id",req.order_id).maybeSingle();
+    if(loadError||!order){toast("Could not load order: "+(loadError?.message||"not found"),"danger");return;}
+    if(["shipped","broadcasted","picked_up","out_for_delivery","delivered","cancelled"].includes(String(order.status||"").toLowerCase())||order.courier_shipment_id||order.courier_order_id){
+      toast("This order has already entered dispatch. Contact the courier/customer support instead.","danger");return;
+    }
+    const d=req.request_data||{};
+    let patch={};
+    if(req.request_type==="address"){
+      const address=String(d.address||"").trim();
+      if(address.length<10){toast("The requested address is incomplete.","danger");return;}
+      patch={customer_address:address,delivery_address:address,address:address,delivery_address_updated_at:new Date().toISOString()};
+      const {data:{session}}=await supabase.auth.getSession();
+      if(session?.user?.id) patch.delivery_address_updated_by=session.user.id;
+    } else if(req.request_type==="date"){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(String(d.date||""))||!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(d.time||""))){toast("Requested date/time is invalid.","danger");return;}
+      patch.scheduled_delivery_at=new Date(d.date+"T"+d.time+":00+05:30").toISOString();
+    } else return;
+    const {error:updateError}=await supabase.from("orders").update(patch).eq("id",order.id);
+    if(updateError){toast("Could not apply change: "+updateError.message,"danger");return;}
+    const {error:requestError}=await supabase.from("order_help_requests").update({status:"applied",courier_sync_status:"not_required",admin_notes:note||"Approved and applied by Admin"}).eq("id",req.id).eq("status","pending");
+    if(requestError){toast("Order updated, but request status did not update: "+requestError.message,"danger");return;}
+    await logAdminAction("Approved "+req.request_type+" change request for "+req.order_id);
+    closeModal(); await refreshLiveData(); render(); toast("Customer delivery change approved and applied");
+  },
   "order-reject": (el)=>{ const o=DATA.orders.find(x=>x.id===el.dataset.id); if(!o) return;
     const reasons=["Out of stock","Prescription invalid / unclear","Shop is closed","Cannot deliver to this address","Product damaged / quality issue","Delivery service unavailable","Payment verification issue","Other — write your reason"];
     openModal("Reject order "+o.id, `<div class="field"><label>Reason *</label><select id="adminOrderRejectReason">${reasons.map((r,i)=>`<option value="${i}">${r}</option>`).join("")}</select></div><div class="field" id="adminOrderOtherWrap" hidden><label>Write your reason *</label><textarea id="adminOrderRejectOther" rows="3" maxlength="500" placeholder="Explain why this order is being rejected"></textarea></div><div class="field"><label>Additional note (optional)</label><textarea id="adminOrderRejectNote" rows="2" maxlength="200"></textarea></div>`,
@@ -2271,6 +2339,52 @@ const Actions = {
   "admin-reset":    (el)=> adminManage(el.dataset.id, "reset"),
   "admin-delete":   (el)=> adminManage(el.dataset.id, "delete"),
 
+  "kyc-correction-review": (el)=>{
+    const t=(DATA.raw.merchantKycCorrections||[]).find(x=>String(x.id)===String(el.dataset.id)); if(!t) return;
+    openModal("KYC correction · "+esc(t.field_label),`
+      ${detailRow("Merchant ID",esc(t.merchant_id))}
+      ${detailRow("Field",esc(t.field_label))}
+      ${detailRow("Current value",esc(t.old_value||"—"))}
+      ${detailRow("Requested value",esc(t.requested_value||"—"))}
+      ${t.document_url?`<div class="field"><label>Replacement document</label><a href="${esc(t.document_url)}" target="_blank" rel="noopener">Open uploaded proof</a></div>`:""}
+      ${detailRow("Merchant reason",esc(t.reason))}
+      <div class="field"><label>Admin note / reason (required for rejection)</label><textarea id="kycCorrectionAdminNote" rows="3" maxlength="600" placeholder="Review note or reason for rejection"></textarea></div>`,
+      `<button class="btn" data-close-modal>Close</button><button class="btn danger" data-act="kyc-correction-decide" data-id="${esc(t.id)}" data-decision="rejected">Reject</button><button class="btn primary" data-act="kyc-correction-decide" data-id="${esc(t.id)}" data-decision="approved">Approve &amp; update KYC</button>`);
+  },
+  "kyc-correction-decide": async (el)=>{
+    const note=($("#kycCorrectionAdminNote")?.value||"").trim();
+    if(el.dataset.decision==="rejected" && note.length<5){toast("Enter a clear rejection reason (at least 5 characters).","danger");return;}
+    const {error}=await supabase.rpc("admin_review_merchant_kyc_correction",{p_ticket_id:el.dataset.id,p_decision:el.dataset.decision,p_admin_note:note});
+    if(error){toast("Could not review correction: "+error.message,"danger");return;}
+    await logAdminAction((el.dataset.decision==="approved"?"Approved":"Rejected")+" merchant KYC correction ticket "+el.dataset.id);
+    closeModal(); await loadPartnerExtras(); await loadMerchantsFromDB(); render(); toast(el.dataset.decision==="approved"?"KYC correction approved and audit logged":"KYC correction rejected");
+  },
+  "kyc-edit-merchant": async (el)=>{
+    const id=Number(el.dataset.id);
+    const {data:m,error}=await supabase.from("merchants").select("*").eq("id",id).single();
+    if(error||!m){toast("Could not load merchant KYC data: "+(error?.message||"not found"),"danger");return;}
+    const fields=[
+      ["shop_name","Shop name"],["owner_name","Owner name"],["phone","Phone"],["email","Email"],["address","Address"],["city","City"],["district","District"],["state","State"],["pincode","PIN code"],["latitude","GPS latitude"],["longitude","GPS longitude"],["business_category","Business category"],["about_shop","About shop"],
+      ["business_proof_type","Business proof type"],["business_proof_img","Business proof document"],["license_id","Drug licence number"],["license_expiry","Drug licence expiry"],["license_img","Drug licence document"],["id_proof_type","ID type"],["id_proof_number","ID number"],["id_proof_img","ID proof document"],["bank_account_holder","Bank account holder"],["bank_no","Bank account number"],["ifsc_code","IFSC"],["upi_id","UPI ID"],["bank_image","Bank proof"],["gstin","GSTIN"],["gst_img","GST certificate"],["trade_license_no","Trade licence number"],["trade_license_img","Trade licence document"],["fssai_no","FSSAI number"],["fssai_expiry","FSSAI expiry"],["fssai_img","FSSAI document"],["pharmacist_reg_no","Pharmacist registration"],["pharmacist_img","Pharmacist proof"],["brand_info","Brand / manufacturer"],["invoice_img","Purchase invoice"],["extra_permit_no","Additional permit number"],["extra_permit_img","Additional permit document"],["signature_url","Receipt signature"]
+    ];
+    openModal("Edit merchant KYC · "+(m.shop_name||m.merchant_name||id),`
+      <div class="field"><label>KYC field</label><select id="adminKycField">${fields.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div>
+      <div class="field"><label>Correct value / document URL</label><textarea id="adminKycValue" rows="3"></textarea></div>
+      <div class="field"><label>Reason for change *</label><textarea id="adminKycReason" rows="2" minlength="5" placeholder="Why is this admin correction required?"></textarea></div>`,
+      `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="kyc-edit-save" data-id="${id}">Save correction</button>`);
+    const sel=$("#adminKycField"), val=$("#adminKycValue");
+    const sync=()=>{val.value=m[sel.value]??"";};
+    sel.addEventListener("change",sync); sync();
+  },
+  "kyc-edit-save": async (el)=>{
+    const field=$("#adminKycField").value, value=$("#adminKycValue").value, reason=$("#adminKycReason").value.trim();
+    if(reason.length<5){toast("A correction reason is required.","danger");return;}
+    const {error}=await supabase.rpc("admin_update_merchant_kyc_field",{p_merchant_id:Number(el.dataset.id),p_field_key:field,p_new_value:value,p_reason:reason});
+    if(error){toast("KYC update failed: "+error.message,"danger");return;}
+    await logAdminAction("Admin corrected merchant KYC field "+field+" for merchant "+el.dataset.id+" — "+reason);
+    closeModal(); await loadMerchantsFromDB(); await loadPartnerExtras(); render(); toast("KYC information updated and audit logged");
+  },
+
 };
 
 function setStatus(arr,id,status){ const item=arr.find(x=>x.id===id); if(item) item.status=status; render(); }
@@ -2280,7 +2394,7 @@ function promptAdd(title, label, onSave){
   $("#promptSaveBtn").addEventListener("click", ()=>{ const v=$("#promptVal").value.trim(); if(!v){ toast("This field is required","danger"); return; } closeModal(); onSave(v); });
 }
 
-DATA.raw = { merchantKyc:[], merchantWarehouses:[], riderKyc:[], nurseKyc:[], collectorKyc:[], collectors:[], ambulance:[] };
+DATA.raw = { merchantKyc:[], merchantWarehouses:[], riderKyc:[], nurseKyc:[], collectorKyc:[], collectors:[], ambulance:[], merchantKycCorrections:[], merchantKycAudit:[], dispatchAlerts:[] };
 DATA.payouts = { merchant:[], rider:[], nurse:[], collector:[], ambulance:[] };
 
 const isUrl = (v)=> /^https?:\/\//i.test(String(v||""));
@@ -2328,6 +2442,9 @@ function jsonDocs(obj, bucket, prefix){
 async function loadPartnerExtras(){
   const R = DATA.raw;
   R.merchantKyc = await safeSelect("merchant_kyc");
+  R.merchantKycCorrections = await safeSelect("merchant_kyc_correction_tickets");
+  R.merchantKycAudit = await safeSelect("merchant_kyc_audit_log");
+  R.dispatchAlerts = await safeSelect("dispatch_compliance_alerts");
   R.merchantWarehouses = await safeSelect("merchant_warehouses");
   R.riderKyc = await safeSelect("rider_kyc_application");
   R.nurseKyc = await safeSelect("nurse_kyc");
@@ -2486,7 +2603,27 @@ VIEWS.kyc = () => {
     {key:"status",label:"Status",render:r=>statusBadge(r.status)},
     {key:"_a",label:"",sortable:false,render:r=>`<button class="btn sm" data-act="kyc-detail" data-kind="${r.kind}" data-id="${esc(r.id)}">Details</button>`},
   ], rows, {emptyText:"Nothing in this KYC filter."})}
-  </div></div>`;
+  </div></div>
+  ${st.tab==="merchant" ? `
+    <div class="view-head" style="margin-top:18px"><h2>Verified KYC correction tickets</h2><p>Review merchant-requested changes. Approved changes are recorded in the KYC audit log.</p></div>
+    <div class="card"><div class="card-body pad0">${renderTable("merchant-kyc-corrections",[
+      {key:"merchant_id",label:"Merchant ID"},
+      {key:"field_label",label:"Requested field"},
+      {key:"reason",label:"Reason",render:r=>`<div style="max-width:260px;white-space:normal">${esc(r.reason||"")}</div>`},
+      {key:"created_at",label:"Requested",render:r=>fmtTs(r.created_at)},
+      {key:"status",label:"Status",render:r=>statusBadge(r.status)},
+      {key:"_a",label:"",sortable:false,render:r=>r.status==="pending"?`<button class="btn sm primary" data-act="kyc-correction-review" data-id="${esc(r.id)}">Review</button>`:`<span class="cell-sub">${esc(r.admin_note||"Reviewed")}</span>`},
+    ],(DATA.raw.merchantKycCorrections||[]),{emptyText:"No KYC correction tickets."})}</div></div>
+    <div class="view-head" style="margin-top:18px"><h2>Dispatch compliance alerts</h2><p>Invoice and shipping-label confirmations that require Admin attention.</p></div>
+    <div class="card"><div class="card-body pad0">${renderTable("dispatch-compliance-alerts",[
+      {key:"shop_name",label:"Shop"},
+      {key:"order_id",label:"Order"},
+      {key:"alert_type",label:"Issue",render:r=>esc(r.alert_type==="invoice_not_verified"?"Invoice not verified":"Shipping label not printed / attached")},
+      {key:"message",label:"Details",render:r=>`<div style="max-width:320px;white-space:normal">${esc(r.message)}</div>`},
+      {key:"created_at",label:"Time",render:r=>fmtTs(r.created_at)},
+      {key:"status",label:"Status",render:r=>statusBadge(r.status)},
+    ],(DATA.raw.dispatchAlerts||[]).filter(a=>a.status==="open"),{emptyText:"No open dispatch compliance alerts."})}</div></div>` : ""}
+  `;
 };
 function kycFind(kind,id){ return kycAllRows().find(r=>r.kind===kind && String(r.id)===String(id)); }
 
@@ -2793,9 +2930,10 @@ Object.assign(Actions, {
           <figcaption style="padding:6px 8px;font-size:12px;font-weight:600;border-top:1px solid var(--line,#eee)">${esc(d.label)}</figcaption>
         </figure>`).join("")}</div>
         <div class="hint" style="margin-top:6px">Tap a document to view it full size.</div>` : `<div class="cell-sub">No documents uploaded.</div>`}
+      ${r.kind==="merchant" ? (()=>{const logs=(DATA.raw.merchantKycAudit||[]).filter(x=>String(x.merchant_id)===String(r.id)).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,12);return `<div class="hint" style="font-weight:600;margin:14px 0 4px">KYC correction audit history</div>${logs.length?logs.map(x=>`<div class="review-row"><span><b>${esc(x.field_key)}</b><div class="cell-sub">${esc(x.reason)}</div><div class="cell-sub">${fmtTs(x.created_at)} · ${x.changed_by_admin?"Admin":"Merchant"}</div></span><span class="cell-sub">${esc(x.old_value||"—")} → ${esc(x.new_value||"—")}</span></div>`).join(""):`<div class="cell-sub">No admin corrections recorded.</div>`}`})():""}
       <div class="hint" style="font-weight:600;margin:14px 0 4px">KYC history</div>
       ${detailRow("Submitted", esc(r.submitted||"—"))}${detailRow("Current status", r.kind==="merchant" && r.wasPreviouslyApproved && r.status==="pending" ? "Re-Approval Required" : statusBadge(r.status))}${r.reason ? detailRow("Reject reason", esc(r.reason)) : ""}`,
-      `<button class="btn" data-close-modal>Close</button>` + (r.status==="pending" ? `
+      `<button class="btn" data-close-modal>Close</button>` + (r.kind==="merchant" ? `<button class="btn" data-act="kyc-edit-merchant" data-id="${esc(r.id)}">Edit KYC data</button>` : "") + (r.status==="pending" ? `
         <button class="btn danger" data-act="kyc-reject" data-kind="${r.kind}" data-id="${esc(r.id)}">Reject</button>
         <button class="btn primary" data-act="kyc-approve" data-kind="${r.kind}" data-id="${esc(r.id)}">${r.kind==="merchant" && r.wasPreviouslyApproved ? "Re-Approve" : "Approve"}</button>` : ""));
     hydrateKycDocs(); // show the uploaded document images inline (pending AND verified/rejected)
@@ -3334,6 +3472,8 @@ subscribeLiveData = function(){
   supabase.channel("admin-commission-live").on("postgres_changes",{event:"*",schema:"public",table:"commission_rules"},reload(loadCommissionRules)).subscribe();
   supabase.channel("admin-collector-commission-live").on("postgres_changes",{event:"*",schema:"public",table:"collector_commission_payments"},()=>{loadPartnerExtras().then(renderSoft)}).subscribe();
   supabase.channel("admin-controls-live").on("postgres_changes",{event:"*",schema:"public",table:"platform_controls"},reload(loadPlatformControls)).subscribe();
+  supabase.channel("admin-merchant-kyc-corrections-live").on("postgres_changes",{event:"*",schema:"public",table:"merchant_kyc_correction_tickets"},(payload)=>loadPartnerExtras().then(()=>{render();if(payload.eventType==="INSERT")toast("New merchant KYC correction ticket","default");})).subscribe();
+  supabase.channel("admin-dispatch-compliance-live").on("postgres_changes",{event:"*",schema:"public",table:"dispatch_compliance_alerts"},(payload)=>loadPartnerExtras().then(()=>{render();if(payload.eventType==="INSERT")toast("Dispatch compliance alert: "+(payload.new?.shop_name||"Merchant")+" · Order "+(payload.new?.order_id||""),"danger");})).subscribe();
 };
 
 (function(){

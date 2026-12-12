@@ -183,24 +183,43 @@ console.log("marchent.js v15 loaded");
   const PRODUCT_BUCKET = 'products';   // existing public storage bucket (authenticated upload)
   let productsCache = null;
   let merchantIdCache = null;
-  if (sb) sb.auth.onAuthStateChange((evt) => { if (evt === 'SIGNED_OUT') { merchantIdCache = null; productsCache = null; } });
+  let merchantAuthUidCache = null;
+  if (sb) sb.auth.onAuthStateChange((evt, session) => {
+    const nextUid = session && session.user ? session.user.id : null;
+    if (evt === 'SIGNED_OUT' || (merchantAuthUidCache && nextUid && nextUid !== merchantAuthUidCache)) {
+      merchantIdCache = null;
+      merchantAuthUidCache = null;
+      productsCache = null;
+    }
+  });
 
   function appError(code, message) { const e = new Error(message); e.code = code; return e; }
 
   async function requireMerchantId() {
-    if (merchantIdCache) return merchantIdCache;
     if (!sb) throw appError('NO_SUPABASE', 'The Supabase library could not be loaded.');
     const { data: s, error: sErr } = await sb.auth.getSession();
     if (sErr) throw sErr;
     const user = s && s.session ? s.session.user : null;
     if (!user) throw appError('AUTH_REQUIRED', 'Please sign in.');
-    // same relationship the RLS policies use: merchants.auth_user_id = auth.uid() OR merchants.email = auth.email()
-    const filters = [`auth_user_id.eq.${user.id}`];
-    if (user.email) filters.push(`email.eq."${user.email}"`);
-    const { data, error } = await sb.from('merchants').select('id').or(filters.join(',')).order('id', { ascending: true }).limit(1);
+
+    // Cache by the active Auth UID, never reuse a merchant ID from a previous login.
+    if (merchantIdCache && merchantAuthUidCache === user.id) return merchantIdCache;
+
+    // Prefer the exact Auth UID relationship. Only fall back to email for legacy merchant accounts.
+    let { data, error } = await sb.from('merchants').select('id')
+      .eq('auth_user_id', user.id).order('id', { ascending: true }).limit(1);
     if (error) throw error;
+    if (!data || !data.length) {
+      if (!user.email) throw appError('NO_MERCHANT', 'No merchant account is linked to this login.');
+      const fallback = await sb.from('merchants').select('id')
+        .eq('email', user.email).order('id', { ascending: true }).limit(1);
+      data = fallback.data;
+      error = fallback.error;
+      if (error) throw error;
+    }
     if (!data || !data.length) throw appError('NO_MERCHANT', 'No merchant account is linked to this login.');
     merchantIdCache = data[0].id;
+    merchantAuthUidCache = user.id;
     return merchantIdCache;
   }
 
@@ -507,6 +526,8 @@ console.log("marchent.js v15 loaded");
       prescriptionUrl: r.prescription_url || r.rx_prescription_url || '',
       partner: r.delivery_partner || (['shipped', 'picked_up'].includes(status) ? 'medifinder' : ''),
       courierName: r.courier_name || '', courierTracking: r.courier_tracking || '', courierProvider: r.courier_provider || '', courierShipmentId: r.courier_shipment_id || '', courierOrderId: r.courier_order_id || '', courierCost: num(r.courier_cost),
+      invoiceVerifiedAt: r.invoice_verified_at || null, invoiceDownloadedAt: r.invoice_downloaded_at || null,
+      labelDownloadedAt: r.label_downloaded_at || null, labelPrintConfirmedAt: r.label_print_confirmed_at || null,
       deliverySpeed: r.delivery_speed || 'manual',
       coupon: r.coupon_code || '', cancelReason: r.cancellation_reason || '',
       createdAt: r.created_at, deliveredAt: r.delivered_at
@@ -836,11 +857,20 @@ console.log("marchent.js v15 loaded");
       return list;
     },
     getOrder: async (id) => (await DB.getOrders()).find(o => o.id === id),
+    getKycCorrectionTickets: async () => {
+      const mid = await requireMerchantId();
+      const { data, error } = await sb.from('merchant_kyc_correction_tickets').select('id,field_label,reason,status,admin_note,created_at,reviewed_at').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(30);
+      if (error) throw error; return data || [];
+    },
+    createKycCorrectionTicket: async (field, value, documentUrl, reason) => {
+      const { data, error } = await sb.rpc('merchant_submit_kyc_correction', { p_field_key: field, p_requested_value: value || null, p_document_url: documentUrl || null, p_reason: reason });
+      if (error) throw error; return data;
+    },
     updateOrder: async (id, patch) => {
       const mid = await requireMerchantId();
       const { data, error } = await sb.from('orders').update(patch).eq('id', id).eq('merchant_id', mid).select('id').maybeSingle();
       if (error) throw error;
-      if (!data) throw appError('DENIED', 'This order could not be updated.');
+      if (!data) throw appError('DENIED', 'This order is no longer available to this merchant or its status has changed. Refresh orders and try again.');
       invalidateOrders();
     },
     acceptOrder: async (order) => {
@@ -901,12 +931,7 @@ console.log("marchent.js v15 loaded");
         return { ok: false, error: e };
       }
     },
-    markDelivered: async (order) => {
-      if (order.partner === 'courier' && order.courierProvider) throw appError('AUTO', 'Courier orders are marked delivered automatically by the courier.');
-      await DB.updateOrder(order.id, { status: 'delivered', delivered_at: new Date().toISOString() });
-      await notifyMerchant('Order Delivered', `Order ${order.code} marked as delivered.`, 'order', order.id);
-      await notifyCustomer(order, { title: 'Order delivered', message: `Your order ${order.code} has been delivered.`, orderCode: order.code });
-    },
+    // Delivery confirmation is intentionally not exposed in the merchant portal.
     // approve -> auto-book reverse pickup with the cheaper courier (edge function skips non-courier orders)
     bookReturnPickup: async (returnId) => {
       const { data, error } = await sb.functions.invoke('courier', { body: { action: 'return', return_id: returnId } });
@@ -2036,7 +2061,7 @@ console.log("marchent.js v15 loaded");
     let actions = '';
     if (order.status === 'pending') actions = `<button class="btn btn-primary" data-order-action="accept" data-order-id="${order.id}">Accept order</button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Reject order</button>`;
     else if (order.status === 'accepted') actions = `<button class="btn btn-primary" data-order-action="dispatch" data-order-id="${order.id}">${icon('truck')}<span>Dispatch order</span></button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Cancel order</button>`;
-    else if (order.status === 'shipped' && courier) actions = order.courierProvider ? `<p class="cell-muted" style="font-size:12.5px">${esc(order.courierName)} · AWB ${esc(order.courierTracking)} — status updates automatically when the courier delivers.</p>` : (!order.courierTracking && !order.courierShipmentId && !order.courierOrderId ? `<button class="btn btn-primary" data-order-action="reaccept" data-order-id="${order.id}">Accept again for dispatch</button><p class="cell-muted" style="font-size:12px;margin-top:8px">No AWB or shipment ID is saved. Re-accepting will allow a fresh courier booking.</p>` : `<button class="btn btn-primary" data-order-action="delivered" data-order-id="${order.id}">Mark delivered</button><button class="btn btn-outline" data-order-action="courier" data-order-id="${order.id}">Edit tracking</button>`);
+    else if (order.status === 'shipped' && courier) actions = order.courierProvider ? `<p class="cell-muted" style="font-size:12.5px">${esc(order.courierName)} · AWB ${esc(order.courierTracking)} — status updates automatically when the courier delivers.</p>` : (!order.courierTracking && !order.courierShipmentId && !order.courierOrderId ? `<button class="btn btn-primary" data-order-action="reaccept" data-order-id="${order.id}">Accept again for dispatch</button><p class="cell-muted" style="font-size:12px;margin-top:8px">No AWB or shipment ID is saved. Re-accepting will allow a fresh courier booking.</p>` : `<p class="cell-muted" style="font-size:12.5px">Delivery confirmation is handled by the assigned delivery partner or verified courier update. Merchants cannot mark orders as delivered.</p><button class="btn btn-outline" data-order-action="courier" data-order-id="${order.id}">Edit tracking</button>`);
 
     return `
     <button class="detail-back" data-route="orders">${icon('chevronL')}<span>Back to orders</span></button>
@@ -2061,6 +2086,7 @@ console.log("marchent.js v15 loaded");
           ${order.discount ? `<div class="review-row"><span>Discount${order.coupon ? ' (' + esc(order.coupon) + ')' : ''}</span><span>-${money(order.discount)}</span></div>` : ''}
           <div class="review-row" style="border-top:1px solid var(--ink-100);margin-top:6px;padding-top:10px"><span>Total</span><span>${money(order.total)}</span></div>
           <div class="review-row"><span>Payment</span><span><span class="pill ${order.paymentMode === 'Online' ? 'pill-teal' : 'pill-gray'}">${esc(order.paymentMode)}</span> ${esc(order.paymentState)}</span></div>
+          <div class="review-row"><span>Invoice verification</span><span class="pill ${order.invoiceVerifiedAt ? 'pill-green' : 'pill-amber'}">${order.invoiceVerifiedAt ? 'Verified' : 'Required before dispatch'}</span></div>
           ${order.prescriptionUrl ? `<div class="review-row"><span>Prescription</span><span><a class="link-a" href="${esc(order.prescriptionUrl)}" target="_blank" rel="noopener">View prescription</a></span></div>` : ''}
         </div>
 
@@ -2097,8 +2123,9 @@ console.log("marchent.js v15 loaded");
   const COURIER_AUTO = true;
   function openDispatchSheet(order, onDone) {
     openSheet('Dispatch order', `
-      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · choose who will deliver it.</p>
+      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · first review and download the invoice, then choose delivery.</p>
       <form id="dispatchForm">
+      <div class="card" style="padding:12px;margin-bottom:12px"><b>Step 1 · Verify invoice</b><p class="cell-muted" style="font-size:12px;margin:6px 0 10px">Open the invoice. On the invoice page tap “Verify invoice” or “Sign manually” until it shows e-Verified, then download / print it.</p><button type="button" class="btn btn-outline" id="openDispatchInvoice">Open invoice · Verify &amp; download</button><label style="display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:13px"><input type="checkbox" name="invoiceConfirm" style="margin-top:3px"> The invoice shows e-Verified and I have downloaded / printed it.</label></div>
         <label class="radio-card"><input type="radio" name="partner" value="medifinder">
           <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
         <label class="radio-card"><input type="radio" name="partner" value="courier" checked>
@@ -2108,11 +2135,24 @@ console.log("marchent.js v15 loaded");
       </form>`, {
       onOpen: (sh) => {
         const form = sh.el.querySelector('#dispatchForm');
+        let invoiceOpened = false;
+        sh.el.querySelector('#openDispatchInvoice')?.addEventListener('click', () => { openOrderReceipt(order); invoiceOpened = true; });
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const partner = form.partner.value;
-          const btn = form.querySelector('#dispatchGo'); BtnState.start(btn, 'Dispatching…');
+          const btn = form.querySelector('#dispatchGo');
+          if (!invoiceOpened || !form.invoiceConfirm.checked) {
+            await sb.rpc('merchant_report_invoice_not_verified', { p_order_id: order.code }).catch(() => {});
+            showToast('Verify / sign the invoice on its page, download it, and confirm before dispatch.', 'error'); return;
+          }
+          BtnState.start(btn, 'Verifying invoice…');
           try {
+            const { error: invoiceError } = await sb.rpc('merchant_confirm_order_invoice', { p_order_id: order.code });
+            if (invoiceError) {
+              await sb.rpc('merchant_report_invoice_not_verified', { p_order_id: order.code }).catch(() => {});
+              throw invoiceError;
+            }
+            BtnState.start(btn, 'Dispatching…');
             if (partner === 'medifinder') {
               await DB.dispatchOrder(order, 'medifinder');
               await BtnState.ok(btn, 'Dispatched');
@@ -2126,7 +2166,9 @@ console.log("marchent.js v15 loaded");
             await BtnState.ok(btn, 'Booked');
             sh.close();
             showToast(`Booked via ${result.courier}. AWB: ${result.awb}`);
+            const fresh = await DB.getOrder(order.id);
             onDone();
+            openLabelPrintSheet(fresh || order, onDone);
           } catch (err) {
             console.error('Merchant courier dispatch failed', err);
             BtnState.fail(btn, 'Failed — Retry');
@@ -2185,27 +2227,13 @@ console.log("marchent.js v15 loaded");
       try {
         if (act === 'accept') { BtnState.start(b, 'Accepting…'); await DB.acceptOrder(order); await BtnState.ok(b, 'Order Accepted', 500); showToast('Order accepted'); done(); }
         else if (act === 'reaccept') { const ok = await confirmDialog('Accept this order again?', 'This will only reset the order to Accepted if no courier provider, AWB, order ID, or shipment ID exists. It will not create a courier shipment yet.'); if (ok) { BtnState.start(b, 'Re-opening…'); await DB.reopenCourierOrder(order); await BtnState.ok(b, 'Accepted Again', 500); showToast('Order returned to Accepted — ready for courier dispatch'); done(); } }
-        else if (act === 'delivered') { const ok = await confirmDialog('Mark as delivered?', 'The customer will be notified.'); if (ok) { BtnState.start(b, 'Updating…'); await DB.markDelivered(order); await BtnState.ok(b, 'Delivered', 500); showToast('Order delivered'); done(); } }
-        else if (act === 'dispatch') {
-          if (order.deliverySpeed && order.deliverySpeed !== 'manual') {
-            BtnState.start(b, 'Dispatching…');
-            const r = await DB.autoDispatch(order);
-            if (r.ok) { await BtnState.ok(b, 'Sent to Riders', 500); showToast('Sent to MediFinder India riders'); done(); }
-            else { BtnState.fail(b, 'Failed — Retry'); showToast('Could not dispatch this order', 'error'); }
-          } else {
-            if (!COURIER_AUTO) { openDispatchSheet(order, done); return; }
-            BtnState.start(b, 'Finding courier…');
-            showToast('Finding the cheapest courier…');
-            const r = await DB.autoDispatch(order);
-            if (r.ok) { await BtnState.ok(b, 'Courier Booked', 600); showToast(`Booked with ${r.courier} (AWB ${r.awb})`); done(); }
-            else { BtnState.fail(b, 'Booking Failed — Retry'); const why = r.error && r.error.message ? String(r.error.message).slice(0, 140) : ''; showToast('Courier booking failed' + (why ? ': ' + why : '') + ' — choose delivery manually', 'error'); openDispatchSheet(order, done); }
-          }
-        }
+        else if (act === 'delivered') { showToast('Only the assigned delivery partner or verified courier update can confirm delivery.', 'error'); }
+        else if (act === 'dispatch') { openDispatchSheet(order, done); }
         else if (act === 'cancel') openCancelSheet(order, done);
         else if (act === 'courier') openCourierSheet(order, done);
         else if (act === 'receipt') openOrderReceipt(order);
         else if (act === 'label') { BtnState.start(b, 'Fetching label…'); showToast('Fetching courier label…'); try { await DB.downloadCourierLabel(order); BtnState.ok(b, 'Label Downloaded'); showToast('Courier label downloaded'); } catch (e) { BtnState.fail(b, 'Failed — Retry'); showToast('Courier label: ' + String(e.message || e).slice(0, 120), 'error'); } }
-      } catch (err) { console.error(err); BtnState.fail(b, 'Failed — Retry'); showToast('Could not update this order', 'error'); }
+      } catch (err) { console.error(err); BtnState.fail(b, 'Failed — Retry'); const why = String(err && err.message || 'Please refresh and try again.').slice(0, 150); showToast(why, 'error'); }
     }));
   };
   async function renderOrdersOnly(focusId) {
@@ -4437,7 +4465,7 @@ console.log("marchent.js v15 loaded");
         ${isC ? `
           <div class="review-row"><span>Courier</span><span>${esc(o.courierName || '—')}</span></div>
           <div class="review-row"><span>Tracking ID</span><span class="cell-mono">${esc(o.courierTracking || '—')}</span></div>
-          ${o.courierProvider ? `<p class="cell-muted" style="font-size:12px;margin-top:8px">Delivered status updates automatically from the courier.</p>` : `<div class="modal-actions" style="justify-content:flex-start"><button class="btn btn-outline btn-sm" data-order-action="courier" data-order-id="${o.id}">Edit tracking</button><button class="btn btn-primary btn-sm" data-order-action="delivered" data-order-id="${o.id}">Mark delivered</button></div>`}`
+          ${o.courierProvider ? `<p class="cell-muted" style="font-size:12px;margin-top:8px">Delivered status updates automatically from the courier.</p>` : `<div class="modal-actions" style="justify-content:flex-start"><button class="btn btn-outline btn-sm" data-order-action="courier" data-order-id="${o.id}">Edit tracking</button><p class="cell-muted">Delivery confirmation is reserved for the assigned delivery partner or verified courier update.</p></div>`}`
           : `
           <div class="review-row"><span>Rider</span><span>${o.rider ? esc(o.rider) : 'Waiting for a rider to accept'}</span></div>
           ${o.rider && o.riderPhone ? `<div class="review-row"><span>Rider phone</span><span><a href="tel:${esc(o.riderPhone)}">${esc(o.riderPhone)}</a></span></div>` : ''}
@@ -4459,8 +4487,8 @@ console.log("marchent.js v15 loaded");
     document.querySelectorAll('[data-order-action]').forEach(b => b.addEventListener('click', async () => {
       const order = await DB.getOrder(b.dataset.orderId); if (!order) return;
       try {
-        if (b.dataset.orderAction === 'delivered') { const ok = await confirmDialog('Mark as delivered?', 'The customer will be notified.'); if (ok) { await DB.markDelivered(order); showToast('Order delivered'); render(); } }
-        else openCourierSheet(order, () => render());
+        if (b.dataset.orderAction === 'delivered') { showToast('Only the assigned delivery partner or verified courier update can confirm delivery.', 'error'); return; }
+        openCourierSheet(order, () => render());
       } catch (err) { console.error(err); showToast('Could not update this order', 'error'); }
     }));
   };
@@ -4827,6 +4855,95 @@ console.log("marchent.js v15 loaded");
     document.getElementById('nimbusWhBtn')?.addEventListener('click', openNimbusWarehouseSheet);
   };
 
+
+  function openKycCorrectionSheet() {
+    const fields = [
+      ['shop_name','Shop name'],['owner_name','Owner name'],['phone','Phone'],['email','Email'],
+      ['address','Shop address'],['city','City'],['district','District'],['state','State'],['pincode','PIN code'],
+      ['latitude','GPS latitude'],['longitude','GPS longitude'],['business_category','Business category'],['about_shop','About shop'],
+      ['business_proof_type','Business proof type'],['business_proof_img','Business proof document'],
+      ['license_id','Drug licence number'],['license_expiry','Drug licence expiry'],['license_img','Drug licence document'],
+      ['id_proof_type','Identity document type'],['id_proof_number','Identity number'],['id_proof_img','Identity document'],
+      ['bank_account_holder','Bank account holder'],['bank_no','Bank account number'],['ifsc_code','IFSC code'],['upi_id','UPI ID'],['bank_image','Bank proof document'],
+      ['gstin','GSTIN'],['gst_img','GST certificate'],['trade_license_no','Trade licence number'],['trade_license_img','Trade licence document'],
+      ['fssai_no','FSSAI number'],['fssai_expiry','FSSAI expiry'],['fssai_img','FSSAI document'],
+      ['pharmacist_reg_no','Pharmacist registration number'],['pharmacist_img','Pharmacist proof'],
+      ['brand_info','Brand / manufacturer information'],['invoice_img','Purchase invoice'],['extra_permit_no','Additional permit number'],
+      ['extra_permit_img','Additional permit document'],['signature_url','Receipt signature']
+    ];
+    const docFields = new Set(fields.filter(x => /_img$|_url$/.test(x[0])).map(x => x[0]));
+    openSheet('Request KYC correction', `
+      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Your verified KYC remains unchanged until Admin reviews and approves this request. Select the exact field, explain the reason, and upload replacement proof when needed.</p>
+      <form id="kycCorrectionForm">
+        <label class="field"><span>Which KYC information needs correction? *</span><select name="field" required><option value="">Select KYC field</option>${fields.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>
+        <label class="field"><span>Correct information</span><input name="newValue" maxlength="500" placeholder="Enter corrected value (leave blank if uploading a document)"></label>
+        <label class="field"><span>Replacement document / proof (if applicable)</span><input type="file" name="proof" accept="image/*,.pdf"></label>
+        <label class="field"><span>Reason for correction *</span><textarea name="reason" rows="3" required minlength="5" maxlength="600" placeholder="Explain what was incorrect and why it must be changed"></textarea></label>
+        <p class="cell-muted" id="kycCorrectionHint" style="font-size:12px">Document fields require a replacement file. Other fields may be corrected by entering the new value.</p>
+        <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="kycCorrectionSubmit">Submit correction ticket</button></div>
+      </form>`, {
+      onOpen: (sh) => {
+        const form = sh.el.querySelector('#kycCorrectionForm');
+        const hint = sh.el.querySelector('#kycCorrectionHint');
+        form.field.addEventListener('change', () => {
+          hint.textContent = docFields.has(form.field.value)
+            ? 'This is a document field. Upload the replacement document; you may also add a note in Correct information.'
+            : 'Enter the corrected value. You can also attach supporting proof.';
+        });
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const field = form.field.value, file = form.proof.files && form.proof.files[0];
+          const value = String(form.newValue.value || '').trim(), reason = String(form.reason.value || '').trim();
+          if (!field || reason.length < 5) return showToast('Select a field and enter a clear reason.', 'error');
+          if (docFields.has(field) && !file) return showToast('Upload the replacement document for this field.', 'error');
+          if (!docFields.has(field) && !value && !file) return showToast('Enter the corrected value or upload proof.', 'error');
+          const btn = form.querySelector('#kycCorrectionSubmit'); BtnState.start(btn, 'Uploading & submitting…');
+          try {
+            const url = file ? await uploadKycDoc('correction-' + field, file) : '';
+            await DB.createKycCorrectionTicket(field, value, url, reason);
+            await BtnState.ok(btn, 'Ticket submitted'); sh.close(); showToast('KYC correction sent to Admin'); render(true);
+          } catch (err) {
+            console.error(err); BtnState.fail(btn, 'Failed — Retry'); showToast(err.message || 'Could not submit correction', 'error');
+          }
+        });
+      }
+    });
+  }
+
+  function openLabelPrintSheet(order, onDone) {
+    openSheet('Shipping label · ' + order.code, `
+      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Your courier shipment is booked. Download the official PDF label, print it, and attach it securely to the parcel within 2 minutes.</p>
+      <div class="card" style="padding:12px;margin-bottom:12px"><b>${esc(order.courierName || 'Courier')}</b><div class="cell-muted" style="font-size:12px;margin-top:4px">AWB: ${esc(order.courierTracking || '—')}</div></div>
+      <button class="btn btn-primary" id="downloadLabelNow" style="width:100%">Download shipping label PDF</button>
+      <div id="labelPrintConfirm" style="display:none;margin-top:14px"></div>`, {
+      onOpen: (sh) => {
+        const btn = sh.el.querySelector('#downloadLabelNow');
+        btn.addEventListener('click', async () => {
+          BtnState.start(btn, 'Downloading label…');
+          try {
+            await DB.downloadCourierLabel(order);
+            await BtnState.ok(btn, 'Label downloaded');
+            btn.disabled = true;
+            const slot = sh.el.querySelector('#labelPrintConfirm');
+            slot.style.display = '';
+            slot.innerHTML = `<form id="labelPrintForm"><label style="display:flex;gap:9px;align-items:flex-start;font-size:13px"><input type="checkbox" name="printed" required style="margin-top:3px"> I have printed the shipping label and attached it to this order's parcel.</label><div class="modal-actions" style="margin-top:12px"><button class="btn btn-primary">Confirm label attached</button></div></form>`;
+            slot.querySelector('#labelPrintForm').addEventListener('submit', async (e) => {
+              e.preventDefault();
+              const confirmBtn = e.target.querySelector('button'); BtnState.start(confirmBtn, 'Saving confirmation…');
+              try {
+                const { error } = await sb.rpc('merchant_confirm_shipping_label_printed', { p_order_id: order.code });
+                if (error) throw error;
+                await BtnState.ok(confirmBtn, 'Confirmed'); sh.close(); showToast('Shipping label print and attachment confirmed'); onDone();
+              } catch (err) { BtnState.fail(confirmBtn, 'Retry confirmation'); showToast(err.message || 'Could not confirm label', 'error'); }
+            });
+          } catch (err) {
+            BtnState.fail(btn, 'Download failed — Retry'); showToast(err.message || 'Shipping label could not be downloaded', 'error');
+          }
+        });
+      }
+    });
+  }
+
   const KYC_STATUS_META = {
     not_started: { dot: '🔴', label: 'Verification Required' },
     in_progress: { dot: '🟠', label: 'Verification In Progress' },
@@ -4844,6 +4961,10 @@ console.log("marchent.js v15 loaded");
     const meta = KYC_STATUS_META[m.kyc.status] || KYC_STATUS_META.not_started;
     const locked = m.kyc.status !== 'verified';
 
+    let kycCorrectionTickets = [];
+    if (m.kyc.status === 'verified') {
+      try { kycCorrectionTickets = await DB.getKycCorrectionTickets(); } catch (e) { console.warn('KYC correction tickets unavailable', e); }
+    }
     let kycCard = '';
     if (m.kyc.status === 'pending_review') {
       kycCard = `<div class="card kyc-card">
@@ -4868,6 +4989,12 @@ console.log("marchent.js v15 loaded");
       </div>`;
     }
 
+    const kycCorrectionCard = m.kyc.status === 'verified' ? `
+      <div class="card kyc-card"><div class="kyc-progress-head"><h3>Verified KYC</h3><span class="pill pill-green">Verified</span></div>
+        <p class="cell-muted" style="font-size:12.5px;margin:7px 0 10px">If any submitted detail or document is incorrect, request an Admin-reviewed correction. Your verified information stays locked until approval.</p>
+        <button class="btn btn-outline" data-profile-action="kyc-correction">Request KYC correction</button>
+        ${kycCorrectionTickets.length ? `<div class="review-block" style="margin-top:12px"><h4>Correction requests</h4>${kycCorrectionTickets.map(t=>`<div class="review-row"><span>${esc(t.field_label)}<div class="cell-muted" style="font-size:11px">${fmtDate(t.created_at)} · ${esc(t.reason)}</div></span><span class="pill ${t.status==='approved'?'pill-green':t.status==='rejected'?'pill-red':'pill-amber'}">${esc(t.status)}</span></div>${t.admin_note?`<p class="cell-muted" style="font-size:12px">Admin: ${esc(t.admin_note)}</p>`:''}`).join('')}</div>` : ''}
+      </div>` : '';
     const businessRows = [['store', 'store', 'Store Information'], ['address', 'pin', 'Business Address'], ['license', 'doc2', 'Documents'], ['identity', 'user', 'Identity'], ['bank', 'bank', 'Bank & Payment']].map(([key, ic, label]) => `
       <div class="profile-row card${locked ? ' locked' : ''}" ${locked ? '' : `data-route="kyc-detail" data-param="${key}"`}>
         <div class="profile-row-icon">${icon(ic)}</div>
@@ -4891,6 +5018,7 @@ console.log("marchent.js v15 loaded");
     </div>
 
     ${kycCard}
+    ${kycCorrectionCard}
 
     <div class="nav-section-label">ACCOUNT</div>
     <div class="profile-list">
@@ -5029,6 +5157,7 @@ console.log("marchent.js v15 loaded");
   AFTER.profile = () => {
     document.querySelectorAll('[data-profile-action]').forEach(el => el.addEventListener('click', () => {
       const a = el.dataset.profileAction;
+      if (a === 'kyc-correction') openKycCorrectionSheet();
       if (a === 'warehouse') openNimbusWarehouseSheet();
       else if (a === 'hours') openShopHoursSheet();
       else if (a === 'personal') openPersonalSheet();
