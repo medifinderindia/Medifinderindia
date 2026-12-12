@@ -2464,25 +2464,23 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
 })();
 /* ===== /PRODUCT DETAILS deep link ===== */
 ;
-function mfFeaturedClickSessionKey() {
-    try {
-        let key = sessionStorage.getItem('mf_featured_click_session');
-        if (!key) {
-            key = 'mfcs_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 12);
-            sessionStorage.setItem('mf_featured_click_session', key);
-        }
-        return key;
-    } catch (e) {
-        return 'mfcs_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 12);
-    }
+const __mfFeaturedClickDebounce = new Map();
+function mfFeaturedClickEventKey(productId) {
+    const id = String(productId);
+    const now = Date.now();
+    if (now - (__mfFeaturedClickDebounce.get(id) || 0) < 1200) return '';
+    __mfFeaturedClickDebounce.set(id, now);
+    return 'mfce_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 12);
 }
 function mfTrackFeaturedProductClick(productId) {
     const id = Number(productId);
     if (!supabase || !Number.isSafeInteger(id) || id <= 0) return;
+    const eventKey = mfFeaturedClickEventKey(id);
+    if (!eventKey) return;
     try {
         supabase.rpc('track_featured_product_click', {
             p_product_id: id,
-            p_session_key: mfFeaturedClickSessionKey()
+            p_session_key: eventKey
         }).then(({ error }) => {
             if (error) console.warn('[featured-products] Click tracking failed:', error);
         }).catch(err => console.warn('[featured-products] Click tracking failed:', err));
