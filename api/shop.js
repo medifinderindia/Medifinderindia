@@ -171,13 +171,38 @@ function productPage(m, list) {
   const rows = [['Brand', m.brand_name], ['Manufacturer', m.manufacturer], ['Generic / type', m.generic_name], ['Pack size', m.pack_size], ['Category', m.category], ['Sub-category', m.sub_category]].filter(r => r[1]);
   const ld = [crumbLd([['Home', '/'], ['Products', '/products'], ...(m.category ? [[m.category, '/category/' + cs]] : []), [name, path]]),
   { '@context': 'https://schema.org', '@type': 'Product', name, image: imagesOf(m).length ? imagesOf(m) : undefined, description: trunc(m.description, 500) || undefined, brand: m.brand_name ? { '@type': 'Brand', name: m.brand_name } : undefined, category: m.category || undefined, sku: String(m.id), url: SITE + path, offers: p > 0 ? { '@type': 'Offer', priceCurrency: 'INR', price: p.toFixed(2), availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', itemCondition: 'https://schema.org/NewCondition', url: SITE + path } : undefined }];
-  const body = `<div class="crumbs"><a href="/">Home</a> › <a href="/products">Products</a>${m.category ? ' › <a href="/category/' + cs + '">' + esc(m.category) + '</a>' : ''} › ${esc(name)}</div>
-<div class="pd"><div class="pic">${imagesOf(m)[0] ? `<img src="${esc(imagesOf(m)[0])}" alt="${esc(name + (m.brand_name ? ' by ' + m.brand_name : '') + (m.pack_size ? ', ' + m.pack_size : ''))}">` : ''}</div><div><h1>${esc(name)}</h1>${m.brand_name ? `<div class="sub">by ${esc(m.brand_name)}</div>` : ''}
-<div class="big">${money(p)}${off ? ` <s style="font-size:15px;color:#9ca3af;font-weight:500">${money(mrp)}</s><span class="off">${off}% off</span>` : ''}</div><span class="tag ${inStock ? '' : 'no'}">${inStock ? 'In stock' : 'Out of stock'}</span>
-${rows.length ? `<table class="spec">${rows.map(r => `<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>` : ''}
-${m.description ? `<p>${esc(m.description).replace(/\n+/g, '<br>')}</p>` : ''}
-<a class="btn" href="/auth.html">Order on MediFinder India</a>
-<div class="note">Sold and dispensed by a licensed partner pharmacy or seller; MediFinder India is the platform that connects you. Price and availability depend on your location. This page is not medical advice; consult a doctor or pharmacist.</div></div></div>`;
+
+  const appUrl = '/home.html?product=' + encodeURIComponent(m.id);
+  const addUrl = appUrl + '&action=add';
+  const buyUrl = appUrl + '&action=buy';
+  const productImages = imagesOf(m);
+  const gallery = productImages.length ? productImages : [];
+  const body = `<div class="crumbs"><a href="/home.html">Home</a> › <a href="/products">Products</a>${m.category ? ' › <a href="/category/' + cs + '">' + esc(m.category) + '</a>' : ''} › ${esc(name)}</div>
+<section class="pd-shell">
+  <div class="pd-gallery">
+    <div class="pd-main-image"><img id="product-main-image" src="${esc(gallery[0] || '')}" alt="${esc(name + (m.brand_name ? ' by ' + m.brand_name : '') + (m.pack_size ? ', ' + m.pack_size : ''))}" fetchpriority="high"></div>
+    ${gallery.length > 1 ? '<div class="pd-thumbs" aria-label="Product images">' + gallery.map((src,i) => '<button type="button" class="pd-thumb ' + (i===0?'active':'') + '" data-product-thumb data-src="' + esc(src) + '" aria-label="View image ' + (i+1) + '"><img src="' + esc(src) + '" alt="" loading="lazy"></button>').join('') + '</div>' : ''}
+  </div>
+  <div class="pd-info">
+    <h1>${esc(name)}</h1>
+    ${m.brand_name ? '<div class="pd-brand">by ' + esc(m.brand_name) + (m.manufacturer ? ' · manufactured by ' + esc(m.manufacturer) : '') + '</div>' : (m.manufacturer ? '<div class="pd-brand">Manufactured by ' + esc(m.manufacturer) + '</div>' : '')}
+    <div class="pd-price-line"><span class="pd-price">${money(p)}</span>${off ? '<s class="pd-mrp">' + money(mrp) + '</s><span class="off">' + off + '% off</span>' : ''}</div>
+    <span class="pd-stock ${inStock ? '' : 'no'}">${inStock ? '✓ In stock' : 'Currently unavailable'}</span>
+    ${m.pack_size ? '<p class="pd-pack">Pack size: <strong>' + esc(m.pack_size) + '</strong></p>' : ''}
+    ${m.category ? '<p class="pd-pack">Category: ' + esc(m.category) + '</p>' : ''}
+    ${inStock ? '<div class="pd-actions"><a class="pd-action secondary" href="' + addUrl + '">＋ Add to cart</a><a class="pd-action primary" href="' + buyUrl + '">⚡ Buy now</a></div>' : '<p class="note">This product is currently unavailable. Please browse other products.</p>'}
+    <a class="pd-full-detail" href="${appUrl}">View complete product details <span>→</span></a>
+    <div class="pd-trust"><span>✓ Secure checkout</span><span>✓ Live stock recheck</span><span>✓ Licensed partner seller</span></div>
+    <div class="note">Products are supplied by participating licensed partner pharmacies or sellers. Final stock, seller approval, delivery availability and charges are rechecked in the MediFinder app before an order is confirmed.</div>
+  </div>
+</section>
+<section class="pd-detail-sections">
+  <details open><summary>Product information</summary>${rows.length ? '<table class="spec">' + rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('') + '</table>' : '<p>Detailed product attributes will appear here when supplied by the catalogue partner.</p>'}</details>
+  <details open><summary>Product description</summary><p>${m.description ? esc(m.description).replace(/\n+/g, '<br>') : 'Product details are provided by the catalogue partner. Check the pack label and consult a pharmacist if you need help.'}</p></details>
+  <details><summary>Seller and delivery information</summary><p>Supplied by a participating seller or licensed partner pharmacy. Delivery availability, estimated time and delivery fees depend on your delivery address and are shown in the app checkout before you place an order.</p></details>
+  <details><summary>Need help?</summary><p>Contact MediFinder India support at <a href="mailto:support@medifinderindia.com">support@medifinderindia.com</a> for assistance with an order or product listing.</p></details>
+</section>
+${inStock ? '<div class="pd-mobile-sticky"><a class="pd-action secondary" href="' + addUrl + '">＋ Add to cart</a><a class="pd-action primary" href="' + buyUrl + '">⚡ Buy now</a></div>' : ''}`;
   const more = list.filter(x => x.id !== m.id && x.category === m.category).slice(0, 8);
   return layout({ title: name + (m.pack_size ? ' ' + m.pack_size : ''), desc, path, ld, image: imagesOf(m)[0], body: body + (more.length ? `<h2 style="margin:26px 0 12px">More in ${esc(m.category)}</h2><div class="grid">${more.map(card).join('')}</div>` : '') });
 }
