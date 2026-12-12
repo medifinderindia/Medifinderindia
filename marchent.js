@@ -2129,7 +2129,10 @@ console.log("marchent.js v15 loaded");
           BtnState.start(btn, 'Verifying invoice…');
           try {
             const { error: invoiceError } = await sb.rpc('merchant_confirm_order_invoice', { p_order_id: order.code });
-            if (invoiceError) throw invoiceError;
+            if (invoiceError) {
+              await sb.rpc('merchant_report_invoice_not_verified', { p_order_id: order.code }).catch(() => {});
+              throw invoiceError;
+            }
             BtnState.start(btn, 'Dispatching…');
             if (partner === 'medifinder') {
               await DB.dispatchOrder(order, 'medifinder');
