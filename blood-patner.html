@@ -1211,7 +1211,7 @@ function validateKyc(v){
     need('addr_type','Select address proof type'),need('addr_number','Enter address proof number'),docNoBad('addr_type','addr_number'),fileNeed('addr_file','Upload address proof'),
     need('bank_holder','Enter account holder name'),!/^[0-9]{9,18}$/.test(v.account_no||'')?{id:'k_account_no',msg:'Account number must be 9–18 digits'}:null,
     !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(v.ifsc||'')?{id:'k_ifsc',msg:'Enter a valid IFSC code (e.g. SBIN0001234)'}:null,
-    !/^[\w.\-]{2,}@[A-Za-z]{2,}$/.test(v.upi||'')?{id:'k_upi',msg:'Enter a valid UPI ID (e.g. name@bank)'}:null,
+    v.upi && !/^[\w.\-]{2,}@[A-Za-z]{2,}$/.test(v.upi)?{id:'k_upi',msg:'Enter a valid UPI ID (e.g. name@bank)'}:null,
     null];
   return checks.find(Boolean)||null;
 }
