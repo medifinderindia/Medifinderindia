@@ -149,7 +149,7 @@
         var sv = (st.data.services || []).filter(function (v) { return SERVICE_PAGE[v.type] && (!cfg.service_type || cfg.service_type === 'all' || cfg.service_type === v.type); }); if (!sv.length) return '';
         return wrap(head(s) + sv.map(function (v) {
           return '<div class="cp-svc"><div class="pic">' + (safeImg(v.image) ? '<img src="' + esc(v.image) + '" alt="" loading="lazy">' : '<i class="fa-solid ' + SERVICE_ICON[v.type] + '"></i>') + '</div><div class="tx"><b>' + esc(v.label) + '</b><span>' + esc(v.description || '') + '</span></div>' +
-            '<button class="cp-btn" data-cp="svc" data-type="' + esc(v.type) + '" data-id="' + esc(v.id) + '">Book now</button></div>'; }).join(''));
+            '<button class="cp-btn" data-cp="svc" data-type="' + esc(v.type) + '" data-id="' + esc(v.id) + '">Explore now</button></div>'; }).join(''));
       case 'sponsor_strip': case 'sponsor_tiers':
         return sponsorSection(s);
       case 'custom_text_image':
