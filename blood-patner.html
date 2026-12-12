@@ -771,7 +771,7 @@ const bDate=b=>b.booking_date||b.book_date||null;
 const bTime=b=>b.booking_time||b.book_time||null;
 const ref=b=>String(b.booking_id||b.id).slice(0,8).toUpperCase();
 function bStart(b){const d=bDate(b);if(!d)return null;let t=String(bTime(b)||'00:00:00');if(t.length===5)t+=':00';const x=new Date(d+'T'+t.slice(0,8)+'+05:30');return isNaN(x)?null:x}
-function dueAt(b){const hrs=Number((myTests.find(t=>t.id===b.test_id)||{}).report_hours)||24;const s=b.sample_collected_at?new Date(b.sample_collected_at):null;return s&&!isNaN(s)?new Date(s.getTime()+hrs*3600000):null}
+function dueAt(b){const hrs=Number(b.expected_report_hours||(myTests.find(t=>t.id===b.test_id)||{}).report_hours)||24;const s=b.sample_collected_at?new Date(b.sample_collected_at):null;return s&&!isNaN(s)?new Date(s.getTime()+hrs*3600000):null}
 function leftTxt(ms){const m=Math.max(1,Math.ceil(ms/60000)),h=Math.floor(m/60);return h>=24?Math.floor(h/24)+'d '+(h%24)+'h':h+'h '+(m%60)+'m'}
 function amount(b){return parseFloat(b.test_price)||0}
 async function signedUrl(path){const {data,error}=await sb.storage.from('collector-docs').createSignedUrl(path,300);if(error){fail(error,'Open file');return null}return data.signedUrl}
