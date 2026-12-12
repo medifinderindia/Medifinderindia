@@ -11388,6 +11388,7 @@ async function finalizeBooking(paymentStatus, utr){
     collector_id: currentTest.collector_id || null, // goes straight to the partner who published this test
     test_name: currentTest.name,
     test_price: currentTest.price,
+    expected_report_hours: Number(currentTest.report_hours) || 24,
     fasting: currentTest.fasting,
     user_id: currentUser?.id || null,
     patient_name: name,
