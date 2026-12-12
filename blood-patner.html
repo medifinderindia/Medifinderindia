@@ -771,7 +771,7 @@ const bDate=b=>b.booking_date||b.book_date||null;
 const bTime=b=>b.booking_time||b.book_time||null;
 const ref=b=>String(b.booking_id||b.id).slice(0,8).toUpperCase();
 function bStart(b){const d=bDate(b);if(!d)return null;let t=String(bTime(b)||'00:00:00');if(t.length===5)t+=':00';const x=new Date(d+'T'+t.slice(0,8)+'+05:30');return isNaN(x)?null:x}
-function dueAt(b){const hrs=(myTests.find(t=>t.id===b.test_id)||{}).report_hours||24;const s=bStart(b)||new Date(b.created_at);return new Date(s.getTime()+hrs*3600000)}
+function dueAt(b){const hrs=Number((myTests.find(t=>t.id===b.test_id)||{}).report_hours)||24;const s=b.sample_collected_at?new Date(b.sample_collected_at):null;return s&&!isNaN(s)?new Date(s.getTime()+hrs*3600000):null}
 function leftTxt(ms){const m=Math.max(1,Math.ceil(ms/60000)),h=Math.floor(m/60);return h>=24?Math.floor(h/24)+'d '+(h%24)+'h':h+'h '+(m%60)+'m'}
 function amount(b){return parseFloat(b.test_price)||0}
 async function signedUrl(path){const {data,error}=await sb.storage.from('collector-docs').createSignedUrl(path,300);if(error){fail(error,'Open file');return null}return data.signedUrl}
@@ -921,12 +921,13 @@ function subscribeRealtime(){
   if(!window.__collectorPoll)window.__collectorPoll=setInterval(()=>{if(document.visibilityState==='visible')refreshAll(true)},20000);
 }
 function reportPending(){return myBookings.filter(b=>['Sample Collected','Processing'].includes(b.status)&&!b.report_url)}
-function dueNow(){const n=Date.now();return reportPending().filter(b=>dueAt(b).getTime()<=n)}
+function dueNow(){const n=Date.now();return reportPending().filter(b=>{const d=dueAt(b);return d&&d.getTime()<=n})}
 function dueKey(){return dueNow().map(b=>b.id).sort().join(',')}
 function tick(){
   const k=dueKey(),changed=k!==lastDueKey;
   lastDueKey=k;updateBadges();
-  if(changed){if($('page-reports').classList.contains('active'))renderReports();if(k)toast('A report is ready to upload','success')}
+  if($('page-reports').classList.contains('active'))renderReports();
+  if(changed&&k)toast('A report is ready to upload','success')
 }
 function updateBadges(){
   const n=dueNow().length,b=$('repBadge');if(b){b.textContent=n;b.style.display=n?'inline-block':'none'}
@@ -1001,7 +1002,7 @@ function openOrder(id){
       ${gps?'':'<div class="hint" style="margin-top:8px">Patient did not share live GPS — use the address above to navigate.</div>'}
     </div>${b.fasting==='before'?'<div class="cd-warn">⚠️ Fasting required — collect the sample before food.</div>':''}${bkRxHtml(b)}`;
   }else body+=`<div class="cd-warn">Accept this collection request to see the patient's phone, full address, location and prescription.</div>`;
-  if(mine&&['Sample Collected','Processing'].includes(b.status)&&!b.report_url)body+=`<div style="margin-top:10px;padding:12px;background:#e8f1ff;border-radius:10px;font-size:12px;color:#1864ab">Report upload opens: <b>${esc(fmtDT(dueAt(b)))}</b></div>`;
+  if(mine&&['Sample Collected','Processing'].includes(b.status)&&!b.report_url){const due=dueAt(b);body+=`<div style="margin-top:10px;padding:12px;background:#e8f1ff;border-radius:10px;font-size:12px;color:#1864ab">Report upload deadline: <b>${due?esc(fmtDT(due)):'Awaiting sample collection timestamp'}</b></div>`;}
   let action='Close',fn=closeModal;
   if(!mine&&['Pending','Confirmed'].includes(b.status)){action='Accept Collection';fn=()=>acceptBooking(b.id)}
   else if(mine&&b.status==='Pending'){action='Accept Collection';fn=()=>acceptMine(b.id)}
@@ -1311,7 +1312,7 @@ function openTestForm(id){
    <div class="fgrid"><div class="fg"><label>Original price (₹) <b>*</b></label><input class="input" id="tf_mrp" type="number" min="1" inputmode="decimal" value="${esc(mrp)}"></div><div class="fg"><label>Offer price (₹) — optional</label><input class="input" id="tf_offer" type="number" min="1" inputmode="decimal" value="${esc(offer)}"></div></div>
    <div class="fgrid"><div class="fg"><label>Home collection charge <b>*</b></label><select class="select" id="tf_hc" onchange="$('tf_hcfee_w').style.display=this.value==='paid'?'block':'none'"><option value="free" ${hcPaid?'':'selected'}>Free Home Collection</option><option value="paid" ${hcPaid?'selected':''}>Extra charge applies</option></select></div><div class="fg" id="tf_hcfee_w" style="display:${hcPaid?'block':'none'}"><label>Home collection fee (₹) <b>*</b></label><input class="input" id="tf_hcfee" type="number" min="1" value="${esc(hcPaid?t.home_collection_fee:'')}"></div></div></div>
   <div class="form-card"><h3>Booking &amp; sample process</h3>
-   <div class="fgrid"><div class="fg"><label>Report time after booking (hours) <span class="hint">(optional)</span></label><input class="input" id="tf_hours" type="number" min="1" max="168" inputmode="numeric" placeholder="e.g. 24" value="${esc(g('report_hours'))}"></div>
+   <div class="fgrid"><div class="fg"><label>Expected report time after sample collection (hours) <b>*</b></label><input class="input" id="tf_hours" type="number" min="1" max="168" inputmode="numeric" placeholder="e.g. 2, 6, 12, 24" value="${esc(g('report_hours'))}"><span class="hint">The countdown starts when the collector marks the sample as collected.</span></div>
    <div class="fg"><label>Sample type <b>*</b></label><select class="select" id="tf_sample"><option value="">Select…</option>${['Blood','Urine','Swab','Stool','Other'].map(x=>`<option ${t&&t.sample_type===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
    <div class="fgrid"><div class="fg"><label>Fasting required? <b>*</b></label><select class="select" id="tf_fast" onchange="$('tf_fasthrs_w').style.display=this.value==='yes'?'block':'none'"><option value="no" ${t&&t.fasting_required?'':'selected'}>No fasting needed</option><option value="yes" ${t&&t.fasting_required?'selected':''}>Yes, fasting required</option></select></div><div class="fg" id="tf_fasthrs_w" style="display:${t&&t.fasting_required?'block':'none'}"><label>Fasting hours <b>*</b></label><input class="input" id="tf_fasthrs" type="number" min="1" max="24" value="${esc(t&&t.fasting_required?t.fasting_hours:'')}" placeholder="8–12"></div></div></div>
   <div class="form-card"><h3>Parameters covered</h3>
@@ -1334,7 +1335,7 @@ async function saveTest(){
   if(!(mrp>0))return bad('tf_mrp','Enter the original price');
   if(offer!==null&&!(offer>0&&offer<mrp))return bad('tf_offer','Offer price must be lower than the original price');
   if(paid&&!(fee>0))return bad('tf_hcfee','Enter the home collection fee');
-  if($('tf_hours').value.trim() && !(hrs>=1&&hrs<=168))return bad('tf_hours','Report time must be 1–168 hours');
+  if(!(hrs>=1&&hrs<=168))return bad('tf_hours','Set the expected report time (1–168 hours)');
   if(!sample)return bad('tf_sample','Select the sample type');
   if(fast&&!(fh>=1&&fh<=24))return bad('tf_fasthrs','Enter fasting hours (1–24)');
   /* Included parameters are optional. */
@@ -1347,7 +1348,7 @@ async function saveTest(){
       const up=await sb.storage.from('products').upload(path,testImgFile,{contentType:testImgFile.type,upsert:false});
       if(up.error)throw up.error;img=sb.storage.from('products').getPublicUrl(path).data.publicUrl;
     }
-    const price=offer!==null?offer:mrp,row={test_name:name,name:name,description:desc,mrp:mrp,offer_price:offer,old_price:mrp,price:price,off_percent:offer!==null?Math.round((mrp-offer)/mrp*100):0,home_collection:true,home_collection_fee:fee,report_hours:Number.isFinite(hrs)?hrs:null,report_time:Number.isFinite(hrs)?'Within '+hrs+' hours':null,sample_type:sample,fasting_required:fast,fasting_hours:fh,fasting:fast?'before':'after',instructions:fast?'Fasting required for '+fh+' hours':'No fasting required',items:params,pincodes:pins,areas:areas,bg_image_url:img,approval_status:'pending_review',active:false};
+    const price=offer!==null?offer:mrp,row={test_name:name,name:name,description:desc,mrp:mrp,offer_price:offer,old_price:mrp,price:price,off_percent:offer!==null?Math.round((mrp-offer)/mrp*100):0,home_collection:true,home_collection_fee:fee,report_hours:hrs,report_time:'Within '+hrs+' hours after sample collection',sample_type:sample,fasting_required:fast,fasting_hours:fh,fasting:fast?'before':'after',instructions:fast?'Fasting required for '+fh+' hours':'No fasting required',items:params,pincodes:pins,areas:areas,bg_image_url:img,approval_status:'pending_review',active:false};
     const res=t?await sb.from('lab_tests').update({...row,approval_status:'pending_review',active:false}).eq('id',t.id):await sb.from('lab_tests').insert([{...row,active:true,test_code:'LAB-'+Date.now(),collector_id:collectorRow.id}]);
     if(res.error)throw res.error;
     toast(t?'Test updated and sent for admin review':'Test submitted for admin review. It will appear after approval.','success');closeForm();await loadTests();renderTests();
