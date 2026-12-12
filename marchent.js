@@ -4831,6 +4831,95 @@ console.log("marchent.js v15 loaded");
     document.getElementById('nimbusWhBtn')?.addEventListener('click', openNimbusWarehouseSheet);
   };
 
+
+  function openKycCorrectionSheet() {
+    const fields = [
+      ['shop_name','Shop name'],['owner_name','Owner name'],['phone','Phone'],['email','Email'],
+      ['address','Shop address'],['city','City'],['district','District'],['state','State'],['pincode','PIN code'],
+      ['latitude','GPS latitude'],['longitude','GPS longitude'],['business_category','Business category'],['about_shop','About shop'],
+      ['business_proof_type','Business proof type'],['business_proof_img','Business proof document'],
+      ['license_id','Drug licence number'],['license_expiry','Drug licence expiry'],['license_img','Drug licence document'],
+      ['id_proof_type','Identity document type'],['id_proof_number','Identity number'],['id_proof_img','Identity document'],
+      ['bank_account_holder','Bank account holder'],['bank_no','Bank account number'],['ifsc_code','IFSC code'],['upi_id','UPI ID'],['bank_image','Bank proof document'],
+      ['gstin','GSTIN'],['gst_img','GST certificate'],['trade_license_no','Trade licence number'],['trade_license_img','Trade licence document'],
+      ['fssai_no','FSSAI number'],['fssai_expiry','FSSAI expiry'],['fssai_img','FSSAI document'],
+      ['pharmacist_reg_no','Pharmacist registration number'],['pharmacist_img','Pharmacist proof'],
+      ['brand_info','Brand / manufacturer information'],['invoice_img','Purchase invoice'],['extra_permit_no','Additional permit number'],
+      ['extra_permit_img','Additional permit document'],['signature_url','Receipt signature']
+    ];
+    const docFields = new Set(fields.filter(x => /_img$|_url$/.test(x[0])).map(x => x[0]));
+    openSheet('Request KYC correction', `
+      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Your verified KYC remains unchanged until Admin reviews and approves this request. Select the exact field, explain the reason, and upload replacement proof when needed.</p>
+      <form id="kycCorrectionForm">
+        <label class="field"><span>Which KYC information needs correction? *</span><select name="field" required><option value="">Select KYC field</option>${fields.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>
+        <label class="field"><span>Correct information</span><input name="newValue" maxlength="500" placeholder="Enter corrected value (leave blank if uploading a document)"></label>
+        <label class="field"><span>Replacement document / proof (if applicable)</span><input type="file" name="proof" accept="image/*,.pdf"></label>
+        <label class="field"><span>Reason for correction *</span><textarea name="reason" rows="3" required minlength="5" maxlength="600" placeholder="Explain what was incorrect and why it must be changed"></textarea></label>
+        <p class="cell-muted" id="kycCorrectionHint" style="font-size:12px">Document fields require a replacement file. Other fields may be corrected by entering the new value.</p>
+        <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="kycCorrectionSubmit">Submit correction ticket</button></div>
+      </form>`, {
+      onOpen: (sh) => {
+        const form = sh.el.querySelector('#kycCorrectionForm');
+        const hint = sh.el.querySelector('#kycCorrectionHint');
+        form.field.addEventListener('change', () => {
+          hint.textContent = docFields.has(form.field.value)
+            ? 'This is a document field. Upload the replacement document; you may also add a note in Correct information.'
+            : 'Enter the corrected value. You can also attach supporting proof.';
+        });
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const field = form.field.value, file = form.proof.files && form.proof.files[0];
+          const value = String(form.newValue.value || '').trim(), reason = String(form.reason.value || '').trim();
+          if (!field || reason.length < 5) return showToast('Select a field and enter a clear reason.', 'error');
+          if (docFields.has(field) && !file) return showToast('Upload the replacement document for this field.', 'error');
+          if (!docFields.has(field) && !value && !file) return showToast('Enter the corrected value or upload proof.', 'error');
+          const btn = form.querySelector('#kycCorrectionSubmit'); BtnState.start(btn, 'Uploading & submitting…');
+          try {
+            const url = file ? await uploadKycDoc('correction-' + field, file) : '';
+            await DB.createKycCorrectionTicket(field, value, url, reason);
+            await BtnState.ok(btn, 'Ticket submitted'); sh.close(); showToast('KYC correction sent to Admin'); render(true);
+          } catch (err) {
+            console.error(err); BtnState.fail(btn, 'Failed — Retry'); showToast(err.message || 'Could not submit correction', 'error');
+          }
+        });
+      }
+    });
+  }
+
+  function openLabelPrintSheet(order, onDone) {
+    openSheet('Shipping label · ' + order.code, `
+      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Your courier shipment is booked. Download the official PDF label, print it, and attach it securely to the parcel within 2 minutes.</p>
+      <div class="card" style="padding:12px;margin-bottom:12px"><b>${esc(order.courierName || 'Courier')}</b><div class="cell-muted" style="font-size:12px;margin-top:4px">AWB: ${esc(order.courierTracking || '—')}</div></div>
+      <button class="btn btn-primary" id="downloadLabelNow" style="width:100%">Download shipping label PDF</button>
+      <div id="labelPrintConfirm" style="display:none;margin-top:14px"></div>`, {
+      onOpen: (sh) => {
+        const btn = sh.el.querySelector('#downloadLabelNow');
+        btn.addEventListener('click', async () => {
+          BtnState.start(btn, 'Downloading label…');
+          try {
+            await DB.downloadCourierLabel(order);
+            await BtnState.ok(btn, 'Label downloaded');
+            btn.disabled = true;
+            const slot = sh.el.querySelector('#labelPrintConfirm');
+            slot.style.display = '';
+            slot.innerHTML = `<form id="labelPrintForm"><label style="display:flex;gap:9px;align-items:flex-start;font-size:13px"><input type="checkbox" name="printed" required style="margin-top:3px"> I have printed the shipping label and attached it to this order's parcel.</label><div class="modal-actions" style="margin-top:12px"><button class="btn btn-primary">Confirm label attached</button></div></form>`;
+            slot.querySelector('#labelPrintForm').addEventListener('submit', async (e) => {
+              e.preventDefault();
+              const confirmBtn = e.target.querySelector('button'); BtnState.start(confirmBtn, 'Saving confirmation…');
+              try {
+                const { error } = await sb.rpc('merchant_confirm_shipping_label_printed', { p_order_id: order.code });
+                if (error) throw error;
+                await BtnState.ok(confirmBtn, 'Confirmed'); sh.close(); showToast('Shipping label print and attachment confirmed'); onDone();
+              } catch (err) { BtnState.fail(confirmBtn, 'Retry confirmation'); showToast(err.message || 'Could not confirm label', 'error'); }
+            });
+          } catch (err) {
+            BtnState.fail(btn, 'Download failed — Retry'); showToast(err.message || 'Shipping label could not be downloaded', 'error');
+          }
+        });
+      }
+    });
+  }
+
   const KYC_STATUS_META = {
     not_started: { dot: '🔴', label: 'Verification Required' },
     in_progress: { dot: '🟠', label: 'Verification In Progress' },
@@ -4848,6 +4937,10 @@ console.log("marchent.js v15 loaded");
     const meta = KYC_STATUS_META[m.kyc.status] || KYC_STATUS_META.not_started;
     const locked = m.kyc.status !== 'verified';
 
+    let kycCorrectionTickets = [];
+    if (m.kyc.status === 'verified') {
+      try { kycCorrectionTickets = await DB.getKycCorrectionTickets(); } catch (e) { console.warn('KYC correction tickets unavailable', e); }
+    }
     let kycCard = '';
     if (m.kyc.status === 'pending_review') {
       kycCard = `<div class="card kyc-card">
@@ -4872,6 +4965,12 @@ console.log("marchent.js v15 loaded");
       </div>`;
     }
 
+    const kycCorrectionCard = m.kyc.status === 'verified' ? `
+      <div class="card kyc-card"><div class="kyc-progress-head"><h3>Verified KYC</h3><span class="pill pill-green">Verified</span></div>
+        <p class="cell-muted" style="font-size:12.5px;margin:7px 0 10px">If any submitted detail or document is incorrect, request an Admin-reviewed correction. Your verified information stays locked until approval.</p>
+        <button class="btn btn-outline" data-profile-action="kyc-correction">Request KYC correction</button>
+        ${kycCorrectionTickets.length ? `<div class="review-block" style="margin-top:12px"><h4>Correction requests</h4>${kycCorrectionTickets.map(t=>`<div class="review-row"><span>${esc(t.field_label)}<div class="cell-muted" style="font-size:11px">${fmtDate(t.created_at)} · ${esc(t.reason)}</div></span><span class="pill ${t.status==='approved'?'pill-green':t.status==='rejected'?'pill-red':'pill-amber'}">${esc(t.status)}</span></div>${t.admin_note?`<p class="cell-muted" style="font-size:12px">Admin: ${esc(t.admin_note)}</p>`:''}`).join('')}</div>` : ''}
+      </div>` : '';
     const businessRows = [['store', 'store', 'Store Information'], ['address', 'pin', 'Business Address'], ['license', 'doc2', 'Documents'], ['identity', 'user', 'Identity'], ['bank', 'bank', 'Bank & Payment']].map(([key, ic, label]) => `
       <div class="profile-row card${locked ? ' locked' : ''}" ${locked ? '' : `data-route="kyc-detail" data-param="${key}"`}>
         <div class="profile-row-icon">${icon(ic)}</div>
@@ -4895,6 +4994,7 @@ console.log("marchent.js v15 loaded");
     </div>
 
     ${kycCard}
+    ${kycCorrectionCard}
 
     <div class="nav-section-label">ACCOUNT</div>
     <div class="profile-list">
