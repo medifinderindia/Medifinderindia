@@ -27,16 +27,17 @@
   if(categories&&!home.querySelector('.mf-new-brandstrip')){
    var strip=document.createElement('section');strip.className='mf-new-brandstrip';strip.innerHTML='<div class="mf-new-chips" aria-label="Explore MediFinder India services"><span class="mf-new-chip">💊 Medicines</span><span class="mf-new-chip">🧪 Lab Tests</span><span class="mf-new-chip">🩸 Blood Bank</span><span class="mf-new-chip">🩺 Doctor Consultation</span><span class="mf-new-chip">👩‍⚕️ Home Nurse</span><span class="mf-new-chip">🚑 Ambulance</span><span class="mf-new-chip">🏥 Pharmacy</span><span class="mf-new-chip">📦 Home Delivery</span><span class="mf-new-chip">🧾 Prescription Upload</span><span class="mf-new-chip">❤️ Health Checkup</span><span class="mf-new-chip">👶 Baby Care</span><span class="mf-new-chip">🧴 Personal Care</span><span class="mf-new-chip">🌿 Wellness</span><span class="mf-new-chip">💉 Vaccination</span><span class="mf-new-chip">🩹 First Aid</span><span class="mf-new-chip">🧬 Diagnostics</span><span class="mf-new-chip">🎁 Health Offers</span><span class="mf-new-chip">🤝 Refer & Earn</span><span class="mf-new-chip">📍 Nearby Services</span><span class="mf-new-chip">🔒 Verified Partners</span></div>'
    categories.insertAdjacentElement('beforebegin',strip);
-   var chipTrack=strip.querySelector('.mf-new-chips'),chipTimer=null,chipIndex=0,chipPaused=false;
-   function stopChipSlide(){if(chipTimer){clearInterval(chipTimer);chipTimer=null;}}
-   function startChipSlide(){stopChipSlide();if(chipPaused||!chipTrack||chipTrack.scrollWidth<=chipTrack.clientWidth||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;chipTimer=setInterval(function(){var chips=chipTrack.querySelectorAll('.mf-new-chip');if(!chips.length)return;chipIndex=(chipIndex+1)%chips.length;var target=chips[chipIndex];chipTrack.scrollTo({left:chipIndex===0?0:Math.max(0,target.offsetLeft-chipTrack.offsetLeft-8),behavior:'smooth'});},2400);}
-   chipTrack.addEventListener('touchstart',function(){chipPaused=true;stopChipSlide();},{passive:true});
-   chipTrack.addEventListener('touchend',function(){var chips=Array.from(chipTrack.querySelectorAll('.mf-new-chip'));if(chips.length){var best=0,dist=Infinity;chips.forEach(function(node,i){var d=Math.abs(node.offsetLeft-chipTrack.offsetLeft-chipTrack.scrollLeft);if(d<dist){dist=d;best=i;}});chipIndex=best;}chipPaused=false;startChipSlide();},{passive:true});
-   chipTrack.addEventListener('mouseenter',function(){chipPaused=true;stopChipSlide();});
-   chipTrack.addEventListener('mouseleave',function(){chipPaused=false;startChipSlide();});
-   chipTrack.addEventListener('focusin',function(){chipPaused=true;stopChipSlide();});
-   chipTrack.addEventListener('focusout',function(){chipPaused=false;startChipSlide();});
-   window.addEventListener('resize',startChipSlide);startChipSlide();
+   var chipTrack=strip.querySelector('.mf-new-chips');
+   if(chipTrack&&!chipTrack.querySelector('.mf-loop-track')){
+    var chipItems=Array.from(chipTrack.children),chipLoop=document.createElement('div');chipLoop.className='mf-loop-track mf-chip-loop';
+    chipItems.forEach(function(node){chipLoop.appendChild(node);});
+    chipItems.forEach(function(node){var clone=node.cloneNode(true);clone.setAttribute('aria-hidden','true');chipLoop.appendChild(clone);});
+    chipTrack.appendChild(chipLoop);
+    chipTrack.addEventListener('touchstart',function(){chipLoop.style.animationPlayState='paused';},{passive:true});
+    chipTrack.addEventListener('touchend',function(){chipLoop.style.animationPlayState='running';},{passive:true});
+    chipTrack.addEventListener('mouseenter',function(){chipLoop.style.animationPlayState='paused';});
+    chipTrack.addEventListener('mouseleave',function(){chipLoop.style.animationPlayState='running';});
+   }
 
   }
   if(categories&&!home.querySelector('.mf-new-trust')){
@@ -55,18 +56,17 @@
    var promos=document.createElement('section');promos.className='mf-new-promos';promos.setAttribute('aria-label','Offers and referral promotions');
    promos.innerHTML='<article class="mf-new-promo promo-medicine"><h3>Explore <strong>Medicine Offers</strong></h3><p>Offers available on eligible items</p><a href="#mf-products" data-promoshop>Shop Now →</a><img src="https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=900&q=85" width="900" height="600" loading="lazy" alt="Medicine and pharmacy products"></article><article class="mf-new-promo promo-delivery"><h3>Delivery Options</h3><p>Check availability and charges at checkout</p><a href="#mf-products" data-promoshop>Order Now →</a><img src="https://images.unsplash.com/photo-1586880244406-556ebe35f282?auto=format&fit=crop&w=900&q=85" width="900" height="600" loading="lazy" alt="Healthcare delivery courier"></article><article class="mf-new-promo promo-referral"><h3>Invite &amp; Refer</h3><strong>Referral rewards may apply</strong><p>Invite Your Friends</p><a href="auth.html?panel=login">Refer Now →</a><img src="https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=900&q=85" width="900" height="600" loading="lazy" alt="Gift for inviting friends"></article><article class="mf-new-promo promo-welcome"><img src="https://images.unsplash.com/photo-1607082349566-187342175e2f?auto=format&fit=crop&w=1200&q=85" width="1200" height="800" loading="lazy" decoding="async" alt="Welcome gift and offer"><span class="welcome-kicker">WELCOME TO MEDIFINDER INDIA</span><h3>Welcome Offer</h3><strong>₹100 OFF</strong><p>On your first order only</p><button type="button" class="mf-welcome-code" data-welcome-copy="MFIWLC26FO">MFIWLC26FO <i class="fa-regular fa-copy"></i></button><small class="welcome-copy-hint">Tap code to copy</small></article>';
    products.insertAdjacentElement('afterend',promos);promos.querySelectorAll('[data-promoshop]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();products.scrollIntoView({behavior:'smooth'});});});
-   var promoIndex=0,promoTimer=null,promoResume=null,promoPaused=false;
-   function stopPromoAuto(){if(promoTimer){clearInterval(promoTimer);promoTimer=null;}if(promoResume){clearTimeout(promoResume);promoResume=null;}}
-   function startPromoAuto(){stopPromoAuto();if(promoPaused||!promos||promos.scrollWidth<=promos.clientWidth||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;promoTimer=setInterval(function(){var cards=promos.querySelectorAll('.mf-new-promo');if(!cards.length)return;promoIndex=(promoIndex+1)%cards.length;var card=cards[promoIndex];promos.scrollTo({left:promoIndex===0?0:Math.max(0,card.offsetLeft-promos.offsetLeft),behavior:'smooth'});},4300);}
-   function resumePromoAuto(){if(promoResume)clearTimeout(promoResume);promoResume=setTimeout(startPromoAuto,1700);}
-   promos.addEventListener('scroll',function(){var cards=Array.from(promos.querySelectorAll('.mf-new-promo'));if(!cards.length)return;var nearest=0,dist=Infinity;cards.forEach(function(card,i){var d=Math.abs(card.offsetLeft-promos.offsetLeft-promos.scrollLeft);if(d<dist){dist=d;nearest=i;}});promoIndex=nearest;},{passive:true});
-   promos.addEventListener('touchstart',function(){promoPaused=true;stopPromoAuto();},{passive:true});
-   promos.addEventListener('touchend',function(){promoPaused=false;resumePromoAuto();},{passive:true});
-   promos.addEventListener('pointerdown',function(){promoPaused=true;stopPromoAuto();});
-   promos.addEventListener('pointerup',function(){promoPaused=false;resumePromoAuto();});
-   promos.addEventListener('mouseenter',function(){promoPaused=true;stopPromoAuto();});
-   promos.addEventListener('mouseleave',function(){promoPaused=false;startPromoAuto();});
-   window.addEventListener('resize',startPromoAuto);startPromoAuto();
+   var promoCards=Array.from(promos.querySelectorAll('.mf-new-promo')),promoLoop=document.createElement('div');
+   promoLoop.className='mf-promo-loop';
+   promoCards.forEach(function(card){promoLoop.appendChild(card);});
+   promoCards.forEach(function(card){var clone=card.cloneNode(true);clone.setAttribute('aria-hidden','true');promoLoop.appendChild(clone);});
+   promos.appendChild(promoLoop);
+   function pausePromoLoop(){promoLoop.style.animationPlayState='paused';}
+   function resumePromoLoop(){promoLoop.style.animationPlayState='running';}
+   promos.addEventListener('touchstart',pausePromoLoop,{passive:true});
+   promos.addEventListener('touchend',resumePromoLoop,{passive:true});
+   promos.addEventListener('mouseenter',pausePromoLoop);
+   promos.addEventListener('mouseleave',resumePromoLoop);
    function shareMediFinderInvite(){var shareData={title:'MediFinder India',text:'Discover medicines, lab tests and healthcare services with MediFinder India.',url:window.location.origin};if(navigator.share){navigator.share(shareData).catch(function(err){if(err&&err.name!=='AbortError'){};});}else{var msg=encodeURIComponent(shareData.text+' '+shareData.url);window.open('https://wa.me/?text='+msg,'_blank','noopener');}}
    promos.addEventListener('click',function(e){var referral=e.target.closest('.promo-referral');if(referral){e.preventDefault();e.stopPropagation();shareMediFinderInvite();return;}var code=e.target.closest('[data-welcome-copy]');if(!code)return;var value=code.getAttribute('data-welcome-copy');function done(){code.classList.add('copied');code.innerHTML='COPIED ✓';setTimeout(function(){code.classList.remove('copied');code.innerHTML='MFIWLC26FO <i class="fa-regular fa-copy"></i>';},1800);}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(value).then(done).catch(function(){fallbackCopy(value,done);});}else fallbackCopy(value,done);});
   }
