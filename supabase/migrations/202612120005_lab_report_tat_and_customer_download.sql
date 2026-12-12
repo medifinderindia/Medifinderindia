@@ -1,4 +1,7 @@
--- Start report SLA from the actual sample collection timestamp, not booking slot time.
+-- Snapshot report TAT on each booking and start the SLA at actual sample collection, not booking slot time.
+alter table public.lab_bookings add column if not exists expected_report_hours integer;
+update public.lab_bookings b set expected_report_hours = coalesce(t.report_hours,24) from public.lab_tests t where t.id=b.test_id and b.expected_report_hours is null;
+alter table public.lab_bookings add constraint lab_bookings_expected_report_hours_check check (expected_report_hours is null or expected_report_hours between 1 and 168);
 -- Also let only the booking owner read the exact uploaded report object from the private collector-docs bucket.
 create or replace function public.collector_upload_report(p_id uuid, p_path text)
 returns jsonb
@@ -27,7 +30,7 @@ begin
   if b.report_url is not null then raise exception 'Report already uploaded'; end if;
   if b.sample_collected_at is null then raise exception 'Sample collection timestamp is missing. Mark the sample as collected again through the partner portal.'; end if;
 
-  select coalesce(t.report_hours, 24) into hrs from public.lab_tests t where t.id = b.test_id;
+  select coalesce(b.expected_report_hours, t.report_hours, 24) into hrs from public.lab_tests t where t.id = b.test_id;
   hrs := greatest(1, least(168, coalesce(hrs, 24)));
   due := b.sample_collected_at + make_interval(hours => hrs);
   if now() < due then
