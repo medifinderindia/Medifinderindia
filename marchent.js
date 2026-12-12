@@ -2067,6 +2067,7 @@ console.log("marchent.js v15 loaded");
           ${order.discount ? `<div class="review-row"><span>Discount${order.coupon ? ' (' + esc(order.coupon) + ')' : ''}</span><span>-${money(order.discount)}</span></div>` : ''}
           <div class="review-row" style="border-top:1px solid var(--ink-100);margin-top:6px;padding-top:10px"><span>Total</span><span>${money(order.total)}</span></div>
           <div class="review-row"><span>Payment</span><span><span class="pill ${order.paymentMode === 'Online' ? 'pill-teal' : 'pill-gray'}">${esc(order.paymentMode)}</span> ${esc(order.paymentState)}</span></div>
+          <div class="review-row"><span>Invoice verification</span><span class="pill ${order.invoiceVerifiedAt ? 'pill-green' : 'pill-amber'}">${order.invoiceVerifiedAt ? 'Verified' : 'Required before dispatch'}</span></div>
           ${order.prescriptionUrl ? `<div class="review-row"><span>Prescription</span><span><a class="link-a" href="${esc(order.prescriptionUrl)}" target="_blank" rel="noopener">View prescription</a></span></div>` : ''}
         </div>
 
@@ -2104,8 +2105,8 @@ console.log("marchent.js v15 loaded");
   function openDispatchSheet(order, onDone) {
     openSheet('Dispatch order', `
       <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · first review and download the invoice, then choose delivery.</p>
-      <div class="card" style="padding:12px;margin-bottom:12px"><b>Step 1 · Invoice verification</b><p class="cell-muted" style="font-size:12px;margin:6px 0 10px">Open the invoice in a new tab, download / print it, then confirm that you checked it.</p><button type="button" class="btn btn-outline" id="openDispatchInvoice">Open invoice / download</button><label style="display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:13px"><input type="checkbox" name="invoiceConfirm" style="margin-top:3px"> I have reviewed and downloaded the correct invoice for this order.</label></div>
       <form id="dispatchForm">
+      <div class="card" style="padding:12px;margin-bottom:12px"><b>Step 1 · Invoice verification</b><p class="cell-muted" style="font-size:12px;margin:6px 0 10px">Open the invoice in a new tab, download / print it, then confirm that you checked it.</p><button type="button" class="btn btn-outline" id="openDispatchInvoice">Open invoice / download</button><label style="display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:13px"><input type="checkbox" name="invoiceConfirm" style="margin-top:3px"> I have reviewed and downloaded the correct invoice for this order.</label></div>
         <label class="radio-card"><input type="radio" name="partner" value="medifinder">
           <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
         <label class="radio-card"><input type="radio" name="partner" value="courier" checked>
