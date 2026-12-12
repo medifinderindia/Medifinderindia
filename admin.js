@@ -2017,7 +2017,7 @@ const Actions = {
     }
     const {data:order,error:loadError}=await supabase.from("orders").select("*").eq("order_id",req.order_id).maybeSingle();
     if(loadError||!order){toast("Could not load order: "+(loadError?.message||"not found"),"danger");return;}
-    if(["shipped","broadcasted","picked_up","out_for_delivery","delivered","cancelled"].includes(String(order.status||"").toLowerCase())||String(order.delivery_partner||"").toLowerCase()==="courier"){
+    if(["shipped","broadcasted","picked_up","out_for_delivery","delivered","cancelled"].includes(String(order.status||"").toLowerCase())||order.courier_shipment_id||order.courier_order_id){
       toast("This order has already entered dispatch. Contact the courier/customer support instead.","danger");return;
     }
     const d=req.request_data||{};
