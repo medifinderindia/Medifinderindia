@@ -2335,7 +2335,7 @@ function promptAdd(title, label, onSave){
   $("#promptSaveBtn").addEventListener("click", ()=>{ const v=$("#promptVal").value.trim(); if(!v){ toast("This field is required","danger"); return; } closeModal(); onSave(v); });
 }
 
-DATA.raw = { merchantKyc:[], merchantWarehouses:[], riderKyc:[], nurseKyc:[], collectorKyc:[], collectors:[], ambulance:[], merchantKycCorrections:[], dispatchAlerts:[] };
+DATA.raw = { merchantKyc:[], merchantWarehouses:[], riderKyc:[], nurseKyc:[], collectorKyc:[], collectors:[], ambulance:[], merchantKycCorrections:[], merchantKycAudit:[], dispatchAlerts:[] };
 DATA.payouts = { merchant:[], rider:[], nurse:[], collector:[], ambulance:[] };
 
 const isUrl = (v)=> /^https?:\/\//i.test(String(v||""));
@@ -2384,6 +2384,7 @@ async function loadPartnerExtras(){
   const R = DATA.raw;
   R.merchantKyc = await safeSelect("merchant_kyc");
   R.merchantKycCorrections = await safeSelect("merchant_kyc_correction_tickets");
+  R.merchantKycAudit = await safeSelect("merchant_kyc_audit_log");
   R.dispatchAlerts = await safeSelect("dispatch_compliance_alerts");
   R.merchantWarehouses = await safeSelect("merchant_warehouses");
   R.riderKyc = await safeSelect("rider_kyc_application");
@@ -2870,6 +2871,7 @@ Object.assign(Actions, {
           <figcaption style="padding:6px 8px;font-size:12px;font-weight:600;border-top:1px solid var(--line,#eee)">${esc(d.label)}</figcaption>
         </figure>`).join("")}</div>
         <div class="hint" style="margin-top:6px">Tap a document to view it full size.</div>` : `<div class="cell-sub">No documents uploaded.</div>`}
+      ${r.kind==="merchant" ? (()=>{const logs=(R.merchantKycAudit||[]).filter(x=>String(x.merchant_id)===String(r.id)).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,12);return `<div class="hint" style="font-weight:600;margin:14px 0 4px">KYC correction audit history</div>${logs.length?logs.map(x=>`<div class="review-row"><span><b>${esc(x.field_key)}</b><div class="cell-sub">${esc(x.reason)}</div><div class="cell-sub">${fmtTs(x.created_at)} · ${x.changed_by_admin?"Admin":"Merchant"}</div></span><span class="cell-sub">${esc(x.old_value||"—")} → ${esc(x.new_value||"—")}</span></div>`).join(""):`<div class="cell-sub">No admin corrections recorded.</div>`}`})():""}
       <div class="hint" style="font-weight:600;margin:14px 0 4px">KYC history</div>
       ${detailRow("Submitted", esc(r.submitted||"—"))}${detailRow("Current status", r.kind==="merchant" && r.wasPreviouslyApproved && r.status==="pending" ? "Re-Approval Required" : statusBadge(r.status))}${r.reason ? detailRow("Reject reason", esc(r.reason)) : ""}`,
       `<button class="btn" data-close-modal>Close</button>` + (r.kind==="merchant" ? `<button class="btn" data-act="kyc-edit-merchant" data-id="${esc(r.id)}">Edit KYC data</button>` : "") + (r.status==="pending" ? `
@@ -3411,6 +3413,8 @@ subscribeLiveData = function(){
   supabase.channel("admin-commission-live").on("postgres_changes",{event:"*",schema:"public",table:"commission_rules"},reload(loadCommissionRules)).subscribe();
   supabase.channel("admin-collector-commission-live").on("postgres_changes",{event:"*",schema:"public",table:"collector_commission_payments"},()=>{loadPartnerExtras().then(renderSoft)}).subscribe();
   supabase.channel("admin-controls-live").on("postgres_changes",{event:"*",schema:"public",table:"platform_controls"},reload(loadPlatformControls)).subscribe();
+  supabase.channel("admin-merchant-kyc-corrections-live").on("postgres_changes",{event:"*",schema:"public",table:"merchant_kyc_correction_tickets"},(payload)=>loadPartnerExtras().then(()=>{render();if(payload.eventType==="INSERT")toast("New merchant KYC correction ticket","default");})).subscribe();
+  supabase.channel("admin-dispatch-compliance-live").on("postgres_changes",{event:"*",schema:"public",table:"dispatch_compliance_alerts"},(payload)=>loadPartnerExtras().then(()=>{render();if(payload.eventType==="INSERT")toast("Dispatch compliance alert: "+(payload.new?.shop_name||"Merchant")+" · Order "+(payload.new?.order_id||""),"danger");})).subscribe();
 };
 
 (function(){
