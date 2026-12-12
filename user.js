@@ -2315,6 +2315,57 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
         try { history.replaceState(null, '', location.pathname + '#home'); } catch (e) {}
     }
 
+    // Keep product URLs inside the main app while still exposing accurate
+    // per-product metadata to search engines after the catalogue row loads.
+    function updateProductSEO(row, productData) {
+        try {
+            var productName = productData.name || 'Product';
+            var canonical = location.origin + location.pathname;
+            var description = String(row.description || ('Buy ' + productName + ' on MediFinder India. Check current price, availability and delivery at checkout.')).replace(/\\s+/g, ' ').slice(0, 300);
+            var images = [row.image_url, row.image_url_2, row.image_url_3, row.image_url_4].filter(function (x) { return typeof x === 'string' && /^https?:\\/\\//i.test(x); });
+            var price = Number(row.selling_price || row.unit_price || row.price || row.mrp || 0);
+            document.title = productName + ' | MediFinder India';
+            function setMeta(selector, attr, value) {
+                var node = document.querySelector(selector);
+                if (node) node.setAttribute(attr, value);
+            }
+            setMeta('meta[name="description"]', 'content', description);
+            setMeta('link[rel="canonical"]', 'href', canonical);
+            setMeta('meta[property="og:type"]', 'content', 'product');
+            setMeta('meta[property="og:url"]', 'content', canonical);
+            setMeta('meta[property="og:title"]', 'content', productName + ' | MediFinder India');
+            setMeta('meta[property="og:description"]', 'content', description);
+            if (images[0]) setMeta('meta[property="og:image"]', 'content', images[0]);
+            setMeta('meta[name="twitter:title"]', 'content', productName + ' | MediFinder India');
+            setMeta('meta[name="twitter:description"]', 'content', description);
+            if (images[0]) setMeta('meta[name="twitter:image"]', 'content', images[0]);
+            var old = document.getElementById('mf-product-jsonld');
+            if (old) old.remove();
+            var schema = {
+                '@context': 'https://schema.org',
+                '@type': 'Product',
+                name: productName,
+                image: images,
+                description: description,
+                sku: String(row.sku || row.id),
+                brand: row.brand_name ? { '@type': 'Brand', name: row.brand_name } : undefined,
+                category: row.category || undefined,
+                offers: price > 0 ? {
+                    '@type': 'Offer',
+                    priceCurrency: 'INR',
+                    price: price.toFixed(2),
+                    availability: Number(row.stock_qty || 0) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+                    url: canonical
+                } : undefined
+            };
+            var script = document.createElement('script');
+            script.type = 'application/ld+json';
+            script.id = 'mf-product-jsonld';
+            script.textContent = JSON.stringify(schema);
+            document.head.appendChild(script);
+        } catch (e) {}
+    }
+
     // 1) Share button: link carries the product id (old link had only #product-detail => blank page)
     document.addEventListener('click', function (e) {
         var btn = e.target.closest && e.target.closest('#pd-share-btn');
@@ -2369,6 +2420,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
                     brand_name: row.brand_name,
                     pack_size: row.pack_size
                 };
+                updateProductSEO(row, productData);
                 navigateToProductDetail(productData);
                 // SEO product pages can hand off directly to the real app cart or Buy Now
                 // flow. The app still validates stock, prescription and the final checkout.
