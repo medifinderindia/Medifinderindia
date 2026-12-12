@@ -7207,6 +7207,31 @@ window.openOrderDetailModal = async function (orderId) {
         const custName = order.customer_name || localStorage.getItem('medi_profile_name') || 'Customer';
         const custPhone = order.customer_phone || (typeof getAutoUserPhone === 'function' ? getAutoUserPhone() : '') || '';
         const custAddress = order.customer_address || order.delivery_address || order.address || localStorage.getItem('medi_verified_address') || 'Address not available';
+        let changeRequestsHtml = '';
+        if (!isRx && supabase) {
+            try {
+                const { data: changeRequests } = await supabase.from('order_help_requests')
+                    .select('id,request_type,status,request_data,admin_notes,created_at')
+                    .eq('order_id', id).in('request_type', ['address','date'])
+                    .order('created_at', { ascending: false }).limit(5);
+                if (changeRequests?.length) {
+                    changeRequestsHtml = `<div style="background:#fff;border:1px solid #edf0f3;border-radius:14px;padding:14px 16px;margin-bottom:14px;">
+                      <h4 style="margin:0 0 10px;font-size:.85rem;color:#2f3542;">Delivery change requests</h4>
+                      ${changeRequests.map(r => {
+                        const d = r.request_data || {};
+                        const value = r.request_type === 'address' ? (d.address || 'Address change') : ((d.date || '') + ' ' + (d.time || ''));
+                        const state = String(r.status || 'pending').toLowerCase();
+                        const color = state === 'applied' || state === 'completed' ? '#16865b' : state === 'rejected' ? '#D6334A' : '#b7791f';
+                        return `<div style="padding:8px 0;border-top:1px solid #f0f2f4;">
+                          <div style="display:flex;justify-content:space-between;gap:10px;font-size:.76rem;font-weight:700;"><span>${r.request_type === 'address' ? 'Address change' : 'Delivery date/time'}</span><span style="color:${color};text-transform:capitalize;">${state}</span></div>
+                          <p style="margin:4px 0 0;font-size:.74rem;color:#687383;overflow-wrap:anywhere;">${mfEsc(value)}</p>
+                          ${r.admin_notes ? `<p style="margin:4px 0 0;font-size:.7rem;color:#8a94a3;">Admin: ${mfEsc(r.admin_notes)}</p>` : ''}
+                        </div>`;
+                      }).join('')}
+                    </div>`;
+                }
+            } catch (changeRequestError) { console.warn('[Orders] Change request history unavailable:', changeRequestError); }
+        }
 
         const shopName = !isRx && order.merchant_id ? await getMerchantNameCached(order.merchant_id) : '';
 
@@ -7318,6 +7343,7 @@ window.openOrderDetailModal = async function (orderId) {
             ${custPhone ? `<p style="margin:0;font-size:0.8rem;color:#57606f;"><i class="fa-solid fa-phone"></i> ${custPhone}</p>` : ''}
             ${order.scheduled_delivery_at ? `<p style="margin:8px 0 0;font-size:0.8rem;color:#16865b;font-weight:700;"><i class="fa-regular fa-calendar"></i> Confirmed delivery slot: ${new Date(order.scheduled_delivery_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</p>` : ''}
           </div>
+          ${changeRequestsHtml}
 
           <div style="background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;">
             <h4 style="margin:0 0 10px;font-size:0.85rem;color:#2f3542;">Items</h4>
