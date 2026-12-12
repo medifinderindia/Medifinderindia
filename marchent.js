@@ -4812,9 +4812,35 @@ console.log("marchent.js v15 loaded");
           const st = await nimbusWh({ action: 'status' });
           if (st.connected) return done(st.warehouse_id);
           body().innerHTML = `<p style="font-size:13px;margin-bottom:12px">We will send an OTP to your shop phone <b>${esc(st.phone || '')}</b> (pincode ${esc(st.pincode || '')}) to register your pickup point with NimbusPost.</p>
-            <form id="nbWhForm"><div id="nbOtpRow" style="display:none"><label class="field"><span>OTP</span><input type="text" name="otp" inputmode="numeric" maxlength="8" autocomplete="one-time-code"></label></div>
+            <form id="nbWhForm"><div id="nbOtpRow" style="display:none"><label class="field"><span>OTP</span><input type="text" name="otp" inputmode="numeric" maxlength="8" autocomplete="one-time-code"></label><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;font-size:12px"><span id="nbOtpCountdown" class="cell-muted">Requesting OTP…</span><button type="button" class="btn btn-ghost btn-sm" id="nbWhResend" disabled>Resend OTP</button></div></div>
             <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="nbWhGo">Send OTP</button></div></form>`;
-          const f = body().querySelector('#nbWhForm'), go = body().querySelector('#nbWhGo'); let sent = false;
+          const f = body().querySelector('#nbWhForm'), go = body().querySelector('#nbWhGo');
+          const resend = body().querySelector('#nbWhResend'), countdown = body().querySelector('#nbOtpCountdown');
+          let sent = false, resendTimer = null, resendSeconds = 0;
+          const stopResendTimer = () => { if (resendTimer) clearInterval(resendTimer); resendTimer = null; };
+          const startResendTimer = () => {
+            stopResendTimer(); resendSeconds = 30; resend.disabled = true;
+            const tick = () => {
+              if (!sh.el.isConnected) { stopResendTimer(); return; }
+              countdown.textContent = resendSeconds > 0 ? 'Resend available in 00:' + String(resendSeconds).padStart(2, '0') : 'You can request a new OTP now';
+              if (resendSeconds <= 0) { resend.disabled = false; stopResendTimer(); return; }
+              resendSeconds--;
+            };
+            tick(); resendTimer = setInterval(tick, 1000);
+          };
+          const requestNewOtp = async () => {
+            resend.disabled = true; BtnState.start(resend, 'Sending…');
+            try {
+              await nimbusWh({ action: 'send_otp' }); sent = true; f.querySelector('#nbOtpRow').style.display = '';
+              f.otp.value = ''; go.textContent = 'Verify & create'; BtnState.reset(go);
+              BtnState.reset(resend); resend.textContent = 'Resend OTP'; startResendTimer();
+              showToast('A new OTP has been sent. Use the latest OTP.', 'success');
+            } catch (err) {
+              BtnState.fail(resend, 'Retry resend'); resend.disabled = false;
+              showToast(err.message || 'Could not send a new OTP', 'error');
+            }
+          };
+          resend.addEventListener('click', requestNewOtp);
           f.addEventListener('submit', async (e) => {
             e.preventDefault();
             const wasSent = sent;
@@ -4823,7 +4849,7 @@ console.log("marchent.js v15 loaded");
             try {
               if (!sent) {
                 await nimbusWh({ action: 'send_otp' }); sent = true; f.querySelector('#nbOtpRow').style.display = '';
-                await BtnState.ok(go, 'OTP Sent', 700); BtnState.reset(go); go.textContent = 'Verify & create'; showToast('OTP sent');
+                await BtnState.ok(go, 'OTP Sent', 700); BtnState.reset(go); go.textContent = 'Verify & create'; startResendTimer(); showToast('OTP sent. Use the latest code.');
               } else {
                 const r = await nimbusWh({ action: 'create', otp: f.otp.value });
                 await BtnState.ok(go, 'Pickup Connected', 700); showToast('Pickup point connected'); done(r.warehouse_id);
@@ -4834,10 +4860,12 @@ console.log("marchent.js v15 loaded");
                 // OTP expiry / delivery failures must allow a fresh OTP instead of retrying the stale code.
                 sent = false;
                 f.otp.value = '';
-                f.querySelector('#nbOtpRow').style.display = 'none';
+                f.querySelector('#nbOtpRow').style.display = '';
                 BtnState.reset(go);
-                go.textContent = 'Resend OTP';
-                showToast('OTP expired or not received. Request a new OTP and use the latest code.', 'error');
+                go.textContent = 'Send new OTP';
+                countdown.textContent = 'The OTP was rejected or expired. Request a new one.';
+                resend.disabled = false; resend.textContent = 'Send new OTP'; stopResendTimer();
+                showToast('OTP expired or was not accepted. Request a new OTP and use the latest code.', 'error');
               } else {
                 BtnState.fail(go, 'OTP Failed — Retry');
                 showToast(err.message || 'OTP could not be sent. Please retry.', 'error');
