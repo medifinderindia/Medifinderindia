@@ -236,15 +236,15 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
 .btn-social .ic{font-size:20px}
 .btn-social.btn-phone{color:var(--blue);border-color:#bfe0ed;background:var(--soft)}
 
-.btn-truecaller{
+.btn-phone-otp{
     width:100%;margin-top:10px;height:var(--fh);display:flex;align-items:center;gap:12px;padding:0 14px 0 8px;
     border:1.5px solid #bfe0ed;border-radius:14px;background:#fff;color:var(--navy);cursor:pointer;
     font-weight:600;box-shadow:0 3px 10px rgba(16,40,111,.06);text-align:left;
 }
-.btn-truecaller .tc-ico{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#2a9bc7,#1c82aa);color:#fff;display:grid;place-items:center;flex:none;font-size:19px}
-.btn-truecaller .tc-txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}
-.btn-truecaller .tc-brand{font-size:12.5px;font-weight:800;font-style:italic;letter-spacing:-.3px;color:#1c82aa}
-.btn-truecaller .tc-arrow{font-size:16px;color:#17306f}
+.btn-phone-otp .phone-otp-icon{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#2a9bc7,#1c82aa);color:#fff;display:grid;place-items:center;flex:none;font-size:19px}
+.btn-phone-otp .phone-otp-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}
+.btn-phone-otp .phone-otp-brand{font-size:12.5px;font-weight:800;font-style:italic;letter-spacing:-.3px;color:#1c82aa}
+.btn-phone-otp .phone-otp-arrow{font-size:16px;color:#17306f}
 .policy-role{display:none}
 .card:has(input[name="signup-role"][value="merchant"]:checked) .policy-role,
 .card:has(input[name="signup-role"][value="delivery"]:checked) .policy-role,
@@ -531,7 +531,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
             <button type="button" class="btn-social alt" id="apple-btn" aria-label="Continue with Apple" onclick="mfComingSoon('Apple')"><svg class="ic" aria-hidden="true"><use href="#i-apple"/></svg><span class="lbl">Apple</span></button>
             <button type="button" class="btn-social alt" id="facebook-btn" aria-label="Continue with Facebook" onclick="mfComingSoon('Facebook')"><svg class="ic" aria-hidden="true"><use href="#i-fb"/></svg><span class="lbl">Facebook</span></button>
         </div>
-        <button type="button" class="btn-truecaller" id="phone-auth-toggle" aria-label="Continue with phone OTP"><span class="tc-ico"><svg class="ic" aria-hidden="true"><use href="#i-handset-f"/></svg></span><span class="tc-txt">Continue with Phone OTP</span><svg class="ic tc-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button type="button" class="btn-phone-otp" id="phone-auth-toggle" aria-label="Continue with phone OTP"><span class="phone-otp-icon"><svg class="ic" aria-hidden="true"><use href="#i-handset-f"/></svg></span><span class="phone-otp-label">Continue with Phone OTP</span><svg class="ic phone-otp-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
 
         <div id="phone-section" class="hidden-section" role="dialog" aria-label="Login with phone OTP">
             <div class="sheet-head"><b>Login with Phone OTP</b><button type="button" class="sheet-close" aria-label="Close" onclick="mfCloseSheet('phone-section')"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -690,7 +690,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
             <button type="button" class="btn-social alt" id="apple-signup-btn" aria-label="Continue with Apple" onclick="mfComingSoon('Apple')"><svg class="ic" aria-hidden="true"><use href="#i-apple"/></svg><span class="lbl">Apple</span></button>
             <button type="button" class="btn-social alt" id="facebook-signup-btn" aria-label="Continue with Facebook" onclick="mfComingSoon('Facebook')"><svg class="ic" aria-hidden="true"><use href="#i-fb"/></svg><span class="lbl">Facebook</span></button>
         </div>
-        <button type="button" class="btn-truecaller" id="phone-signup-toggle" aria-label="Continue with phone OTP"><span class="tc-ico"><svg class="ic" aria-hidden="true"><use href="#i-handset-f"/></svg></span><span class="tc-txt">Continue with Phone OTP</span><svg class="ic tc-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button type="button" class="btn-phone-otp" id="phone-signup-toggle" aria-label="Continue with phone OTP"><span class="phone-otp-icon"><svg class="ic" aria-hidden="true"><use href="#i-handset-f"/></svg></span><span class="phone-otp-label">Continue with Phone OTP</span><svg class="ic phone-otp-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
 
         <div id="phone-signup-section" class="hidden-section" role="dialog" aria-label="Register with phone OTP">
             <div class="sheet-head"><b>Register with Phone OTP</b><button type="button" class="sheet-close" aria-label="Close" onclick="mfCloseSheet('phone-signup-section')"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
