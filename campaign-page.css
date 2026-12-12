@@ -397,3 +397,39 @@ body.mf-cp-home #mf-offers{display:none!important}
 /* Campaign name stays in the top app header; campaign artwork keeps its original proportions */
 .cp-header .cp-title{display:block!important;min-width:0;max-width:clamp(90px,24vw,260px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:850;color:#b51e35}
 .cp-campaign-surface:before{background-size:100% auto!important;background-position:center top!important;background-repeat:repeat-y!important;filter:none!important;opacity:.12!important}
+
+
+/* Campaign refresh v2: real, uncropped campaign artwork + compact tiered sponsor rotators */
+#page-campaign .cp-campaign-surface:before,
+#page-campaign .cp-campaign-surface:after{display:none!important}
+#page-campaign .cp-campaign-surface{background:#f7f8fa!important}
+#page-campaign .cp-campaign-hero{width:100%;max-width:1120px;margin:0 auto 14px;border-radius:16px;overflow:hidden;background:#fff;border:1px solid #edf0f2;box-shadow:0 3px 14px rgba(20,30,45,.05)}
+#page-campaign .cp-campaign-hero img{display:block;width:100%;height:auto;max-height:none;object-fit:contain}
+#page-campaign .cp-info{max-width:1120px;margin:0 auto 14px!important;padding:14px 16px!important;border:1px solid #eceef1!important;border-radius:16px!important;background:#fff!important;box-shadow:0 2px 10px rgba(20,30,45,.035)!important}
+#page-campaign .cp-sponsor-section{padding:13px 14px!important}
+#page-campaign .cp-sponsor-section .cp-sec-h{margin:0 0 10px}
+#page-campaign .cp-sponsor-tier{padding:9px 0;border-top:1px solid #f0f1f3}
+#page-campaign .cp-sponsor-tier:first-of-type{border-top:0}
+#page-campaign .cp-sponsor-tier-title{font-size:11px;font-weight:850;letter-spacing:.2px;color:#68727e;margin:0 0 8px}
+#page-campaign .cp-sponsor-viewport{overflow:hidden;width:100%;position:relative}
+#page-campaign .cp-sponsor-track{display:flex;align-items:center;gap:10px;width:max-content}
+#page-campaign .cp-sponsor-track.is-moving{animation:cpSponsorMove 26s linear infinite}
+#page-campaign .cp-sponsor-viewport:hover .cp-sponsor-track.is-moving{animation-play-state:paused}
+#page-campaign .cp-partner{flex:0 0 calc((100vw - 70px)/4)!important;width:calc((100vw - 70px)/4)!important;max-width:150px!important;min-width:0!important;gap:4px!important}
+#page-campaign .cp-partner-logo{display:flex;width:100%!important;height:48px!important;max-width:none!important;padding:6px!important;border:1px solid #edf0f2!important;border-radius:10px!important;background:#fff!important}
+#page-campaign .cp-partner-logo img{max-width:100%;max-height:100%;object-fit:contain}
+#page-campaign .cp-partner-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:750;color:#485361}
+@keyframes cpSponsorMove{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(min-width:600px){
+ #page-campaign .cp-partner{flex-basis:125px!important;width:125px!important}
+ #page-campaign .cp-partner-logo{height:54px!important}
+}
+@media(prefers-reduced-motion:reduce){#page-campaign .cp-sponsor-track.is-moving{animation:none!important}}
+@media(max-width:480px){
+ #page-campaign .cp-campaign-surface{padding:10px 10px 18px}
+ #page-campaign .cp-campaign-hero{border-radius:12px;margin-bottom:10px}
+ #page-campaign .cp-info{padding:12px!important}
+ #page-campaign .cp-sponsor-section{padding:11px!important}
+ #page-campaign .cp-partner{flex-basis:calc((100vw - 64px)/4)!important;width:calc((100vw - 64px)/4)!important}
+ #page-campaign .cp-partner-logo{height:43px!important}
+}
