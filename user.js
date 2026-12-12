@@ -2295,7 +2295,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
     // Clean public product URLs (e.g. /product/31-calpol-500) open the
     // same customer app and its native Product Details screen.
     if (!pid) {
-        var publicProductMatch = location.pathname.match(/^\\/product\\/(\\d+)(?:-|$)/i);
+        var publicProductMatch = location.pathname.match(/^\/product\/(\d+)(?:-|$)/i);
         if (publicProductMatch) pid = publicProductMatch[1];
     }
     var productAction = String(params.get('action') || '').toLowerCase();
