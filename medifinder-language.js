@@ -81,6 +81,12 @@
   window.MFSetLanguage = setLanguage;
   window.MFGetLanguage = read;
   function makePicker() {
+    // Partner portal keeps language controls only inside Profile & Settings.
+    // Remove any picker injected by an earlier shared-language initialization.
+    if (/\/blood-patner(?:\.html)?\/?$/i.test(location.pathname)) {
+      document.querySelectorAll('[data-mf-language-picker]').forEach(el => el.remove());
+      return;
+    }
     // Rider portal intentionally has no visible language selector.
     // Keep the shared translation engine available for other panels.
     if (/\/rider(?:\.html)?\/?$/i.test(location.pathname)) return;
