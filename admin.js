@@ -2280,6 +2280,52 @@ const Actions = {
   "admin-reset":    (el)=> adminManage(el.dataset.id, "reset"),
   "admin-delete":   (el)=> adminManage(el.dataset.id, "delete"),
 
+  "kyc-correction-review": (el)=>{
+    const t=(DATA.raw.merchantKycCorrections||[]).find(x=>String(x.id)===String(el.dataset.id)); if(!t) return;
+    openModal("KYC correction · "+esc(t.field_label),`
+      ${detailRow("Merchant ID",esc(t.merchant_id))}
+      ${detailRow("Field",esc(t.field_label))}
+      ${detailRow("Current value",esc(t.old_value||"—"))}
+      ${detailRow("Requested value",esc(t.requested_value||"—"))}
+      ${t.document_url?`<div class="field"><label>Replacement document</label><a href="${esc(t.document_url)}" target="_blank" rel="noopener">Open uploaded proof</a></div>`:""}
+      ${detailRow("Merchant reason",esc(t.reason))}
+      <div class="field"><label>Admin note / reason (required for rejection)</label><textarea id="kycCorrectionAdminNote" rows="3" maxlength="600" placeholder="Review note or reason for rejection"></textarea></div>`,
+      `<button class="btn" data-close-modal>Close</button><button class="btn danger" data-act="kyc-correction-decide" data-id="${esc(t.id)}" data-decision="rejected">Reject</button><button class="btn primary" data-act="kyc-correction-decide" data-id="${esc(t.id)}" data-decision="approved">Approve &amp; update KYC</button>`);
+  },
+  "kyc-correction-decide": async (el)=>{
+    const note=($("#kycCorrectionAdminNote")?.value||"").trim();
+    if(el.dataset.decision==="rejected" && note.length<5){toast("Enter a clear rejection reason (at least 5 characters).","danger");return;}
+    const {error}=await supabase.rpc("admin_review_merchant_kyc_correction",{p_ticket_id:el.dataset.id,p_decision:el.dataset.decision,p_admin_note:note});
+    if(error){toast("Could not review correction: "+error.message,"danger");return;}
+    await logAdminAction((el.dataset.decision==="approved"?"Approved":"Rejected")+" merchant KYC correction ticket "+el.dataset.id);
+    closeModal(); await loadPartnerExtras(); await loadMerchantsFromDB(); render(); toast(el.dataset.decision==="approved"?"KYC correction approved and audit logged":"KYC correction rejected");
+  },
+  "kyc-edit-merchant": async (el)=>{
+    const id=Number(el.dataset.id);
+    const {data:m,error}=await supabase.from("merchants").select("*").eq("id",id).single();
+    if(error||!m){toast("Could not load merchant KYC data: "+(error?.message||"not found"),"danger");return;}
+    const fields=[
+      ["shop_name","Shop name"],["owner_name","Owner name"],["phone","Phone"],["email","Email"],["address","Address"],["city","City"],["district","District"],["state","State"],["pincode","PIN code"],["latitude","GPS latitude"],["longitude","GPS longitude"],["business_category","Business category"],["about_shop","About shop"],
+      ["business_proof_type","Business proof type"],["business_proof_img","Business proof document"],["license_id","Drug licence number"],["license_expiry","Drug licence expiry"],["license_img","Drug licence document"],["id_proof_type","ID type"],["id_proof_number","ID number"],["id_proof_img","ID proof document"],["bank_account_holder","Bank account holder"],["bank_no","Bank account number"],["ifsc_code","IFSC"],["upi_id","UPI ID"],["bank_image","Bank proof"],["gstin","GSTIN"],["gst_img","GST certificate"],["trade_license_no","Trade licence number"],["trade_license_img","Trade licence document"],["fssai_no","FSSAI number"],["fssai_expiry","FSSAI expiry"],["fssai_img","FSSAI document"],["pharmacist_reg_no","Pharmacist registration"],["pharmacist_img","Pharmacist proof"],["brand_info","Brand / manufacturer"],["invoice_img","Purchase invoice"],["extra_permit_no","Additional permit number"],["extra_permit_img","Additional permit document"],["signature_url","Receipt signature"]
+    ];
+    openModal("Edit merchant KYC · "+(m.shop_name||m.merchant_name||id),`
+      <div class="field"><label>KYC field</label><select id="adminKycField">${fields.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div>
+      <div class="field"><label>Correct value / document URL</label><textarea id="adminKycValue" rows="3"></textarea></div>
+      <div class="field"><label>Reason for change *</label><textarea id="adminKycReason" rows="2" minlength="5" placeholder="Why is this admin correction required?"></textarea></div>`,
+      `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="kyc-edit-save" data-id="${id}">Save correction</button>`);
+    const sel=$("#adminKycField"), val=$("#adminKycValue");
+    const sync=()=>{val.value=m[sel.value]??"";};
+    sel.addEventListener("change",sync); sync();
+  },
+  "kyc-edit-save": async (el)=>{
+    const field=$("#adminKycField").value, value=$("#adminKycValue").value, reason=$("#adminKycReason").value.trim();
+    if(reason.length<5){toast("A correction reason is required.","danger");return;}
+    const {error}=await supabase.rpc("admin_update_merchant_kyc_field",{p_merchant_id:Number(el.dataset.id),p_field_key:field,p_new_value:value,p_reason:reason});
+    if(error){toast("KYC update failed: "+error.message,"danger");return;}
+    await logAdminAction("Admin corrected merchant KYC field "+field+" for merchant "+el.dataset.id+" — "+reason);
+    closeModal(); await loadMerchantsFromDB(); await loadPartnerExtras(); render(); toast("KYC information updated and audit logged");
+  },
+
 };
 
 function setStatus(arr,id,status){ const item=arr.find(x=>x.id===id); if(item) item.status=status; render(); }
