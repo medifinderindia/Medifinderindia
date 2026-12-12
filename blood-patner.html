@@ -1283,6 +1283,7 @@ function renderTests(){
 }
 async function toggleTest(id){
   const t=myTests.find(x=>x.id===id);if(!t||t._busy)return;
+  if(t.approval_status&&t.approval_status!=='approved'){toast('Admin approval is required before this test can go live.','warning');return}
   const nv=!t.active;t._busy=true;t.active=nv;renderTests();
   const {data,error}=await sb.from('lab_tests').update({active:nv}).eq('id',id).select('id,active,approval_status');
   t._busy=false;
