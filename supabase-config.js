@@ -759,32 +759,33 @@ if (signupForm) {
 
 function startOTPTimer() {
     const timerText = document.getElementById('otp-timer-text');
-    const countdownDisplay = document.getElementById('countdown-timer');
     const resendLink = document.getElementById('resend-otp-link');
     const verifyBtn = document.getElementById('verify-signup-otp-btn');
     const otpInput = document.getElementById('signup-otp-code');
-    if (!timerText || !resendLink || !countdownDisplay) return;
+    if (!timerText || !resendLink) return;
 
     signupOtpExpiresAt = Date.now() + 60000;
     timerText.style.display = "block";
+    timerText.textContent = "Code expires in 60s";
     resendLink.style.display = "none";
     resendLink.setAttribute('aria-disabled', 'true');
-    countdownDisplay.textContent = 60;
+    resendLink.style.pointerEvents = 'none';
     if (verifyBtn) verifyBtn.disabled = false;
 
     clearInterval(otpInterval);
     otpInterval = setInterval(() => {
         const timeLeft = Math.max(0, Math.ceil((signupOtpExpiresAt - Date.now()) / 1000));
-        countdownDisplay.textContent = timeLeft;
-
-        if (timeLeft <= 0) {
-            clearInterval(otpInterval);
-            timerText.textContent = "Code expired.";
-            if (otpInput) otpInput.value = '';
-            if (verifyBtn) verifyBtn.disabled = true;
-            resendLink.style.display = "block";
-            resendLink.removeAttribute('aria-disabled');
+        if (timeLeft > 0) {
+            timerText.textContent = `Code expires in ${timeLeft}s`;
+            return;
         }
+        clearInterval(otpInterval);
+        timerText.textContent = "Code expired. Request a new OTP.";
+        if (otpInput) otpInput.value = '';
+        if (verifyBtn) verifyBtn.disabled = true;
+        resendLink.style.display = "block";
+        resendLink.removeAttribute('aria-disabled');
+        resendLink.style.pointerEvents = 'auto';
     }, 250);
 }
 
@@ -857,7 +858,11 @@ if (resendOtpLink) {
     resendOtpLink.addEventListener('click', async (e) => {
         e.preventDefault();
         const phone = document.getElementById('phone-signup-number').value;
-        
+
+        if (!signupOtpExpiresAt || Date.now() < signupOtpExpiresAt) {
+            showToast("Please wait until the current OTP expires before requesting another.", "info");
+            return;
+        }
         if (resendOtpLink.dataset.busy === '1') return;
         resendOtpLink.dataset.busy = '1';
         resendOtpLink.style.pointerEvents = 'none';
@@ -1273,21 +1278,28 @@ function startLoginOTPTimer() {
     if (!timerText) return;
 
     loginOtpExpiresAt = Date.now() + 60000;
-    let seconds = 60;
-    timerText.textContent = `Code expires in ${seconds}s`;
-    if (resendLink) { resendLink.style.display = 'none'; resendLink.setAttribute('aria-disabled', 'true'); }
+    timerText.textContent = 'Code expires in 60s';
+    if (resendLink) {
+        resendLink.style.display = 'none';
+        resendLink.setAttribute('aria-disabled', 'true');
+        resendLink.style.pointerEvents = 'none';
+    }
     if (sendBtn) sendBtn.style.display = 'none';
     if (verifyBtn) verifyBtn.disabled = false;
 
     clearInterval(loginOtpInterval);
     loginOtpInterval = setInterval(() => {
-        seconds = Math.max(0, Math.ceil((loginOtpExpiresAt - Date.now()) / 1000));
-        if (timerText) timerText.textContent = seconds ? `Code expires in ${seconds}s` : 'Code expired. Request a new OTP.';
+        const seconds = Math.max(0, Math.ceil((loginOtpExpiresAt - Date.now()) / 1000));
+        timerText.textContent = seconds ? `Code expires in ${seconds}s` : 'Code expired. Request a new OTP.';
         if (seconds <= 0) {
             clearInterval(loginOtpInterval);
             if (otpInput) otpInput.value = '';
             if (verifyBtn) verifyBtn.disabled = true;
-            if (resendLink) { resendLink.style.display = 'inline'; resendLink.removeAttribute('aria-disabled'); }
+            if (resendLink) {
+                resendLink.style.display = 'inline';
+                resendLink.removeAttribute('aria-disabled');
+                resendLink.style.pointerEvents = 'auto';
+            }
             if (sendBtn) {
                 sendBtn.style.display = 'inline-flex';
                 sendBtn.disabled = false;
@@ -1742,6 +1754,10 @@ if (loginResendOtp) {
 
         let formattedPhone = formatPhoneToE164(phone);
 
+        if (!loginOtpExpiresAt || Date.now() < loginOtpExpiresAt) {
+            showToast("Please wait until the current OTP expires before requesting another.", "info");
+            return;
+        }
         if (loginResendOtp.dataset.busy === '1') return;
         loginResendOtp.dataset.busy = '1';
         loginResendOtp.style.pointerEvents = 'none';
