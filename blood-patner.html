@@ -1187,7 +1187,7 @@ function kycFormHTML(st){
   h+=`<div class="form-card"><h3><span class="step-no">2</span>Address</h3>${fIn('address','Full address (house, street, area)',kv('address'))}<div class="fgrid">${fIn('city','City / Town',kv('city'))}${fIn('state','State',kv('state'))}${fIn('pincode','Pincode (6 digits)',kv('pincode'),'inputmode="numeric" maxlength="6" placeholder="e.g. 700001"')}</div></div>`;
   h+=`<div class="form-card"><h3><span class="step-no">3</span>Identity proof</h3><div class="fgrid">${fSel('id_type','Document type',ID_TYPES,kv('id_type'))}${fIn('id_number','Document number',kv('id_number'),'placeholder="Select type first"')}</div>${fFile('id_file','Upload identity document','image/*,application/pdf')}</div>`;
   h+=`<div class="form-card"><h3><span class="step-no">4</span>Address proof</h3><div class="fgrid">${fSel('addr_type','Document type',ADDR_TYPES,kv('addr_type'))}${fIn('addr_number','Document number',kv('addr_number'))}</div>${fFile('addr_file','Upload address proof','image/*,application/pdf')}</div>`;
-  h+=`<div class="form-card"><h3><span class="step-no">5</span>Bank details (for settlement)</h3><div class="fgrid">${fIn('bank_holder','Account holder name',kv('bank_holder'))}${fIn('account_no','Account number (9–18 digits)',kv('account_no'),'inputmode="numeric" maxlength="18" autocomplete="off"')}${fIn('ifsc','IFSC code (11 characters)',kv('ifsc'),'maxlength="11" placeholder="e.g. SBIN0001234" style="text-transform:uppercase"')}${fIn('upi','UPI ID',kv('upi'),'placeholder="name@bank"')}</div>${fFile('passbook','Bank passbook / cancelled cheque image','image/*,application/pdf')}</div>`;
+  h+=`<div class="form-card"><h3><span class="step-no">5</span>Bank details (for settlement)</h3><div class="fgrid">${fIn('bank_holder','Account holder name',kv('bank_holder'))}${fIn('account_no','Account number (9–18 digits)',kv('account_no'),'inputmode="numeric" maxlength="18" autocomplete="off"')}${fIn('ifsc','IFSC code (11 characters)',kv('ifsc'),'maxlength="11" placeholder="e.g. SBIN0001234" style="text-transform:uppercase"')}${fIn('upi','UPI ID',kv('upi'),'placeholder="name@bank"')}</div>${fFile('passbook','Bank passbook / cancelled cheque image (optional)','image/*,application/pdf')}</div>`;
   h+=`<button class="btn primary" style="width:100%;padding:15px" onclick="kycPreview()">Preview details →</button>`;
   return h;
 }
@@ -1212,7 +1212,7 @@ function validateKyc(v){
     need('bank_holder','Enter account holder name'),!/^[0-9]{9,18}$/.test(v.account_no||'')?{id:'k_account_no',msg:'Account number must be 9–18 digits'}:null,
     !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(v.ifsc||'')?{id:'k_ifsc',msg:'Enter a valid IFSC code (e.g. SBIN0001234)'}:null,
     !/^[\w.\-]{2,}@[A-Za-z]{2,}$/.test(v.upi||'')?{id:'k_upi',msg:'Enter a valid UPI ID (e.g. name@bank)'}:null,
-    fileNeed('passbook','Upload bank passbook image')];
+    null];
   return checks.find(Boolean)||null;
 }
 function kycPreview(){
@@ -1301,21 +1301,21 @@ function openTestForm(id){
   openForm(t?'Edit Test':'Add Test',`
   ${t?'<div class="kyc-banner info" style="cursor:default">For patient safety, every new test or edit is sent to MediFinder Admin for review before it can appear to customers.</div>':''}
   <div class="form-card"><h3>Basic information</h3>
-   <div class="fg"><label>Test image <b>*</b></label><label class="tf-drop ${t&&t.bg_image_url?'has':''}" id="tf_drop"><span class="tf-drop-ico">📷</span><span class="tf-drop-t"><b>${t&&t.bg_image_url?'Change test image':'Tap to upload test image'}</b><span id="tf_dropname">JPG or PNG · shown on your test card</span></span><input type="file" class="tf-file" id="tf_img" accept="image/*" onchange="pickTestImg(this)"></label><img id="tf_prev" class="tf-prev" style="${t&&t.bg_image_url?'display:block':''}" src="${esc(t&&t.bg_image_url||'')}" alt=""></div>
+   <div class="fg"><label>Test image <span class="hint">(optional)</span></label><label class="tf-drop ${t&&t.bg_image_url?'has':''}" id="tf_drop"><span class="tf-drop-ico">📷</span><span class="tf-drop-t"><b>${t&&t.bg_image_url?'Change test image':'Tap to upload test image'}</b><span id="tf_dropname">JPG or PNG · shown on your test card</span></span><input type="file" class="tf-file" id="tf_img" accept="image/*" onchange="pickTestImg(this)"></label><img id="tf_prev" class="tf-prev" style="${t&&t.bg_image_url?'display:block':''}" src="${esc(t&&t.bg_image_url||'')}" alt=""></div>
    <div class="fg"><label>Test name <b>*</b></label><input class="input" id="tf_name" maxlength="80" placeholder="e.g. Complete Blood Count (CBC)" value="${esc(t?(t.test_name||t.name):'')}"></div>
-   <div class="fg"><label>Short description (1–2 lines) <b>*</b></label><textarea class="textarea" id="tf_desc" maxlength="200" style="min-height:70px" placeholder="What this test is and why it is done">${esc(g('description'))}</textarea></div>
+   <div class="fg"><label>Short description (optional)</label><textarea class="textarea" id="tf_desc" maxlength="200" style="min-height:70px" placeholder="What this test is and why it is done">${esc(g('description'))}</textarea></div>
    <div class="fgrid"><div class="fg"><label>Original price (₹) <b>*</b></label><input class="input" id="tf_mrp" type="number" min="1" inputmode="decimal" value="${esc(mrp)}"></div><div class="fg"><label>Offer price (₹) — optional</label><input class="input" id="tf_offer" type="number" min="1" inputmode="decimal" value="${esc(offer)}"></div></div>
    <div class="fgrid"><div class="fg"><label>Home collection charge <b>*</b></label><select class="select" id="tf_hc" onchange="$('tf_hcfee_w').style.display=this.value==='paid'?'block':'none'"><option value="free" ${hcPaid?'':'selected'}>Free Home Collection</option><option value="paid" ${hcPaid?'selected':''}>Extra charge applies</option></select></div><div class="fg" id="tf_hcfee_w" style="display:${hcPaid?'block':'none'}"><label>Home collection fee (₹) <b>*</b></label><input class="input" id="tf_hcfee" type="number" min="1" value="${esc(hcPaid?t.home_collection_fee:'')}"></div></div></div>
   <div class="form-card"><h3>Booking &amp; sample process</h3>
-   <div class="fgrid"><div class="fg"><label>Report time after booking (hours) <b>*</b></label><input class="input" id="tf_hours" type="number" min="1" max="168" inputmode="numeric" placeholder="e.g. 24" value="${esc(g('report_hours'))}"></div>
+   <div class="fgrid"><div class="fg"><label>Report time after booking (hours) <span class="hint">(optional)</span></label><input class="input" id="tf_hours" type="number" min="1" max="168" inputmode="numeric" placeholder="e.g. 24" value="${esc(g('report_hours'))}"></div>
    <div class="fg"><label>Sample type <b>*</b></label><select class="select" id="tf_sample"><option value="">Select…</option>${['Blood','Urine','Swab','Stool','Other'].map(x=>`<option ${t&&t.sample_type===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
    <div class="fgrid"><div class="fg"><label>Fasting required? <b>*</b></label><select class="select" id="tf_fast" onchange="$('tf_fasthrs_w').style.display=this.value==='yes'?'block':'none'"><option value="no" ${t&&t.fasting_required?'':'selected'}>No fasting needed</option><option value="yes" ${t&&t.fasting_required?'selected':''}>Yes, fasting required</option></select></div><div class="fg" id="tf_fasthrs_w" style="display:${t&&t.fasting_required?'block':'none'}"><label>Fasting hours <b>*</b></label><input class="input" id="tf_fasthrs" type="number" min="1" max="24" value="${esc(t&&t.fasting_required?t.fasting_hours:'')}" placeholder="8–12"></div></div></div>
   <div class="form-card"><h3>Parameters covered</h3>
-   <div class="fg"><label>One per line or comma separated <b>*</b></label><textarea class="textarea" id="tf_params" placeholder="RBC&#10;WBC&#10;Platelets&#10;Hemoglobin">${esc((t&&t.items||[]).join('\n'))}</textarea></div></div>
+   <div class="fg"><label>Included parameters (optional)</label><textarea class="textarea" id="tf_params" placeholder="RBC&#10;WBC&#10;Platelets&#10;Hemoglobin">${esc((t&&t.items||[]).join('\n'))}</textarea></div></div>
   <div class="form-card"><h3>Where is this test available?</h3>
    <div class="fg"><label>Pincodes (comma or space separated) <b>*</b></label><textarea class="textarea" id="tf_pins" style="min-height:70px" placeholder="733140, 733101">${esc((t&&t.pincodes||[]).join(', '))}</textarea></div>
    <div class="fg"><label>Areas / localities (optional)</label><input class="input" id="tf_areas" placeholder="e.g. Raiganj, Kaliaganj" value="${esc((t&&t.areas||[]).join(', '))}"></div></div>
-  <p class="hint" style="margin-bottom:12px">Once you save, this test is live instantly and visible to users in their panel.</p>
+  <p class="hint" style="margin-bottom:12px">After saving, the test goes to Admin review. It becomes visible to customers only after approval.</p>
   <div class="modal-foot"><button class="btn light" onclick="closeForm()">Cancel</button><button class="btn primary" id="tf_save" onclick="saveTest()">${t?'Save changes':'Publish test'}</button></div>`);
 }
 function pickTestImg(input){const f=input.files[0];if(!f)return;const e=fileOk(f,true);if(e){toast(e,'warning');input.value='';return}testImgFile=f;const p=$('tf_prev');p.src=URL.createObjectURL(f);p.style.display='block';const d=$('tf_drop');if(d)d.classList.add('has');const n=$('tf_dropname');if(n)n.textContent='✓ '+f.name}
@@ -1324,16 +1324,16 @@ async function saveTest(){
   const name=$('tf_name').value.trim(),desc=$('tf_desc').value.trim(),mrp=parseFloat($('tf_mrp').value),offerRaw=$('tf_offer').value.trim(),offer=offerRaw?parseFloat(offerRaw):null,paid=$('tf_hc').value==='paid',fee=paid?parseFloat($('tf_hcfee').value):0,hrs=parseInt($('tf_hours').value,10),sample=$('tf_sample').value,fast=$('tf_fast').value==='yes',fh=fast?parseInt($('tf_fasthrs').value,10):0,params=splitList($('tf_params').value,/[\n,]+/),pins=[...new Set(splitList($('tf_pins').value,/[\s,]+/))],areas=splitList($('tf_areas').value,/,/);
   const bad=(id,m)=>{const el=$(id);if(el){el.classList.add('err');el.scrollIntoView({behavior:'smooth',block:'center'})}toast(m,'warning');return true};
   document.querySelectorAll('#formBody .err').forEach(x=>x.classList.remove('err'));
-  if(!testImgFile&&!(t&&t.bg_image_url))return bad('tf_img','Please add a test image');
+  /* Test image is optional. */
   if(name.length<3)return bad('tf_name','Enter the test name');
-  if(desc.length<10)return bad('tf_desc','Write a short description (at least 10 characters)');
+  /* Description is optional. */
   if(!(mrp>0))return bad('tf_mrp','Enter the original price');
   if(offer!==null&&!(offer>0&&offer<mrp))return bad('tf_offer','Offer price must be lower than the original price');
   if(paid&&!(fee>0))return bad('tf_hcfee','Enter the home collection fee');
-  if(!(hrs>=1&&hrs<=168))return bad('tf_hours','Report time must be 1–168 hours');
+  if($('tf_hours').value.trim() && !(hrs>=1&&hrs<=168))return bad('tf_hours','Report time must be 1–168 hours');
   if(!sample)return bad('tf_sample','Select the sample type');
   if(fast&&!(fh>=1&&fh<=24))return bad('tf_fasthrs','Enter fasting hours (1–24)');
-  if(!params.length)return bad('tf_params','Add at least one parameter');
+  /* Included parameters are optional. */
   if(!pins.length||pins.some(p=>!/^[0-9]{6}$/.test(p)))return bad('tf_pins','Enter valid 6-digit pincodes');
   const btn=$('tf_save');btn.disabled=true;btn.textContent='Publishing…';
   try{
