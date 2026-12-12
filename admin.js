@@ -2816,8 +2816,31 @@ Object.assign(Actions, {
       await logAdminAction("Verified warehouse KYC "+id); closeModal(); toast("Warehouse verified"); refreshLiveData().then(render).catch(()=>{}); return;
     }
     let q;
+    if(kind==="lab"){
+      const k=(DATA.raw.collectorKyc||[]).find(x=>String(x.id)===String(id));
+      if(!k){toast("Could not load this partner's compliance record. Refresh and try again.","danger");return;}
+      const type=String(k.partner_type||"individual_collector");
+      const missing=[];
+      const need=(ok,label)=>{if(!ok)missing.push(label)};
+      if(type==="diagnostic_lab"||type==="collection_centre"){
+        need(k.clinical_establishment_no&&k.clinical_establishment_doc_url,"Clinical Establishment registration/licence (where required)");
+        need(k.trade_license_no&&k.trade_license_doc_url,"Trade licence (where required)");
+        need(k.bmw_authorization_no&&k.bmw_authorization_doc_url,"Biomedical Waste authorisation / agreement (where required)");
+      }
+      if(type==="diagnostic_lab"){
+        need(k.pathologist_name&&k.pathologist_qualification&&k.pathologist_registration_no&&k.pathologist_doc_url,"Qualified, registered report-validating pathologist proof");
+      }
+      if(String(k.home_collection_capability||"").toLowerCase()==="yes"){
+        need(k.technician_count&&Number(k.technician_count)>0,"Trained home-collection technician count");
+        need(k.home_collection_pincodes,"Home-collection service pincodes");
+      }
+      if(missing.length){
+        toast("Cannot verify yet. Please review: "+missing.join("; "),"warning");
+        return;
+      }
+      q = supabase.from("collector_kyc").update({status:"verified", rejection_reason:null, reviewed_at:new Date().toISOString()}).eq("id", id);
+    }
     if(kind==="nurse") q = supabase.from("nurse_kyc").update({status:"approved", rejection_reason:null}).eq("user_id", id);
-    if(kind==="lab") q = supabase.from("collector_kyc").update({status:"verified", rejection_reason:null, reviewed_at:new Date().toISOString()}).eq("id", id);
     if(kind==="ambulance"){ const drv=(R.ambulance||[]).find(x=>String(x.id)===String(id)); q = supabase.from("ambulance_drivers").update({kyc_status:"verified", is_verified:true, bank_verified:!!(drv&&drv.bank_submitted_at), kyc_rejection_reason:null}).eq("id", id); }
     const r = await mustUpdate(q, "KYC"); if(!r.ok){ toast("Approve failed: "+r.msg,"danger"); return; }
     logAdminAction(`Approved ${kind} KYC ${id}`); closeModal(); toast("KYC approved — partner notified"); refreshLiveData().then(render).catch(()=>{});
