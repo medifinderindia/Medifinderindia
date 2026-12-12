@@ -426,16 +426,37 @@ async function loadLegacyRiderPayouts(){
 }
 async function loadRefundsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('cancelled_orders').select('*').order('created_at', { ascending:false }).limit(200);
-  if(error){ toast("Could not load refunds: "+error.message, "danger"); return; }
-  DATA.refunds = (data || []).filter(r=>String(r.payment||"").toLowerCase()!=="cod").map(r=>({
-    id: r.id,
-    order: r.order_id,
-    customer: r.customer || r.user_email || "Customer",
-    amount: Number(r.refund_amount || r.total_amount || r.amount || 0),
-    reason: r.reason || "—",
-    status: (r.status||"Pending").toLowerCase()==="refunded" ? "processed" : "pending",
+  const [requests, legacy] = await Promise.all([
+    supabase.from('order_refund_requests').select('*').order('created_at', { ascending:false }).limit(300),
+    supabase.from('cancelled_orders').select('*').order('created_at', { ascending:false }).limit(200),
+  ]);
+  if(requests.error){ toast("Could not load online refund requests: "+requests.error.message, "danger"); return; }
+  const mapped = (requests.data || []).map(r=>({
+    id:r.id, source:"request", order:r.order_id,
+    customer:r.customer_name || r.customer_email || "Customer",
+    paidAmount:Number(r.paid_amount || 0), amount:Number(r.refund_amount || 0),
+    paymentMethod:r.payment_method || "Online",
+    gatewayRef:r.gateway_payment_reference || r.gateway_order_id || "—",
+    amountSource:r.amount_source || "—",
+    reason:r.cancellation_reason || "—",
+    status:r.status || "pending_admin_review",
+    adminNote:r.admin_note || "", refundReference:r.refund_reference || "",
+    requestedAt:r.created_at || "",
   }));
+  const seenOrders = new Set(mapped.map(r=>r.order));
+  const legacyRows = (legacy.data || []).filter(r=>
+    String(r.payment||"").toLowerCase()!=="cod" && !seenOrders.has(r.order_id)
+  ).map(r=>({
+    id:r.id, source:"legacy", order:r.order_id,
+    customer:r.customer || r.user_email || "Customer",
+    paidAmount:Number(r.total_amount || r.amount || 0),
+    amount:Number(r.refund_amount || r.total_amount || r.amount || 0),
+    paymentMethod:r.payment || "Online", gatewayRef:"—", amountSource:"Legacy cancellation record",
+    reason:r.reason || "—",
+    status:(r.status||"Pending").toLowerCase()==="refunded" ? "processed" : "pending",
+    adminNote:"", refundReference:"", requestedAt:r.created_at || "",
+  }));
+  DATA.refunds = [...mapped, ...legacyRows];
 }
 
 async function loadSampleCollectorNameMap(){
@@ -793,6 +814,9 @@ function subscribeLiveData(){
     .subscribe();
   supabase.channel('admin-refunds-live')
     .on('postgres_changes', { event:'*', schema:'public', table:'cancelled_orders' }, ()=>{ loadRefundsFromDB().then(renderSoft); })
+    .subscribe();
+  supabase.channel('admin-order-refund-requests-live')
+    .on('postgres_changes', { event:'*', schema:'public', table:'order_refund_requests' }, ()=>{ loadRefundsFromDB().then(renderSoft); })
     .subscribe();
   supabase.channel('admin-products-live')
     .on('postgres_changes', { event:'*', schema:'public', table:'medicines' }, ()=>{ loadProductsFromDB().then(renderSoft); })
@@ -1462,11 +1486,21 @@ VIEWS.finance = () => {
     ], DATA.riderPayouts);
   } else if(state.tab==="refunds"){
     table = renderTable("finance",[
-      {key:"id",label:"Refund ID"},{key:"order",label:"Order"},{key:"customer",label:"Customer"},
-      {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"reason",label:"Reason"},
-      {key:"status",label:"Status",render:r=>statusBadge(r.status)},
-      {key:"_actions",label:"",sortable:false,render:r=>r.status==="pending"?`<button class="btn sm primary" data-act="refund-process" data-id="${r.id}">Process</button>`:""},
-    ], DATA.refunds);
+      {key:"order",label:"Order"},{key:"customer",label:"Customer"},
+      {key:"paidAmount",label:"Paid",render:r=>money(r.paidAmount)},
+      {key:"amount",label:"Refund Due",render:r=>money(r.amount)},
+      {key:"paymentMethod",label:"Method"},{key:"gatewayRef",label:"Gateway Ref"},
+      {key:"amountSource",label:"Amount Source"},
+      {key:"reason",label:"Cancellation reason"},
+      {key:"status",label:"Status",render:r=>statusBadge(String(r.status||"").replace(/_/g," "))},
+      {key:"_actions",label:"",sortable:false,render:r=>{
+        if(r.source==="legacy") return r.status==="pending"?`<button class="btn sm primary" data-act="refund-process" data-id="${r.id}">Review legacy</button>`:"";
+        if(["pending_admin_review","needs_manual_review"].includes(r.status)) return `<button class="btn sm primary" data-act="refund-review" data-id="${r.id}">Review</button>`;
+        if(r.status==="approved") return `<button class="btn sm primary" data-act="refund-start" data-id="${r.id}">Start refund</button>`;
+        if(r.status==="refund_processing") return `<button class="btn sm primary" data-act="refund-process" data-id="${r.id}">Mark refunded</button>`;
+        return "";
+      }},
+    ], DATA.refunds, {emptyText:"No online refund requests yet."});
   } else {
     const ledgerRows = [
       ...DATA.transactions.map(t=>({date:t.date, ref:t.id, kind:t.type, party:t.order, amount:t.amount, status:t.status})),
@@ -2052,10 +2086,41 @@ const Actions = {
     }
     render(); toast("Marked as paid");
   },
-  "refund-process": async (el)=>{ const r=DATA.refunds.find(x=>x.id===el.dataset.id); if(!r) return;
-    const { error } = await supabase.from('cancelled_orders').update({ status:'Refunded', refund_amount:r.amount, refunded_at:new Date().toISOString() }).eq('id', r.id);
-    if(error){ toast("Failed: "+error.message,"danger"); return; }
-    r.status="processed"; render(); toast("Refund processed");
+  "refund-review": async (el)=>{
+    const r=DATA.refunds.find(x=>x.id===el.dataset.id); if(!r || r.source!=="request") return;
+    const choice=window.prompt("Review refund request. Enter one: approved, rejected, needs_manual_review", r.status==="needs_manual_review"?"approved":"approved");
+    if(!choice) return;
+    const next=choice.trim().toLowerCase();
+    if(!["approved","rejected","needs_manual_review"].includes(next)){ toast("Invalid review decision","danger"); return; }
+    const note=window.prompt("Admin note (explain gateway check / rejection):", r.adminNote||"");
+    if(note===null) return;
+    const {error}=await supabase.from("order_refund_requests").update({status:next,admin_note:note.trim()||null}).eq("id",r.id);
+    if(error){toast("Refund review failed: "+error.message,"danger");return;}
+    await loadRefundsFromDB(); render(); toast("Refund request updated");
+  },
+  "refund-start": async (el)=>{
+    const r=DATA.refunds.find(x=>x.id===el.dataset.id); if(!r || r.source!=="request" || r.status!=="approved") return;
+    if(!window.confirm("Start refund processing for "+r.order+" — "+money(r.amount)+"?")) return;
+    const {error}=await supabase.from("order_refund_requests").update({status:"refund_processing"}).eq("id",r.id);
+    if(error){toast("Could not start refund: "+error.message,"danger");return;}
+    await loadRefundsFromDB(); render(); toast("Refund marked as processing");
+  },
+  "refund-process": async (el)=>{
+    const r=DATA.refunds.find(x=>x.id===el.dataset.id); if(!r) return;
+    if(r.source==="legacy"){
+      const {error}=await supabase.from("cancelled_orders").update({status:"Refunded",refund_amount:r.amount,refunded_at:new Date().toISOString()}).eq("id",r.id);
+      if(error){toast("Failed: "+error.message,"danger");return;}
+      r.status="processed"; render(); toast("Legacy refund marked processed"); return;
+    }
+    if(r.source!=="request" || r.status!=="refund_processing") return;
+    const reference=window.prompt("Enter the successful bank / UPI refund transaction reference. Do not continue until the money has actually been sent.", "");
+    if(!reference || !reference.trim()){toast("Refund transaction reference is required","danger");return;}
+    if(!window.confirm("Confirm that "+money(r.amount)+" has actually been refunded to the customer?")) return;
+    const note=window.prompt("Optional Admin note:",r.adminNote||"");
+    if(note===null) return;
+    const {error}=await supabase.from("order_refund_requests").update({status:"refunded",refund_reference:reference.trim(),admin_note:note.trim()||null}).eq("id",r.id);
+    if(error){toast("Could not confirm refund: "+error.message,"danger");return;}
+    await loadRefundsFromDB(); render(); toast("Refund recorded as completed");
   },
 
   "coupon-add": ()=> openModal("Create coupon", `
