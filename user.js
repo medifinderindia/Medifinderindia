@@ -2321,8 +2321,8 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
         try {
             var productName = productData.name || 'Product';
             var canonical = location.origin + location.pathname;
-            var description = String(row.description || ('Buy ' + productName + ' on MediFinder India. Check current price, availability and delivery at checkout.')).replace(/\\s+/g, ' ').slice(0, 300);
-            var images = [row.image_url, row.image_url_2, row.image_url_3, row.image_url_4].filter(function (x) { return typeof x === 'string' && /^https?:\\/\\//i.test(x); });
+            var description = String(row.description || ('Buy ' + productName + ' on MediFinder India. Check current price, availability and delivery at checkout.')).replace(/\s+/g, ' ').slice(0, 300);
+            var images = [row.image_url, row.image_url_2, row.image_url_3, row.image_url_4].filter(function (x) { return typeof x === 'string' && /^https?:\/\//i.test(x); });
             var price = Number(row.selling_price || row.unit_price || row.price || row.mrp || 0);
             document.title = productName + ' | MediFinder India';
             function setMeta(selector, attr, value) {
