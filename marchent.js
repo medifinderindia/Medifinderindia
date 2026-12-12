@@ -4808,10 +4808,7 @@ console.log("marchent.js v15 loaded");
         try {
           const st = await nimbusWh({ action: 'status' });
           if (st.connected) return done(st.warehouse_id);
-          // Search NimbusPost first and link an existing exact name + PIN match before offering OTP creation.
-          const existing = await nimbusWh({ action: 'sync_existing' });
-          if (existing.connected) return done(existing.warehouse_id);
-          body().innerHTML = `<p style="font-size:13px;margin-bottom:12px">No existing NimbusPost pickup warehouse matched <b>${esc(st.warehouse_name || 'your verified warehouse')}</b> at PIN <b>${esc(st.pincode || '')}</b>. We will send an OTP to your shop phone <b>${esc(st.phone || '')}</b> only if you want to register a new pickup point.</p>
+          body().innerHTML = `<p style="font-size:13px;margin-bottom:12px">Please confirm your saved warehouse location <b>${esc(st.warehouse_name || 'warehouse')}</b>, PIN <b>${esc(st.pincode || '')}</b>. We will send an OTP to your shop phone <b>${esc(st.phone || '')}</b>. After successful OTP verification, MediFinder will automatically link or create the matching NimbusPost pickup location and mark this warehouse Verified.</p>
             <form id="nbWhForm"><div id="nbOtpRow" style="display:none"><label class="field"><span>OTP</span><input type="text" name="otp" inputmode="numeric" maxlength="8" autocomplete="one-time-code"></label><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;font-size:12px"><span id="nbOtpCountdown" class="cell-muted">Requesting OTP…</span><button type="button" class="btn btn-ghost btn-sm" id="nbWhResend" disabled>Resend OTP</button></div></div>
             <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="nbWhGo">Send OTP</button></div></form>`;
           const f = body().querySelector('#nbWhForm'), go = body().querySelector('#nbWhGo');
