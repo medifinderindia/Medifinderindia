@@ -2789,6 +2789,7 @@ Object.assign(Actions, {
     const r = kycFind(el.dataset.kind, el.dataset.id); if(!r) return;
     openModal(`${KYC_TITLE[r.kind]} KYC — ${r.name}`, `
       <div class="hint" style="font-weight:600;margin-bottom:4px">Applicant details</div>
+      ${r.kind==="lab"?'<div class="hint" style="margin-bottom:10px">Compliance review: verify Clinical Establishment registration, local trade licence and Biomedical Waste authorisation/arrangement as applicable to the partner type and State. Confirm pathologist registration for diagnostic labs and home-collection staffing/pincodes when offered. NABL / ISO is supporting accreditation and is not universally mandatory. Confirm the commission and calculation basis in a separate written agreement before commercial activation.</div>':''}
       ${r.details.map(([k,v])=>detailRow(k, esc(dash(v)))).join("")}
       <div class="hint" style="font-weight:600;margin:14px 0 6px">Documents</div>
       ${r.docs.length ? `<div class="kyc-gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">${r.docs.map(d=>`
