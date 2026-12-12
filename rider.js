@@ -1736,6 +1736,7 @@ async function initEarningsPage() {
     await loadRiderCodSettlement();
     const codPaymentId = new URLSearchParams(window.location.search).get('cod_payment_id');
     if (codPaymentId) {
+        if (typeof switchRiderTab === "function") switchRiderTab("earning");
         await checkRiderCodPaymentStatus(codPaymentId);
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete('cod_payment_id');
