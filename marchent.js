@@ -851,7 +851,7 @@ console.log("marchent.js v15 loaded");
       const mid = await requireMerchantId();
       const { data, error } = await sb.from('orders').update(patch).eq('id', id).eq('merchant_id', mid).select('id').maybeSingle();
       if (error) throw error;
-      if (!data) throw appError('DENIED', 'This order could not be updated.');
+      if (!data) throw appError('DENIED', 'This order is no longer available to this merchant or its status has changed. Refresh orders and try again.');
       invalidateOrders();
     },
     acceptOrder: async (order) => {
@@ -2214,7 +2214,7 @@ console.log("marchent.js v15 loaded");
         else if (act === 'courier') openCourierSheet(order, done);
         else if (act === 'receipt') openOrderReceipt(order);
         else if (act === 'label') { BtnState.start(b, 'Fetching label…'); showToast('Fetching courier label…'); try { await DB.downloadCourierLabel(order); BtnState.ok(b, 'Label Downloaded'); showToast('Courier label downloaded'); } catch (e) { BtnState.fail(b, 'Failed — Retry'); showToast('Courier label: ' + String(e.message || e).slice(0, 120), 'error'); } }
-      } catch (err) { console.error(err); BtnState.fail(b, 'Failed — Retry'); showToast('Could not update this order', 'error'); }
+      } catch (err) { console.error(err); BtnState.fail(b, 'Failed — Retry'); const why = String(err && err.message || 'Please refresh and try again.').slice(0, 150); showToast(why, 'error'); }
     }));
   };
   async function renderOrdersOnly(focusId) {
