@@ -162,7 +162,7 @@
   function campaignHero(c) {
     var u = safeImg(c.image_url);
     if (!u) return '';
-    return '<section class="cp-campaign-hero" aria-label="Campaign banner"><img src="' + esc(u) + '" alt="' + esc(c.title || 'MediFinder India campaign') + '" fetchpriority="high" decoding="async"></section>';
+    return ''; // Campaign artwork is used as a subtle page backdrop and countdown-card background.
   }
   function sponsorSection(s) {
     var all = (st.data.sponsors || []).filter(function (p) { return safeImg(p.logo); });
@@ -201,16 +201,21 @@
     var raw = Array.isArray(c.tags) ? c.tags : (c.tagline ? [c.tagline] : []);
     if (!raw.length && c.category) raw = [c.category];
     if (!raw.length) raw = cats();
-    return raw.filter(Boolean).slice(0, 8).map(function (t) { return '<span class="cp-campaign-tag">' + esc(t) + '</span>'; }).join('');
+    var bits = [c.title].concat(raw.filter(Boolean)).filter(Boolean).slice(0, 8);
+    if (!bits.length) return '';
+    var one = bits.map(function (t) { return '<span class="cp-campaign-tag">' + esc(t) + '</span>'; }).join('');
+    return '<div class="cp-campaign-marquee" aria-label="Campaign highlights"><div class="cp-campaign-marquee-track">' + one + one + '</div></div>';
   }
   function infoCard(c) {
     var s = status(c), lbl = { live: 'Live now', scheduled: 'Starts soon', ended: 'Ended' }[s];
-    return '<section class="cp-info"><div class="cp-campaign-kicker">MEDIFINDER INDIA CAMPAIGN</div><h1>' + esc(c.title) + '</h1>' +
-      (campaignTags(c) ? '<div class="cp-campaign-tags">' + campaignTags(c) + '</div>' : '') +
+    var bg = safeImg(c.image_url);
+    var style = bg ? ' style="--cp-info-bg:url(&quot;' + esc(bg) + '&quot;)"' : '';
+    return '<section class="cp-info cp-info-art"' + style + '><div class="cp-info-shade"></div><div class="cp-info-content"><h1>' + esc(c.title) + '</h1>' +
+      campaignTags(c) +
       (c.discount_text ? '<p class="cp-campaign-discount">' + esc(c.discount_text) + '</p>' : '') +
       (c.description ? '<p class="cp-campaign-description">' + esc(c.description) + '</p>' : '') +
       '<div class="cp-meta"><span class="cp-status ' + s + '" id="cp-status">' + lbl + '</span><span>' + fmt(c.start_at) + ' – ' + fmt(c.end_at) + '</span></div>' +
-      (c.show_countdown && s !== 'ended' ? '<div class="cp-count" id="cp-count" role="timer" aria-live="off"></div>' : '') + '</section>';
+      (c.show_countdown && s !== 'ended' ? '<div class="cp-count" id="cp-count" role="timer" aria-live="off"></div>' : '') + '</div></section>';
   }
   function chips() {
     var cs = cats(); if (cs.length < 2) return '';
@@ -257,7 +262,7 @@
     var hasSpSec = (d.sections || []).some(function (s) { return s.type === 'sponsor_tiers' || s.type === 'sponsor_strip'; });
     var autoSp = !hasSpSec && (d.sponsors || []).length ? section({ id: 'auto-sponsors', type: 'sponsor_tiers', title: 'Campaign partners', config: {}, images: [] }) : '';
     var bg = safeImg(c.image_url), backdrop = bg ? ' style="--cp-campaign-bg:url(&quot;' + esc(bg) + '&quot;)"' : '';
-    return '<div class="cp-campaign-surface">' + campaignHero(c) + h + (auto ? '' : chips()) + secs + autoSv + auto + fallback + autoSp + empty + campaignLegal(c) + '</div>';
+    return '<div class="cp-campaign-surface"' + backdrop + '>' + h + (auto ? '' : chips()) + secs + autoSv + auto + fallback + autoSp + empty + campaignLegal(c) + '</div>';
   }
   function render() { $('cp-root').innerHTML = buildHTML(); bindTracks(); startTimer(); paintCart(); }
   // Admin live preview: same renderer, no page state touched. Returns HTML only.
