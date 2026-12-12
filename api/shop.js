@@ -135,7 +135,7 @@ function layout({ title, desc, path, body, ld = [], robots = 'index, follow, max
 ${ld.map(o => '<script type="application/ld+json" data-ld="1">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>').join('\n')}
 <style>${CSS}</style></head><body>
 <div class="top">24/7 Help Desk — Our support team is here for you, any time of day.</div>
-<header class="head"><a class="brand" href="/home.html"><img src="/favicon.png" alt="Medifinder India logo"><span>MediFinder <b>India</b></span></a>
+<header class="head"><a class="brand" href="/home.html"><img src="/favicon.png" alt="Medifinder India logo"><span>Medifinder <b>India</b></span></a>
 <nav class="nav" aria-label="Main navigation"><a href="/home.html">Home</a><a href="/products">Products</a><a href="/about">About</a><a href="/contact">Contact</a></nav><a class="head-cart" href="/home.html#cart" aria-label="Open shopping cart" title="Cart">🛒</a></header>
 <main class="wrap">${body}</main>
 <footer class="foot"><a href="/products">Products</a><a href="/about">About Us</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund">Refund</a><a href="/contact">Contact</a><div style="margin-top:10px;font-size:12px;color:#94a3b8">&copy; 2026 Medifinder India. Products are supplied by licensed partner pharmacies and sellers.</div></footer>
@@ -193,7 +193,7 @@ function productPage(m, list) {
     ${inStock ? '<div class="pd-actions"><a class="pd-action secondary" href="' + addUrl + '">＋ Add to cart</a><a class="pd-action primary" href="' + buyUrl + '">⚡ Buy now</a></div>' : '<p class="note">This product is currently unavailable. Please browse other products.</p>'}
     <a class="pd-full-detail" href="#product-information">View complete product details <span>→</span></a>
     <div class="pd-trust"><span>✓ Secure checkout</span><span>✓ Live stock recheck</span><span>✓ Licensed partner seller</span></div>
-    <div class="note">Products are supplied by participating licensed partner pharmacies or sellers. Final stock, seller approval, delivery availability and charges are rechecked in the MediFinder app before an order is confirmed.</div>
+    <div class="note">Products are supplied by participating licensed partner pharmacies or sellers. Final stock, seller approval, delivery availability and charges are rechecked in the Medifinder India app before an order is confirmed.</div>
   </div>
 </section>
 <section class="pd-detail-sections" id="product-information">
