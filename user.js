@@ -11710,6 +11710,9 @@ document.addEventListener('DOMContentLoaded', async ()=>{
   supabaseClient.channel('lab_tests_public')
     .on('postgres_changes', {event:'*', schema:'public', table:'lab_tests'}, loadTests)
     .subscribe();
+  supabaseClient.channel('my_lab_booking_reports_'+currentUser?.id)
+    .on('postgres_changes', {event:'UPDATE',schema:'public',table:'lab_bookings',filter:'user_id=eq.'+currentUser.id},()=>loadMyBookings())
+    .subscribe();
 });
 
 })();
