@@ -2822,14 +2822,13 @@ Object.assign(Actions, {
       const type=String(k.partner_type||"individual_collector");
       const missing=[];
       const need=(ok,label)=>{if(!ok)missing.push(label)};
-      if(type==="diagnostic_lab"||type==="collection_centre"){
-        need(k.clinical_establishment_no&&k.clinical_establishment_doc_url,"Clinical Establishment registration/licence (where required)");
-        need(k.trade_license_no&&k.trade_license_doc_url,"Trade licence (where required)");
-        need(k.bmw_authorization_no&&k.bmw_authorization_doc_url,"Biomedical Waste authorisation / agreement (where required)");
-      }
       if(type==="diagnostic_lab"){
+        need(k.clinical_establishment_no&&k.clinical_establishment_doc_url,"Clinical Establishment registration/licence, or Admin-confirmed exemption where applicable");
+        need(k.bmw_authorization_no&&k.bmw_authorization_doc_url,"Biomedical Waste authorisation / treatment agreement, or Admin-confirmed exemption where applicable");
         need(k.pathologist_name&&k.pathologist_qualification&&k.pathologist_registration_no&&k.pathologist_doc_url,"Qualified, registered report-validating pathologist proof");
       }
+      // Trade licence and collection-centre registration applicability varies by location and legal setup.
+      // Admin reviews the uploaded evidence and applicability manually; NABL/ISO remains optional.
       if(String(k.home_collection_capability||"").toLowerCase()==="yes"){
         need(k.technician_count&&Number(k.technician_count)>0,"Trained home-collection technician count");
         need(k.home_collection_pincodes,"Home-collection service pincodes");
