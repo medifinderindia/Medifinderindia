@@ -2106,7 +2106,7 @@ console.log("marchent.js v15 loaded");
     openSheet('Dispatch order', `
       <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · first review and download the invoice, then choose delivery.</p>
       <form id="dispatchForm">
-      <div class="card" style="padding:12px;margin-bottom:12px"><b>Step 1 · Invoice verification</b><p class="cell-muted" style="font-size:12px;margin:6px 0 10px">Open the invoice in a new tab, download / print it, then confirm that you checked it.</p><button type="button" class="btn btn-outline" id="openDispatchInvoice">Open invoice / download</button><label style="display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:13px"><input type="checkbox" name="invoiceConfirm" style="margin-top:3px"> I have reviewed and downloaded the correct invoice for this order.</label></div>
+      <div class="card" style="padding:12px;margin-bottom:12px"><b>Step 1 · Verify invoice</b><p class="cell-muted" style="font-size:12px;margin:6px 0 10px">Open the invoice. On the invoice page tap “Verify invoice” or “Sign manually” until it shows e-Verified, then download / print it.</p><button type="button" class="btn btn-outline" id="openDispatchInvoice">Open invoice · Verify &amp; download</button><label style="display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:13px"><input type="checkbox" name="invoiceConfirm" style="margin-top:3px"> The invoice shows e-Verified and I have downloaded / printed it.</label></div>
         <label class="radio-card"><input type="radio" name="partner" value="medifinder">
           <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
         <label class="radio-card"><input type="radio" name="partner" value="courier" checked>
@@ -2124,7 +2124,7 @@ console.log("marchent.js v15 loaded");
           const btn = form.querySelector('#dispatchGo');
           if (!invoiceOpened || !form.invoiceConfirm.checked) {
             await sb.rpc('merchant_report_invoice_not_verified', { p_order_id: order.code }).catch(() => {});
-            showToast('Open, download and confirm the invoice before dispatch.', 'error'); return;
+            showToast('Verify / sign the invoice on its page, download it, and confirm before dispatch.', 'error'); return;
           }
           BtnState.start(btn, 'Verifying invoice…');
           try {
