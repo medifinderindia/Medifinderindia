@@ -2144,6 +2144,7 @@ console.log("marchent.js v15 loaded");
             sh.close();
             showToast(`Booked via ${result.courier}. AWB: ${result.awb}`);
             const fresh = await DB.getOrder(order.id);
+            onDone();
             openLabelPrintSheet(fresh || order, onDone);
           } catch (err) {
             console.error('Merchant courier dispatch failed', err);
