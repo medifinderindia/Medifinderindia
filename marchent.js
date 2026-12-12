@@ -901,12 +901,7 @@ console.log("marchent.js v15 loaded");
         return { ok: false, error: e };
       }
     },
-    markDelivered: async (order) => {
-      if (order.partner === 'courier' && order.courierProvider) throw appError('AUTO', 'Courier orders are marked delivered automatically by the courier.');
-      await DB.updateOrder(order.id, { status: 'delivered', delivered_at: new Date().toISOString() });
-      await notifyMerchant('Order Delivered', `Order ${order.code} marked as delivered.`, 'order', order.id);
-      await notifyCustomer(order, { title: 'Order delivered', message: `Your order ${order.code} has been delivered.`, orderCode: order.code });
-    },
+    // Delivery confirmation is intentionally not exposed in the merchant portal.
     // approve -> auto-book reverse pickup with the cheaper courier (edge function skips non-courier orders)
     bookReturnPickup: async (returnId) => {
       const { data, error } = await sb.functions.invoke('courier', { body: { action: 'return', return_id: returnId } });
@@ -2185,7 +2180,7 @@ console.log("marchent.js v15 loaded");
       try {
         if (act === 'accept') { BtnState.start(b, 'Accepting…'); await DB.acceptOrder(order); await BtnState.ok(b, 'Order Accepted', 500); showToast('Order accepted'); done(); }
         else if (act === 'reaccept') { const ok = await confirmDialog('Accept this order again?', 'This will only reset the order to Accepted if no courier provider, AWB, order ID, or shipment ID exists. It will not create a courier shipment yet.'); if (ok) { BtnState.start(b, 'Re-opening…'); await DB.reopenCourierOrder(order); await BtnState.ok(b, 'Accepted Again', 500); showToast('Order returned to Accepted — ready for courier dispatch'); done(); } }
-        else if (act === 'delivered') { const ok = await confirmDialog('Mark as delivered?', 'The customer will be notified.'); if (ok) { BtnState.start(b, 'Updating…'); await DB.markDelivered(order); await BtnState.ok(b, 'Delivered', 500); showToast('Order delivered'); done(); } }
+        else if (act === 'delivered') { showToast('Only the assigned delivery partner or verified courier update can confirm delivery.', 'error'); }
         else if (act === 'dispatch') {
           if (order.deliverySpeed && order.deliverySpeed !== 'manual') {
             BtnState.start(b, 'Dispatching…');
@@ -4437,7 +4432,7 @@ console.log("marchent.js v15 loaded");
         ${isC ? `
           <div class="review-row"><span>Courier</span><span>${esc(o.courierName || '—')}</span></div>
           <div class="review-row"><span>Tracking ID</span><span class="cell-mono">${esc(o.courierTracking || '—')}</span></div>
-          ${o.courierProvider ? `<p class="cell-muted" style="font-size:12px;margin-top:8px">Delivered status updates automatically from the courier.</p>` : `<div class="modal-actions" style="justify-content:flex-start"><button class="btn btn-outline btn-sm" data-order-action="courier" data-order-id="${o.id}">Edit tracking</button><button class="btn btn-primary btn-sm" data-order-action="delivered" data-order-id="${o.id}">Mark delivered</button></div>`}`
+          ${o.courierProvider ? `<p class="cell-muted" style="font-size:12px;margin-top:8px">Delivered status updates automatically from the courier.</p>` : `<div class="modal-actions" style="justify-content:flex-start"><button class="btn btn-outline btn-sm" data-order-action="courier" data-order-id="${o.id}">Edit tracking</button><p class="cell-muted">Delivery confirmation is reserved for the assigned delivery partner or verified courier update.</p></div>`}`
           : `
           <div class="review-row"><span>Rider</span><span>${o.rider ? esc(o.rider) : 'Waiting for a rider to accept'}</span></div>
           ${o.rider && o.riderPhone ? `<div class="review-row"><span>Rider phone</span><span><a href="tel:${esc(o.riderPhone)}">${esc(o.riderPhone)}</a></span></div>` : ''}
@@ -4459,8 +4454,8 @@ console.log("marchent.js v15 loaded");
     document.querySelectorAll('[data-order-action]').forEach(b => b.addEventListener('click', async () => {
       const order = await DB.getOrder(b.dataset.orderId); if (!order) return;
       try {
-        if (b.dataset.orderAction === 'delivered') { const ok = await confirmDialog('Mark as delivered?', 'The customer will be notified.'); if (ok) { await DB.markDelivered(order); showToast('Order delivered'); render(); } }
-        else openCourierSheet(order, () => render());
+        if (b.dataset.orderAction === 'delivered') { showToast('Only the assigned delivery partner or verified courier update can confirm delivery.', 'error'); return; }
+        openCourierSheet(order, () => render());
       } catch (err) { console.error(err); showToast('Could not update this order', 'error'); }
     }));
   };
