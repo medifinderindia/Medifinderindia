@@ -20,7 +20,24 @@ async function q(path) {
   if (!r.ok) throw new Error('supabase ' + r.status);
   return r.json();
 }
-const listAll = () => q('medicines?select=' + COLS + '&is_visible=eq.true&order=updated_at.desc&limit=1000');
+async function listAll() {
+  // Page through the complete visible catalogue; Supabase REST responses can
+  // be capped, so a single 1,000-row request can silently omit later products.
+  const all = [], pageSize = 500, maxPages = 100;
+  for (let page = 0; page < maxPages; page++) {
+    const start = page * pageSize, end = start + pageSize - 1;
+    const url = SB + '/rest/v1/medicines?select=' + COLS +
+      '&is_visible=eq.true&order=updated_at.desc,id.asc&limit=' + pageSize;
+    const response = await fetch(url, {
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, Range: start + '-' + end }
+    });
+    if (!response.ok) throw new Error('supabase ' + response.status);
+    const rows = await response.json();
+    all.push(...rows);
+    if (rows.length < pageSize) return all;
+  }
+  throw new Error('Product catalogue exceeds the safe pagination limit');
+}
 
 const CSS = `:root{--red:#e02020;--red-d:#b71c1c;--ink:#111827;--mut:#6b7280;--line:#e8ecf2;--bg:#f5f7fb}*{box-sizing:border-box}html,body{margin:0}body{font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;background:var(--bg);color:#1f2937;line-height:1.6}a{color:var(--red)}
 .top{background:linear-gradient(90deg,#9f1515,#e02020,#9f1515);color:#fff;text-align:center;font-size:11.5px;font-weight:700;padding:7px 12px}
