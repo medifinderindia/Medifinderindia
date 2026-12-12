@@ -272,6 +272,10 @@ async function loadOrdersFromDB(){
     created: o.created_at,
     _raw: o,
   }));
+  const { data: changeRequests, error: changeError } = await supabase.from('order_help_requests')
+    .select('*').in('request_type',['address','date']).order('created_at',{ascending:false}).limit(300);
+  if(changeError) console.warn('[Admin] Order change requests could not load:',changeError);
+  DATA.orderChangeRequests = changeRequests || [];
 }
 
 async function loadRidersFromDB(){
@@ -864,6 +868,7 @@ const DATA = {
   orders: [
     // Loaded live from Supabase (public.orders) by loadOrdersFromDB() — see bottom of file.
   ],
+  orderChangeRequests: [], // Customer address/date change requests awaiting Admin review.
   products: [
     // Loaded live from Supabase (public.medicines) by loadProductsFromDB() — see bottom of file.
   ],
@@ -1202,6 +1207,17 @@ VIEWS.orders = () => {
           ${['pending','accepted'].includes(r.status) ? `<button class="btn sm danger" data-act="order-reject" data-id="${r.id}">Reject</button>` : ''}
         </div>`},
     ], rows, {emptyText:"No orders in this filter."})}
+  </div></div>
+  <div class="view-head" style="margin-top:22px"><h2>Customer delivery change requests</h2><p>Review address and delivery date/time changes. Approved changes are applied to the order only before dispatch.</p></div>
+  <div class="card"><div class="card-body pad0">
+    ${renderTable("order-change-requests",[
+      {key:"order_id",label:"Order"},
+      {key:"request_type",label:"Request",render:r=>r.request_type==="address"?"Address change":"Delivery date"},
+      {key:"customer_message",label:"Details",render:r=>esc(r.customer_message||"—")},
+      {key:"created_at",label:"Requested",render:r=>fmtDateTime(r.created_at)},
+      {key:"status",label:"Status",render:r=>statusBadge(r.status)},
+      {key:"_actions",label:"",sortable:false,render:r=>r.status==="pending"?`<button class="btn sm primary" data-act="order-change-review" data-id="${r.id}">Review</button>`:"—"},
+    ],DATA.orderChangeRequests,{emptyText:"No customer change requests."})}
   </div></div>`;
 };
 
@@ -1980,6 +1996,49 @@ const Actions = {
     if(error){ if(r0) r0.status=prev; render(); toast("Activate failed: "+error.message,"danger"); }
   },
 
+  "order-change-review": (el)=>{
+    const req=DATA.orderChangeRequests.find(x=>String(x.id)===String(el.dataset.id)); if(!req) return;
+    const d=req.request_data||{};
+    const details=req.request_type==="address"
+      ? '<div class="field"><label>Requested address</label><div class="cell-strong">'+esc(d.address||"—")+'</div></div>'
+      : '<div class="field"><label>Requested delivery slot</label><div class="cell-strong">'+esc((d.date||"")+" "+(d.time||""))+'</div></div>';
+    openModal("Review delivery change · "+esc(req.order_id),details+
+      '<div class="field"><label>Admin note (optional)</label><textarea id="orderChangeAdminNote" rows="2" maxlength="500"></textarea></div>',
+      '<button class="btn" data-close-modal>Close</button><button class="btn danger" data-act="order-change-decide" data-id="'+esc(req.id)+'" data-decision="rejected">Reject</button><button class="btn primary" data-act="order-change-decide" data-id="'+esc(req.id)+'" data-decision="approved">Approve &amp; apply</button>');
+  },
+  "order-change-decide": async (el)=>{
+    const req=DATA.orderChangeRequests.find(x=>String(x.id)===String(el.dataset.id)); if(!req||req.status!=="pending") return;
+    const note=$("#orderChangeAdminNote")?.value.trim()||"";
+    if(el.dataset.decision==="rejected"){
+      const {error}=await supabase.from("order_help_requests").update({status:"rejected",admin_notes:note||"Request rejected by Admin"}).eq("id",req.id).eq("status","pending");
+      if(error){toast("Could not reject request: "+error.message,"danger");return;}
+      await logAdminAction("Rejected "+req.request_type+" change request for "+req.order_id);
+      closeModal(); await refreshLiveData(); render(); toast("Change request rejected"); return;
+    }
+    const {data:order,error:loadError}=await supabase.from("orders").select("*").eq("order_id",req.order_id).maybeSingle();
+    if(loadError||!order){toast("Could not load order: "+(loadError?.message||"not found"),"danger");return;}
+    if(["shipped","broadcasted","picked_up","out_for_delivery","delivered","cancelled"].includes(String(order.status||"").toLowerCase())||String(order.delivery_partner||"").toLowerCase()==="courier"){
+      toast("This order has already entered dispatch. Contact the courier/customer support instead.","danger");return;
+    }
+    const d=req.request_data||{};
+    let patch={};
+    if(req.request_type==="address"){
+      const address=String(d.address||"").trim();
+      if(address.length<10){toast("The requested address is incomplete.","danger");return;}
+      patch={customer_address:address,delivery_address:address,address:address,delivery_address_updated_at:new Date().toISOString()};
+      const {data:{session}}=await supabase.auth.getSession();
+      if(session?.user?.id) patch.delivery_address_updated_by=session.user.id;
+    } else if(req.request_type==="date"){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(String(d.date||""))||!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(d.time||""))){toast("Requested date/time is invalid.","danger");return;}
+      patch.scheduled_delivery_at=new Date(d.date+"T"+d.time+":00+05:30").toISOString();
+    } else return;
+    const {error:updateError}=await supabase.from("orders").update(patch).eq("id",order.id);
+    if(updateError){toast("Could not apply change: "+updateError.message,"danger");return;}
+    const {error:requestError}=await supabase.from("order_help_requests").update({status:"applied",courier_sync_status:"not_required",admin_notes:note||"Approved and applied by Admin"}).eq("id",req.id).eq("status","pending");
+    if(requestError){toast("Order updated, but request status did not update: "+requestError.message,"danger");return;}
+    await logAdminAction("Approved "+req.request_type+" change request for "+req.order_id);
+    closeModal(); await refreshLiveData(); render(); toast("Customer delivery change approved and applied");
+  },
   "order-reject": (el)=>{ const o=DATA.orders.find(x=>x.id===el.dataset.id); if(!o) return;
     const reasons=["Out of stock","Prescription invalid / unclear","Shop is closed","Cannot deliver to this address","Product damaged / quality issue","Delivery service unavailable","Payment verification issue","Other — write your reason"];
     openModal("Reject order "+o.id, `<div class="field"><label>Reason *</label><select id="adminOrderRejectReason">${reasons.map((r,i)=>`<option value="${i}">${r}</option>`).join("")}</select></div><div class="field" id="adminOrderOtherWrap" hidden><label>Write your reason *</label><textarea id="adminOrderRejectOther" rows="3" maxlength="500" placeholder="Explain why this order is being rejected"></textarea></div><div class="field"><label>Additional note (optional)</label><textarea id="adminOrderRejectNote" rows="2" maxlength="200"></textarea></div>`,
