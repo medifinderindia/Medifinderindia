@@ -2062,10 +2062,11 @@ console.log("marchent.js v15 loaded");
       : ORDER_STEPS.map((s, i) => ({ title: ORDER_STEP_TITLE[s], done: i <= curIdx }));
     const courier = order.partner === 'courier';
     const partnerLabel = courier ? `Courier — ${esc(order.courierName || 'Partner')}` : 'MediFinder India riders';
+    const warehouseVerified = String(state.merchant?.warehouse?.status || '').toLowerCase() === 'verified';
 
     let actions = '';
     if (order.status === 'pending') actions = `<button class="btn btn-primary" data-order-action="accept" data-order-id="${order.id}">Accept order</button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Reject order</button>`;
-    else if (order.status === 'accepted') actions = `<button class="btn btn-primary" data-order-action="dispatch" data-order-id="${order.id}">${icon('truck')}<span>Dispatch order</span></button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Cancel order</button>`;
+    else if (order.status === 'accepted') actions = `<button class="btn btn-primary" data-order-action="dispatch" data-order-id="${order.id}"${warehouseVerified ? '' : ' disabled title="Verify your warehouse before dispatch"'}>${icon('truck')}<span>${warehouseVerified ? 'Dispatch order' : 'Warehouse verification required'}</span></button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Cancel order</button>`;
     else if (order.status === 'shipped' && courier) actions = order.courierProvider ? `<p class="cell-muted" style="font-size:12.5px">${esc(order.courierName)} · AWB ${esc(order.courierTracking)} — status updates automatically when the courier delivers.</p>` : (!order.courierTracking && !order.courierShipmentId && !order.courierOrderId ? `<button class="btn btn-primary" data-order-action="reaccept" data-order-id="${order.id}">Accept again for dispatch</button><p class="cell-muted" style="font-size:12px;margin-top:8px">No AWB or shipment ID is saved. Re-accepting will allow a fresh courier booking.</p>` : `<button class="btn btn-primary" data-order-action="delivered" data-order-id="${order.id}">Mark delivered</button><button class="btn btn-outline" data-order-action="courier" data-order-id="${order.id}">Edit tracking</button>`);
 
     return `
@@ -2207,7 +2208,8 @@ console.log("marchent.js v15 loaded");
   AFTER.dashboard = () => {
     document.querySelector('[data-warehouse-verify]')?.addEventListener('click', async (e) => {
       const b=e.currentTarget;
-      if (!state.merchant?.warehouse?.warehouseName) { navigate('kyc-wizard'); return; }
+      const w=state.merchant?.warehouse||{};
+      if (!w.warehouseName || !w.address || !w.city || !w.state || !/^\\d{6}$/.test(String(w.pincode||'')) || !w.proof) { navigate('kyc-wizard'); return; }
       BtnState.start(b, 'Verifying…');
       try { await DB.verifyWarehouse(); await BtnState.ok(b, 'Verified ✓', 600); showToast('Warehouse verified. Dispatch is now enabled.'); render(); }
       catch(err) { BtnState.fail(b, 'Verify warehouse'); showToast(err.message || 'Warehouse verification failed', 'error'); }
