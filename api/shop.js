@@ -95,7 +95,7 @@ ${NAVJS}</body></html>`;
 
 const card = m => {
   const p = priceOf(m), mrp = num(m.mrp), off = mrp > p && p > 0 ? Math.round((mrp - p) / mrp * 100) : 0;
-  return `<a class="card" href="${urlOf(m)}"><div class="im">${m.image_url ? `<img src="${esc(m.image_url)}" alt="${esc(nameOf(m))}" loading="lazy">` : ''}</div><div class="bd"><h3>${esc(nameOf(m))}</h3><div class="mt">${esc([m.brand_name, m.pack_size].filter(Boolean).join(' · '))}</div><div class="pr">${money(p)}${off ? `<s>${money(mrp)}</s><span class="off">${off}% off</span>` : ''}</div></div></a>`;
+  return `<a class="card" href="${urlOf(m)}"><div class="im">${imagesOf(m)[0] ? `<img src="${esc(imagesOf(m)[0])}" alt="${esc(nameOf(m) + (m.brand_name ? ' by ' + m.brand_name : '') + (m.pack_size ? ', ' + m.pack_size : ''))}" loading="lazy">` : ''}</div><div class="bd"><h3>${esc(nameOf(m))}</h3><div class="mt">${esc([m.brand_name, m.pack_size].filter(Boolean).join(' · '))}</div><div class="pr">${money(p)}${off ? `<s>${money(mrp)}</s><span class="off">${off}% off</span>` : ''}</div></div></a>`;
 };
 const crumbLd = items => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c[0], item: SITE + c[1] })) });
 const cats = list => { const m = {}; list.forEach(x => { if (x.category) { const s = slug(x.category); (m[s] = m[s] || { name: x.category, slug: s, n: 0 }).n++; } }); return Object.values(m).sort((a, b) => b.n - a.n); };
@@ -123,7 +123,7 @@ function productPage(m, list) {
   const ld = [crumbLd([['Home', '/'], ['Products', '/products'], ...(m.category ? [[m.category, '/category/' + cs]] : []), [name, path]]),
   { '@context': 'https://schema.org', '@type': 'Product', name, image: imagesOf(m).length ? imagesOf(m) : undefined, description: trunc(m.description, 500) || undefined, brand: m.brand_name ? { '@type': 'Brand', name: m.brand_name } : undefined, category: m.category || undefined, sku: String(m.id), url: SITE + path, offers: p > 0 ? { '@type': 'Offer', priceCurrency: 'INR', price: p.toFixed(2), availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', itemCondition: 'https://schema.org/NewCondition', url: SITE + path } : undefined }];
   const body = `<div class="crumbs"><a href="/">Home</a> › <a href="/products">Products</a>${m.category ? ' › <a href="/category/' + cs + '">' + esc(m.category) + '</a>' : ''} › ${esc(name)}</div>
-<div class="pd"><div class="pic">${m.image_url ? `<img src="${esc(m.image_url)}" alt="${esc(name)}">` : ''}</div><div><h1>${esc(name)}</h1>${m.brand_name ? `<div class="sub">by ${esc(m.brand_name)}</div>` : ''}
+<div class="pd"><div class="pic">${imagesOf(m)[0] ? `<img src="${esc(imagesOf(m)[0])}" alt="${esc(name + (m.brand_name ? ' by ' + m.brand_name : '') + (m.pack_size ? ', ' + m.pack_size : ''))}">` : ''}</div><div><h1>${esc(name)}</h1>${m.brand_name ? `<div class="sub">by ${esc(m.brand_name)}</div>` : ''}
 <div class="big">${money(p)}${off ? ` <s style="font-size:15px;color:#9ca3af;font-weight:500">${money(mrp)}</s><span class="off">${off}% off</span>` : ''}</div><span class="tag ${inStock ? '' : 'no'}">${inStock ? 'In stock' : 'Out of stock'}</span>
 ${rows.length ? `<table class="spec">${rows.map(r => `<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>` : ''}
 ${m.description ? `<p>${esc(m.description).replace(/\n+/g, '<br>')}</p>` : ''}
