@@ -158,7 +158,7 @@
         wrap.innerHTML =
             '<div style="width:100%;max-width:420px;background:#fff;border-radius:20px 20px 0 0;padding:26px 22px 22px;text-align:center;box-shadow:0 -8px 30px rgba(0,0,0,.22)">' +
             '<div style="font-size:42px;line-height:1;margin-bottom:12px">🔔</div>' +
-            '<div style="font-size:19px;font-weight:700;color:#1a1a1a;margin-bottom:8px">Stay updated with MediFinder India</div>' +
+            '<div style="font-size:19px;font-weight:700;color:#1a1a1a;margin-bottom:8px">Stay updated with Medifinder India</div>' +
             '<div style="font-size:14px;color:#666;line-height:1.5;margin-bottom:20px">Turn on notifications to get order updates, delivery alerts and offers, even when the app is closed.</div>' +
             '<button id="mf-push-yes" style="display:block;width:100%;padding:14px;border:0;border-radius:12px;background:#D6334A;color:#fff;font-size:15px;font-weight:600;cursor:pointer;margin-bottom:10px">Allow notifications</button>' +
             '<button id="mf-push-no" style="display:block;width:100%;padding:14px;border:0;border-radius:12px;background:#f4f4f4;color:#555;font-size:15px;font-weight:600;cursor:pointer">Not now</button>' +
