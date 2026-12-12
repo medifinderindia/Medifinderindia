@@ -2292,6 +2292,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
     'use strict';
     var params = new URLSearchParams(location.search);
     var pid = params.get('product') || params.get('pid');
+    var productAction = String(params.get('action') || '').toLowerCase();
     if (!pid) {
         try {
             var sp = JSON.parse(sessionStorage.getItem('mf_pending_product') || 'null');
@@ -2345,16 +2346,34 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
                 var row = r && r.data;
                 var live = row && ['Approved', 'Active'].indexOf(row.status) !== -1;
                 if (!row || !live) { goHome(); cleanUrl(); toast('This product is no longer available.', 'warning'); return; }
-                navigateToProductDetail({
+                var productData = {
                     id: row.id,
                     name: row.name || row.product_name,
                     price: row.selling_price ?? row.unit_price ?? row.price,
                     mrp: row.mrp,
                     img: row.image_url,
+                    image_url: row.image_url,
                     merchantId: row.merchant_id,
-                    category: row.category
-                    // loadPdAuthoritativeData() fills in everything else from the same row
-                });
+                    category: row.category,
+                    isRx: row.is_rx === true || String(row.is_rx).toLowerCase() === 'true' || String(row.prescription_req || '').toLowerCase() === 'yes',
+                    weightKg: Number(row.weight_kg || row.weightKg) || 0.5,
+                    manufacturer: row.manufacturer,
+                    brand_name: row.brand_name,
+                    pack_size: row.pack_size
+                };
+                navigateToProductDetail(productData);
+                // SEO product pages can hand off directly to the real app cart or Buy Now
+                // flow. The app still validates stock, prescription and the final checkout.
+                if (productAction === 'add' || productAction === 'buy') {
+                    window.setTimeout(function () {
+                        if (productAction === 'add' && typeof addToCart === 'function') {
+                            addToCart(productData);
+                        } else if (productAction === 'buy' && typeof mfStartBuyNowCheckout === 'function') {
+                            var requestedQty = Math.max(1, Math.min(20, parseInt(params.get('qty') || '1', 10) || 1));
+                            mfStartBuyNowCheckout(productData, requestedQty);
+                        }
+                    }, 0);
+                }
                 try { history.replaceState(null, '', location.pathname + '?product=' + encodeURIComponent(pid) + '#product-detail'); } catch (e) {}
                 // Guest page: other startup scripts can re-activate Home after we open the product,
                 // leaving Home + Product stacked on one screen. Re-assert "product page only" briefly.
