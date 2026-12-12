@@ -507,6 +507,7 @@ async function loadLabTestsFromDB(){
   DATA.labs = (data || []).map(t=>({
     id: t.id,
     name: t.test_name || t.name || "Test",
+    image: t.bg_image_url || "",
     test: t.category || "—",
     includedTests: Array.isArray(t.items) && t.items.length ? t.items.join(", ") : "—",
     oldPrice: Number(t.mrp || t.old_price || 0),
@@ -515,7 +516,9 @@ async function loadLabTestsFromDB(){
     sample: t.home_collection ? "Home Collection" : "Lab Visit",
     serviceArea: Array.isArray(t.pincodes) && t.pincodes.length ? t.pincodes.join(", ") : "All areas",
     fasting: !!t.fasting_required,
-    status: t.active ? "active" : "hidden",
+    status: t.approval_status === "approved" ? (t.active ? "active" : "hidden") : (t.approval_status === "rejected" ? "rejected" : "pending_review"),
+    _approvalStatus: t.approval_status || "approved",
+    _rawTest: t,
     _collectorId: t.collector_id || null,
     publishedBy: t.collector_id ? (collectorMap[t.collector_id] || "Blood collector") : "Admin",
   }));
@@ -1735,15 +1738,16 @@ VIEWS.healthcare = () => {
     {key:"_actions",label:"",sortable:false,render:r=>bookingActions(r,"nbk")},
   ], DATA.nurseBookings, {emptyText:"No nursing bookings yet."}); }
   else if(state.tab==="labs"){ addBtn=false; table = renderTable("healthcare",[
-    {key:"name",label:"Lab Partner",render:r=>`<div class="cell-strong">${esc(r.name)}</div><div class="cell-sub">${esc(r.test)}</div>`},
+    {key:"name",label:"Lab Test",render:r=>`<div class="row-flex">${r.image?`<img src="${esc(r.image)}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:9px;border:1px solid var(--line)">`:`<div class="avatar">🧪</div>`}<div><div class="cell-strong">${esc(r.name)}</div><div class="cell-sub">${esc(r.test)} · ${esc(r.publishedBy)}</div></div></div>`},
     {key:"includedTests",label:"Included Tests"},
     {key:"price",label:"Price",render:r=>`${money(r.price)} <span class="cell-sub" style="text-decoration:line-through">${money(r.oldPrice)}</span> <span class="badge green">${r.discount}% off</span>`},
     {key:"serviceArea",label:"Service Area"},
     {key:"fasting",label:"Fasting",render:r=>r.fasting?badge("Required","gold"):badge("Not required","gray")},
     {key:"sample",label:"Sample"},
     {key:"publishedBy",label:"Published by",render:r=>`<div class="cell-strong">${esc(r.publishedBy)}</div>`},
-    {key:"status",label:"On user page",render:r=>r.status==="active"?badge("Live","green"):badge("Off (set by partner)","gray")},
-  ], DATA.labs, {emptyText:"No lab tests published by blood collectors yet."}); }
+    {key:"status",label:"Review / visibility",render:r=>r.status==="active"?badge("Live","green"):r.status==="pending_review"?badge("Pending review","gold"):r.status==="rejected"?badge("Rejected","red"):badge("Approved · Off","gray")},
+    {key:"_actions",label:"Review",sortable:false,render:r=>r.status==="pending_review"?`<div class="actions-cell"><button class="btn sm primary" data-act="lab-test-approve" data-id="${r.id}">Approve</button><button class="btn sm danger" data-act="lab-test-reject" data-id="${r.id}">Reject</button></div>`:`<span class="cell-sub">${r.status==="rejected"?"Rejected":r.status==="active"?"Published":"Reviewed"}</span>`},
+  ], DATA.labs, {emptyText:"No lab tests submitted by blood collectors yet."}); }
   else if(state.tab==="lab-bookings"){ addBtn=false; table = renderTable("healthcare",[
     {key:"id",label:"Booking"},{key:"customer",label:"Customer"},{key:"test",label:"Test"},{key:"provider",label:"Lab"},
     {key:"date",label:"Date"},{key:"payment",label:"Payment",render:r=>badge(r.payment,r.payment==="COD"?"gold":"blue")},
@@ -2456,9 +2460,9 @@ function kycAllRowsRaw(){
       details:[["Name",k.full_name],["DOB",dash(k.dob)],["Phone",dash(k.contact_no)],["WhatsApp",dash(k.whatsapp_no)],["Address",`${dash(k.address_line)}, ${dash(k.city)}, ${dash(k.state)} ${dash(k.pincode)}`],["ID proof",dash(k.id_proof_type)],["Qualification",dash(k.qualification)],["Day charge",k.day_charge!=null?money(k.day_charge):"—"],["Bank",`${dash(k.bank_holder)} · ${dash(k.bank_name)} · ${mask(k.account_no)} · ${dash(k.ifsc)}`],["UPI",dash(k.upi_id)]],
       docs:[doc("ID proof",k.id_proof_path,"nurse-kyc"),doc("Address proof",k.address_proof_path,"nurse-kyc"),doc("Certificate",k.certificate_path,"nurse-kyc"),doc("Bank proof",k.bank_proof_path,"nurse-kyc")].filter(Boolean)}); });
   R.collectorKyc.forEach(k=>{ const st = normKyc(k.status); if(!st) return;
-    out.push({kind:"lab", id:k.id, name:k.full_name||"Collector", phone:k.mobile_no, info:`${dash(k.city)} ${dash(k.pincode)}`, status:st, reason:k.rejection_reason||"", submitted:(k.submitted_at||"").slice(0,10),
-      details:[["Name",k.full_name],["Mobile",dash(k.mobile_no)],["WhatsApp",dash(k.whatsapp_no)],["Address",`${dash(k.address)}, ${dash(k.city)}, ${dash(k.state)} ${dash(k.pincode)}`],["ID proof",`${dash(k.id_proof_type)} · ${dash(k.id_proof_number)}`],["Address proof",`${dash(k.address_proof_type)} · ${dash(k.address_proof_number)}`],["Bank",`${dash(k.bank_holder)} · ${mask(k.bank_account_no)} · ${dash(k.ifsc)}`],["UPI",dash(k.upi_id)]],
-      docs:[doc("Photo",k.photo_url,"collector-docs"),doc("ID proof",k.id_proof_url,"collector-docs"),doc("Address proof",k.address_proof_url,"collector-docs"),doc("Passbook",k.passbook_url,"collector-docs")].filter(Boolean)}); });
+    out.push({kind:"lab", id:k.id, name:k.full_name||"Collector", phone:k.mobile_no, info:`${dash(k.city)} ${dash(k.pincode)} · ${dash(k.partner_type||"individual_collector")}`, status:st, reason:k.rejection_reason||"", submitted:(k.submitted_at||"").slice(0,10),
+      details:[["Name",k.full_name],["Mobile",dash(k.mobile_no)],["WhatsApp",dash(k.whatsapp_no)],["Address",`${dash(k.address)}, ${dash(k.city)}, ${dash(k.state)} ${dash(k.pincode)}`],["ID proof",`${dash(k.id_proof_type)} · ${dash(k.id_proof_number)}`],["Address proof",`${dash(k.address_proof_type)} · ${dash(k.address_proof_number)}`],["Bank",`${dash(k.bank_holder)} · ${mask(k.bank_account_no)} · ${dash(k.ifsc)}`],["UPI",dash(k.upi_id||"Not provided")],["Partner type",dash(k.partner_type)],["Lab / centre",dash(k.lab_name)],["Clinical Establishment licence",dash(k.clinical_establishment_no)],["Trade licence",dash(k.trade_license_no)],["Biomedical Waste authorisation",dash(k.bmw_authorization_no)],["NABL / ISO",`${dash(k.nabl_iso_type)} · ${dash(k.nabl_iso_no)}`],["Pathologist",`${dash(k.pathologist_name)} · ${dash(k.pathologist_qualification)} · ${dash(k.pathologist_registration_no)}`],["Home collection",dash(k.home_collection_capability)],["Technician count",dash(k.technician_count)],["Collection pincodes",dash(k.home_collection_pincodes)],["Proposed commission",k.proposed_commission_percent?`${k.proposed_commission_percent}% · ${dash(k.commission_basis)}`:"Not proposed"]],
+      docs:[doc("Photo",k.photo_url,"collector-docs"),doc("ID proof",k.id_proof_url,"collector-docs"),doc("Address proof",k.address_proof_url,"collector-docs"),doc("Passbook",k.passbook_url,"collector-docs"),doc("Clinical Establishment certificate",k.clinical_establishment_doc_url,"collector-docs"),doc("Trade licence",k.trade_license_doc_url,"collector-docs"),doc("Biomedical Waste certificate",k.bmw_authorization_doc_url,"collector-docs"),doc("NABL / ISO certificate",k.nabl_iso_doc_url,"collector-docs"),doc("Pathologist qualification / registration",k.pathologist_doc_url,"collector-docs")].filter(Boolean)}); });
   R.ambulance.forEach(d=>{ const st = normKyc(d.kyc_status); if(!st) return;
     out.push({kind:"ambulance", id:d.id, name:d.driver_name||"Driver", phone:d.phone, info:`${dash(d.vehicle_type)} · ${dash(d.plate_number)}`, status:st, reason:d.kyc_rejection_reason||"", submitted:(d.kyc_submitted_at||"").slice(0,10),
       details:[["Driver",d.driver_name],["Phone",dash(d.phone)],["WhatsApp",dash(d.whatsapp_number)],["Aadhaar no.",dash((d.kyc_documents||{}).aadhaar?.number)],["PAN no.",dash((d.kyc_documents||{}).pan?.number)],["Licence no.",dash((d.kyc_documents||{}).license?.number)],["Vehicle",`${dash(d.vehicle_type)} · ${dash(d.plate_number)} · ${dash(d.category)}`],["Address",`${dash(d.address)} ${dash(d.pincode)}`],["Emergency contact",`${dash(d.emergency_contact_name)} ${dash(d.emergency_contact_phone)}`],["Bank",`${dash(d.bank_account_holder)} · ${dash(d.bank_name)} · ${mask(d.bank_account_number)} · ${dash(d.bank_ifsc_code)}`],["UPI",dash(d.bank_upi_id)],["Bank verified",d.bank_verified?"Yes":"No"]],
@@ -2785,6 +2789,7 @@ Object.assign(Actions, {
     const r = kycFind(el.dataset.kind, el.dataset.id); if(!r) return;
     openModal(`${KYC_TITLE[r.kind]} KYC — ${r.name}`, `
       <div class="hint" style="font-weight:600;margin-bottom:4px">Applicant details</div>
+      ${r.kind==="lab"?'<div class="hint" style="margin-bottom:10px">Compliance review: verify Clinical Establishment registration, local trade licence and Biomedical Waste authorisation/arrangement as applicable to the partner type and State. Confirm pathologist registration for diagnostic labs and home-collection staffing/pincodes when offered. NABL / ISO is supporting accreditation and is not universally mandatory. Confirm the commission and calculation basis in a separate written agreement before commercial activation.</div>':''}
       ${r.details.map(([k,v])=>detailRow(k, esc(dash(v)))).join("")}
       <div class="hint" style="font-weight:600;margin:14px 0 6px">Documents</div>
       ${r.docs.length ? `<div class="kyc-gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">${r.docs.map(d=>`
@@ -2812,8 +2817,28 @@ Object.assign(Actions, {
       await logAdminAction("Verified warehouse KYC "+id); closeModal(); toast("Warehouse verified"); refreshLiveData().then(render).catch(()=>{}); return;
     }
     let q;
+    if(kind==="lab"){
+      const k=(DATA.raw.collectorKyc||[]).find(x=>String(x.id)===String(id));
+      if(!k){toast("Could not load this partner's compliance record. Refresh and try again.","danger");return;}
+      const type=String(k.partner_type||"individual_collector");
+      const missing=[];
+      const need=(ok,label)=>{if(!ok)missing.push(label)};
+      if(type==="diagnostic_lab"){
+        need(k.pathologist_name&&k.pathologist_qualification&&k.pathologist_registration_no&&k.pathologist_doc_url,"Qualified, registered report-validating pathologist proof");
+      }
+      // Clinical Establishment, trade and Biomedical Waste requirements depend on local law and operating model.
+      // Admin must inspect the submitted details/documents and confirm applicability manually; NABL/ISO remains optional.
+      if(String(k.home_collection_capability||"").toLowerCase()==="yes"){
+        need(k.technician_count&&Number(k.technician_count)>0,"Trained home-collection technician count");
+        need(k.home_collection_pincodes,"Home-collection service pincodes");
+      }
+      if(missing.length){
+        toast("Cannot verify yet. Please review: "+missing.join("; "),"warning");
+        return;
+      }
+      q = supabase.from("collector_kyc").update({status:"verified", rejection_reason:null, reviewed_at:new Date().toISOString()}).eq("id", id);
+    }
     if(kind==="nurse") q = supabase.from("nurse_kyc").update({status:"approved", rejection_reason:null}).eq("user_id", id);
-    if(kind==="lab") q = supabase.from("collector_kyc").update({status:"verified", rejection_reason:null, reviewed_at:new Date().toISOString()}).eq("id", id);
     if(kind==="ambulance"){ const drv=(R.ambulance||[]).find(x=>String(x.id)===String(id)); q = supabase.from("ambulance_drivers").update({kyc_status:"verified", is_verified:true, bank_verified:!!(drv&&drv.bank_submitted_at), kyc_rejection_reason:null}).eq("id", id); }
     const r = await mustUpdate(q, "KYC"); if(!r.ok){ toast("Approve failed: "+r.msg,"danger"); return; }
     logAdminAction(`Approved ${kind} KYC ${id}`); closeModal(); toast("KYC approved — partner notified"); refreshLiveData().then(render).catch(()=>{});
@@ -5297,3 +5322,24 @@ document.addEventListener("click",(e)=>{
 });
 
 init();
+
+
+/* Lab catalogue moderation: partner submissions remain unpublished until admin approval. */
+Actions["lab-test-approve"] = async (el)=>{
+  const t=(DATA.labs||[]).find(x=>String(x.id)===String(el.dataset.id)); if(!t) return;
+  const {error}=await supabase.from("lab_tests").update({approval_status:"approved",rejection_reason:null,active:false}).eq("id",t.id);
+  if(error){toast("Could not approve test: "+error.message,"danger");return;}
+  await loadLabTestsFromDB(); render(); toast("Lab test approved. Partner can now switch it live.");
+};
+Actions["lab-test-reject"] = (el)=>{
+  const t=(DATA.labs||[]).find(x=>String(x.id)===String(el.dataset.id)); if(!t) return;
+  openModal("Reject lab test",`<div class="field"><div class="hint">The partner will see this reason and can edit and resubmit the test.</div></div><div class="field"><label>Reason for rejection</label><textarea id="labTestRejectReason" placeholder="e.g. Incorrect price, unclear image, missing test parameters or TAT"></textarea></div>`,
+    `<button class="btn" data-close-modal>Cancel</button><button class="btn danger" data-act="lab-test-reject-confirm" data-id="${t.id}">Reject test</button>`);
+};
+Actions["lab-test-reject-confirm"] = async (el)=>{
+  const t=(DATA.labs||[]).find(x=>String(x.id)===String(el.dataset.id)); if(!t) return;
+  const reason=$("#labTestRejectReason").value.trim(); if(!reason){toast("Please enter a rejection reason","danger");return;}
+  const {error}=await supabase.from("lab_tests").update({approval_status:"rejected",rejection_reason:reason,active:false}).eq("id",t.id);
+  if(error){toast("Could not reject test: "+error.message,"danger");return;}
+  closeModal(); await loadLabTestsFromDB(); render(); toast("Lab test rejected and hidden from customers.");
+};

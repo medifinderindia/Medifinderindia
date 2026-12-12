@@ -11388,6 +11388,7 @@ async function finalizeBooking(paymentStatus, utr){
     collector_id: currentTest.collector_id || null, // goes straight to the partner who published this test
     test_name: currentTest.name,
     test_price: currentTest.price,
+    expected_report_hours: Number(currentTest.report_hours) || 24,
     fasting: currentTest.fasting,
     user_id: currentUser?.id || null,
     patient_name: name,
@@ -11676,6 +11677,7 @@ async function loadMyBookings(){
         <div class="booking-row-actions">
           ${b.status==='Pending' ? `<button class="cancel-btn" onclick="cancelMyBooking('${b.id}')">Cancel Booking</button>` : ''}
           <button class="receipt-btn" onclick='labDownloadReceipt(${JSON.stringify(b).replace(/'/g,"&#39;")})'><i class="fa-solid fa-download"></i> Download Receipt</button>
+          ${b.report_url ? `<button class="receipt-btn" onclick="downloadLabReport('${b.id}')"><i class="fa-solid fa-file-pdf"></i> View / Download Report</button>` : (['Sample Collected','Processing'].includes(b.status)?'<span class="booking-row-meta">Report is being prepared by the lab.</span>':'')}
         </div>
         ${needsFeedback ? `<button class="feedback-cta" onclick="openRateSheet(window.__myBookingsCache.find(x=>x.id==='${b.id}'))"><i class="fa-solid fa-star"></i> Upload your feedback or rating</button>` : ''}
       </div>`;
@@ -11685,6 +11687,15 @@ async function loadMyBookings(){
 // Exposed on window: these are called from inline onclick="" strings rendered above, but live inside an IIFE
 window.openRateSheet = openRateSheet;
 window.cancelMyBooking = cancelMyBooking;
+window.downloadLabReport = async function(id){
+  const booking=(window.__myBookingsCache||[]).find(x=>String(x.id)===String(id));
+  if(!booking||!booking.report_url){alert('The lab has not uploaded this report yet.');return}
+  const win=window.open('about:blank','_blank');
+  if(!win){alert('Allow pop-ups to view your lab report.');return}
+  const {data,error}=await supabaseClient.storage.from('collector-docs').createSignedUrl(booking.report_url,300,{download:'MediFinder-Lab-Report-'+String(booking.booking_id||booking.id).slice(0,8)+'.pdf'});
+  if(error||!data?.signedUrl){win.close();console.error('Lab report download',error);alert('Could not open the report. Please try again.');return}
+  win.location.href=data.signedUrl;
+};
 async function cancelMyBooking(id){
   if(!confirm('Cancel this booking?')) return;
   const { error } = await supabaseClient.from('lab_bookings').update({status:'Cancelled'}).eq('id', id).eq('status','Pending');
@@ -11701,6 +11712,9 @@ document.addEventListener('DOMContentLoaded', async ()=>{
 
   supabaseClient.channel('lab_tests_public')
     .on('postgres_changes', {event:'*', schema:'public', table:'lab_tests'}, loadTests)
+    .subscribe();
+  supabaseClient.channel('my_lab_booking_reports_'+currentUser?.id)
+    .on('postgres_changes', {event:'UPDATE',schema:'public',table:'lab_bookings',filter:'user_id=eq.'+currentUser.id},()=>loadMyBookings())
     .subscribe();
 });
 
