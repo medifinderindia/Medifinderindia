@@ -240,3 +240,20 @@
 #page-home .mf-public-health-links .mf-health-links-row a{display:flex!important;align-items:center!important;gap:10px!important;min-height:68px!important}
 #page-home .mf-public-health-links .mf-health-links-row img{width:42px!important;height:42px!important;flex:0 0 42px!important;object-fit:contain!important;background:#fff!important;border-radius:7px!important}
 #page-home .mf-public-health-links .mf-health-links-row a span{display:flex;flex-direction:column;min-width:0}
+
+
+/* Seamless, faster home-page horizontal loops */
+#page-home .mf-new-chips{display:block!important;overflow:hidden!important;white-space:nowrap!important;scroll-behavior:auto!important}
+#page-home .mf-loop-track{display:flex;align-items:center;gap:10px;width:max-content;will-change:transform;animation:mfChipLoop 18s linear infinite}
+#page-home .mf-chip-loop .mf-new-chip{flex:0 0 auto!important}
+@keyframes mfChipLoop{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+#page-home .mf-new-promos{display:block!important;overflow:hidden!important;scroll-snap-type:none!important;padding:0!important}
+#page-home .mf-promo-loop{display:flex;align-items:stretch;gap:14px;width:max-content;will-change:transform;animation:mfPromoLoop 16s linear infinite}
+#page-home .mf-promo-loop .mf-new-promo{flex:0 0 min(88vw,360px)!important;min-width:min(88vw,360px)!important;max-width:min(88vw,360px)!important;scroll-snap-align:none!important}
+@keyframes mfPromoLoop{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+#page-home .mf-new-chips:hover .mf-loop-track,#page-home .mf-new-promos:hover .mf-promo-loop{animation-play-state:paused}
+#page-home .mf-deal-rotator-heading span{display:none!important}
+#page-home .mf-deal-rotator-track{scroll-behavior:smooth!important;scrollbar-width:none!important}
+#page-home .mf-deal-rotator-track::-webkit-scrollbar{display:none!important}
+@media(max-width:480px){#page-home .mf-promo-loop .mf-new-promo{flex-basis:88vw!important;min-width:88vw!important;max-width:88vw!important}}
+@media(prefers-reduced-motion:reduce){#page-home .mf-loop-track,#page-home .mf-promo-loop{animation:none!important}}
