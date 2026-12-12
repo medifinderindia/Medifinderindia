@@ -7211,7 +7211,7 @@ window.openOrderDetailModal = async function (orderId) {
         const shopName = !isRx && order.merchant_id ? await getMerchantNameCached(order.merchant_id) : '';
 
         const canCancel = isRx ? (s === 'pending') : ['pending', 'accepted'].includes(s);
-        const canRequestOrderChange = !isRx && ['pending', 'accepted', 'processing'].includes(s) && String(order.delivery_partner || '').toLowerCase() !== 'courier';
+        const canRequestOrderChange = !isRx && ['pending', 'accepted', 'processing', 'packed'].includes(s) && !order.courier_shipment_id && !order.courier_order_id;
         // OTP is only for MediFinder rider deliveries (Express / Same-day). Standard (courier) orders have no OTP.
         const showOtp = !['cancelled', 'delivered'].includes(s) && (isRx || __orderIsPersonalRider(order));
         const showTrack = s !== 'cancelled';
@@ -7316,6 +7316,7 @@ window.openOrderDetailModal = async function (orderId) {
             <p style="margin:0;font-size:0.82rem;font-weight:700;color:#2f3542;">${custName}</p>
             <p style="margin:4px 0;font-size:0.8rem;color:#57606f;">${custAddress}</p>
             ${custPhone ? `<p style="margin:0;font-size:0.8rem;color:#57606f;"><i class="fa-solid fa-phone"></i> ${custPhone}</p>` : ''}
+            ${order.scheduled_delivery_at ? `<p style="margin:8px 0 0;font-size:0.8rem;color:#16865b;font-weight:700;"><i class="fa-regular fa-calendar"></i> Confirmed delivery slot: ${new Date(order.scheduled_delivery_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</p>` : ''}
           </div>
 
           <div style="background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;">
