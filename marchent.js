@@ -548,8 +548,10 @@ console.log("marchent.js v15 loaded");
       id: r.id, type: r.type, title: r.title || '', description: r.description || '',
       discountType: r.discount_type || 'percentage', value: num(r.discount_value) || num(r.discount_percent),
       products: (r.applicable_products || []).map(Number), categories: r.applicable_categories || [],
-      start: r.start_date, end: r.end_date, status: promoStatusOf(r), rawStatus: r.status,
-      budget: num(r.budget), spent: num(r.spent), impressions: num(r.impressions), clicks: num(r.clicks), conversions: num(r.conversions),
+      start: r.start_date, end: r.end_date,
+      status: (r.type === 'featured' && r.status === 'active' && r.end_date && new Date(r.end_date).getTime() <= Date.now()) ? 'expired' : promoStatusOf(r),
+      rawStatus: r.status, budget: num(r.budget), spent: num(r.spent),
+      impressions: num(r.impressions), clicks: num(r.clicks), wishlistAdds: num(r.wishlist_adds), conversions: num(r.conversions),
       createdAt: r.created_at
     };
   }
@@ -3933,7 +3935,7 @@ console.log("marchent.js v15 loaded");
       <div class="card panel">
         <div class="panel-head"><h3>Your promotions</h3></div>
         ${list.length ? list.map(p => `<div class="list-row" style="padding-left:0;padding-right:0">
-          <div class="list-row-main"><div class="cell-strong">${p.products.length} product${p.products.length === 1 ? '' : 's'} · ${money(p.budget)}</div><div class="cell-muted list-sub">${esc(productNames(p.products, products))}</div><div class="cell-muted list-sub">${dateRange(p.start, p.end)}${p.status === 'active' ? ` · ${p.impressions} views · ${p.clicks} clicks` : ''}</div></div>
+          <div class="list-row-main"><div class="cell-strong">${p.products.length} product${p.products.length === 1 ? '' : 's'} · ${money(p.budget)}</div><div class="cell-muted list-sub">${esc(productNames(p.products, products))}</div><div class="cell-muted list-sub">${dateRange(p.start, p.end)}${(p.status === 'active' || p.status === 'expired') ? ` · ${p.impressions} views · ${p.clicks} clicks · ${p.wishlistAdds} wishlist adds` : ''}</div></div>
           <div class="list-row-side">${promoPill(p.status)}${p.status === 'pending_payment' ? `<button class="btn btn-primary btn-sm" data-pay-featured="${p.id}">Pay now</button><button class="btn btn-ghost btn-sm" data-pl-del="${p.id}" aria-label="Delete">${icon('trash')}</button>` : ''}</div>
         </div>`).join('') : emptyBlock('star', 'Nothing promoted yet', 'Pick products above to feature them.')}
       </div>`;
