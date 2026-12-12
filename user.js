@@ -2292,6 +2292,12 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
     'use strict';
     var params = new URLSearchParams(location.search);
     var pid = params.get('product') || params.get('pid');
+    // Clean public product URLs (e.g. /product/31-calpol-500) open the
+    // same customer app and its native Product Details screen.
+    if (!pid) {
+        var publicProductMatch = location.pathname.match(/^\\/product\\/(\\d+)(?:-|$)/i);
+        if (publicProductMatch) pid = publicProductMatch[1];
+    }
     var productAction = String(params.get('action') || '').toLowerCase();
     if (!pid) {
         try {
@@ -2318,7 +2324,8 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
         var d = null;
         try { d = JSON.parse(localStorage.getItem('currentProduct') || 'null'); } catch (x) {}
         if (!d || !d.id) { toast('Product not ready to share yet', 'warning'); return; }
-        var url = location.origin + '/home.html?product=' + encodeURIComponent(d.id);
+        var productSlug = String(d.name || 'product').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70);
+        var url = location.origin + '/product/' + encodeURIComponent(d.id) + '-' + productSlug;
         var data = { title: d.name || 'MediFinder product', text: 'Check out ' + (d.name || 'this product') + ' on MediFinder India', url: url };
         (async function () {
             try {
@@ -2348,11 +2355,12 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
                 if (!row || !live) { goHome(); cleanUrl(); toast('This product is no longer available.', 'warning'); return; }
                 var productData = {
                     id: row.id,
-                    name: row.name || row.product_name,
+                    name: row.product_name || row.name,
                     price: row.selling_price ?? row.unit_price ?? row.price,
                     mrp: row.mrp,
-                    img: row.image_url,
-                    image_url: row.image_url,
+                    img: row.image_url || row.image_url_2 || row.image_url_3 || row.image_url_4,
+                    image_url: row.image_url || row.image_url_2 || row.image_url_3 || row.image_url_4,
+                    images: [row.image_url, row.image_url_2, row.image_url_3, row.image_url_4].filter(function (x) { return typeof x === 'string' && /^https?:\\/\\//i.test(x); }),
                     merchantId: row.merchant_id,
                     category: row.category,
                     isRx: row.is_rx === true || String(row.is_rx).toLowerCase() === 'true' || String(row.prescription_req || '').toLowerCase() === 'yes',
