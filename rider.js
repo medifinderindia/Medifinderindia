@@ -1673,8 +1673,75 @@ function selectEarningsPeriod(period) {
     if (labelEl) labelEl.innerText = `Total Earnings — ${PERIOD_LABELS[period] || period}`;
 }
 
+
+async function riderCodInvoke(body) {
+    if (!supabaseClient) throw new Error('Please sign in again.');
+    const { data, error } = await supabaseClient.functions.invoke('rider-cod-settlement', { body });
+    if (error) throw error;
+    if (data && data.error) throw new Error(data.error);
+    return data || {};
+}
+function renderRiderCodHistory(items) {
+    const el=document.getElementById('riderCodHistory');
+    if(!el)return;
+    if(!items||!items.length){el.innerHTML='<p>No settlement history yet.</p>';return;}
+    el.innerHTML=items.slice(0,8).map(item=>{
+        const date=item.created_at?new Date(item.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'Recent';
+        const status=String(item.status||'pending').replaceAll('_',' ');
+        return '<div class="rider-cod-history-row"><div><strong>₹'+Number(item.amount||0).toFixed(2)+'</strong><small>'+date+(item.utr?' · UTR '+String(item.utr):'')+'</small></div><span class="rider-cod-history-status '+(item.status==='verified'?'verified':'')+'">'+status+'</span></div>';
+    }).join('');
+}
+async function loadRiderCodSettlement() {
+    const payBtn=document.getElementById('riderCodPayBtn'),statusEl=document.getElementById('riderCodStatus');
+    if(!payBtn||!supabaseClient)return;
+    try{
+        const data=await riderCodInvoke({action:'summary'});
+        const dueEl=document.getElementById('riderCodDueAmount'),countEl=document.getElementById('riderCodDueOrders');
+        if(dueEl)dueEl.textContent='₹'+Number(data.due_amount||0).toFixed(2);
+        if(countEl)countEl.textContent=String(data.due_orders||0);
+        renderRiderCodHistory(data.history||[]);
+        const pending=data.pending_payment;
+        payBtn.disabled=!(Number(data.due_amount)>0)&&!pending;
+        payBtn.textContent=pending?'Continue COD payment via FamGateway':'Pay full COD via FamGateway';
+        if(statusEl)statusEl.textContent=pending?'A COD settlement is awaiting payment verification. Continue or refresh to check it.':(Number(data.due_amount)>0?'Full COD amount is due to MediFinder.':'All delivered COD collections are settled.');
+        if(pending&&pending.id)payBtn.dataset.paymentId=pending.id;else delete payBtn.dataset.paymentId;
+    }catch(e){if(statusEl)statusEl.textContent='Could not load COD settlement: '+(e.message||e);}
+}
+async function createRiderCodPayment() {
+    const btn=document.getElementById('riderCodPayBtn'),statusEl=document.getElementById('riderCodStatus');
+    if(!btn||btn.disabled)return;
+    btn.disabled=true;if(statusEl)statusEl.textContent='Connecting securely to FamGateway…';
+    try{
+        const data=await riderCodInvoke({action:'create'});
+        if(data.status==='paid'){if(statusEl)statusEl.textContent='COD payment already verified.';await loadRiderCodSettlement();return;}
+        if(!data.payment_url)throw new Error('FamGateway checkout link was not returned. Refresh and check status.');
+        if(statusEl)statusEl.textContent='Opening FamGateway secure checkout…';
+        window.location.assign(data.payment_url);
+    }catch(e){if(statusEl)statusEl.textContent=e.message||'Unable to start COD payment.';btn.disabled=false;await loadRiderCodSettlement();}
+}
+async function checkRiderCodPaymentStatus(paymentId) {
+    const statusEl=document.getElementById('riderCodStatus');
+    if(statusEl)statusEl.textContent='Verifying payment with FamGateway…';
+    try{
+        const data=await riderCodInvoke({action:'status',payment_id:paymentId});
+        if(data.status==='paid'){if(statusEl)statusEl.textContent='Payment verified successfully. Your COD due has been updated.';showToast('COD remittance payment verified.','success');}
+        else if(data.status==='failed'){if(statusEl)statusEl.textContent='Gateway reports this payment failed. Your COD amount remains due.';showToast('COD payment was not completed.','error');}
+        else if(statusEl)statusEl.textContent='Payment is not verified yet. Refresh status in a moment.';
+    }catch(e){if(statusEl)statusEl.textContent='Payment status check failed: '+(e.message||e);}
+    await loadRiderCodSettlement();
+}
+
 async function initEarningsPage() {
     await loadEarningsFromDB();
+    await loadRiderCodSettlement();
+    const codPaymentId = new URLSearchParams(window.location.search).get('cod_payment_id');
+    if (codPaymentId) {
+        if (typeof switchRiderTab === "function") switchRiderTab("earning");
+        await checkRiderCodPaymentStatus(codPaymentId);
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('cod_payment_id');
+        window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    }
     await loadActiveHoursFromDB();
 
     selectEarningsPeriod('today');       // মূল headline card — ডিফল্ট "Today"

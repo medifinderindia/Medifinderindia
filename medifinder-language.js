@@ -81,7 +81,9 @@
   window.MFSetLanguage = setLanguage;
   window.MFGetLanguage = read;
   function makePicker() {
-    // Language is selected from each panel's own Settings; do not inject a header dropdown.
+    // Rider portal intentionally has no visible language selector.
+    // Keep the shared translation engine available for other panels.
+    if (/\/rider(?:\.html)?\/?$/i.test(location.pathname)) return;
     // Admin header stays clean: do not inject the language dropdown into its top bar.
     if (/\/admin(?:\.html)?\/?$/i.test(location.pathname)) return;
     if (document.getElementById('language-select') || document.querySelector('[data-mf-language-picker]')) return;

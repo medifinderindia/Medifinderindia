@@ -35,7 +35,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <script>try{if(localStorage.getItem("mf_theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
-    <link rel="stylesheet" href="rider.css?v=c0147f3b">
+    <link rel="stylesheet" href="rider.css?v=codsettlement1">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -192,6 +192,14 @@
                     <small style="display:block; margin-top:8px; text-align:center; color:var(--text-muted); font-size:0.72rem;">Only today's earning (not already requested) can be requested for payout.</small>
                 </div>
 
+                <section class="rider-cod-settlement-card" id="riderCodSettlementCard" aria-labelledby="riderCodTitle">
+                    <div class="rider-cod-settlement-head"><div><p class="rider-cod-eyebrow">COD REMITTANCE</p><h3 id="riderCodTitle">Submit collected COD</h3><p class="rider-cod-subtitle">Send the full COD amount collected from customers to MediFinder India. Your delivery earnings stay separate.</p></div><span class="rider-cod-icon" aria-hidden="true">₹</span></div>
+                    <div class="rider-cod-metrics"><div><small>Amount to submit</small><strong id="riderCodDueAmount">₹0.00</strong></div><div><small>Delivered COD orders</small><strong id="riderCodDueOrders">0</strong></div></div>
+                    <div class="rider-cod-note">Your rider earnings are not deducted from COD remittance.</div>
+                    <div class="rider-cod-actions"><button type="button" id="riderCodPayBtn" onclick="createRiderCodPayment()">Pay full COD via FamGateway</button><button type="button" id="riderCodRefreshBtn" onclick="loadRiderCodSettlement()">Refresh status</button></div>
+                    <p class="rider-cod-status" id="riderCodStatus" role="status" aria-live="polite">Loading COD settlement…</p>
+                    <div class="rider-cod-history-wrap"><h4>COD settlement history</h4><div id="riderCodHistory"><p>No settlement history yet.</p></div></div>
+                </section>
                 <div class="graph-box trend-up" id="trendGraphContainer">
                     <div class="graph-header">
                         <span class="trend-title">Profit Analysis</span>
@@ -376,7 +384,7 @@
                         <svg class="mf-ico arrow-icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
                     </div>
 
-                    <div class="menu-item-button" onclick="navigateWithFade('dboyt&amp;c.html#privacy')">
+                    <div class="menu-item-button" onclick="navigateWithFade('/privacy.html')">
                         <div class="menu-item-left">
                             <div class="icon-box legal-icon"><svg class="mf-ico" aria-hidden="true"><use href="#i-user-shield"/></svg></div>
                             <span class="tr-text" data-en="Privacy Policy" data-bn="গোপনীয়তা নীতি" data-hi="गोपनीयता नीति">Privacy Policy</span>
@@ -384,7 +392,7 @@
                         <svg class="mf-ico arrow-icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
                     </div>
 
-                    <div class="menu-item-button" onclick="navigateWithFade('dboyt&amp;c.html#terms')">
+                    <div class="menu-item-button" onclick="navigateWithFade('/terms.html')">
                         <div class="menu-item-left">
                             <div class="icon-box history-icon" style="background:#fef3c7; color:#d97706;"><svg class="mf-ico" aria-hidden="true"><use href="#i-file-contract"/></svg></div>
                             <span class="tr-text" data-en="Terms & Conditions" data-bn="নিয়ম ও শর্তাবলী" data-hi="নियम और शर्तें">Terms & Conditions</span>
@@ -929,7 +937,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
     <script src="prod-utils.js?v=00ded7fb"></script>
     <script src="medifinder-language.js?v=3"></script>
-    <script src="rider.js?v=language-v1"></script>
+    <script src="rider.js?v=codsettlement1"></script>
 <script src="push-notifications.js?v=81cb258c" defer></script>
 
 </body>
