@@ -110,7 +110,15 @@
                 var dest = routeFor(readUser());
                 // keep a shared product link (?product=ID) when sending a logged-in user to user.html
                 var pm = location.search.match(/[?&]product=([^&#]+)/);
-                if (dest === 'user.html' && pm) dest += '?product=' + pm[1];
+                if (dest === 'user.html' && pm) {
+                    var qp = new URLSearchParams();
+                    qp.set('product', decodeURIComponent(pm[1].replace(/\+/g, ' ')));
+                    var action = new URLSearchParams(location.search).get('action');
+                    var qty = new URLSearchParams(location.search).get('qty');
+                    if (action === 'add' || action === 'buy') qp.set('action', action);
+                    if (qty && /^\d{1,2}$/.test(qty)) qp.set('qty', qty);
+                    dest += '?' + qp.toString();
+                }
                 go(dest || 'index.html');       // unknown service type -> splash resolves it from the DB
             }
         }
