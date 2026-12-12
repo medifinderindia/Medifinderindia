@@ -135,6 +135,9 @@
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
 let otpInterval;
+let loginOtpInterval;
+let loginOtpExpiresAt = 0;
+let signupOtpExpiresAt = 0;
 
 function withTimeout(promise, ms = 20000) {
     return Promise.race([
@@ -755,28 +758,34 @@ if (signupForm) {
 }
 
 function startOTPTimer() {
-    let timeLeft = 60;
     const timerText = document.getElementById('otp-timer-text');
     const countdownDisplay = document.getElementById('countdown-timer');
     const resendLink = document.getElementById('resend-otp-link');
+    const verifyBtn = document.getElementById('verify-signup-otp-btn');
+    const otpInput = document.getElementById('signup-otp-code');
+    if (!timerText || !resendLink || !countdownDisplay) return;
 
-    if(timerText && resendLink && countdownDisplay) {
-        timerText.style.display = "block";
-        resendLink.style.display = "none";
+    signupOtpExpiresAt = Date.now() + 60000;
+    timerText.style.display = "block";
+    resendLink.style.display = "none";
+    resendLink.setAttribute('aria-disabled', 'true');
+    countdownDisplay.textContent = 60;
+    if (verifyBtn) verifyBtn.disabled = false;
+
+    clearInterval(otpInterval);
+    otpInterval = setInterval(() => {
+        const timeLeft = Math.max(0, Math.ceil((signupOtpExpiresAt - Date.now()) / 1000));
         countdownDisplay.textContent = timeLeft;
 
-        clearInterval(otpInterval);
-        otpInterval = setInterval(() => {
-            timeLeft--;
-            countdownDisplay.textContent = timeLeft;
-
-            if (timeLeft <= 0) {
-                clearInterval(otpInterval);
-                timerText.style.display = "none";
-                resendLink.style.display = "block";
-            }
-        }, 1000);
-    }
+        if (timeLeft <= 0) {
+            clearInterval(otpInterval);
+            timerText.textContent = "Code expired.";
+            if (otpInput) otpInput.value = '';
+            if (verifyBtn) verifyBtn.disabled = true;
+            resendLink.style.display = "block";
+            resendLink.removeAttribute('aria-disabled');
+        }
+    }, 250);
 }
 
 const sendSignupOtpBtn = document.getElementById('send-signup-otp-btn');
@@ -849,10 +858,17 @@ if (resendOtpLink) {
         e.preventDefault();
         const phone = document.getElementById('phone-signup-number').value;
         
+        if (resendOtpLink.dataset.busy === '1') return;
+        resendOtpLink.dataset.busy = '1';
+        resendOtpLink.style.pointerEvents = 'none';
         const { error } = await supabaseClient.auth.signInWithOtp({ phone: formatPhoneToE164(phone) });
+        resendOtpLink.dataset.busy = '0';
+        resendOtpLink.style.pointerEvents = '';
         if (error) {
             showToast("Resend OTP Failed! Reason: " + error.message, "error");
         } else {
+            const input = document.getElementById('signup-otp-code');
+            if (input) input.value = '';
             showToast("A new OTP has been sent successfully!", "success");
             startOTPTimer();
         }
@@ -868,7 +884,14 @@ if (verifySignupOtpBtn) {
         const role = document.querySelector('input[name="signup-role"]:checked')?.value || 'user';
         const serviceType = role === 'service' ? getPendingServiceType() : '';
 
-        if (!token || token.length < 4) {
+        if (!signupOtpExpiresAt || Date.now() >= signupOtpExpiresAt) {
+            if (document.getElementById('signup-otp-code')) document.getElementById('signup-otp-code').value = '';
+            if (verifySignupOtpBtn) verifySignupOtpBtn.disabled = true;
+            showToast("This OTP has expired. Please request a new code.", "error");
+            return;
+        }
+
+        if (!token || !/^\\d{6}$/.test(token)) {
             showToast("Please enter a valid OTP code!", "error");
             return;
         }
@@ -1241,33 +1264,37 @@ if (sendOtpBtn) {
     });
 }
 
-let loginOtpInterval;
 function startLoginOTPTimer() {
     const timerText = document.getElementById('login-otp-timer');
     const resendLink = document.getElementById('login-resend-otp');
     const sendBtn = document.getElementById('send-otp-btn');
+    const verifyBtn = document.getElementById('verify-otp-btn');
+    const otpInput = document.getElementById('otp-code');
     if (!timerText) return;
-    
-    let seconds = 30;
-    timerText.textContent = `Resend OTP in ${seconds}s`;
-    if (resendLink) resendLink.style.display = 'none';
+
+    loginOtpExpiresAt = Date.now() + 60000;
+    let seconds = 60;
+    timerText.textContent = `Code expires in ${seconds}s`;
+    if (resendLink) { resendLink.style.display = 'none'; resendLink.setAttribute('aria-disabled', 'true'); }
     if (sendBtn) sendBtn.style.display = 'none';
-    
+    if (verifyBtn) verifyBtn.disabled = false;
+
     clearInterval(loginOtpInterval);
     loginOtpInterval = setInterval(() => {
-        seconds--;
-        if (timerText) timerText.textContent = `Resend OTP in ${seconds}s`;
+        seconds = Math.max(0, Math.ceil((loginOtpExpiresAt - Date.now()) / 1000));
+        if (timerText) timerText.textContent = seconds ? `Code expires in ${seconds}s` : 'Code expired. Request a new OTP.';
         if (seconds <= 0) {
             clearInterval(loginOtpInterval);
-            if (timerText) timerText.textContent = '';
-            if (resendLink) resendLink.style.display = 'inline';
+            if (otpInput) otpInput.value = '';
+            if (verifyBtn) verifyBtn.disabled = true;
+            if (resendLink) { resendLink.style.display = 'inline'; resendLink.removeAttribute('aria-disabled'); }
             if (sendBtn) {
                 sendBtn.style.display = 'inline-flex';
                 sendBtn.disabled = false;
                 sendBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Send OTP';
             }
         }
-    }, 1000);
+    }, 250);
 }
 
 const verifyOtpBtn = document.getElementById('verify-otp-btn');
@@ -1277,7 +1304,14 @@ if (verifyOtpBtn) {
         const token = document.getElementById('otp-code').value;
         const role = localStorage.getItem('selected_role') || 'user';
 
-        if (!token || token.length < 4) {
+        if (!loginOtpExpiresAt || Date.now() >= loginOtpExpiresAt) {
+            if (document.getElementById('otp-code')) document.getElementById('otp-code').value = '';
+            if (verifyOtpBtn) verifyOtpBtn.disabled = true;
+            showToast("This OTP has expired. Please request a new code.", "error");
+            return;
+        }
+
+        if (!token || !/^\\d{6}$/.test(token)) {
             showToast("Please enter a valid OTP code!", "error");
             return;
         }
@@ -1708,12 +1742,20 @@ if (loginResendOtp) {
 
         let formattedPhone = formatPhoneToE164(phone);
 
+        if (loginResendOtp.dataset.busy === '1') return;
+        loginResendOtp.dataset.busy = '1';
+        loginResendOtp.style.pointerEvents = 'none';
         const { error } = await supabaseClient.auth.signInWithOtp({ phone: formattedPhone, options: { shouldCreateUser: false } });
+        loginResendOtp.dataset.busy = '0';
+        loginResendOtp.style.pointerEvents = '';
         if (error) {
             showToast("Resend OTP Failed! Reason: " + error.message, "error");
         } else {
+            const input = document.getElementById('otp-code');
+            if (input) input.value = '';
             loginResendOtp.style.display = 'none';
             startLoginOTPTimer();
+            showToast("A new OTP has been sent.", "success");
         }
     });
 }
