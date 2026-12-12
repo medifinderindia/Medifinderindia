@@ -507,6 +507,7 @@ async function loadLabTestsFromDB(){
   DATA.labs = (data || []).map(t=>({
     id: t.id,
     name: t.test_name || t.name || "Test",
+    image: t.bg_image_url || "",
     test: t.category || "—",
     includedTests: Array.isArray(t.items) && t.items.length ? t.items.join(", ") : "—",
     oldPrice: Number(t.mrp || t.old_price || 0),
@@ -1737,7 +1738,7 @@ VIEWS.healthcare = () => {
     {key:"_actions",label:"",sortable:false,render:r=>bookingActions(r,"nbk")},
   ], DATA.nurseBookings, {emptyText:"No nursing bookings yet."}); }
   else if(state.tab==="labs"){ addBtn=false; table = renderTable("healthcare",[
-    {key:"name",label:"Lab Partner",render:r=>`<div class="cell-strong">${esc(r.name)}</div><div class="cell-sub">${esc(r.test)}</div>`},
+    {key:"name",label:"Lab Test",render:r=>`<div class="row-flex">${r.image?`<img src="${esc(r.image)}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:9px;border:1px solid var(--line)">`:`<div class="avatar">🧪</div>`}<div><div class="cell-strong">${esc(r.name)}</div><div class="cell-sub">${esc(r.test)} · ${esc(r.publishedBy)}</div></div></div>`},
     {key:"includedTests",label:"Included Tests"},
     {key:"price",label:"Price",render:r=>`${money(r.price)} <span class="cell-sub" style="text-decoration:line-through">${money(r.oldPrice)}</span> <span class="badge green">${r.discount}% off</span>`},
     {key:"serviceArea",label:"Service Area"},
