@@ -11690,9 +11690,11 @@ window.cancelMyBooking = cancelMyBooking;
 window.downloadLabReport = async function(id){
   const booking=(window.__myBookingsCache||[]).find(x=>String(x.id)===String(id));
   if(!booking||!booking.report_url){alert('The lab has not uploaded this report yet.');return}
+  const win=window.open('about:blank','_blank');
+  if(!win){alert('Allow pop-ups to view your lab report.');return}
   const {data,error}=await supabaseClient.storage.from('collector-docs').createSignedUrl(booking.report_url,300,{download:'MediFinder-Lab-Report-'+String(booking.booking_id||booking.id).slice(0,8)+'.pdf'});
-  if(error||!data?.signedUrl){console.error('Lab report download',error);alert('Could not open the report. Please try again.');return}
-  window.open(data.signedUrl,'_blank','noopener');
+  if(error||!data?.signedUrl){win.close();console.error('Lab report download',error);alert('Could not open the report. Please try again.');return}
+  win.location.href=data.signedUrl;
 };
 async function cancelMyBooking(id){
   if(!confirm('Cancel this booking?')) return;
