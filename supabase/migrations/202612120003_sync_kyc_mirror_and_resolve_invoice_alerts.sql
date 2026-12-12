@@ -44,3 +44,22 @@ begin
  update public.dispatch_compliance_alerts set status='resolved',resolved_at=ts where order_id=o.order_id and alert_type='invoice_not_verified';
  return ts;
 end $$;
+
+-- Keep legacy KYC mirror fields current for any approved admin correction.
+create or replace function public.sync_merchant_kyc_after_update()
+returns trigger language plpgsql security definer set search_path='public','pg_temp'
+as $$
+begin
+ if old.license_id is distinct from new.license_id
+    or old.license_img is distinct from new.license_img
+    or old.id_proof_type is distinct from new.id_proof_type
+    or old.id_proof_number is distinct from new.id_proof_number
+    or old.id_proof_img is distinct from new.id_proof_img then
+  perform public.sync_merchant_kyc_mirror(new.id);
+ end if;
+ return new;
+end $$;
+revoke all on function public.sync_merchant_kyc_after_update() from public,anon,authenticated;
+drop trigger if exists merchants_sync_kyc_mirror on public.merchants;
+create trigger merchants_sync_kyc_mirror after update of license_id,license_img,id_proof_type,id_proof_number,id_proof_img
+on public.merchants for each row execute function public.sync_merchant_kyc_after_update();
