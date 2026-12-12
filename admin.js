@@ -2289,7 +2289,7 @@ function promptAdd(title, label, onSave){
   $("#promptSaveBtn").addEventListener("click", ()=>{ const v=$("#promptVal").value.trim(); if(!v){ toast("This field is required","danger"); return; } closeModal(); onSave(v); });
 }
 
-DATA.raw = { merchantKyc:[], merchantWarehouses:[], riderKyc:[], nurseKyc:[], collectorKyc:[], collectors:[], ambulance:[] };
+DATA.raw = { merchantKyc:[], merchantWarehouses:[], riderKyc:[], nurseKyc:[], collectorKyc:[], collectors:[], ambulance:[], merchantKycCorrections:[], dispatchAlerts:[] };
 DATA.payouts = { merchant:[], rider:[], nurse:[], collector:[], ambulance:[] };
 
 const isUrl = (v)=> /^https?:\/\//i.test(String(v||""));
@@ -2337,6 +2337,8 @@ function jsonDocs(obj, bucket, prefix){
 async function loadPartnerExtras(){
   const R = DATA.raw;
   R.merchantKyc = await safeSelect("merchant_kyc");
+  R.merchantKycCorrections = await safeSelect("merchant_kyc_correction_tickets");
+  R.dispatchAlerts = await safeSelect("dispatch_compliance_alerts");
   R.merchantWarehouses = await safeSelect("merchant_warehouses");
   R.riderKyc = await safeSelect("rider_kyc_application");
   R.nurseKyc = await safeSelect("nurse_kyc");
@@ -2495,7 +2497,27 @@ VIEWS.kyc = () => {
     {key:"status",label:"Status",render:r=>statusBadge(r.status)},
     {key:"_a",label:"",sortable:false,render:r=>`<button class="btn sm" data-act="kyc-detail" data-kind="${r.kind}" data-id="${esc(r.id)}">Details</button>`},
   ], rows, {emptyText:"Nothing in this KYC filter."})}
-  </div></div>`;
+  </div></div>
+  ${st.tab==="merchant" ? `
+    <div class="view-head" style="margin-top:18px"><h2>Verified KYC correction tickets</h2><p>Review merchant-requested changes. Approved changes are recorded in the KYC audit log.</p></div>
+    <div class="card"><div class="card-body pad0">${renderTable("merchant-kyc-corrections",[
+      {key:"merchant_id",label:"Merchant ID"},
+      {key:"field_label",label:"Requested field"},
+      {key:"reason",label:"Reason",render:r=>`<div style="max-width:260px;white-space:normal">${esc(r.reason||"")}</div>`},
+      {key:"created_at",label:"Requested",render:r=>fmtTs(r.created_at)},
+      {key:"status",label:"Status",render:r=>statusBadge(r.status)},
+      {key:"_a",label:"",sortable:false,render:r=>r.status==="pending"?`<button class="btn sm primary" data-act="kyc-correction-review" data-id="${esc(r.id)}">Review</button>`:`<span class="cell-sub">${esc(r.admin_note||"Reviewed")}</span>`},
+    ],(DATA.raw.merchantKycCorrections||[]),{emptyText:"No KYC correction tickets."})}</div></div>
+    <div class="view-head" style="margin-top:18px"><h2>Dispatch compliance alerts</h2><p>Invoice and shipping-label confirmations that require Admin attention.</p></div>
+    <div class="card"><div class="card-body pad0">${renderTable("dispatch-compliance-alerts",[
+      {key:"shop_name",label:"Shop"},
+      {key:"order_id",label:"Order"},
+      {key:"alert_type",label:"Issue",render:r=>esc(r.alert_type==="invoice_not_verified"?"Invoice not verified":"Shipping label not printed / attached")},
+      {key:"message",label:"Details",render:r=>`<div style="max-width:320px;white-space:normal">${esc(r.message)}</div>`},
+      {key:"created_at",label:"Time",render:r=>fmtTs(r.created_at)},
+      {key:"status",label:"Status",render:r=>statusBadge(r.status)},
+    ],(DATA.raw.dispatchAlerts||[]).filter(a=>a.status==="open"),{emptyText:"No open dispatch compliance alerts."})}</div></div>` : ""}
+  `;
 };
 function kycFind(kind,id){ return kycAllRows().find(r=>r.kind===kind && String(r.id)===String(id)); }
 
@@ -2804,7 +2826,7 @@ Object.assign(Actions, {
         <div class="hint" style="margin-top:6px">Tap a document to view it full size.</div>` : `<div class="cell-sub">No documents uploaded.</div>`}
       <div class="hint" style="font-weight:600;margin:14px 0 4px">KYC history</div>
       ${detailRow("Submitted", esc(r.submitted||"—"))}${detailRow("Current status", r.kind==="merchant" && r.wasPreviouslyApproved && r.status==="pending" ? "Re-Approval Required" : statusBadge(r.status))}${r.reason ? detailRow("Reject reason", esc(r.reason)) : ""}`,
-      `<button class="btn" data-close-modal>Close</button>` + (r.status==="pending" ? `
+      `<button class="btn" data-close-modal>Close</button>` + (r.kind==="merchant" ? `<button class="btn" data-act="kyc-edit-merchant" data-id="${esc(r.id)}">Edit KYC data</button>` : "") + (r.status==="pending" ? `
         <button class="btn danger" data-act="kyc-reject" data-kind="${r.kind}" data-id="${esc(r.id)}">Reject</button>
         <button class="btn primary" data-act="kyc-approve" data-kind="${r.kind}" data-id="${esc(r.id)}">${r.kind==="merchant" && r.wasPreviouslyApproved ? "Re-Approve" : "Approve"}</button>` : ""));
     hydrateKycDocs(); // show the uploaded document images inline (pending AND verified/rejected)
