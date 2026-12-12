@@ -17,7 +17,7 @@ async function verify(orderId:string,expected:number){
  const amount=Number(d?.amount??d?.payable_amount??vb?.amount);
  const utr=String(d?.utr??d?.bank_utr??d?.bank_utr_id??vb?.utr??"").trim();
  if(id&&id!==orderId)return {status:"pending"};
- if(st!=="success"||!Number.isFinite(amount)||Math.abs(amount-expected)>=0.01||!/^\\d{10,16}$/.test(utr))return {status:"pending"};
+ if(st!=="success"||!Number.isFinite(amount)||Math.abs(amount-expected)>=0.01||!/^\d{10,16}$/.test(utr))return {status:"pending"};
  return {status:"verified",utr};
 }
 Deno.serve(async(req:Request)=>{
@@ -52,7 +52,7 @@ Deno.serve(async(req:Request)=>{
    if(row.status==="verified")return json({status:"paid",amount:row.amount});
    if(row.status==="gateway_opened"&&row.payment_url)return json({payment_id:id,amount:row.amount,payment_url:row.payment_url,status:"gateway_opened"});
    const phone=String(rider.phone||"").replace(/\\D/g,"").slice(-10);
-   if(!(amount>0)||amount>500000||!/^\\d{10}$/.test(phone))return json({error:"Check settlement amount and verified rider mobile number"},400);
+   if(!(amount>0)||amount>500000||!/^\d{10}$/.test(phone))return json({error:"Check settlement amount and verified rider mobile number"},400);
    const payload={amount:Number(amount.toFixed(2)),customer_name:String(rider.full_name||rider.name||"MediFinder Rider").slice(0,120),customer_phone:phone,customer_email:String(user.email||"").slice(0,180),redirect_url:"https://www.medifinderindia.com/rider.html?cod_payment_id="+encodeURIComponent(id)};
    const response=await fetch("https://famgateway.in/api/create-order",{method:"POST",headers:{"Content-Type":"application/json","X-Api-Key":env("FAMGATEWAY_API_KEY"),Accept:"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)}).catch(()=>null);
    if(!response)return json({error:"FamGateway request timed out. Reopen settlement and check status before retrying."},202);
