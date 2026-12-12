@@ -515,7 +515,9 @@ async function loadLabTestsFromDB(){
     sample: t.home_collection ? "Home Collection" : "Lab Visit",
     serviceArea: Array.isArray(t.pincodes) && t.pincodes.length ? t.pincodes.join(", ") : "All areas",
     fasting: !!t.fasting_required,
-    status: t.active ? "active" : "hidden",
+    status: t.approval_status === "approved" ? (t.active ? "active" : "hidden") : (t.approval_status === "rejected" ? "rejected" : "pending_review"),
+    _approvalStatus: t.approval_status || "approved",
+    _rawTest: t,
     _collectorId: t.collector_id || null,
     publishedBy: t.collector_id ? (collectorMap[t.collector_id] || "Blood collector") : "Admin",
   }));
@@ -1742,8 +1744,9 @@ VIEWS.healthcare = () => {
     {key:"fasting",label:"Fasting",render:r=>r.fasting?badge("Required","gold"):badge("Not required","gray")},
     {key:"sample",label:"Sample"},
     {key:"publishedBy",label:"Published by",render:r=>`<div class="cell-strong">${esc(r.publishedBy)}</div>`},
-    {key:"status",label:"On user page",render:r=>r.status==="active"?badge("Live","green"):badge("Off (set by partner)","gray")},
-  ], DATA.labs, {emptyText:"No lab tests published by blood collectors yet."}); }
+    {key:"status",label:"Review / visibility",render:r=>r.status==="active"?badge("Live","green"):r.status==="pending_review"?badge("Pending review","gold"):r.status==="rejected"?badge("Rejected","red"):badge("Approved · Off","gray")},
+    {key:"_actions",label:"Review",sortable:false,render:r=>r.status==="pending_review"?`<div class="actions-cell"><button class="btn sm primary" data-act="lab-test-approve" data-id="${r.id}">Approve</button><button class="btn sm danger" data-act="lab-test-reject" data-id="${r.id}">Reject</button></div>`:`<span class="cell-sub">${r.status==="rejected"?"Rejected":r.status==="active"?"Published":"Reviewed"}</span>`},
+  ], DATA.labs, {emptyText:"No lab tests submitted by blood collectors yet."}); }
   else if(state.tab==="lab-bookings"){ addBtn=false; table = renderTable("healthcare",[
     {key:"id",label:"Booking"},{key:"customer",label:"Customer"},{key:"test",label:"Test"},{key:"provider",label:"Lab"},
     {key:"date",label:"Date"},{key:"payment",label:"Payment",render:r=>badge(r.payment,r.payment==="COD"?"gold":"blue")},
@@ -5297,3 +5300,24 @@ document.addEventListener("click",(e)=>{
 });
 
 init();
+
+
+/* Lab catalogue moderation: partner submissions remain unpublished until admin approval. */
+Actions["lab-test-approve"] = async (el)=>{
+  const t=(DATA.labs||[]).find(x=>String(x.id)===String(el.dataset.id)); if(!t) return;
+  const {error}=await supabase.from("lab_tests").update({approval_status:"approved",rejection_reason:null,active:false}).eq("id",t.id);
+  if(error){toast("Could not approve test: "+error.message,"danger");return;}
+  await loadLabTestsFromDB(); render(); toast("Lab test approved. Partner can now switch it live.");
+};
+Actions["lab-test-reject"] = (el)=>{
+  const t=(DATA.labs||[]).find(x=>String(x.id)===String(el.dataset.id)); if(!t) return;
+  openModal("Reject lab test",`<div class="field"><div class="hint">The partner will see this reason and can edit and resubmit the test.</div></div><div class="field"><label>Reason for rejection</label><textarea id="labTestRejectReason" placeholder="e.g. Incorrect price, unclear image, missing test parameters or TAT"></textarea></div>`,
+    `<button class="btn" data-close-modal>Cancel</button><button class="btn danger" data-act="lab-test-reject-confirm" data-id="${t.id}">Reject test</button>`);
+};
+Actions["lab-test-reject-confirm"] = async (el)=>{
+  const t=(DATA.labs||[]).find(x=>String(x.id)===String(el.dataset.id)); if(!t) return;
+  const reason=$("#labTestRejectReason").value.trim(); if(!reason){toast("Please enter a rejection reason","danger");return;}
+  const {error}=await supabase.from("lab_tests").update({approval_status:"rejected",rejection_reason:reason,active:false}).eq("id",t.id);
+  if(error){toast("Could not reject test: "+error.message,"danger");return;}
+  closeModal(); await loadLabTestsFromDB(); render(); toast("Lab test rejected and hidden from customers.");
+};
