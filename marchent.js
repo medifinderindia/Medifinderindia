@@ -1871,12 +1871,11 @@ console.log("marchent.js v15 loaded");
     const os = week ? week.orderStatus : null;
 
     const warehouseVerified = String(m?.warehouse?.status || '').toLowerCase() === 'verified';
-    const warehouseReady = !!(m?.warehouse?.warehouseName && m?.warehouse?.address && m?.warehouse?.city && m?.warehouse?.state && /^\\d{6}$/.test(String(m?.warehouse?.pincode || '')) && m?.warehouse?.proof);
     const warehouseBanner = warehouseVerified ? '' : `
       <div class="card" style="border-left:4px solid #dc2626;background:#fff5f5;margin-bottom:14px;padding:14px">
         <b style="color:#b91c1c">⚠ Warehouse verification required</b>
-        <p class="cell-muted" style="font-size:13px;margin:5px 0 10px">Without a verified warehouse, you cannot dispatch any order. ${warehouseReady ? 'Verify your warehouse now to enable dispatch.' : 'Complete your warehouse details and upload proof, then verify it.'}</p>
-        <button class="btn btn-primary btn-sm" data-warehouse-verify>${warehouseReady ? 'Verify warehouse' : 'Complete warehouse details'}</button>
+        <p class="cell-muted" style="font-size:13px;margin:5px 0 10px">Please verify your warehouse location. Confirm your saved warehouse address by OTP to enable dispatch. No separate Admin approval is needed after successful NimbusPost OTP verification.</p>
+        <button class="btn btn-primary btn-sm" data-warehouse-verify>Verify warehouse location</button>
       </div>`;
     const notVerifiedBanner = (m && m.kyc.status !== 'verified') ? `
     <div class="card" style="border-left:4px solid var(--amber-500,#f59e0b);margin-bottom:14px">
@@ -2189,10 +2188,8 @@ console.log("marchent.js v15 loaded");
   }
 
   AFTER.dashboard = () => {
-    // Warehouse details and verification are Admin-controlled. Merchants can only view status.
-    document.querySelector('[data-warehouse-verify]')?.addEventListener('click', () => {
-      showToast('Warehouse changes and verification are managed by MediFinder Admin. Please contact Support.', 'error');
-    });
+    // Merchant confirms the saved warehouse location using NimbusPost OTP.
+    document.querySelector('[data-warehouse-verify]')?.addEventListener('click', openNimbusWarehouseSheet);
   };
   AFTER.orders = () => {
     document.getElementById('orderSearch')?.addEventListener('input', (e) => { state.filters.orders.q = e.target.value; renderOrdersOnly('orderSearch'); });
@@ -4860,15 +4857,17 @@ console.log("marchent.js v15 loaded");
             } catch (err) {
               console.error('[NimbusPost pickup OTP]', err);
               if (wasSent) {
-                // OTP expiry / delivery failures must allow a fresh OTP instead of retrying the stale code.
-                sent = false;
-                f.otp.value = '';
-                f.querySelector('#nbOtpRow').style.display = '';
+                const msg = String(err && err.message || 'Verification failed');
+                const expired = /otp.*(expired|not sent|invalid|incorrect)|(?:expired|invalid|incorrect).*otp/i.test(msg);
                 BtnState.reset(go);
-                go.textContent = 'Send new OTP';
-                countdown.textContent = 'The OTP was rejected or expired. Request a new one.';
-                resend.disabled = false; resend.textContent = 'Send new OTP'; stopResendTimer();
-                showToast('OTP expired or was not accepted. Request a new OTP and use the latest code.', 'error');
+                if (expired) {
+                  sent = false; f.otp.value = ''; go.textContent = 'Send new OTP';
+                  countdown.textContent = 'OTP expired or invalid. Request a new one.';
+                  resend.disabled = false; resend.textContent = 'Send new OTP'; stopResendTimer();
+                } else {
+                  go.textContent = 'Retry verification';
+                }
+                showToast(msg, 'error');
               } else {
                 BtnState.fail(go, 'OTP Failed — Retry');
                 showToast(err.message || 'OTP could not be sent. Please retry.', 'error');
