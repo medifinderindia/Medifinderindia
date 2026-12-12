@@ -1235,7 +1235,7 @@ function kycPreviewHTML(){
 }
 function kycEdit(){kycState.step='form';renderKyc(true);window.scrollTo({top:0,behavior:'smooth'})}
 async function kycUpload(name){
-  const f=kycState.files[name];if(!f)return kycRow[FMAP[name]];
+  const f=kycState.files[name];if(!f)return (kycRow&&kycRow[FMAP[name]])||null;
   const path=currentUser.id+'/kyc/'+name+'-'+Date.now()+'.'+extOf(f);
   const {error}=await sb.storage.from('collector-docs').upload(path,f,{contentType:f.type,upsert:false});
   if(error)throw error;return path;
@@ -1263,7 +1263,7 @@ function kycReadOnly(st){
   const btn=(l,p)=>`<button class="action" onclick="viewDoc('${esc(p)}')">${l}</button>`;
   const head=st==='verified'?`<div class="kyc-banner ok" style="cursor:default">✅ KYC verified. These details are locked and cannot be edited.</div>`:`<div class="kyc-banner info" style="cursor:default">⏳ Submitted ${esc(fmtDT(k.submitted_at))}. Waiting for admin verification. You cannot edit until it is reviewed.</div>`;
   return head+`<div class="form-card"><h3>Verification <span class="status ${st==='verified'?'accepted':'pending'}" style="margin-left:6px">${st==='verified'?'Verified':'Pending'}</span></h3><div class="detail">${box('Partner name',k.full_name)}${box('Partner code',collectorRow.collector_code)}${box('Mobile',k.mobile_no)}${box('WhatsApp',k.whatsapp_no)}${box('Address',[k.address,k.city,k.state,k.pincode].filter(Boolean).join(', '))}</div></div>
-  <div class="form-card"><h3>Documents</h3><div class="detail">${box('Identity proof',k.id_proof_type+' · '+mask(k.id_proof_number))}${box('Address proof',k.address_proof_type+' · '+mask(k.address_proof_number))}</div><div class="toolbar" style="margin-top:12px">${btn('View photo',k.photo_url)}${btn('View ID proof',k.id_proof_url)}${btn('View address proof',k.address_proof_url)}${btn('View passbook',k.passbook_url)}</div></div>
+  <div class="form-card"><h3>Documents</h3><div class="detail">${box('Identity proof',k.id_proof_type+' · '+mask(k.id_proof_number))}${box('Address proof',k.address_proof_type+' · '+mask(k.address_proof_number))}</div><div class="toolbar" style="margin-top:12px">${btn('View photo',k.photo_url)}${btn('View ID proof',k.id_proof_url)}${btn('View address proof',k.address_proof_url)}${k.passbook_url?btn('View passbook',k.passbook_url):''}</div></div>
   <div class="form-card"><h3>Bank</h3><div class="detail">${box('Account holder',k.bank_holder)}${box('Account number',mask(k.bank_account_no))}${box('IFSC',k.ifsc)}${box('UPI ID',k.upi_id)}</div></div>`;
 }
 
