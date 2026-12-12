@@ -433,3 +433,37 @@ body.mf-cp-home #mf-offers{display:none!important}
  #page-campaign .cp-partner{flex-basis:calc((100vw - 64px)/4)!important;width:calc((100vw - 64px)/4)!important}
  #page-campaign .cp-partner-logo{height:43px!important}
 }
+
+
+/* Campaign final layout: subtle full-page artwork, image-backed countdown card, smooth campaign ticker */
+#page-campaign .cp-campaign-surface{
+  position:relative;isolation:isolate;min-height:100%;overflow:hidden;
+  background:linear-gradient(rgba(248,250,252,.91),rgba(248,250,252,.95))!important;
+}
+#page-campaign .cp-campaign-surface:before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background-image:var(--cp-campaign-bg);background-position:center top;background-repeat:repeat-y;
+  background-size:100% auto;opacity:.13;
+}
+#page-campaign .cp-campaign-surface:after{display:none!important}
+#page-campaign .cp-campaign-hero{display:none!important}
+#page-campaign .cp-info.cp-info-art{
+  position:relative;isolation:isolate;overflow:hidden;max-width:1120px;
+  min-height:180px;margin:0 auto 14px!important;padding:18px!important;
+  border:1px solid rgba(255,255,255,.72)!important;border-radius:18px!important;
+  background-color:#fff!important;background-image:var(--cp-info-bg);
+  background-position:center;background-size:contain;background-repeat:no-repeat;
+  box-shadow:0 5px 20px rgba(20,30,45,.10)!important;
+}
+#page-campaign .cp-info-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(255,255,255,.93),rgba(255,255,255,.78) 65%,rgba(255,255,255,.55))}
+#page-campaign .cp-info-content{position:relative;z-index:1}
+#page-campaign .cp-info.cp-info-art h1{margin:0 0 8px!important;font-size:clamp(21px,4.8vw,32px)!important}
+#page-campaign .cp-campaign-marquee{overflow:hidden;width:100%;margin:8px 0 10px;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+#page-campaign .cp-campaign-marquee-track{display:flex;align-items:center;gap:8px;width:max-content;animation:cpCampaignTicker 18s linear infinite;will-change:transform}
+#page-campaign .cp-campaign-marquee:hover .cp-campaign-marquee-track{animation-play-state:paused}
+#page-campaign .cp-campaign-tag{flex:0 0 auto;white-space:nowrap}
+@keyframes cpCampaignTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+#page-campaign .cp-info-art .cp-count{width:max-content;max-width:100%;margin-top:12px!important}
+#page-campaign .cp-campaign-legal{color:#16834a!important}
+#page-campaign .cp-campaign-legal a,#page-campaign .cp-campaign-legal details summary{color:#16834a!important}
+@media(prefers-reduced-motion:reduce){#page-campaign .cp-campaign-marquee-track{animation:none!important}}
