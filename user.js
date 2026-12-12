@@ -1113,9 +1113,13 @@ async function renderShopInfoCard(m, merchantId) {
 let __mfFeaturedProductIds = new Set();
 let __mfFeaturedProductRank = new Map();
 let __mfFeaturedProductIdsPromise = null;
+let __mfFeaturedProductIdsLoadedAt = 0;
 async function mfLoadFeaturedProductIds(force) {
     if (!supabase) return __mfFeaturedProductIds;
-    if (__mfFeaturedProductIdsPromise && !force) return __mfFeaturedProductIdsPromise;
+    if (__mfFeaturedProductIdsPromise && !force &&
+        (!__mfFeaturedProductIdsLoadedAt || Date.now() - __mfFeaturedProductIdsLoadedAt < 60000)) {
+        return __mfFeaturedProductIdsPromise;
+    }
     __mfFeaturedProductIdsPromise = (async () => {
         try {
             const { data, error } = await supabase.rpc('get_active_featured_product_ids');
@@ -1128,12 +1132,18 @@ async function mfLoadFeaturedProductIds(force) {
         } catch (err) {
             console.warn('[featured-products] Could not load verified sponsored placements:', err);
             __mfFeaturedProductIds = new Set();
+            __mfFeaturedProductRank = new Map();
+        } finally {
+            __mfFeaturedProductIdsLoadedAt = Date.now();
         }
         return __mfFeaturedProductIds;
     })();
     return __mfFeaturedProductIdsPromise;
 }
-window.mfRefreshFeaturedProducts = () => mfLoadFeaturedProductIds(true);
+window.mfRefreshFeaturedProducts = () => {
+    __mfFeaturedProductIdsLoadedAt = 0;
+    return mfLoadFeaturedProductIds(true);
+};
 function mfHomeGridSig(products, coords) {
     return JSON.stringify([products, coords, Array.from(__mfFeaturedProductIds).sort(), products.map(p => { const r = mfRealRatings[p.id]; return r && r.count > 0 ? [r.avg, r.count] : 0; })]);
 }
@@ -2454,8 +2464,35 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
 })();
 /* ===== /PRODUCT DETAILS deep link ===== */
 ;
+function mfFeaturedClickSessionKey() {
+    try {
+        let key = sessionStorage.getItem('mf_featured_click_session');
+        if (!key) {
+            key = 'mfcs_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 12);
+            sessionStorage.setItem('mf_featured_click_session', key);
+        }
+        return key;
+    } catch (e) {
+        return 'mfcs_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 12);
+    }
+}
+function mfTrackFeaturedProductClick(productId) {
+    const id = Number(productId);
+    if (!supabase || !Number.isSafeInteger(id) || id <= 0) return;
+    try {
+        supabase.rpc('track_featured_product_click', {
+            p_product_id: id,
+            p_session_key: mfFeaturedClickSessionKey()
+        }).then(({ error }) => {
+            if (error) console.warn('[featured-products] Click tracking failed:', error);
+        }).catch(err => console.warn('[featured-products] Click tracking failed:', err));
+    } catch (e) {
+        console.warn('[featured-products] Click tracking unavailable:', e);
+    }
+}
 function navigateToProductDetail(data) {
     try {
+        mfTrackFeaturedProductClick(data && data.id);
         localStorage.setItem('currentProduct', JSON.stringify(data));
         __pdCurrentData = data;
         __pdQty = 1;
