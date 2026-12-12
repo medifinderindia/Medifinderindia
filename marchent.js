@@ -507,6 +507,8 @@ console.log("marchent.js v15 loaded");
       prescriptionUrl: r.prescription_url || r.rx_prescription_url || '',
       partner: r.delivery_partner || (['shipped', 'picked_up'].includes(status) ? 'medifinder' : ''),
       courierName: r.courier_name || '', courierTracking: r.courier_tracking || '', courierProvider: r.courier_provider || '', courierShipmentId: r.courier_shipment_id || '', courierOrderId: r.courier_order_id || '', courierCost: num(r.courier_cost),
+      invoiceVerifiedAt: r.invoice_verified_at || null, invoiceDownloadedAt: r.invoice_downloaded_at || null,
+      labelDownloadedAt: r.label_downloaded_at || null, labelPrintConfirmedAt: r.label_print_confirmed_at || null,
       deliverySpeed: r.delivery_speed || 'manual',
       coupon: r.coupon_code || '', cancelReason: r.cancellation_reason || '',
       createdAt: r.created_at, deliveredAt: r.delivered_at
@@ -836,6 +838,15 @@ console.log("marchent.js v15 loaded");
       return list;
     },
     getOrder: async (id) => (await DB.getOrders()).find(o => o.id === id),
+    getKycCorrectionTickets: async () => {
+      const mid = await requireMerchantId();
+      const { data, error } = await sb.from('merchant_kyc_correction_tickets').select('id,field_label,reason,status,admin_note,created_at,reviewed_at').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(30);
+      if (error) throw error; return data || [];
+    },
+    createKycCorrectionTicket: async (field, value, documentUrl, reason) => {
+      const { data, error } = await sb.rpc('merchant_submit_kyc_correction', { p_field_key: field, p_requested_value: value || null, p_document_url: documentUrl || null, p_reason: reason });
+      if (error) throw error; return data;
+    },
     updateOrder: async (id, patch) => {
       const mid = await requireMerchantId();
       const { data, error } = await sb.from('orders').update(patch).eq('id', id).eq('merchant_id', mid).select('id').maybeSingle();
@@ -2092,7 +2103,8 @@ console.log("marchent.js v15 loaded");
   const COURIER_AUTO = true;
   function openDispatchSheet(order, onDone) {
     openSheet('Dispatch order', `
-      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · choose who will deliver it.</p>
+      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · first review and download the invoice, then choose delivery.</p>
+      <div class="card" style="padding:12px;margin-bottom:12px"><b>Step 1 · Invoice verification</b><p class="cell-muted" style="font-size:12px;margin:6px 0 10px">Open the invoice in a new tab, download / print it, then confirm that you checked it.</p><button type="button" class="btn btn-outline" id="openDispatchInvoice">Open invoice / download</button><label style="display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:13px"><input type="checkbox" name="invoiceConfirm" style="margin-top:3px"> I have reviewed and downloaded the correct invoice for this order.</label></div>
       <form id="dispatchForm">
         <label class="radio-card"><input type="radio" name="partner" value="medifinder">
           <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
@@ -2103,11 +2115,21 @@ console.log("marchent.js v15 loaded");
       </form>`, {
       onOpen: (sh) => {
         const form = sh.el.querySelector('#dispatchForm');
+        let invoiceOpened = false;
+        sh.el.querySelector('#openDispatchInvoice')?.addEventListener('click', () => { openOrderReceipt(order); invoiceOpened = true; });
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const partner = form.partner.value;
-          const btn = form.querySelector('#dispatchGo'); BtnState.start(btn, 'Dispatching…');
+          const btn = form.querySelector('#dispatchGo');
+          if (!invoiceOpened || !form.invoiceConfirm.checked) {
+            await sb.rpc('merchant_report_invoice_not_verified', { p_order_id: order.code }).catch(() => {});
+            showToast('Open, download and confirm the invoice before dispatch.', 'error'); return;
+          }
+          BtnState.start(btn, 'Verifying invoice…');
           try {
+            const { error: invoiceError } = await sb.rpc('merchant_confirm_order_invoice', { p_order_id: order.code });
+            if (invoiceError) throw invoiceError;
+            BtnState.start(btn, 'Dispatching…');
             if (partner === 'medifinder') {
               await DB.dispatchOrder(order, 'medifinder');
               await BtnState.ok(btn, 'Dispatched');
@@ -2121,7 +2143,8 @@ console.log("marchent.js v15 loaded");
             await BtnState.ok(btn, 'Booked');
             sh.close();
             showToast(`Booked via ${result.courier}. AWB: ${result.awb}`);
-            onDone();
+            const fresh = await DB.getOrder(order.id);
+            openLabelPrintSheet(fresh || order, onDone);
           } catch (err) {
             console.error('Merchant courier dispatch failed', err);
             BtnState.fail(btn, 'Failed — Retry');
@@ -2181,21 +2204,7 @@ console.log("marchent.js v15 loaded");
         if (act === 'accept') { BtnState.start(b, 'Accepting…'); await DB.acceptOrder(order); await BtnState.ok(b, 'Order Accepted', 500); showToast('Order accepted'); done(); }
         else if (act === 'reaccept') { const ok = await confirmDialog('Accept this order again?', 'This will only reset the order to Accepted if no courier provider, AWB, order ID, or shipment ID exists. It will not create a courier shipment yet.'); if (ok) { BtnState.start(b, 'Re-opening…'); await DB.reopenCourierOrder(order); await BtnState.ok(b, 'Accepted Again', 500); showToast('Order returned to Accepted — ready for courier dispatch'); done(); } }
         else if (act === 'delivered') { showToast('Only the assigned delivery partner or verified courier update can confirm delivery.', 'error'); }
-        else if (act === 'dispatch') {
-          if (order.deliverySpeed && order.deliverySpeed !== 'manual') {
-            BtnState.start(b, 'Dispatching…');
-            const r = await DB.autoDispatch(order);
-            if (r.ok) { await BtnState.ok(b, 'Sent to Riders', 500); showToast('Sent to MediFinder India riders'); done(); }
-            else { BtnState.fail(b, 'Failed — Retry'); showToast('Could not dispatch this order', 'error'); }
-          } else {
-            if (!COURIER_AUTO) { openDispatchSheet(order, done); return; }
-            BtnState.start(b, 'Finding courier…');
-            showToast('Finding the cheapest courier…');
-            const r = await DB.autoDispatch(order);
-            if (r.ok) { await BtnState.ok(b, 'Courier Booked', 600); showToast(`Booked with ${r.courier} (AWB ${r.awb})`); done(); }
-            else { BtnState.fail(b, 'Booking Failed — Retry'); const why = r.error && r.error.message ? String(r.error.message).slice(0, 140) : ''; showToast('Courier booking failed' + (why ? ': ' + why : '') + ' — choose delivery manually', 'error'); openDispatchSheet(order, done); }
-          }
-        }
+        else if (act === 'dispatch') { openDispatchSheet(order, done); }
         else if (act === 'cancel') openCancelSheet(order, done);
         else if (act === 'courier') openCourierSheet(order, done);
         else if (act === 'receipt') openOrderReceipt(order);
@@ -5024,6 +5033,7 @@ console.log("marchent.js v15 loaded");
   AFTER.profile = () => {
     document.querySelectorAll('[data-profile-action]').forEach(el => el.addEventListener('click', () => {
       const a = el.dataset.profileAction;
+      if (a === 'kyc-correction') openKycCorrectionSheet();
       if (a === 'warehouse') openNimbusWarehouseSheet();
       else if (a === 'hours') openShopHoursSheet();
       else if (a === 'personal') openPersonalSheet();
