@@ -124,21 +124,21 @@ document.addEventListener('touchstart',function(e){var a=e.target.closest&&e.tar
 addEventListener('popstate',function(){var p=ok(location.href);if(p)go(p,false);else location.reload()})})();</script>`;
 
 function layout({ title, desc, path, body, ld = [], robots = 'index, follow, max-image-preview:large', image }) {
-  const url = SITE + path, full = title + ' | MediFinder India', img = image || SITE + '/og-image.png';
+  const url = SITE + path, full = title + ' | Medifinder India', img = image || SITE + '/og-image.png';
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${esc(full)}</title>
 <meta name="description" content="${esc(desc)}"><meta name="robots" content="${robots}"><link rel="canonical" href="${url}">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.json">
-<meta property="og:type" content="website"><meta property="og:site_name" content="MediFinder India"><meta property="og:locale" content="en_IN"><meta property="og:url" content="${url}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Medifinder India"><meta property="og:locale" content="en_IN"><meta property="og:url" content="${url}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(img)}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#e02020">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 ${ld.map(o => '<script type="application/ld+json" data-ld="1">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>').join('\n')}
 <style>${CSS}</style></head><body>
 <div class="top">24/7 Help Desk — Our support team is here for you, any time of day.</div>
-<header class="head"><a class="brand" href="/home.html"><img src="/favicon.png" alt="MediFinder India logo"><span>MediFinder <b>India</b></span></a>
+<header class="head"><a class="brand" href="/home.html"><img src="/favicon.png" alt="Medifinder India logo"><span>MediFinder <b>India</b></span></a>
 <nav class="nav" aria-label="Main navigation"><a href="/home.html">Home</a><a href="/products">Products</a><a href="/about">About</a><a href="/contact">Contact</a></nav><a class="head-cart" href="/home.html#cart" aria-label="Open shopping cart" title="Cart">🛒</a></header>
 <main class="wrap">${body}</main>
-<footer class="foot"><a href="/products">Products</a><a href="/about">About Us</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund">Refund</a><a href="/contact">Contact</a><div style="margin-top:10px;font-size:12px;color:#94a3b8">&copy; 2026 MediFinder India. Products are supplied by licensed partner pharmacies and sellers.</div></footer>
+<footer class="foot"><a href="/products">Products</a><a href="/about">About Us</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund">Refund</a><a href="/contact">Contact</a><div style="margin-top:10px;font-size:12px;color:#94a3b8">&copy; 2026 Medifinder India. Products are supplied by licensed partner pharmacies and sellers.</div></footer>
 ${NAVJS}</body></html>`;
 }
 
@@ -157,17 +157,17 @@ function listPage(list, cs, cur) {
   const title = c ? c.name : 'Medicines, Health & Household Products';
   const path = c ? '/category/' + cur : '/products';
   const h1 = c ? c.name : 'Products';
-  const desc = c ? `Buy ${c.name} products online in West Bengal from licensed partner pharmacies on MediFinder India. ${items.length} products available.` : 'Browse medicines, health and household products from licensed partner pharmacies on MediFinder India. Search. Connect. Care.';
+  const desc = c ? `Buy ${c.name} products online in West Bengal from licensed partner pharmacies on Medifinder India. ${items.length} products available.` : 'Browse medicines, health and household products from licensed partner pharmacies on Medifinder India. Search. Connect. Care.';
   const ld = [crumbLd(c ? [['Home', '/'], ['Products', '/products'], [c.name, path]] : [['Home', '/'], ['Products', '/products']]),
   { '@context': 'https://schema.org', '@type': 'CollectionPage', name: h1, url: SITE + path, hasPart: undefined, mainEntity: { '@type': 'ItemList', itemListElement: items.slice(0, 50).map((m, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + urlOf(m), name: nameOf(m) })) } }];
-  const body = `<div class="crumbs"><a href="/">Home</a> › <a href="/products">Products</a>${c ? ' › ' + esc(c.name) : ''}</div><h1>${esc(h1)}</h1><p class="sub">${items.length} product${items.length === 1 ? '' : 's'} from licensed partner pharmacies. Order in the MediFinder India app.</p>${chips(cs, cur)}${items.length ? `<div class="grid">${items.map(card).join('')}</div>` : '<div class="empty">No products listed yet. Please check back soon.</div>'}`;
+  const body = `<div class="crumbs"><a href="/">Home</a> › <a href="/products">Products</a>${c ? ' › ' + esc(c.name) : ''}</div><h1>${esc(h1)}</h1><p class="sub">${items.length} product${items.length === 1 ? '' : 's'} from licensed partner pharmacies. Order in the Medifinder India app.</p>${chips(cs, cur)}${items.length ? `<div class="grid">${items.map(card).join('')}</div>` : '<div class="empty">No products listed yet. Please check back soon.</div>'}`;
   return layout({ title, desc, path, body, ld, image: items[0] && items[0].image_url });
 }
 
 function productPage(m, list) {
   const p = priceOf(m), mrp = num(m.mrp), off = mrp > p && p > 0 ? Math.round((mrp - p) / mrp * 100) : 0, inStock = num(m.stock_qty) > 0;
   const name = nameOf(m), path = urlOf(m), cs = slug(m.category);
-  const desc = trunc(m.description, 155) || `Buy ${name}${m.pack_size ? ' (' + m.pack_size + ')' : ''} at ${money(p)} on MediFinder India from a licensed partner pharmacy in West Bengal.`;
+  const desc = trunc(m.description, 155) || `Buy ${name}${m.pack_size ? ' (' + m.pack_size + ')' : ''} at ${money(p)} on Medifinder India from a licensed partner pharmacy in West Bengal.`;
   const rows = [['Brand', m.brand_name], ['Manufacturer', m.manufacturer], ['Generic / type', m.generic_name], ['Pack size', m.pack_size], ['Category', m.category], ['Sub-category', m.sub_category]].filter(r => r[1]);
   const ld = [crumbLd([['Home', '/'], ['Products', '/products'], ...(m.category ? [[m.category, '/category/' + cs]] : []), [name, path]]),
   { '@context': 'https://schema.org', '@type': 'Product', name, image: imagesOf(m).length ? imagesOf(m) : undefined, description: trunc(m.description, 500) || undefined, brand: m.brand_name ? { '@type': 'Brand', name: m.brand_name } : undefined, category: m.category || undefined, sku: String(m.id), url: SITE + path, offers: p > 0 ? { '@type': 'Offer', priceCurrency: 'INR', price: p.toFixed(2), availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', itemCondition: 'https://schema.org/NewCondition', url: SITE + path } : undefined }];
@@ -191,16 +191,16 @@ function productPage(m, list) {
     ${m.pack_size ? '<p class="pd-pack">Pack size: <strong>' + esc(m.pack_size) + '</strong></p>' : ''}
     ${m.category ? '<p class="pd-pack">Category: ' + esc(m.category) + '</p>' : ''}
     ${inStock ? '<div class="pd-actions"><a class="pd-action secondary" href="' + addUrl + '">＋ Add to cart</a><a class="pd-action primary" href="' + buyUrl + '">⚡ Buy now</a></div>' : '<p class="note">This product is currently unavailable. Please browse other products.</p>'}
-    <a class="pd-full-detail" href="${appUrl}">View complete product details <span>→</span></a>
+    <a class="pd-full-detail" href="#product-information">View complete product details <span>→</span></a>
     <div class="pd-trust"><span>✓ Secure checkout</span><span>✓ Live stock recheck</span><span>✓ Licensed partner seller</span></div>
     <div class="note">Products are supplied by participating licensed partner pharmacies or sellers. Final stock, seller approval, delivery availability and charges are rechecked in the MediFinder app before an order is confirmed.</div>
   </div>
 </section>
-<section class="pd-detail-sections">
+<section class="pd-detail-sections" id="product-information">
   <details open><summary>Product information</summary>${rows.length ? '<table class="spec">' + rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('') + '</table>' : '<p>Detailed product attributes will appear here when supplied by the catalogue partner.</p>'}</details>
   <details open><summary>Product description</summary><p>${m.description ? esc(m.description).replace(/\n+/g, '<br>') : 'Product details are provided by the catalogue partner. Check the pack label and consult a pharmacist if you need help.'}</p></details>
   <details><summary>Seller and delivery information</summary><p>Supplied by a participating seller or licensed partner pharmacy. Delivery availability, estimated time and delivery fees depend on your delivery address and are shown in the app checkout before you place an order.</p></details>
-  <details><summary>Need help?</summary><p>Contact MediFinder India support at <a href="mailto:support@medifinderindia.com">support@medifinderindia.com</a> for assistance with an order or product listing.</p></details>
+  <details><summary>Need help?</summary><p>Contact Medifinder India support at <a href="mailto:support@medifinderindia.com">support@medifinderindia.com</a> for assistance with an order or product listing.</p></details>
 </section>
 ${inStock ? '<div class="pd-mobile-sticky"><a class="pd-action secondary" href="' + addUrl + '">＋ Add to cart</a><a class="pd-action primary" href="' + buyUrl + '">⚡ Buy now</a></div>' : ''}`;
   const more = list.filter(x => x.id !== m.id && x.category === m.category).slice(0, 8);
