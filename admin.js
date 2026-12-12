@@ -1899,10 +1899,18 @@ const Actions = {
     m.status="active"; m.license="verified"; m.kycReason=""; render(); toast("Merchant approved / KYC verified");   // instant
     const { error } = await supabase.rpc('approve_merchant_license', { merchant_id_input: m.id });
     if(error){ Object.assign(m, prev); render(); toast("Approve failed: "+error.message,"danger"); return; }
-    Promise.all([
+    const [merchantUpdate, notificationInsert] = await Promise.all([
       supabase.from('merchants').update({ kyc_status:'approved', kyc_rejection_reason:'', signature_status: m.signature ? 'verified' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id),
       supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Shop verified', message:'Your shop & drug licence have been verified. You are now live on MediFinder India.', type:'success', category:'kyc' })
-    ]).catch(e=>console.warn("[admin] merchant approve follow-up", e));
+    ]);
+    if (merchantUpdate.error) {
+      console.error("[admin] merchant KYC/signature status update failed", merchantUpdate.error);
+      toast("Licence approved, but KYC/signature status did not save: " + merchantUpdate.error.message, "danger");
+      return;
+    }
+    if (notificationInsert.error) console.warn("[admin] merchant verification notification failed", notificationInsert.error);
+    await loadMerchantsFromDB();
+    render();
   },
   "merchant-reject": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
     openModal(`Reject — ${m.name}`, `
