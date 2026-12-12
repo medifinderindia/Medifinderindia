@@ -21,8 +21,10 @@ declare
   v_payment_mode text;
 begin
   if cid is null then raise exception 'Not a collector'; end if;
-  if p_path is null or left(p_path, length(auth.uid()::text) + 1) <> auth.uid()::text || '/' then
-    raise exception 'Invalid file path';
+  if p_path is null
+     or left(p_path, length(auth.uid()::text) + 1) <> auth.uid()::text || '/'
+     or lower(p_path) not like '%.pdf' then
+    raise exception 'Invalid PDF report path';
   end if;
   select * into b from public.lab_bookings where id = p_id and collector_id = cid for update;
   if not found then raise exception 'Booking not found'; end if;
