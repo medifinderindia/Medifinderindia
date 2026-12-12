@@ -6827,38 +6827,72 @@ window.handleCancelOrderFlow = function(orderId, pipelineStatus) {
         return;
     }
     showConfirmationModal("Are you sure you want to cancel this order?", async () => {
-        let activeOrdersList = JSON.parse(localStorage.getItem('medi_active_orders')) || [];
-        const targetOrder = activeOrdersList.find(o => (o.order_id || o.id) === orderId);
-        activeOrdersList = activeOrdersList.filter(o => (o.order_id || o.id) !== orderId);
-        localStorage.setItem('medi_active_orders', JSON.stringify(activeOrdersList));
+        const activeOrdersList = JSON.parse(localStorage.getItem('medi_active_orders') || '[]') || [];
+        const completedOrdersList = JSON.parse(localStorage.getItem('medi_completed_orders') || '[]') || [];
+        const targetOrder = [...activeOrdersList, ...completedOrdersList].find(o => String(o.order_id || o.id) === String(orderId)) || {};
 
-        if (supabase) {
-            try {
-                const { error: updateErr } = await supabase.from('orders')
-                    .update({ status: 'cancelled', cancellation_reason: 'Cancelled by user' })
-                    .eq('order_id', orderId);
-                if (updateErr) showToast('Order status update error: ' + (updateErr.message || updateErr), 'error');
-
-                // This row is what actually makes the cancellation show up on the admin
-                // refund panel (adminuser.js reads from the 'cancelled_orders' table).
-                const { error: cancelInsertErr } = await supabase.from('cancelled_orders').insert([{
-                    order_id: orderId,
-                    customer: targetOrder?.customer_name || '',
-                    total_amount: targetOrder?.total_amount || targetOrder?.total_bill || 0,
-                    reason: 'Cancelled by user',
-                    payment: targetOrder?.payment_mode || 'Online',
-                    status: 'Pending'
-                }]);
-                if (cancelInsertErr) showToast('Cancelled-order record save error: ' + (cancelInsertErr.message || cancelInsertErr), 'error');
-                const cancelUid = await getCurrentAuthUserId();
-                pushUserNotification(cancelUid, 'cancelled', 'Order Cancelled', `Your order ${orderId} has been cancelled.`, orderId);
-            } catch (e) {
-                showToast('Cancellation sync error: ' + (e.message || e), 'error');
-            }
+        if (!supabase) {
+            showToast('Unable to cancel: server connection is unavailable. Please try again.', 'error');
+            return;
         }
-        showToast("Order canceled successfully.", "success");
-        document.getElementById('order-detail-modal')?.remove();
-        setupOrdersPageModules();
+
+        try {
+            // Confirm the database update and returned row before changing local UI state.
+            let updateResult = await supabase.from('orders')
+                .update({ status: 'cancelled', cancellation_reason: 'Cancelled by user' })
+                .eq('order_id', orderId)
+                .select('*')
+                .maybeSingle();
+
+            if (updateResult.error) throw updateResult.error;
+
+            // Older cached cards may carry the UUID instead of the public order code.
+            if (!updateResult.data) {
+                updateResult = await supabase.from('orders')
+                    .update({ status: 'cancelled', cancellation_reason: 'Cancelled by user' })
+                    .eq('id', orderId)
+                    .select('*')
+                    .maybeSingle();
+                if (updateResult.error) throw updateResult.error;
+            }
+            if (!updateResult.data) {
+                throw new Error('No matching order was updated. Refresh My Orders and try again.');
+            }
+
+            const updatedOrder = { ...targetOrder, ...updateResult.data, status: 'cancelled' };
+            const nextActive = activeOrdersList.filter(o => String(o.order_id || o.id) !== String(orderId));
+            const nextCompleted = completedOrdersList.filter(o => String(o.order_id || o.id) !== String(orderId));
+            nextCompleted.unshift(updatedOrder);
+            localStorage.setItem('medi_active_orders', JSON.stringify(nextActive));
+            localStorage.setItem('medi_completed_orders', JSON.stringify(nextCompleted));
+
+            // This row feeds the existing admin cancellation/refund panel.
+            const { error: cancelInsertErr } = await supabase.from('cancelled_orders').insert([{
+                order_id: updatedOrder.order_id || orderId,
+                customer: updatedOrder.customer_name || updatedOrder.customer || '',
+                total_amount: updatedOrder.total_amount || updatedOrder.total_bill || 0,
+                reason: 'Cancelled by user',
+                payment: updatedOrder.payment_mode || updatedOrder.payment_method || 'Online',
+                status: 'Pending'
+            }]);
+            if (cancelInsertErr) console.warn('[Orders] Cancellation record could not be added:', cancelInsertErr);
+
+            const cancelUid = await getCurrentAuthUserId();
+            if (cancelUid) {
+                try { await pushUserNotification(cancelUid, 'cancelled', 'Order Cancelled', `Your order ${orderId} has been cancelled.`, orderId); }
+                catch (notificationError) { console.warn('[Orders] Cancellation notification failed:', notificationError); }
+            }
+
+            document.getElementById('order-detail-modal')?.remove();
+            renderOrdersUI();
+            await refreshOrdersFromServer();
+            renderOrdersUI();
+            showToast('Order cancelled. My Orders has been updated.', 'success');
+        } catch (e) {
+            console.error('[Orders] User cancellation failed:', e);
+            showToast('Could not cancel this order: ' + (e.message || e), 'error');
+            await refreshOrdersFromServer();
+        }
     });
 };
 
