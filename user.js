@@ -6798,102 +6798,134 @@ function renderOrdersUI() {
     [...new Set(orders.map(o=>o.merchant_id).filter(Boolean))].forEach(async mid=>{const name=await getMerchantNameCached(mid);if(name)document.querySelectorAll(`[data-merchant-id="${mid}"]`).forEach(el=>{if(el&&(!el.textContent.trim()||el.textContent.trim()==='MediFinder partner'))el.textContent=name;});});
 }
 window.handleCancelOrderFlow = function(orderId, pipelineStatus) {
-    // Prescription orders route to their own, much simpler cancel path — they
-    // live in `prescription_orders`, not `orders`, and can only be cancelled
-    // before a pharmacy accepts.
+    const ps = String(pipelineStatus || '').toLowerCase();
     if (String(orderId).startsWith('RX-')) {
-        const rxId = orderId.replace(/^RX-/, '');
-        if ((pipelineStatus || '').toLowerCase() !== 'pending') {
-            showToast("This prescription has already been accepted and can't be cancelled here.", "error");
-            return;
-        }
+        const rxId = String(orderId).replace(/^RX-/, '');
+        if (ps !== 'pending') { showToast("This prescription has already been accepted and can't be cancelled here.", "error"); return; }
         showConfirmationModal("Cancel this prescription order?", async () => {
-            let activeOrdersList = JSON.parse(localStorage.getItem('medi_active_orders')) || [];
-            activeOrdersList = activeOrdersList.filter(o => (o.order_id || o.id) !== orderId);
-            localStorage.setItem('medi_active_orders', JSON.stringify(activeOrdersList));
-            if (supabase) {
-                try { await supabase.from('prescription_orders').update({ status: 'cancelled' }).eq('id', rxId); }
-                catch (e) { showToast('Cancel failed: ' + (e.message || e), 'error'); }
-            }
-            showToast("Prescription order cancelled.", "info");
-            document.getElementById('order-detail-modal')?.remove();
-            refreshOrdersFromServer();
+            if (window.__mfCancelInFlight) return;
+            window.__mfCancelInFlight = true;
+            try {
+                const uid = await getCurrentAuthUserId();
+                const { data, error } = await supabase.from('prescription_orders')
+                    .update({ status: 'cancelled' }).eq('id', rxId).eq('user_id', uid)
+                    .select('id,status').maybeSingle();
+                if (error) throw error;
+                if (!data) throw new Error('Prescription could not be cancelled. Refresh and try again.');
+                await refreshOrdersFromServer();
+                document.getElementById('order-detail-modal')?.remove();
+                showToast('Prescription order cancelled.', 'success');
+            } catch (e) {
+                showToast('Cancel failed: ' + (e.message || e), 'error');
+            } finally { window.__mfCancelInFlight = false; }
         });
         return;
     }
-    const ps = (pipelineStatus || '').toLowerCase();
-    if (ps === "shipped" || ps === "broadcasted" || ps === "picked_up" || ps === "delivered") {
-        showToast("This order is out for delivery and cannot be canceled.", "error");
+    if (!['pending','accepted'].includes(ps)) {
+        showToast('Cancellation is available only before the order is packed or dispatched.', 'error');
         return;
     }
     showConfirmationModal("Are you sure you want to cancel this order?", async () => {
-        const activeOrdersList = JSON.parse(localStorage.getItem('medi_active_orders') || '[]') || [];
-        const completedOrdersList = JSON.parse(localStorage.getItem('medi_completed_orders') || '[]') || [];
-        const targetOrder = [...activeOrdersList, ...completedOrdersList].find(o => String(o.order_id || o.id) === String(orderId)) || {};
-
-        if (!supabase) {
-            showToast('Unable to cancel: server connection is unavailable. Please try again.', 'error');
-            return;
-        }
-
+        if (window.__mfCancelInFlight) return;
+        window.__mfCancelInFlight = true;
+        const btn = document.getElementById('od-cancel-btn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Cancelling…'; }
         try {
-            // Confirm the database update and returned row before changing local UI state.
-            let updateResult = await supabase.from('orders')
-                .update({ status: 'cancelled', cancellation_reason: 'Cancelled by user' })
-                .eq('order_id', orderId)
-                .select('*')
-                .maybeSingle();
-
-            if (updateResult.error) throw updateResult.error;
-
-            // Older cached cards may carry the UUID instead of the public order code.
-            if (!updateResult.data) {
-                updateResult = await supabase.from('orders')
-                    .update({ status: 'cancelled', cancellation_reason: 'Cancelled by user' })
-                    .eq('id', orderId)
-                    .select('*')
-                    .maybeSingle();
-                if (updateResult.error) throw updateResult.error;
-            }
-            if (!updateResult.data) {
-                throw new Error('No matching order was updated. Refresh My Orders and try again.');
-            }
-
-            const updatedOrder = { ...targetOrder, ...updateResult.data, status: 'cancelled' };
-            const nextActive = activeOrdersList.filter(o => String(o.order_id || o.id) !== String(orderId));
-            const nextCompleted = completedOrdersList.filter(o => String(o.order_id || o.id) !== String(orderId));
-            nextCompleted.unshift(updatedOrder);
-            localStorage.setItem('medi_active_orders', JSON.stringify(nextActive));
+            if (!supabase) throw new Error('Server connection is unavailable. Please try again.');
+            const { data, error } = await supabase.rpc('cancel_my_order', {
+                p_order_id: String(orderId), p_reason: 'Cancelled by user'
+            });
+            if (error) throw error;
+            if (!data?.ok || !data?.order) throw new Error('The server did not confirm cancellation.');
+            const updatedOrder = data.order;
+            const activeOrdersList = JSON.parse(localStorage.getItem('medi_active_orders') || '[]') || [];
+            const completedOrdersList = JSON.parse(localStorage.getItem('medi_completed_orders') || '[]') || [];
+            const matches = o => String(o.order_id || o.id) === String(orderId) || String(o.id) === String(updatedOrder.id);
+            localStorage.setItem('medi_active_orders', JSON.stringify(activeOrdersList.filter(o => !matches(o))));
+            const nextCompleted = completedOrdersList.filter(o => !matches(o));
+            nextCompleted.unshift({ ...updatedOrder, status: 'cancelled' });
             localStorage.setItem('medi_completed_orders', JSON.stringify(nextCompleted));
 
-            // This row feeds the existing admin cancellation/refund panel.
-            const { error: cancelInsertErr } = await supabase.from('cancelled_orders').insert([{
-                order_id: updatedOrder.order_id || orderId,
-                customer: updatedOrder.customer_name || updatedOrder.customer || '',
-                total_amount: updatedOrder.total_amount || updatedOrder.total_bill || 0,
-                reason: 'Cancelled by user',
-                payment: updatedOrder.payment_mode || updatedOrder.payment_method || 'Online',
-                status: 'Pending'
-            }]);
-            if (cancelInsertErr) console.warn('[Orders] Cancellation record could not be added:', cancelInsertErr);
-
-            const cancelUid = await getCurrentAuthUserId();
-            if (cancelUid) {
-                try { await pushUserNotification(cancelUid, 'cancelled', 'Order Cancelled', `Your order ${orderId} has been cancelled.`, orderId); }
-                catch (notificationError) { console.warn('[Orders] Cancellation notification failed:', notificationError); }
-            }
+            // Customer cancellation notice is emitted once by the DB status-transition trigger.
+            // The unique order_id index makes this admin/refund ledger write idempotent.
+            try {
+                const { data: sessionData } = await supabase.auth.getSession();
+                const row = {
+                    order_id: updatedOrder.order_id || orderId,
+                    customer: updatedOrder.customer_name || updatedOrder.user_name || 'Customer',
+                    amount: Number(updatedOrder.total_amount || 0),
+                    total_amount: Number(updatedOrder.total_amount || 0),
+                    reason: updatedOrder.cancellation_reason || 'Cancelled by user',
+                    payment: updatedOrder.payment_mode || updatedOrder.payment_method || 'Online',
+                    status: 'Pending', cancelled_by: 'customer',
+                    user_email: sessionData?.session?.user?.email || ''
+                };
+                const { error: recordError } = await supabase.from('cancelled_orders')
+                    .upsert([row], { onConflict: 'order_id', ignoreDuplicates: true });
+                if (recordError) console.warn('[Orders] Cancellation ledger record failed:', recordError);
+            } catch (recordError) { console.warn('[Orders] Cancellation ledger record failed:', recordError); }
 
             document.getElementById('order-detail-modal')?.remove();
-            renderOrdersUI();
             await refreshOrdersFromServer();
             renderOrdersUI();
-            showToast('Order cancelled. My Orders has been updated.', 'success');
+            showToast(data.already_cancelled ? 'This order is already cancelled.' : 'Order cancelled successfully.', 'success');
         } catch (e) {
             console.error('[Orders] User cancellation failed:', e);
             showToast('Could not cancel this order: ' + (e.message || e), 'error');
             await refreshOrdersFromServer();
+        } finally {
+            window.__mfCancelInFlight = false;
+            if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Cancel'; }
         }
     });
+};
+window.requestOrderChange = async function(orderId, type, order) {
+    if (!['address','date'].includes(type) || !order || !supabase) return;
+    document.getElementById('mf-order-change-modal')?.remove();
+    const currentAddress = order.customer_address || order.delivery_address || order.address || '';
+    const modal = document.createElement('div');
+    modal.id = 'mf-order-change-modal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:10020;background:rgba(15,23,42,.48);display:flex;align-items:center;justify-content:center;padding:18px;';
+    modal.innerHTML = `<section style="background:#fff;width:100%;max-width:440px;border-radius:18px;padding:20px;box-shadow:0 18px 60px rgba(0,0,0,.2);">
+      <h3 style="margin:0 0 6px;color:#26313b;">${type==='address'?'Request delivery address change':'Request delivery date change'}</h3>
+      <p style="margin:0 0 14px;color:#7b8490;font-size:13px;">Order ${String(orderId).replace(/[&<>"]/g,'')}</p>
+      ${type==='address'
+        ? '<label style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;">New full delivery address</label><textarea id="mf-order-change-address" rows="4" maxlength="500" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #dfe4ea;border-radius:10px;resize:vertical;"></textarea>'
+        : '<label style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;">Preferred delivery date</label><input id="mf-order-change-date" type="date" min="'+new Date(Date.now()+86400000).toISOString().slice(0,10)+'" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #dfe4ea;border-radius:10px;margin-bottom:12px;"><label style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;">Preferred time</label><input id="mf-order-change-time" type="time" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #dfe4ea;border-radius:10px;">'}
+      <p style="font-size:11px;color:#7b8490;margin:12px 0;">This is a request. Your order details change only after MediFinder confirms it. Changes are unavailable after dispatch.</p>
+      <div style="display:flex;gap:8px;margin-top:16px;"><button id="mf-order-change-close" type="button" style="flex:1;padding:12px;border:0;border-radius:10px;background:#f1f3f5;font-weight:700;">Back</button><button id="mf-order-change-submit" type="button" style="flex:1;padding:12px;border:0;border-radius:10px;background:#D6334A;color:#fff;font-weight:700;">Submit request</button></div>
+    </section>`;
+    document.body.appendChild(modal);
+    if (type==='address') modal.querySelector('#mf-order-change-address').value = currentAddress;
+    modal.querySelector('#mf-order-change-close').onclick = () => modal.remove();
+    modal.addEventListener('click', e => { if (e.target===modal) modal.remove(); });
+    modal.querySelector('#mf-order-change-submit').onclick = async () => {
+        const btn = modal.querySelector('#mf-order-change-submit');
+        const requestData = type==='address'
+          ? { address: modal.querySelector('#mf-order-change-address').value.trim() }
+          : { date: modal.querySelector('#mf-order-change-date').value, time: modal.querySelector('#mf-order-change-time').value };
+        if (type==='address' && requestData.address.length < 10) { showToast('Enter the complete delivery address.', 'error'); return; }
+        if (type==='date' && (!requestData.date || !requestData.time)) { showToast('Choose both date and time.', 'error'); return; }
+        btn.disabled = true; btn.textContent = 'Submitting…';
+        try {
+            const uid = await getCurrentAuthUserId();
+            const { error } = await supabase.from('order_help_requests').insert([{
+                order_id: orderId, customer_id: uid, merchant_id: order.merchant_id || null,
+                request_type: type, request_data: requestData,
+                customer_message: type==='address'?'Customer requested a delivery address change.':'Customer requested a delivery date/time change.',
+                status: 'pending', courier_sync_status: 'not_required'
+            }]);
+            if (error) {
+                if (error.code==='23505') throw new Error('A change request of this type is already awaiting review.');
+                throw error;
+            }
+            modal.remove();
+            showToast('Change request submitted. We will update the order after approval.', 'success');
+        } catch (e) {
+            btn.disabled = false; btn.textContent = 'Submit request';
+            showToast('Could not submit request: ' + (e.message || e), 'error');
+        }
+    };
 };
 
 window.handleReturnOrder = async function (orderId) {
@@ -7178,7 +7210,8 @@ window.openOrderDetailModal = async function (orderId) {
 
         const shopName = !isRx && order.merchant_id ? await getMerchantNameCached(order.merchant_id) : '';
 
-        const canCancel = isRx ? (s === 'pending') : !['shipped', 'broadcasted', 'picked_up', 'delivered', 'cancelled'].includes(s);
+        const canCancel = isRx ? (s === 'pending') : ['pending', 'accepted'].includes(s);
+        const canRequestOrderChange = !isRx && ['pending', 'accepted', 'processing'].includes(s) && String(order.delivery_partner || '').toLowerCase() !== 'courier';
         // OTP is only for MediFinder rider deliveries (Express / Same-day). Standard (courier) orders have no OTP.
         const showOtp = !['cancelled', 'delivered'].includes(s) && (isRx || __orderIsPersonalRider(order));
         const showTrack = s !== 'cancelled';
@@ -7383,6 +7416,7 @@ window.openOrderDetailModal = async function (orderId) {
             + '<button type="button" id="od-report-btn"><i class="fa-solid fa-flag"></i><span><b>Report a Problem</b><small>Tell us what went wrong</small></span></button>'
             + (s === 'delivered' && !isRx ? '<button type="button" id="od-reorder-action"><i class="fa-solid fa-rotate-right"></i><span><b>Reorder</b><small>Check availability and buy again</small></span></button>' : '')
             + (showFeedback ? '<button type="button" id="od-rate-action"><i class="fa-solid fa-star"></i><span><b>Rate Order</b><small>Share your experience</small></span></button>' : '')
+            + (canRequestOrderChange ? '<button type="button" id="od-address-change"><i class="fa-solid fa-location-dot"></i><span><b>Change Address</b><small>Request before dispatch</small></span></button><button type="button" id="od-date-change"><i class="fa-solid fa-calendar-days"></i><span><b>Change Delivery Date</b><small>Request a new slot</small></span></button>' : '')
             + '</div>';
         bodyEl.appendChild(actionPanel);
 
@@ -7394,6 +7428,10 @@ window.openOrderDetailModal = async function (orderId) {
         if (reorderAction) reorderAction.addEventListener('click', () => window.buyAgainFromOrder(id, reorderAction));
         const rateAction = bodyEl.querySelector('#od-rate-action');
         if (rateAction) rateAction.addEventListener('click', () => bodyEl.querySelector('#od-feedback-stars')?.scrollIntoView({behavior:'smooth',block:'center'}));
+        const addressChangeBtn = bodyEl.querySelector('#od-address-change');
+        if (addressChangeBtn) addressChangeBtn.addEventListener('click', () => window.requestOrderChange(id, 'address', order));
+        const dateChangeBtn = bodyEl.querySelector('#od-date-change');
+        if (dateChangeBtn) dateChangeBtn.addEventListener('click', () => window.requestOrderChange(id, 'date', order));
 
         // The compact top action row stays focused on the current order stage.
         bodyEl.querySelector('#od-reorder-btn')?.remove();
