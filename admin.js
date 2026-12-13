@@ -361,7 +361,7 @@ async function loadTransactionsFromDB(){
   const mapped=(drafts||[]).map(d=>{
     const order=orderByRef.get(String(d.order_id||""));
     const raw=String(d.status||"created").toLowerCase();
-    const status=raw==="verified"?"success":raw==="failed"?"failed":raw==="expired"?"expired":raw==="refunded"?"refunded":"pending";
+    const status=(raw==="verified"||raw==="finalized"||raw==="success")?"success":raw==="failed"?"failed":raw==="expired"?"expired":raw==="refunded"?"refunded":"pending";
     return {
       id:"GW-"+String(d.id||"").slice(-12), order:d.order_id||order?.id||"—", type:"Hosted Gateway Payment",
       payer:order?.customer||userById.get(String(d.user_id||""))?.name||"Customer account", amount:Number(d.gateway_amount??d.amount??0),
@@ -408,7 +408,7 @@ async function loadCodReconciliationFromDB(){
   });
   const orderRows=(orders.data||[]).filter(o=>
     ["delivered","completed"].includes(String(o.status||"").toLowerCase()) &&
-    ["cod","cash","cash on delivery","cash_on_delivery"].includes(String(o.payment_mode||o.payment_method||"").trim().toLowerCase())
+    ["cod","cash","cash on delivery","cash_on_delivery"].some(v=>[o.payment_mode,o.payment_method].some(x=>String(x||"").trim().toLowerCase()===v))
   ).map(o=>{
     const ref=String(o.order_id||o.id),payment=paymentByOrder.get(ref),verified=verifiedOrders.get(ref);
     const amount=Number(o.final_amount??o.total_amount??o.total??0);
@@ -807,6 +807,7 @@ async function refreshLiveData(){
   await loadPrescriptionsFromDB(); // needs DATA.merchants loaded first (accepted-by name lookup)
   await loadTransactionsFromDB(); // reads actual gateway drafts and explicit order payment fields
   await loadMerchantPayoutsFromDB(); // needs DATA.merchants loaded first (name lookup)
+  await loadMerchantSettlementsFromDB(); // refreshes return holds and loads the real per-order settlement ledger
   await loadCodReconciliationFromDB();
   await loadRiderPayoutsFromDB();
   await loadRefundsFromDB();
@@ -901,6 +902,9 @@ function subscribeLiveData(){
     .subscribe();
   supabase.channel('admin-refunds-live')
     .on('postgres_changes', { event:'*', schema:'public', table:'cancelled_orders' }, ()=>{ loadRefundsFromDB().then(renderSoft); })
+    .subscribe();
+  supabase.channel('admin-refund-requests-live')
+    .on('postgres_changes', { event:'*', schema:'public', table:'order_refund_requests' }, ()=>{ loadRefundsFromDB().then(renderSoft); })
     .subscribe();
   supabase.channel('admin-products-live')
     .on('postgres_changes', { event:'*', schema:'public', table:'medicines' }, ()=>{ loadProductsFromDB().then(renderSoft); })
@@ -1628,7 +1632,8 @@ VIEWS.finance = () => {
     <div class="stat-card"><div class="lbl">Company Revenue (2% + fees)</div><div class="val">${money(platformFee)}</div></div>
     <div class="stat-card"><div class="lbl">Courier Costs (expense)</div><div class="val">${money(courierExpense)}</div></div>
     <div class="stat-card"><div class="lbl">Company Net</div><div class="val">${money(companyNet)}</div></div>
-    <div class="stat-card"><div class="lbl">COD Collected</div><div class="val">${money(DATA.orders.filter(o=>o.payment==="COD").reduce((s,o)=>s+o.total,0))}</div></div>
+    <div class="stat-card"><div class="lbl">COD Delivered Order Value</div><div class="val">${money(DATA.codRemittances.filter(r=>r.service==="Medicine / Order").reduce((s,r)=>s+r.amount,0))}</div></div>
+    <div class="stat-card"><div class="lbl">COD Remittance Due</div><div class="val">${money(DATA.codRemittances.filter(r=>r.status!=="verified").reduce((s,r)=>s+r.amount,0))}</div></div>
     <div class="stat-card"><div class="lbl">Pending Refunds</div><div class="val">${DATA.refunds.filter(r=>r.status==="pending").length}</div></div>
   </div>
   ${toolbarTabs("finance", FIN_TABS)}
@@ -2179,13 +2184,17 @@ const Actions = {
     const arr = isMerchant ? DATA.merchantPayouts : DATA.riderPayouts;
     const p=arr.find(x=>x.id===el.dataset.id); if(!p) return;
     if(isMerchant){
-      const transferRef = window.prompt("Enter bank / UPI transfer reference (optional):", "");
+      const transferRef = window.prompt("Enter the bank / UPI transaction reference. Required before marking paid:", "");
       if(transferRef === null) return;
+      if(!transferRef.trim()){toast("Transfer reference is required before marking this payout paid","danger");return;}
       const { error } = await supabase.rpc('admin_mark_merchant_payout_paid',{p_request_id:p.id,p_txn_ref:transferRef.trim()||null,p_admin_note:null});
       if(error){ toast("Failed: "+error.message,"danger"); return; }
       await loadMerchantPayoutsFromDB(); await loadMerchantSettlementsFromDB();
     } else {
-      const { error } = await supabase.from('admin_payout_requests').update({ request_status:'completed', processed_at:new Date().toISOString() }).eq('id', p.id);
+      const transferRef=window.prompt("Enter the bank / UPI transaction reference. Required before marking paid:","");
+      if(transferRef===null)return;
+      if(!transferRef.trim()){toast("Transfer reference is required before marking this payout paid","danger");return;}
+      const { error } = await supabase.from('admin_payout_requests').update({ request_status:'completed', processed_at:new Date().toISOString(), txn_ref:transferRef.trim() }).eq('id', p.id);
       if(error){ toast("Failed: "+error.message,"danger"); return; }
       p.status="paid";
     }
@@ -2485,7 +2494,7 @@ async function loadPartnerExtras(){
   const colKyc = {}; R.collectorKyc.forEach(k=>{ colKyc[k.collector_id] = k; });
   const drvById = {}; R.ambulance.forEach(d=>{ drvById[d.id] = d; });
 
-  const bankLine = (upi, acct, ifsc, bank)=> upi ? `UPI · ${upi}` : (acct || bank) ? `Bank · ${bank?bank+" ":""}${acct?mask(acct):""}${ifsc?" · "+ifsc:""}` : "—";
+  const bankLine = (upi, acct, ifsc, bank)=> upi ? `UPI · ${maskUpiId(upi)}` : (acct || bank) ? `Bank · ${bank?bank+" ":""}${acct?mask(acct):""}${ifsc?" · "+ifsc:""}` : "—";
   const base = (p)=>({ gross:null, commission:null, fees:null, adj:null, ...p });
 
   /* merchant */
