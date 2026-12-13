@@ -400,8 +400,8 @@
   }
   function paintHome(host) {
     if (!hm.items.length && !hm.ads.length) { host.innerHTML = ''; document.body.classList.remove('mf-cp-home'); return; }
-    var slides = hm.items.map(function(c){return '<div class="mf-deal-rotator-slide">'+homeCard(c)+'</div>';}).concat(hm.ads.map(function(a){return '<div class="mf-deal-rotator-slide">'+homeSponsoredCard(a)+'</div>'; }));
-    host.innerHTML = '<section class="mf-deal-rotator" aria-label="Today’s Health Deals"><div class="mf-deal-rotator-heading"><h2>🔥 Today’s Health Deals</h2></div><div class="mf-deal-rotator-track">' + slides.join('') + '</div></section>';
+    var slides = hm.ads.map(function(a){return '<div class="mf-deal-rotator-slide mf-deal-sponsored-slide">'+homeSponsoredCard(a)+'</div>';}).concat(hm.items.map(function(c){return '<div class="mf-deal-rotator-slide">'+homeCard(c)+'</div>'; }));
+    host.innerHTML = '<section class="mf-deal-rotator" aria-label="Today’s Hot Deals"><div class="mf-deal-rotator-heading"><h2><span class="mf-hot-icon">🔥</span> Today’s <em>Hot Deals</em></h2><span class="mf-hot-caption">Limited-time offers</span></div><div class="mf-deal-rotator-track">' + slides.join('') + '</div></section>';
     document.body.classList.add('mf-cp-home');
     var track=host.querySelector('.mf-deal-rotator-track'), index=0, resumeTimer=null, realCount=slides.length;
     if(track&&realCount>1){track.appendChild(track.children[0].cloneNode(true));}
