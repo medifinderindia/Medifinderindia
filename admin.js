@@ -5137,14 +5137,14 @@ function startAdminSessionWatch(){
 }
 
 async function init(){
-  render(); // paint the shell immediately so the UI isn't blank while auth/data load
-  if(!supabase){ return; } // supabase-js/constants not loaded on this page
+  if(!supabase){ window.location.replace("home.html"); return; } // fail closed: never render admin UI without auth client
+  render(); // shell stays covered until server confirms admin access
   const linkError = readAuthLinkError();
   const { data:{ session } } = await supabase.auth.getSession();
 
   if(!session){
     if(linkError){
-      gateMessage("This link is no longer valid", "The email link has expired or was already used. Ask the owner to send you a new invite link.", "Back to home", goHome);
+      showAdminLoginGate();
       return;
     }
     showAdminLoginGate();
@@ -5155,10 +5155,11 @@ async function init(){
   const { data: isAdmin, error: rpcError } = await supabase.rpc('is_admin');
   if(rpcError){
     // Network/transient error: don't sign out, just offer a retry
-    gateMessage("Could not verify admin access", "Check your connection and try again.", "Retry", ()=>window.location.reload());
+    showAdminLoginGate();
     return;
   }
   if(isAdmin === true){
+    document.documentElement.classList.add("mf-admin-authorized");
     try{ localStorage.removeItem('admin_auth_in_progress'); }catch(e){}
     markAdminLogin(session);
     bootAdminDashboard();
@@ -5179,16 +5180,17 @@ async function init(){
   }
   if(st.status==="suspended" || st.status==="blocked"){
     await supabase.auth.signOut();
-    gateMessage(st.status==="blocked" ? "Admin account blocked" : "Admin account suspended", "You cannot use the admin panel right now. Please contact the owner.", "Back to home", goHome);
+    showAdminLoginGate();
     return;
   }
   if(st.status==="invited" || !st.has_security){
+    document.documentElement.classList.add("mf-admin-authorized");
     showAdminSetup(session.user.email, st.name);   // first time: create password, phone, 6-digit code
     return;
   }
   // Active admin, but this session has not passed password + phone + 6-digit code: full login needed every time
   await supabase.auth.signOut();
-  gateMessage("Please log in", "For security, sign in with your email, password, phone number and 6-digit code.", "Go to admin login", goAdminLogin);
+  showAdminLoginGate();
 }
 async function loadErrorLogsFromDB(){
   if(!supabase) return;
