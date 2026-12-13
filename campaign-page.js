@@ -35,16 +35,21 @@
     if (typeof window.navigateTo === 'function') window.navigateTo('campaign');
     if (!already) { st.ref = ref; st.cat = 'all'; st.q = ''; st.view = 'main'; load(); }
   }
+  function returnToOrigin() {
+    stopTimer();
+    if (st.ret === 'public-home') { window.location.href = 'home.html'; return; }
+    if (typeof window.navigateTo === 'function') window.navigateTo(st.ret || 'home');
+  }
   function back() {
     if (st.view === 'all' && !(history.state && history.state.all)) { showMain(); return; }
     if (history.state && history.state.mfCampaign) { history.back(); return; }
-    if (typeof window.navigateTo === 'function') window.navigateTo(st.ret || 'home');
+    returnToOrigin();
   }
   function leave() { stopTimer(); }
   window.addEventListener('popstate', function (e) {
     if (activePageKey() !== 'campaign') return;
     if (e.state && e.state.mfCampaign) { if (st.view === 'all' && !e.state.all) showMain(); return; }   // moved between campaign states
-    stopTimer(); if (typeof window.navigateTo === 'function') window.navigateTo(st.ret || 'home');
+    returnToOrigin();
   });
   window.addEventListener('mf:page-enter', function (e) {
     var p = e.detail && e.detail.page;
@@ -54,7 +59,9 @@
     var m = /^#campaign\/(.+)$/.exec(location.hash || ''); if (!m) return false;
     var ref; try { ref = decodeURIComponent(m[1]); } catch (e) { return false; }
     if (activePageKey() === 'campaign' && st.ref === ref) return true;
-    st.ret = 'home'; st.ref = ref; st.cat = 'all'; st.q = ''; st.view = 'main';
+    var from = ''; try { from = new URL(document.referrer).pathname.toLowerCase(); } catch (e) {}
+    st.ret = /\/(home\.html)?$/.test(from) && from.indexOf('user.html') < 0 ? 'public-home' : 'home';
+    st.ref = ref; st.cat = 'all'; st.q = ''; st.view = 'main';
     if (typeof window.navigateTo === 'function') window.navigateTo('campaign');
     load(); return true;
   }
@@ -198,20 +205,15 @@
       '<div class="cp-sec-h"><h2>' + esc(s.title || 'Campaign partners') + '</h2></div>' + rows + '</section>';
   }
   function campaignTags(c) {
+    var s = status(c), lbl = { live: 'Offer is going on', scheduled: 'Offer starts soon', ended: 'Offer ended' }[s];
     var raw = Array.isArray(c.tags) ? c.tags : (c.tagline ? [c.tagline] : []);
-    if (!raw.length && c.category) raw = [c.category];
-    if (!raw.length) raw = cats();
-    var bits = [c.title].concat(raw.filter(Boolean)).filter(Boolean).slice(0, 8);
-    if (!bits.length) return '';
-    var one = bits.map(function (t) { return '<span class="cp-campaign-tag">' + esc(t) + '</span>'; }).join('');
+    var bits = [c.title, lbl, c.discount_text, fmt(c.start_at) + ' – ' + fmt(c.end_at)].concat(raw.filter(Boolean)).filter(Boolean).slice(0, 8);
+    var one = bits.map(function (t, i) { return '<span class="cp-campaign-tag tag-' + (i % 6) + '">' + esc(t) + '</span>'; }).join('');
     return '<div class="cp-campaign-marquee" aria-label="Campaign highlights"><div class="cp-campaign-marquee-track">' + one + one + '</div></div>';
   }
   function infoCard(c) {
     var s = status(c), lbl = { live: 'Live now', scheduled: 'Starts soon', ended: 'Ended' }[s];
-    var bg = safeImg(c.image_url);
-    var style = bg ? ' style="--cp-info-bg:url(&quot;' + esc(bg) + '&quot;)"' : '';
-    return '<section class="cp-info cp-info-art"' + style + '><div class="cp-info-shade"></div><div class="cp-info-content"><h1>' + esc(c.title) + '</h1>' +
-      campaignTags(c) +
+    return '<section class="cp-info cp-info-art"><div class="cp-info-content">' +
       (c.discount_text ? '<p class="cp-campaign-discount">' + esc(c.discount_text) + '</p>' : '') +
       (c.description ? '<p class="cp-campaign-description">' + esc(c.description) + '</p>' : '') +
       '<div class="cp-meta"><span class="cp-status ' + s + '" id="cp-status">' + lbl + '</span><span>' + fmt(c.start_at) + ' – ' + fmt(c.end_at) + '</span></div>' +
@@ -244,11 +246,11 @@
     var terms = c.terms || c.terms_text || '';
     var privacy = c.privacy_policy || c.privacy_text || '';
     var privacyUrl = safeWeb(c.privacy_url || c.privacy_policy_url || '');
-    return '<footer class="cp-campaign-legal"><span>Campaign-specific policies apply:</span>' +
+    return '<footer class="cp-campaign-legal">' +
       (terms ? '<details><summary>Terms &amp; Conditions</summary><div>' + esc(terms) + '</div></details>' : '') +
       (privacyUrl ? '<a href="' + esc(privacyUrl) + '" target="_blank" rel="noopener noreferrer">Privacy Policy</a>' :
-        (privacy ? '<details><summary>Privacy Policy</summary><div>' + esc(privacy) + '</div></details>' : '<details><summary>Privacy Policy</summary><div>This campaign follows the privacy policy published for this campaign by its organiser. Contact MediFinder India support if the campaign-specific notice is not available.</div></details>')) +
-      '</footer>';
+        (privacy ? '<details><summary>Privacy Policy</summary><div>' + esc(privacy) + '</div></details>' : '')) +
+      '<small class="cp-copyright">© ' + new Date().getFullYear() + ' Medifinder India. All rights reserved.</small></footer>';
   }
   function buildHTML() {
     var d = st.data, c = d.campaign, h = infoCard(c), secs = (d.sections || []).filter(function (s) { return s.type !== 'product_carousel' && s.type !== 'product_grid' && s.type !== 'hero_carousel' && s.type !== 'single_banner'; }).map(section).join('');
