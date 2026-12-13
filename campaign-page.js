@@ -214,6 +214,7 @@
   function infoCard(c) {
     var s = status(c), lbl = { live: 'Live now', scheduled: 'Starts soon', ended: 'Ended' }[s];
     return '<section class="cp-info cp-info-art"><div class="cp-info-content">' +
+      campaignTags(c) +
       (c.discount_text ? '<p class="cp-campaign-discount">' + esc(c.discount_text) + '</p>' : '') +
       (c.description ? '<p class="cp-campaign-description">' + esc(c.description) + '</p>' : '') +
       '<div class="cp-meta"><span class="cp-status ' + s + '" id="cp-status">' + lbl + '</span><span>' + fmt(c.start_at) + ' – ' + fmt(c.end_at) + '</span></div>' +
