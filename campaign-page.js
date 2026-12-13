@@ -402,7 +402,7 @@
     var href = action || (productId ? 'user.html#sponsored/' + encodeURIComponent(productId) : 'user.html');
     var title = a.title || 'Sponsored offer';
     var media = /\.(mp4|webm|mov)(?:[?#]|$)/i.test(a.custom_image_url || '')
-      ? '<video src="' + esc(a.custom_image_url) + '" muted playsinline autoplay loop preload="metadata"></video>'
+      ? '<video src="' + esc(a.custom_image_url) + '" muted playsinline autoplay loop preload="metadata" style="width:100%;height:100%;object-fit:contain"></video>'
       : '<img src="' + esc(a.custom_image_url || '') + '" alt="' + esc(title) + '" loading="lazy" decoding="async">';
     return '<a class="hm-sponsored hm-admin-sponsored" data-hm="admin-sponsored" href="' + esc(href) + '" aria-label="' + esc(title) + '"><span class="hm-sponsored-label">' + esc(a.tag || 'SPONSORED') + '</span>' + media + '<span class="hm-sponsored-copy"><b>' + esc(title) + '</b>' + (a.subtitle ? '<small>' + esc(a.subtitle) + '</small>' : '') + '<small>' + esc(a.btn_text || 'Shop Now') + ' <i class="fa-solid fa-arrow-right"></i></small></span></a>';
   }
