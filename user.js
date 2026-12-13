@@ -2301,6 +2301,8 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
 (function () {
     'use strict';
     var params = new URLSearchParams(location.search);
+    var canonicalPath = params.get('mfCanonical') || '';
+    if (!/^\/product\/[0-9]+-[a-z0-9-]+$/i.test(canonicalPath)) canonicalPath = '';
     var pid = params.get('product') || params.get('pid');
     // Clean public product URLs (e.g. /product/31-calpol-500) open the
     // same customer app and its native Product Details screen.
@@ -2330,7 +2332,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
     function updateProductSEO(row, productData) {
         try {
             var productName = productData.name || 'Product';
-            var canonical = location.origin + location.pathname;
+            var canonical = location.origin + (canonicalPath || location.pathname);
             var description = String(row.description || ('Buy ' + productName + ' on MediFinder India. Check current price, availability and delivery at checkout.')).replace(/\s+/g, ' ').slice(0, 300);
             var images = [row.image_url, row.image_url_2, row.image_url_3, row.image_url_4].filter(function (x) { return typeof x === 'string' && /^https?:\/\//i.test(x); });
             var price = Number(row.selling_price || row.unit_price || row.price || row.mrp || 0);
@@ -2340,6 +2342,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
                 if (node) node.setAttribute(attr, value);
             }
             setMeta('meta[name="description"]', 'content', description);
+            setMeta('meta[name="robots"]', 'content', 'index, follow, max-image-preview:large');
             setMeta('link[rel="canonical"]', 'href', canonical);
             setMeta('meta[property="og:type"]', 'content', 'product');
             setMeta('meta[property="og:url"]', 'content', canonical);
@@ -2444,7 +2447,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
                         }
                     }, 0);
                 }
-                try { history.replaceState(null, '', location.pathname + '?product=' + encodeURIComponent(pid) + '#product-detail'); } catch (e) {}
+                try { history.replaceState(null, '', canonicalPath && /^\/product\/[0-9]+-[a-z0-9-]+$/i.test(canonicalPath) ? canonicalPath : location.pathname + '?product=' + encodeURIComponent(pid) + '#product-detail'); } catch (e) {}
                 // Guest page: other startup scripts can re-activate Home after we open the product,
                 // leaving Home + Product stacked on one screen. Re-assert "product page only" briefly.
                 var settle = function () {
@@ -4240,6 +4243,29 @@ async function mfHydrateCartFromServer(uid) {
 }
 
 function addToCart(product) {
+    // Guest users must create an account before adding a product. Keep the exact
+    // product and SPA location so the action can resume after authentication.
+    if (!window.__mfReplayAddToCart && typeof window.mfEnsureLoggedIn === 'function') {
+        const activePage = document.querySelector('.app-page.active, .app-page[style*="display: block"]');
+        const returnPage = activePage ? (activePage.dataset.page || activePage.id.replace(/^page-/, '')) : 'home';
+        const pendingProduct = Object.assign({}, product || {});
+        window.mfEnsureLoggedIn({
+            type: 'product_add',
+            reason: 'cart',
+            product: pendingProduct,
+            page: returnPage,
+            returnPage: returnPage,
+            scrollY: window.scrollY || window.pageYOffset || 0
+        }).then(function (allowed) {
+            if (!allowed) return;
+            window.__mfReplayAddToCart = true;
+            try { addToCart(pendingProduct); } finally { window.__mfReplayAddToCart = false; }
+            const y = Number(sessionStorage.getItem('mf_product_return_scroll') || 0);
+            sessionStorage.removeItem('mf_product_return_scroll');
+            if (y > 0) requestAnimationFrame(function(){ window.scrollTo({top:y,behavior:'instant'}); });
+        }).catch(function(){});
+        return;
+    }
     const isControlledRx = product.isRx === true || product.isRx === 'true';
     const existing = currentCart.find(item => String(item.id) === String(product.id));
     if (existing) {
@@ -13173,8 +13199,14 @@ window.addEventListener('mf:page-enter', (e)=>{ if(e.detail && e.detail.page==='
             localStorage.setItem(PENDING_KEY, JSON.stringify({
                 type: action.type || 'account',
                 page: action.page || '',
+                returnPage: action.returnPage || action.page || '',
+                product: action.product || null,
+                scrollY: Number(action.scrollY) || 0,
                 ts: Date.now()
             }));
+            if (action.type === 'product_add') {
+                try { sessionStorage.setItem('mf_product_return_scroll', String(Number(action.scrollY) || 0)); } catch (e) {}
+            }
         } catch (e) {}
     }
 
@@ -13199,7 +13231,7 @@ window.addEventListener('mf:page-enter', (e)=>{ if(e.detail && e.detail.page==='
             redirecting = true;
             toast('Please log in or register to continue.', 'info');
             setTimeout(function () {
-                window.location.href = 'auth.html?panel=login&reason=' + encodeURIComponent(action.reason || 'account');
+                window.location.href = 'auth.html?panel=' + (action.type === 'product_add' ? 'signup' : 'login') + '&reason=' + encodeURIComponent(action.reason || 'account');
             }, 700);
         }
         return false;
@@ -13218,6 +13250,15 @@ window.addEventListener('mf:page-enter', (e)=>{ if(e.detail && e.detail.page==='
         if (pending.type === 'checkout') {
             go('cart');
             toast('Welcome! Review your cart and place your order.', 'success');
+        } else if (pending.type === 'product_add' && pending.product && pending.product.id) {
+            var returnPage = pending.returnPage || pending.page || 'home';
+            go(returnPage);
+            // Replay only after the authenticated user page has fully mounted.
+            window.__mfReplayAddToCart = true;
+            try { addToCart(pending.product); } finally { window.__mfReplayAddToCart = false; }
+            toast('Welcome! The product has been added to your cart.', 'success');
+            var savedY = Number(pending.scrollY) || 0;
+            if (savedY > 0) setTimeout(function(){ window.scrollTo({top:savedY,behavior:'instant'}); }, 350);
         } else if (pending.type === 'nav' || pending.type === 'booking') {
             go(pending.page);
             if (pending.type === 'booking') toast('Welcome! You can continue your booking now.', 'success');

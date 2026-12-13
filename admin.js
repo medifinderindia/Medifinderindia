@@ -1800,7 +1800,18 @@ VIEWS.reviews = () => `
 /* ---- Reports ---- */
 
 /* ---- Admin & Permissions ---- */
-const PERM_MODULES = ["Orders","Finance","Merchants","Riders","Settings"];
+const PERM_MODULES = [
+  {module:"Orders",operations:"Manage",finance:"View",support:"View",readonly:"View"},
+  {module:"Finance & Payouts",operations:"—",finance:"Manage",support:"—",readonly:"View"},
+  {module:"Merchants & Riders",operations:"Manage",finance:"View",support:"View",readonly:"View"},
+  {module:"KYC Verification",operations:"Manage",finance:"—",support:"—",readonly:"View"},
+  {module:"Products & Stock",operations:"Manage",finance:"—",support:"—",readonly:"View"},
+  {module:"Service Bookings",operations:"Manage",finance:"View",support:"View",readonly:"View"},
+  {module:"Campaigns & Sponsored",operations:"Manage",finance:"—",support:"—",readonly:"View"},
+  {module:"Complaints & Support",operations:"View",finance:"—",support:"Manage",readonly:"View"},
+  {module:"Notifications",operations:"Manage",finance:"—",support:"Manage",readonly:"View"},
+  {module:"Admin & System",operations:"—",finance:"—",support:"—",readonly:"—"},
+];
 VIEWS.adminroles = () => `
   <div class="view-head"><h1>Security &amp; Audit</h1><p>Role-based access, admin accounts, 2FA and the full audit trail of admin actions.</p></div>
   ${isSuperAdmin() ? `<div class="view-toolbar"><button class="btn primary" data-act="admin-add">+ Invite admin</button></div>` : ""}
@@ -1817,7 +1828,7 @@ VIEWS.adminroles = () => `
     <div class="card-body">
       <div class="roles-scroll"><div class="roles-grid">
         <div class="rh">Module</div><div class="rh">Super</div><div class="rh">Operations</div><div class="rh">Finance</div><div class="rh">Support</div><div class="rh">Read-only</div>
-        ${PERM_MODULES.map(m=>`<div class="rl">${m}</div><div class="rc">✔</div><div class="rc">${m==="Finance"?"—":"✔"}</div><div class="rc">${m==="Finance"||m==="Orders"?"✔":"—"}</div><div class="rc">${m==="Orders"?"View":"—"}</div><div class="rc">View</div>`).join("")}
+        ${PERM_MODULES.map(m=>`<div class="rl">${m.module}</div><div class="rc">✔</div><div class="rc">${m.operations}</div><div class="rc">${m.finance}</div><div class="rc">${m.support}</div><div class="rc">${m.readonly}</div>`).join("")}
       </div></div>
     </div>
   </div>
@@ -2238,8 +2249,8 @@ const Actions = {
     if(!isSuperAdmin()){ toast("Only the Super Admin can invite admins","danger"); return; }
     openModal("Invite admin", `
       <div class="field"><label>Name</label><input id="aName" autocomplete="off"></div>
-      <div class="field"><label>Gmail / email</label><input id="aEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@gmail.com">
-        <div class="hint">A secure setup link is emailed to this address. When they open it they must create a strong password, a phone number and a 6-digit code. All three are needed at every login.</div></div>
+      <div class="field"><label>Email address</label><input id="aEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com"></div>
+      <div class="field"><label>Approved mobile number</label><input id="aPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit Indian mobile number"><div class="hint">This number is locked to this invitation. The invited admin cannot replace it during setup.</div></div>
       <div class="field"><label>Role</label><select id="aRole"><option>Operations Admin</option><option>Finance Admin</option><option>Support Admin</option><option>Read-only Admin</option></select></div>`,
       `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="admin-save">Send invite</button>`);
   },
@@ -2248,11 +2259,15 @@ const Actions = {
     const name=$("#aName").value.trim(); if(!name){ toast("Name required","danger"); return; }
     const email=$("#aEmail").value.trim().toLowerCase();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast("Enter a valid email address","danger"); return; }
-    if(DATA.admins.some(a=>String(a.email||"").toLowerCase()===email)){ toast("This email is already an admin - use Resend link","danger"); return; }
-    const { error } = await supabase.from('admins').insert({ name, role:$("#aRole").value, email });
-    if(error){ toast("Failed to add admin: "+error.message,"danger"); return; }
+    const phoneDigits = String($("#aPhone").value||"").replace(/\D/g,"");
+    const phone = phoneDigits.length===10 ? "+91"+phoneDigits : phoneDigits.length===12 && phoneDigits.startsWith("91") ? "+"+phoneDigits : "";
+    if(!phone || !phoneOk(phone)){ toast("Enter a valid 10-digit Indian mobile number","danger"); return; }
+    const created = await supabase.rpc('admin_create_invite', {
+      p_name:name, p_email:email, p_phone:phone, p_role:$("#aRole").value
+    });
+    if(created.error){ toast("Failed to create invite: "+created.error.message,"danger"); return; }
     const mail = await sendAdminLoginLink(email);
-    await loadAdminsFromDB(); await logAdminAction(`Invited admin ${name} (${email})`);
+    await loadAdminsFromDB(); await logAdminAction(`Invited admin ${name} (${email}) with approved phone ${phone}`);
     closeModal(); render();
     if(mail.error) toast("Admin saved, but the email could not be sent: "+mail.error.message+" - use Resend link","danger");
     else toast("Invite sent - login link emailed to "+email);
@@ -4881,20 +4896,34 @@ function guardAction(name, fn){
 Object.keys(Actions).forEach(k=>{ Actions[k] = guardAction(k, Actions[k]); });
 
 const ROLE_RULES = {
-  "Operations Admin": { deny:["finance","payout","payment","adminroles"], denyActs:/^(pay-|payout-|refund-|ledger-|comm-)/ },
-  "Finance Admin":    { allow:["dashboard","orders","finance","payout","payment","reports"], allowActs:/^(pay-|payout-|refund-|ledger-|comm-|report-|invoice-|receipt-)/ },
-  "Support Admin":    { allow:["dashboard","orders","support","reviews"], allowActs:/^(ticket-|review-)/ },
-  "Read-only Admin":  { readOnly:true, deny:["adminroles"] },
+  "Operations Admin": {
+    allow:["dashboard","users","merchants","riders","products","orders","notifications","kyc","fleet","delivery","deliveryanalytics","prescriptions","booking","coupons","reviews","reports","support"],
+    denyActs:/^(pay-|payout-|refund-|ledger-|comm-|admin-|system-)/
+  },
+  "Finance Admin": {
+    allow:["dashboard","orders","finance","payout","payment","booking","reports"],
+    allowActs:/^(pay-|payout-|refund-|ledger-|comm-|report-|invoice-|receipt-)/
+  },
+  "Support Admin": {
+    allow:["dashboard","users","merchants","orders","notifications","booking","reviews","support","reports"],
+    allowActs:/^(ticket-|review-|support-|order-help-|notify-)/
+  },
+  "Read-only Admin": {
+    readOnly:true,
+    deny:["adminroles","system"]
+  },
 };
 const READ_SAFE = /^(logout|doc-open|fleet-|analytics-|report-|receipt-|invoice-|ledger-export|emg-goto|health-check|theme-)|-(view|detail|history)$/;
 function roleRule(){
-  const r = (DATA.me && DATA.me.role) || "Admin";
-  if(r==="Admin" || r==="Super Admin") return null;
-  return ROLE_RULES[r] || { readOnly:true, deny:["adminroles"] };
+  const r = String((DATA.me && DATA.me.role) || "");
+  const em = String((DATA.me && DATA.me.email) || "").toLowerCase();
+  if(em===MAIN_ADMIN_EMAIL || r==="Super Admin") return null;
+  return ROLE_RULES[r] || { readOnly:true, allow:["dashboard","reports"], deny:["adminroles","system"] };
 }
 function isSuperAdmin(){
   const em = String((DATA.me && DATA.me.email) || "").toLowerCase();
-  return em===MAIN_ADMIN_EMAIL || roleRule()===null;
+  const role = String((DATA.me && DATA.me.role) || "");
+  return em===MAIN_ADMIN_EMAIL || role==="Super Admin";
 }
 function navAllowed(id){
   const r = roleRule(); if(!r || id==="logout") return true;
@@ -5078,18 +5107,19 @@ function phoneOk(v){
   return /^[6-9]\d{9}$/.test(n) || /^0[6-9]\d{9}$/.test(n) || /^91[6-9]\d{9}$/.test(n);
 }
 
-function showAdminSetup(email, name){
+function showAdminSetup(email, name, invitedPhone){
+  const phone = String(invitedPhone||"");
   gateShow(`
     <h2>Welcome${name ? ", "+esc(name) : ""}</h2>
-    <p class="gate-sub">Signed in as <b>${esc(email)}</b>. Create your sign-in details. You will need <b>all three</b> every time you log in.</p>
+    <p class="gate-sub">Signed in as <b>${esc(email)}</b>. Create your sign-in details. Your invited mobile number is fixed by the Super Admin.</p>
+    <div class="field"><label>Approved mobile number</label><input id="gsPhone" type="tel" value="${esc(phone)}" readonly></div>
     <div class="field"><label>1. Create password</label><input id="gsPass" type="password" autocomplete="new-password"></div>
     <ul class="pw-rules" id="gsRules"></ul>
     <div class="field"><label>Confirm password</label><input id="gsPass2" type="password" autocomplete="new-password"></div>
-    <div class="field"><label>2. Phone number</label><input id="gsPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile number"></div>
-    <div class="field"><label>3. Create a 6-digit code</label><input id="gsPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 digits"></div>
+    <div class="field"><label>2. Create a 6-digit code</label><input id="gsPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 digits"></div>
     <div class="field"><label>Confirm 6-digit code</label><input id="gsPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 digits"></div>
-    <div class="gate-err" id="gsErr" role="alert"></div>
-    <button class="btn primary gate-btn" id="gsSave">Save and continue</button>
+    <div class="gate-err" id="gsErr" role="alert">${phoneOk(phone) ? "" : "This invitation has no approved phone number. Ask the Super Admin to reset and resend the invitation."}</div>
+    <button class="btn primary gate-btn" id="gsSave" ${phoneOk(phone)?"":"disabled"}>Save and continue</button>
     <button class="btn gate-btn" id="gsCancel">Cancel and sign out</button>`);
   const $g = (id)=>document.getElementById(id);
   const drawRules = ()=>{ $g("gsRules").innerHTML = pwRules($g("gsPass").value, email).map(r=>`<li class="${r.ok?"ok":""}">${r.ok?"✔":"○"} ${esc(r.t)}</li>`).join(""); };
@@ -5137,28 +5167,29 @@ function startAdminSessionWatch(){
 }
 
 async function init(){
-  render(); // paint the shell immediately so the UI isn't blank while auth/data load
-  if(!supabase){ return; } // supabase-js/constants not loaded on this page
+  if(!supabase){ window.location.replace("home.html"); return; } // fail closed: never render admin UI without auth client
+  render(); // shell stays covered until server confirms admin access
   const linkError = readAuthLinkError();
   const { data:{ session } } = await supabase.auth.getSession();
 
   if(!session){
     if(linkError){
-      gateMessage("This link is no longer valid", "The email link has expired or was already used. Ask the owner to send you a new invite link.", "Back to home", goHome);
+      showAdminLoginGate();
       return;
     }
     showAdminLoginGate();
     return;
   }
 
-  // Already verified (the owner login, or an invited admin who finished password + phone + 6-digit code)?
+  // Already verified (Owner email OTP + SMS OTP, or invited Admin password + SMS OTP)?
   const { data: isAdmin, error: rpcError } = await supabase.rpc('is_admin');
   if(rpcError){
     // Network/transient error: don't sign out, just offer a retry
-    gateMessage("Could not verify admin access", "Check your connection and try again.", "Retry", ()=>window.location.reload());
+    showAdminLoginGate();
     return;
   }
   if(isAdmin === true){
+    document.documentElement.classList.add("mf-admin-authorized");
     try{ localStorage.removeItem('admin_auth_in_progress'); }catch(e){}
     markAdminLogin(session);
     bootAdminDashboard();
@@ -5169,7 +5200,7 @@ async function init(){
   // Signed in, but not verified as an admin yet: decide what this person needs next
   const { data: st, error: stError } = await supabase.rpc('admin_my_status');
   if(stError){
-    gateMessage("Could not verify admin access", "Check your connection and try again.", "Retry", ()=>window.location.reload());
+    showAdminLoginGate();
     return;
   }
   if(!st || !st.invited){
@@ -5179,16 +5210,17 @@ async function init(){
   }
   if(st.status==="suspended" || st.status==="blocked"){
     await supabase.auth.signOut();
-    gateMessage(st.status==="blocked" ? "Admin account blocked" : "Admin account suspended", "You cannot use the admin panel right now. Please contact the owner.", "Back to home", goHome);
+    showAdminLoginGate();
     return;
   }
   if(st.status==="invited" || !st.has_security){
-    showAdminSetup(session.user.email, st.name);   // first time: create password, phone, 6-digit code
+    document.documentElement.classList.add("mf-admin-authorized");
+    showAdminSetup(session.user.email, st.name, st.phone);   // phone is fixed by the Super Admin invitation
     return;
   }
-  // Active admin, but this session has not passed password + phone + 6-digit code: full login needed every time
+  // Active admin, but this session has not passed the fresh SMS OTP step: full login needed every time
   await supabase.auth.signOut();
-  gateMessage("Please log in", "For security, sign in with your email, password, phone number and 6-digit code.", "Go to admin login", goAdminLogin);
+  showAdminLoginGate();
 }
 async function loadErrorLogsFromDB(){
   if(!supabase) return;

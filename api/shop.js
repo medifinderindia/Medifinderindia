@@ -111,7 +111,7 @@ table.spec{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}.spe
 @media(max-width:380px){.brand span{font-size:12px}.nav{max-width:calc(100vw - 174px)}.nav a{padding:7px 6px}}
 `;
 
-const NAVJS = `<script>(function(){var cache={};function ok(h){try{var u=new URL(h,location.href);if(u.origin!==location.origin)return null;var p=u.pathname;return(p==='/products'||/^\\/(product|category)\\/[^\\/]+$/.test(p))?p:null}catch(e){return null}}
+const NAVJS = `<script>(function(){var cache={};function ok(h){try{var u=new URL(h,location.href);if(u.origin!==location.origin)return null;var p=u.pathname;return(p==='/products'||/^\\/category\\/[^\\/]+$/.test(p))?p:null}catch(e){return null}}
 function get(p){return cache[p]||(cache[p]=fetch(p,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){return new DOMParser().parseFromString(t,'text/html')}))}
 function swap(d){var s=function(x,r){return(r||document).querySelector(x)};s('main.wrap').innerHTML=s('main.wrap',d).innerHTML;document.title=d.title;
 ['meta[name="description"]:content','link[rel="canonical"]:href','meta[property="og:url"]:content','meta[name="robots"]:content'].forEach(function(z){var a=z.split(':'),n=s(a[0]),m=s(a[0],d);if(n&&m)n.setAttribute(a[1],m.getAttribute(a[1]))});
@@ -123,13 +123,13 @@ document.addEventListener('mouseover',function(e){var a=e.target.closest&&e.targ
 document.addEventListener('touchstart',function(e){var a=e.target.closest&&e.target.closest('a[href]');var p=a&&ok(a.getAttribute('href'));if(p)get(p)},{passive:true});
 addEventListener('popstate',function(){var p=ok(location.href);if(p)go(p,false);else location.reload()})})();</script>`;
 
-function layout({ title, desc, path, body, ld = [], robots = 'index, follow, max-image-preview:large', image }) {
-  const url = SITE + path, full = title + ' | MediFinder India', img = image || SITE + '/og-image.png';
+function layout({ title, desc, path, body, ld = [], robots = 'index, follow, max-image-preview:large', image, imageAlt, ogType = 'website' }) {
+  const url = SITE + path, full = title + ' | MediFinder India', img = image || SITE + '/og-image.png', alt = imageAlt || full;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${esc(full)}</title>
 <meta name="description" content="${esc(desc)}"><meta name="robots" content="${robots}"><link rel="canonical" href="${url}">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.json">
-<meta property="og:type" content="website"><meta property="og:site_name" content="MediFinder India"><meta property="og:locale" content="en_IN"><meta property="og:url" content="${url}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(img)}">
+<meta property="og:type" content="${esc(ogType)}"><meta property="og:site_name" content="MediFinder India"><meta property="og:locale" content="en_IN"><meta property="og:url" content="${url}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:alt" content="${esc(alt)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(img)}"><meta name="twitter:image:alt" content="${esc(alt)}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#e02020">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 ${ld.map(o => '<script type="application/ld+json" data-ld="1">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>').join('\n')}
@@ -164,7 +164,7 @@ function listPage(list, cs, cur) {
   return layout({ title, desc, path, body, ld, image: items[0] && items[0].image_url });
 }
 
-function productPage(m, list) {
+function productPage(m, list, action) {
   const p = priceOf(m), mrp = num(m.mrp), off = mrp > p && p > 0 ? Math.round((mrp - p) / mrp * 100) : 0, inStock = num(m.stock_qty) > 0;
   const name = nameOf(m), path = urlOf(m), cs = slug(m.category);
   const desc = trunc(m.description, 155) || `Buy ${name}${m.pack_size ? ' (' + m.pack_size + ')' : ''} at ${money(p)} on MediFinder India from a licensed partner pharmacy in West Bengal.`;
@@ -172,9 +172,9 @@ function productPage(m, list) {
   const ld = [crumbLd([['Home', '/'], ['Products', '/products'], ...(m.category ? [[m.category, '/category/' + cs]] : []), [name, path]]),
   { '@context': 'https://schema.org', '@type': 'Product', name, image: imagesOf(m).length ? imagesOf(m) : undefined, description: trunc(m.description, 500) || undefined, brand: m.brand_name ? { '@type': 'Brand', name: m.brand_name } : undefined, category: m.category || undefined, sku: String(m.id), url: SITE + path, offers: p > 0 ? { '@type': 'Offer', priceCurrency: 'INR', price: p.toFixed(2), availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', itemCondition: 'https://schema.org/NewCondition', url: SITE + path } : undefined }];
 
-  const appUrl = '/home.html?product=' + encodeURIComponent(m.id);
-  const addUrl = appUrl + '&action=add';
-  const buyUrl = appUrl + '&action=buy';
+  const appUrl = path;
+  const addUrl = appUrl + '?action=add';
+  const buyUrl = appUrl + '?action=buy';
   const productImages = imagesOf(m);
   const gallery = productImages.length ? productImages : [];
   const body = `<div class="crumbs"><a href="/home.html">Home</a> › <a href="/products">Products</a>${m.category ? ' › <a href="/category/' + cs + '">' + esc(m.category) + '</a>' : ''} › ${esc(name)}</div>
@@ -204,7 +204,9 @@ function productPage(m, list) {
 </section>
 ${inStock ? '<div class="pd-mobile-sticky"><a class="pd-action secondary" href="' + addUrl + '">＋ Add to cart</a><a class="pd-action primary" href="' + buyUrl + '">⚡ Buy now</a></div>' : ''}`;
   const more = list.filter(x => x.id !== m.id && x.category === m.category).slice(0, 8);
-  return layout({ title: name + (m.pack_size ? ' ' + m.pack_size : ''), desc, path, ld, image: imagesOf(m)[0], body: body + (more.length ? `<h2 style="margin:26px 0 12px">More in ${esc(m.category)}</h2><div class="grid">${more.map(card).join('')}</div>` : '') });
+  const appTarget = '/user.html?product=' + encodeURIComponent(m.id) + '&mfCanonical=' + encodeURIComponent(path) + (action === 'add' || action === 'buy' ? '&action=' + action : '');
+  const handoff = `<script>(function(){var ua=navigator.userAgent||'';if(/bot|crawler|spider|slurp|facebookexternalhit|whatsapp|telegram|preview/i.test(ua))return;location.replace(${JSON.stringify(appTarget)});})();</script>`;
+  return layout({ title: name + (m.pack_size ? ' ' + m.pack_size : ''), desc, path, ld, image: imagesOf(m)[0], imageAlt: name + (m.brand_name ? ' by ' + m.brand_name : '') + (m.pack_size ? ', ' + m.pack_size : ''), ogType: 'product', body: body + (more.length ? `<h2 style="margin:26px 0 12px">More in ${esc(m.category)}</h2><div class="grid">${more.map(card).join('')}</div>` : '') + handoff });
 }
 
 function notFound(res) {
@@ -235,7 +237,7 @@ module.exports = async (req, res) => {
       if (!row.length) return notFound(res);
       const m = row[0], canon = urlOf(m);
       if (u.searchParams.get('id') !== canon.split('/product/')[1]) { res.statusCode = 301; res.setHeader('Location', canon); return res.end(); }
-      return res.end(productPage(m, await listAll()));
+      return res.end(productPage(m, await listAll(), String(u.searchParams.get('action') || '').toLowerCase()));
     }
     return notFound(res);
   } catch (e) {

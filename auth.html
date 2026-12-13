@@ -39,7 +39,7 @@
 <link rel="preconnect" href="https://rnpbglinkpsikeszcjcl.supabase.co">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<script src="session-guard.js?v=6706fd2b"></script>
+<script src="session-guard.js?v=20261213-authredirect-otp"></script>
     <script src="permission-every.js?v=c0db5117"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
 <script src="supabase-constants.js"></script>
@@ -562,7 +562,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
         </div>
         <a class="help" href="info.html#contact" aria-label="Need help? Contact support">
             <span class="help-bubble">Need help?<br>I'm here!</span>
-            <span class="help-bot"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg><em>1</em></span>
+            <span class="help-bot"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg></span>
         </a>
     </div>
 
@@ -727,7 +727,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
         </div>
         <a class="help" href="info.html#contact" aria-label="Need help? Contact support">
             <span class="help-bubble">Need help?<br>I'm here!</span>
-            <span class="help-bot"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg><em>1</em></span>
+            <span class="help-bot"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg></span>
         </a>
     </div>
 
@@ -837,14 +837,14 @@ document.addEventListener('keydown', function(e){
             </div>
 
             <div id="admin-step-3" class="admin-step hidden-section">
-                <p class="step-desc">Step 3: Enter Admin Phone Number &amp; OTP</p>
+                <p class="step-desc">Step 3: Enter the fresh SMS OTP sent to your registered phone</p>
                 <div class="input-group">
                     <svg class="ic input-icon" aria-hidden="true"><use href="#i-handset-f"/></svg>
-                    <input type="text" id="admin-phone-otp" placeholder="Admin phone number">
+                    <input type="text" id="admin-phone-otp" placeholder="Registered Admin phone">
                 </div>
                 <div class="input-group" style="margin-top: 10px;">
                     <svg class="ic input-icon" aria-hidden="true"><use href="#i-shield"/></svg>
-                    <input type="text" id="admin-fixed-otp" placeholder="Enter 6-Digit OTP" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+                    <input type="text" id="admin-fixed-otp" placeholder="Enter 6-digit SMS OTP" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
                 </div>
                 <button type="button" class="btn-premium" id="admin-btn-step-3" style="margin-top: 10px; width: 100%;">Finalize & Login</button>
             </div>
@@ -905,7 +905,7 @@ if (mfMenuToggle) {
             setTimeout(function(){ var c = document.getElementById('mf-auth-cover'); if (c) { c.remove(); showView('login'); } }, 15000);
         }
 
-        // Footer-logo secret trigger (home.html): open login view + admin modal
+        // Explicit admin login route: this only opens the verification modal; server-side admin checks still control access.
         window._mfAdminOpen = params.get('admin') === '1';
 
         var panel = params.get('panel');
@@ -1272,7 +1272,7 @@ function mfShowAuthReason(){
 </script>
 <script src="push-notifications.js?v=81cb258c" defer></script>
 <script src="prod-utils.js?v=00ded7fb"></script>
-<script src="supabase-config.js?v=c6baf700"></script>
+<script src="supabase-config.js?v=20261213-adminsmsotp"></script>
 
 </body>
 </html>
