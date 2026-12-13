@@ -3143,6 +3143,12 @@ Object.assign(Actions, {
     const now = new Date().toISOString(); const paid = to==="paid"; let q;
     if(kind==="merchant") q = supabase.from("merchant_payouts").update({status:({processing:"Processing",paid:"Paid",failed:"Failed",on_hold:"On Hold"})[to], ...(paid?{paid_at:now, txn_ref:note}:{admin_note:note||null})}).eq("id", id);
     const _row = kind==="rider" ? payoutRows("rider").find(x=>String(x.id)===String(id)) : null;
+    // Legacy rider_payouts has no txn_ref column. Never mark it Paid without a
+    // durable transfer reference; route payment through admin_payout_requests.
+    if(kind==="rider" && _row && _row._src==="rider_payouts" && paid){
+      toast("This legacy rider payout cannot be marked Paid safely: its table has no transaction-reference field. Use a verified admin payout request instead.", "danger");
+      return;
+    }
     if(kind==="rider" && _row && _row._src==="rider_payouts") q = supabase.from("rider_payouts").update({ status:to, paid:paid, ...(paid?{paid_at:now}:{}) }).eq("id", _row._rawId);
     else if(kind==="rider") q = supabase.from("admin_payout_requests").update({request_status:({processing:"processing",paid:"completed",failed:"failed",on_hold:"on_hold"})[to], ...(paid?{processed_at:now, txn_ref:note}:{notes:note||null})}).eq("id", id);
     if(kind==="nurse") q = supabase.from("nurse_payouts").update({status:to, ...(paid?{processed_at:now, txn_ref:note}:{admin_note:note||null})}).eq("id", id);
