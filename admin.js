@@ -376,7 +376,7 @@ async function loadTransactionsFromDB(){
       payer:order?.customer||userById.get(String(d.user_id||""))?.name||"Customer account",
       amount:gatewayAmount>0?gatewayAmount:draftAmount,method:"FamGateway hosted checkout",
       destination:"Gateway settlement · bank settlement reference not stored in this record",
-      status,date:fmtDateTime(d.created_at),gatewayOrderId:d.gateway_order_id||"",
+      status,date:fmtDateTime(d.created_at),_createdAt:d.created_at||"",gatewayOrderId:d.gateway_order_id||"",
       utr:d.utr||"",paymentReference:d.gateway_order_id||d.id||"",source:"gateway_payment_drafts",
       verifiedAt:d.verified_at||null,expiresAt:d.expires_at||null,checkoutStartedAt:d.checkout_started_at||null
     };
@@ -389,10 +389,10 @@ async function loadTransactionsFromDB(){
       id:"SVC-GW-"+String(d.id||"").slice(-10),
       order:d.booking_id||"Service booking · not yet linked",
       type:String(d.service_type||"Healthcare")+" · FamGateway",
-      payer:"Patient / service booking",amount,
+      payer:userById.get(String(d.user_id||""))?.name||"Patient / service booking",amount,
       method:d.payment_method||"FamGateway hosted checkout",
       destination:"Gateway settlement · bank settlement reference not stored in this record",
-      status,date:fmtDateTime(d.created_at),gatewayOrderId:d.gateway_order_id||"",
+      status,date:fmtDateTime(d.created_at),_createdAt:d.created_at||"",gatewayOrderId:d.gateway_order_id||"",
       utr:d.utr||"",paymentReference:d.gateway_order_id||d.id||"",
       source:"service_payment_drafts",verifiedAt:d.verified_at||null,expiresAt:d.expires_at||null,
       _bookingId:d.booking_id||null
@@ -410,7 +410,7 @@ async function loadTransactionsFromDB(){
       method:cod?"Cash on Delivery":(o._raw?.payment_method||"Online · provider reference unavailable"),
       destination:cod?"Rider collection · remittance proof must be reconciled":"Payment provider settlement reference not stored on order",
       status:paid?(cod?"collected":"success"):(cod?"collection_pending":"verification_pending"),
-      date:o.date,gatewayOrderId:"",utr:o._raw?.payment_utr||"",
+      date:o.date,_createdAt:o._raw?.created_at||"",gatewayOrderId:"",utr:o._raw?.payment_utr||"",
       paymentReference:o._raw?.razorpay_payment_id||"",source:"orders",
       verifiedAt:o._raw?.payment_verified_at||null,expiresAt:null
     };
@@ -434,7 +434,7 @@ async function loadTransactionsFromDB(){
         method:cod?"Cash on Delivery":(method|| (b.service_payment_draft_id?"FamGateway service checkout":"Online · method not recorded")),
         destination:cod?"Partner collection · COD remittance must be reconciled":"Provider settlement destination not stored in booking record",
         status:failed?"failed":verified?(cod?"collected":"success"):(cod?"collection_pending":"verification_pending"),
-        date:fmtDateTime(b.created_at),gatewayOrderId:b.razorpay_order_id||"",
+        date:fmtDateTime(b.created_at),_createdAt:b.created_at||"",gatewayOrderId:b.razorpay_order_id||"",
         utr:b.payment_utr||"",paymentReference:b[referenceField]||b.razorpay_payment_id||b.service_payment_draft_id||"",
         source:kind+"_bookings",verifiedAt:b.payment_verified_at||null,expiresAt:null
       });
@@ -443,7 +443,7 @@ async function loadTransactionsFromDB(){
   pushService(lab.data,"Lab","test_price","razorpay_payment_id");
   pushService(nurse.data,"Nurse","total_amount","razorpay_payment_id");
   pushService(ambulance.data,"Ambulance","fare_final","razorpay_payment_id");
-  DATA.transactions=mapped.concat(serviceDraftRows,orderRows,serviceRows).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+  DATA.transactions=mapped.concat(serviceDraftRows,orderRows,serviceRows).sort((a,b)=>String(b._createdAt||"").localeCompare(String(a._createdAt||"")));
 }
 async function loadBeneficiariesFromDB(){
   if(!supabase) return;
