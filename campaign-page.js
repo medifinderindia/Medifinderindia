@@ -396,7 +396,15 @@
     });
   }
   function homeSponsoredCard(a) {
-    return '<button type="button" class="hm-sponsored" data-hm="sponsored" data-product="' + esc(a.product_id) + '" aria-label="Open sponsored product ' + esc(a.title || 'product') + '"><span class="hm-sponsored-label">SPONSORED</span><img src="' + esc(a.image_url) + '" alt="' + esc(a.title || 'Sponsored product') + '" loading="lazy" decoding="async"><span class="hm-sponsored-copy"><b>' + esc(a.title || 'Featured health product') + '</b><small>View product <i class="fa-solid fa-arrow-right"></i></small></span></button>';
+    var action = String(a.btn_action || '').trim();
+    var productMatch = /(?:[?&#])id=(\d+)/i.exec(action);
+    var productId = productMatch ? productMatch[1] : '';
+    var href = action || (productId ? 'user.html#sponsored/' + encodeURIComponent(productId) : 'user.html');
+    var title = a.title || 'Sponsored offer';
+    var media = /\.(mp4|webm|mov)(?:[?#]|$)/i.test(a.custom_image_url || '')
+      ? '<video src="' + esc(a.custom_image_url) + '" muted playsinline autoplay loop preload="metadata"></video>'
+      : '<img src="' + esc(a.custom_image_url || '') + '" alt="' + esc(title) + '" loading="lazy" decoding="async">';
+    return '<a class="hm-sponsored hm-admin-sponsored" data-hm="admin-sponsored" href="' + esc(href) + '" aria-label="' + esc(title) + '"><span class="hm-sponsored-label">' + esc(a.tag || 'SPONSORED') + '</span>' + media + '<span class="hm-sponsored-copy"><b>' + esc(title) + '</b>' + (a.subtitle ? '<small>' + esc(a.subtitle) + '</small>' : '') + '<small>' + esc(a.btn_text || 'Shop Now') + ' <i class="fa-solid fa-arrow-right"></i></small></span></a>';
   }
   function paintHome(host) {
     if (!hm.items.length && !hm.ads.length) { host.innerHTML = ''; document.body.classList.remove('mf-cp-home'); return; }
@@ -415,18 +423,29 @@
   function loadHome(force) {
     var host = $('mf-home-campaigns'); if (!host || !sb()) return;
     if (!force && Date.now() - hm.at < 30000) return; hm.at = Date.now();
-    Promise.all([sb().rpc('mf_campaign_home'), sb().from('sponsored_banner_ads').select('id,product_id,image_url,title,expires_at').eq('status','active').gt('expires_at',new Date().toISOString()).order('verified_at',{ascending:false}).limit(4)]).then(function (results) {
+    Promise.all([
+      sb().rpc('mf_campaign_home'),
+      sb().from('sponsored_products').select('id,title,subtitle,tag,btn_text,btn_action,show_on,use_custom_image,custom_image_url,is_active,valid_until,sort_order')
+        .eq('is_active', true).in('show_on', ['home', 'both']).eq('use_custom_image', true)
+        .not('custom_image_url', 'is', null).or('valid_until.is.null,valid_until.gte.' + new Date().toISOString().slice(0,10))
+        .order('sort_order', { ascending: true }).limit(4)
+    ]).then(function (results) {
       var r = results[0], b = results[1];
       if (!r.error && r.data) { hm.off = Date.parse(r.data.server_now) - Date.now(); hm.items = r.data.items || []; }
-      if (!b.error) hm.ads = (b.data || []).filter(function (a) { return safeImg(a.image_url) && a.product_id; });
+      if (!b.error) hm.ads = (b.data || []).filter(function (a) { return safeWeb(a.custom_image_url); });
       paintHome(host);
     }, function () {});
   }
   function wireHome() {
     var host = $('mf-home-campaigns'); if (!host || host.__mfWired) return; host.__mfWired = true;
     host.addEventListener('click', function (e) {
-      var sponsored = e.target.closest('[data-hm="sponsored"]');
-      if (sponsored) { e.preventDefault(); e.stopPropagation(); var pid = sponsored.getAttribute('data-product'); if (!$('page-campaign')) { window.location.href = 'user.html#sponsored/' + encodeURIComponent(pid); return; } openSponsoredProduct(pid); return; }
+      var adminSponsored = e.target.closest('[data-hm="admin-sponsored"]');
+      if (adminSponsored) {
+        var href = adminSponsored.getAttribute('href') || 'user.html';
+        if (/^https:\/\//i.test(href)) { window.open(href, '_blank', 'noopener,noreferrer'); }
+        else { window.location.href = href; }
+        return;
+      }
       var t = e.target.closest('[data-hm="open"]'); if (!t) return;
       e.preventDefault(); e.stopPropagation();
       var id = t.getAttribute('data-id');
