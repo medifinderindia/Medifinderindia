@@ -98,6 +98,11 @@ async function createChallenge(
   const claims = jwtClaims(accessToken);
   const userId = String(claims.sub || ""), sessionId = String(claims.session_id || "");
   if (!userId || !sessionId) throw new Error("Admin session is missing required claims.");
+  const { data: recent } = await adminClient.from("admin_otp_challenges").select("created_at")
+    .eq("user_id", userId).order("created_at", { ascending: false }).limit(1);
+  if (recent?.[0]?.created_at && Date.now() - new Date(recent[0].created_at).getTime() < 60_000) {
+    throw new Error("Please wait 60 seconds before requesting another Admin OTP.");
+  }
   const challengeId = crypto.randomUUID(), code = randomOtp();
   const hash = await otpHash(challengeId, code, ticketSecret);
   const { error: insertError } = await adminClient.from("admin_otp_challenges").insert({
@@ -152,18 +157,17 @@ async function getInvitedAdminPhone(adminClient: ReturnType<typeof makeClient>, 
     .eq("email", email).maybeSingle();
   if (error || !row || row.status !== "active") throw new Error("This is not an active Admin account.");
   if (row.auth_user_id && row.auth_user_id !== user.id) throw new Error("Admin account is linked to a different login.");
-  const { data: contact } = await adminClient.from("admin_invite_contacts").select("phone").eq("admin_id", row.id).maybeSingle();
-  const phone = String(contact?.phone || row.phone || "");
+  const { data: privatePhone, error: phoneError } = await adminClient.rpc("admin_auth_get_phone", { p_email: email });
+  if (phoneError) throw new Error("Could not read the approved Admin phone number.");
+  const phone = String(privatePhone || row.phone || "");
   if (!normalizePhone(phone)) throw new Error("No approved phone number is configured for this Admin. Contact the Owner.");
   return { row, phone };
 }
 async function registerVerifiedAdminSession(accessToken: string, supabaseUrl: string, serviceKey: string) {
   const claims = jwtClaims(accessToken);
   const userId = String(claims.sub || ""), sessionId = String(claims.session_id || "");
-  if (!userId || !sessionId || claims.aal !== "aal1") {
-    // This custom SMS challenge is the second proof; the final token remains
-    // the normal authenticated session, and the DB allow-list records OTP proof.
-  }
+  if (!userId || !sessionId) throw new Error("Admin session is missing required claims.");
+  // The SMS OTP is verified server-side and consumed once before this grant.
   const adminClient = makeClient(supabaseUrl, serviceKey);
   const { data: authData, error: authError } = await adminClient.auth.getUser(accessToken);
   const user = authData?.user;
