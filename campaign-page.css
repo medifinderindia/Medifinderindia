@@ -467,3 +467,96 @@ body.mf-cp-home #mf-offers{display:none!important}
 #page-campaign .cp-campaign-legal{color:#16834a!important}
 #page-campaign .cp-campaign-legal a,#page-campaign .cp-campaign-legal details summary{color:#16834a!important}
 @media(prefers-reduced-motion:reduce){#page-campaign .cp-campaign-marquee-track{animation:none!important}}
+
+
+/* Campaign landing page: campaign-first header, one soft background artwork, colourful category tiles */
+#page-campaign .cp-header .cp-brand{display:none!important}
+#page-campaign .cp-header .cp-campaign-header-title{
+  display:block!important;flex:1 1 auto;min-width:0;max-width:none!important;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:15px!important;font-weight:850!important;color:#202a35!important;
+}
+#page-campaign .cp-header{gap:9px!important}
+#page-campaign .cp-campaign-surface{
+  position:relative;isolation:isolate;min-height:100%;overflow:hidden;
+  background:linear-gradient(rgba(248,250,252,.88),rgba(248,250,252,.94))!important;
+}
+#page-campaign .cp-campaign-surface:before{
+  content:"";display:block!important;position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background-image:var(--cp-campaign-bg);background-position:center top;background-repeat:no-repeat;
+  background-size:cover!important;opacity:.14!important;filter:none!important;
+}
+#page-campaign .cp-campaign-surface:after{display:none!important}
+#page-campaign .cp-info.cp-info-art{
+  min-height:0!important;margin:0 auto 14px!important;padding:14px 15px!important;
+  background:rgba(255,255,255,.88)!important;background-image:none!important;
+  border:1px solid rgba(255,255,255,.9)!important;border-radius:18px!important;
+  box-shadow:0 5px 20px rgba(20,30,45,.08)!important;
+}
+#page-campaign .cp-info-shade{display:none!important}
+#page-campaign .cp-info-content{position:relative;z-index:1}
+#page-campaign .cp-info-content>h1{display:none!important}
+#page-campaign .cp-campaign-marquee{
+  width:100%;overflow:hidden;margin:0 0 12px!important;
+  mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);
+}
+#page-campaign .cp-campaign-marquee-track{
+  display:flex;align-items:center;gap:9px;width:max-content;
+  animation:cpCampaignTicker 20s linear infinite!important;
+}
+#page-campaign .cp-campaign-tag{
+  display:inline-flex;align-items:center;min-height:34px;padding:8px 14px!important;
+  border:0!important;border-radius:999px!important;color:#fff!important;
+  font-size:12px!important;font-weight:850!important;white-space:nowrap;
+  box-shadow:0 3px 10px rgba(25,35,50,.10);
+}
+#page-campaign .cp-campaign-tag.tag-0{background:linear-gradient(120deg,#d72648,#a71939)!important}
+#page-campaign .cp-campaign-tag.tag-1{background:linear-gradient(120deg,#159b68,#087b50)!important}
+#page-campaign .cp-campaign-tag.tag-2{background:linear-gradient(120deg,#ef8a20,#d65b12)!important}
+#page-campaign .cp-campaign-tag.tag-3{background:linear-gradient(120deg,#4779d5,#3155a8)!important}
+#page-campaign .cp-campaign-tag.tag-4{background:linear-gradient(120deg,#8757c5,#62359e)!important}
+#page-campaign .cp-campaign-tag.tag-5{background:linear-gradient(120deg,#078e9c,#086c7b)!important}
+#page-campaign .cp-info-content>.cp-campaign-discount{margin:0 0 6px!important;color:#b51e35!important;font-weight:850!important}
+#page-campaign .cp-info-content>.cp-campaign-description{margin:0!important;color:#505b68!important;line-height:1.5}
+#page-campaign .cp-info-content .cp-meta{margin-top:10px!important;display:flex;flex-wrap:wrap;gap:7px 12px;align-items:center}
+#page-campaign .cp-info-content .cp-status{font-weight:850}
+#page-campaign .cp-info-content .cp-count{margin-top:12px!important}
+#page-campaign .cp-sec.cp-themed .cp-tile{
+  min-width:0!important;padding:10px!important;border:0!important;border-radius:17px!important;
+  color:#fff!important;box-shadow:0 5px 16px rgba(27,38,55,.12)!important;
+  background:linear-gradient(145deg,#e64c66,#b71e43)!important;
+}
+#page-campaign .cp-sec.cp-themed .cp-tile:nth-child(6n+2){background:linear-gradient(145deg,#29a88a,#08785f)!important}
+#page-campaign .cp-sec.cp-themed .cp-tile:nth-child(6n+3){background:linear-gradient(145deg,#f0a13b,#d45b18)!important}
+#page-campaign .cp-sec.cp-themed .cp-tile:nth-child(6n+4){background:linear-gradient(145deg,#6589e8,#3a55b1)!important}
+#page-campaign .cp-sec.cp-themed .cp-tile:nth-child(6n+5){background:linear-gradient(145deg,#a66bd2,#7040a9)!important}
+#page-campaign .cp-sec.cp-themed .cp-tile:nth-child(6n){background:linear-gradient(145deg,#28a7b3,#147080)!important}
+#page-campaign .cp-sec.cp-themed .cp-tile .nm,
+#page-campaign .cp-sec.cp-themed .cp-tile .cp-tile-cta{color:#fff!important}
+#page-campaign .cp-sec.cp-themed .cp-tile .cp-tile-off{background:rgba(255,255,255,.94)!important;color:#a51f3d!important;border-radius:8px!important}
+#page-campaign .cp-sponsor-section{background:rgba(255,255,255,.9)!important;border-radius:17px!important}
+#page-campaign .cp-sponsor-tier{width:100%!important}
+#page-campaign .cp-sponsor-track{width:100%!important;justify-content:center!important;gap:12px!important;flex-wrap:wrap!important;animation:none!important}
+#page-campaign .cp-partner{flex:1 1 0!important;width:auto!important;max-width:190px!important;min-width:0!important}
+#page-campaign .cp-partner-logo{width:100%!important;max-width:190px!important;height:58px!important}
+#page-campaign .cp-campaign-legal{
+  display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 22px;
+  margin:18px auto 0!important;padding:14px 12px!important;
+  border-top:1px solid rgba(40,60,75,.13);color:#16834a!important;text-align:center;
+}
+#page-campaign .cp-campaign-legal details{margin:0!important}
+#page-campaign .cp-campaign-legal summary,#page-campaign .cp-campaign-legal a{
+  color:#16834a!important;font-weight:800!important;text-decoration:none!important;
+}
+#page-campaign .cp-campaign-legal details>div{max-width:760px;text-align:left;color:#46515d}
+#page-campaign .cp-campaign-legal .cp-copyright{flex-basis:100%;font-size:11px;color:#707984;margin-top:3px}
+@media(max-width:480px){
+ #page-campaign .cp-header .cp-campaign-header-title{font-size:13px!important}
+ #page-campaign .cp-campaign-surface:before{background-size:cover!important}
+ #page-campaign .cp-info.cp-info-art{padding:12px!important}
+ #page-campaign .cp-partner{flex:1 1 calc(50% - 8px)!important;max-width:calc(50% - 8px)!important}
+ #page-campaign .cp-partner-logo{height:48px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ #page-campaign .cp-campaign-marquee-track{animation:none!important}
+}
