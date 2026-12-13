@@ -407,11 +407,18 @@
     return '<a class="hm-sponsored hm-admin-sponsored" data-hm="admin-sponsored" href="' + esc(href) + '" aria-label="' + esc(title) + '"><span class="hm-sponsored-label">' + esc(a.tag || 'SPONSORED') + '</span>' + media + '<span class="hm-sponsored-copy"><b>' + esc(title) + '</b>' + (a.subtitle ? '<small>' + esc(a.subtitle) + '</small>' : '') + '<small>' + esc(a.btn_text || 'Shop Now') + ' <i class="fa-solid fa-arrow-right"></i></small></span></a>';
   }
   function paintHome(host) {
+    if (host.__mfRotateTimer) { clearInterval(host.__mfRotateTimer); host.__mfRotateTimer = null; }
     if (!hm.items.length && !hm.ads.length) { host.innerHTML = ''; document.body.classList.remove('mf-cp-home'); return; }
-    var slides = hm.ads.map(function(a){return '<div class="mf-deal-rotator-slide mf-deal-sponsored-slide">'+homeSponsoredCard(a)+'</div>';}).concat(hm.items.map(function(c){return '<div class="mf-deal-rotator-slide">'+homeCard(c)+'</div>'; }));
-    host.innerHTML = '<section class="mf-deal-rotator" aria-label="Today’s Hot Deals"><div class="mf-deal-rotator-heading"><h2><span class="mf-hot-icon">🔥</span> Today’s <em>Hot Deals</em></h2><span class="mf-hot-caption">Limited-time offers</span></div><div class="mf-deal-rotator-track">' + slides.join('') + '</div></section>';
+    var campaignSlides = hm.items.map(function(c){return '<div class="mf-deal-rotator-slide">'+homeCard(c)+'</div>';});
+    var campaignSection = campaignSlides.length
+      ? '<section class="mf-deal-rotator" aria-label="Today’s Hot Deals"><div class="mf-deal-rotator-heading"><h2><span class="mf-hot-icon">🔥</span> Today’s <em>Hot Deals</em></h2><span class="mf-hot-caption">Limited-time offers</span></div><div class="mf-deal-rotator-track">' + campaignSlides.join('') + '</div></section>'
+      : '';
+    var sponsoredSection = hm.ads.length
+      ? '<section class="mf-home-sponsored-section" aria-label="Sponsored advertisements"><div class="mf-home-sponsored-heading"><h2>Sponsored</h2><span>Featured offers</span></div><div class="mf-home-sponsored-list">' + hm.ads.map(homeSponsoredCard).join('') + '</div></section>'
+      : '';
+    host.innerHTML = campaignSection + sponsoredSection;
     document.body.classList.add('mf-cp-home');
-    var track=host.querySelector('.mf-deal-rotator-track'), index=0, resumeTimer=null, realCount=slides.length;
+    var track=host.querySelector('.mf-deal-rotator-track'), index=0, resumeTimer=null, realCount=campaignSlides.length;
     if(track&&realCount>1){track.appendChild(track.children[0].cloneNode(true));}
     function stop(){if(host.__mfRotateTimer){clearInterval(host.__mfRotateTimer);host.__mfRotateTimer=null;}if(resumeTimer){clearTimeout(resumeTimer);resumeTimer=null;}}
     function start(){stop();if(!track||realCount<2||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;host.__mfRotateTimer=setInterval(function(){index++;if(index>=realCount){var first=track.children[0];track.scrollTo({left:first.offsetLeft-track.offsetLeft,behavior:'smooth'});setTimeout(function(){track.scrollLeft=0;index=0;},420);return;}var slide=track.children[index];if(slide)track.scrollTo({left:slide.offsetLeft-track.offsetLeft,behavior:'smooth'});},3400);}
