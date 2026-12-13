@@ -2291,12 +2291,6 @@ const Actions = {
     }
     render(); toast("Marked as paid");
   },
-  "refund-process": async (el)=>{ const r=DATA.refunds.find(x=>x.id===el.dataset.id); if(!r) return;
-    const { error } = await supabase.from('cancelled_orders').update({ status:'Refunded', refund_amount:r.amount, refunded_at:new Date().toISOString() }).eq('id', r.id);
-    if(error){ toast("Failed: "+error.message,"danger"); return; }
-    r.status="processed"; render(); toast("Refund processed");
-  },
-
   "coupon-add": ()=> openModal("Create coupon", `
       <div class="field-row"><div class="field"><label>Code</label><input id="cCode" placeholder="e.g. SAVE20"></div>
       <div class="field"><label>Type</label><select id="cType"><option value="percent">Percentage</option><option value="fixed">Fixed amount</option></select></div></div>
