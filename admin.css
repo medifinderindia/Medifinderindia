@@ -8,9 +8,9 @@
   --line:#DCE7E4;
   --line-strong:#C3D3CF;
 
-  --brand:#0E5C52;
-  --brand-dark:#083A34;
-  --brand-light:#E1F1EC;
+  --brand:#E10600;
+  --brand-dark:#3A1111;
+  --brand-light:#FCE8E7;
   --brand-contrast:#FFFFFF;
 
   --gold:#A9782E;
@@ -32,7 +32,7 @@
 
   --shadow-1: 0 1px 2px rgba(18,33,31,0.05), 0 4px 14px rgba(18,33,31,0.04);
   --shadow-2: 0 10px 30px rgba(18,33,31,0.12);
-  --grad-brand: linear-gradient(135deg,#0E5C52 0%,#0A453D 100%);
+  --grad-brand: linear-gradient(135deg,#E10600 0%,#B30000 100%);
   --grad-gold: linear-gradient(135deg,#C99A47 0%,#A9782E 100%);
   --ease: cubic-bezier(.22,.8,.3,1);
 
@@ -826,3 +826,9 @@ tbody td:has(.empty), tbody td[colspan]{ white-space:normal; max-width:none; }
   /* a map must not swallow the swipe that scrolls the page */
   .leaflet-box, .map-box{ touch-action:pan-y; }
 }
+
+/* Advanced admin navigation icon system */
+.nav-item .ic svg,.bn-item .ic svg,.qa-ic svg{width:18px;height:18px;display:block;flex:0 0 18px}
+.nav-item.active .ic svg{stroke:currentColor}
+.bn-item .ic{display:flex;align-items:center;justify-content:center}
+@media(max-width:760px){.nav-item .ic svg{width:19px;height:19px}}
