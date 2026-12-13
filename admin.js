@@ -4885,20 +4885,34 @@ function guardAction(name, fn){
 Object.keys(Actions).forEach(k=>{ Actions[k] = guardAction(k, Actions[k]); });
 
 const ROLE_RULES = {
-  "Operations Admin": { deny:["finance","payout","payment","adminroles"], denyActs:/^(pay-|payout-|refund-|ledger-|comm-)/ },
-  "Finance Admin":    { allow:["dashboard","orders","finance","payout","payment","reports"], allowActs:/^(pay-|payout-|refund-|ledger-|comm-|report-|invoice-|receipt-)/ },
-  "Support Admin":    { allow:["dashboard","orders","support","reviews"], allowActs:/^(ticket-|review-)/ },
-  "Read-only Admin":  { readOnly:true, deny:["adminroles"] },
+  "Operations Admin": {
+    allow:["dashboard","users","merchants","riders","products","orders","notifications","kyc","fleet","delivery","deliveryanalytics","prescriptions","booking","coupons","reviews","reports","support"],
+    denyActs:/^(pay-|payout-|refund-|ledger-|comm-|admin-|system-)/
+  },
+  "Finance Admin": {
+    allow:["dashboard","orders","finance","payout","payment","booking","reports"],
+    allowActs:/^(pay-|payout-|refund-|ledger-|comm-|report-|invoice-|receipt-)/
+  },
+  "Support Admin": {
+    allow:["dashboard","users","merchants","orders","notifications","booking","reviews","support","reports"],
+    allowActs:/^(ticket-|review-|support-|order-help-|notify-)/
+  },
+  "Read-only Admin": {
+    readOnly:true,
+    deny:["adminroles","system"]
+  },
 };
 const READ_SAFE = /^(logout|doc-open|fleet-|analytics-|report-|receipt-|invoice-|ledger-export|emg-goto|health-check|theme-)|-(view|detail|history)$/;
 function roleRule(){
-  const r = (DATA.me && DATA.me.role) || "Admin";
-  if(r==="Admin" || r==="Super Admin") return null;
-  return ROLE_RULES[r] || { readOnly:true, deny:["adminroles"] };
+  const r = String((DATA.me && DATA.me.role) || "");
+  const em = String((DATA.me && DATA.me.email) || "").toLowerCase();
+  if(em===MAIN_ADMIN_EMAIL || r==="Super Admin") return null;
+  return ROLE_RULES[r] || { readOnly:true, allow:["dashboard","reports"], deny:["adminroles","system"] };
 }
 function isSuperAdmin(){
   const em = String((DATA.me && DATA.me.email) || "").toLowerCase();
-  return em===MAIN_ADMIN_EMAIL || roleRule()===null;
+  const role = String((DATA.me && DATA.me.role) || "");
+  return em===MAIN_ADMIN_EMAIL || role==="Super Admin";
 }
 function navAllowed(id){
   const r = roleRule(); if(!r || id==="logout") return true;
