@@ -82,10 +82,11 @@ async function sendSms(phone: string, code: string) {
     headers: { Authorization: "Basic " + auth, "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(payload),
   });
-  const raw = await response.text();
-  if (!response.ok) throw new Error("SMS Gateway rejected Admin OTP (HTTP " + response.status + ").");
-  // Do not return provider response or OTP to the browser.
-  return raw.slice(0, 0);
+  if (!response.ok) {
+    await response.text();
+    throw new Error("SMS Gateway rejected Admin OTP (HTTP " + response.status + ").");
+  }
+  await response.text(); // Never expose provider response or OTP to the browser.
 }
 async function createChallenge(
   adminClient: ReturnType<typeof makeClient>,
