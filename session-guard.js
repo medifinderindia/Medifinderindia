@@ -91,6 +91,11 @@
 
     var p = location.pathname.toLowerCase();
     var isHome = /(^|\/)home\.html$/.test(p);
+    var isAuth = /(^|\/)auth\.html$/.test(p);
+    var authParams = new URLSearchParams(location.search || "");
+    var isAdminLoginRoute = isAuth && authParams.get("admin") === "1";
+    var isOAuthReturn = isAuth && (authParams.get("oauth") === "google" || /access_token=|code=/.test(location.hash || ""));
+    var isRecoveryReturn = isAuth && /type=recovery|error=access_denied/.test((location.search || "") + (location.hash || ""));
     var isPublic = /(^|\/)(home|auth|index)\.html$/.test(p) || /\/$/.test(p);
 
     try {
@@ -105,13 +110,16 @@
             if (!isPublic) { location.replace('home.html'); }
         } else if (keys.length) {
             touch();
-            // (2) home.html is PUBLIC ONLY: a logged-in person is sent to their own page.
-            if (isHome) {
+            // A signed-in visitor must not see Login / Sign Up again. Keep the
+            // explicit Admin entry route and OAuth / recovery callbacks intact.
+            if (isAuth && !isAdminLoginRoute && !isOAuthReturn && !isRecoveryReturn) {
+                go(routeFor(readUser()) || 'home.html');
+            } else if (isHome) {
                 var dest = routeFor(readUser());
                 // keep a shared product link (?product=ID) when sending a logged-in user to user.html
                 var pm = location.search.match(/[?&]product=([^&#]+)/);
                 if (dest === 'user.html' && pm) dest += '?product=' + pm[1];
-                go(dest || 'index.html');       // unknown service type -> splash resolves it from the DB
+                go(dest || 'index.html');
             }
         }
     } catch (e) {}
@@ -121,6 +129,7 @@
         if (!ev.persisted) return;
         var has = sbKeys().length > 0;
         if (!isPublic && !has) { go('home.html'); }
+        else if (isAuth && has && !isAdminLoginRoute && !isOAuthReturn && !isRecoveryReturn) { go(routeFor(readUser()) || 'home.html'); }
         else if (isHome && has) { go(routeFor(readUser()) || 'index.html'); }
     });
 
