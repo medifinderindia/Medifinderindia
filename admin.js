@@ -466,6 +466,8 @@ async function loadRefundsFromDB(){
     selectAllAdminRows('cancelled_orders','*',q=>q.order('created_at',{ascending:false}))
   ]);
   if(requests.error && legacy.error){ toast("Could not load refund records: "+requests.error.message+" · "+legacy.error.message,"danger"); return; }
+  if(requests.error) toast("New refund requests could not be loaded: "+requests.error.message,"danger");
+  if(legacy.error) toast("Legacy refund history could not be loaded: "+legacy.error.message,"danger");
   const current=(requests.data||[]).map(r=>({
     id:r.id, order:r.order_id, customer:r.customer_name||r.customer_email||"Customer",
     amount:Number(r.refund_amount||0), reason:r.cancellation_reason||"—",
@@ -5023,6 +5025,7 @@ Actions["product-add-save"] = async ()=>{
   const weightRaw=$("#apWeight").value, weight=weightRaw===""?null:Number(weightRaw), expiry=$("#apExpiry").value||null, imageUrl=$("#apImage").value.trim();
   if(!merchant){ toast("Select a valid merchant","danger"); return; }
   if(!name){ toast("Enter the product name","danger"); return; }
+  if(DATA.products.some(p=>Number(p._merchantId)===merchantId&&String(p.name||"").trim().toLowerCase()===name.toLowerCase())){ toast("This merchant already has a product with the same name. Check the existing catalogue first.","danger"); return; }
   if(!Number.isFinite(mrp)||mrp<=0||!Number.isFinite(selling)||selling<=0||selling>mrp){ toast("Enter valid prices. Selling price cannot exceed MRP.","danger"); return; }
   if(!Number.isInteger(stock)||stock<0){ toast("Enter a valid stock quantity","danger"); return; }
   if(weight!==null&&(!Number.isFinite(weight)||weight<=0)){ toast("Enter a valid product weight in kg","danger"); return; }
