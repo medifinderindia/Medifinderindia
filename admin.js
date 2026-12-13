@@ -1401,7 +1401,8 @@ VIEWS.products = () => {
   return `
   <div class="view-head"><h1>Product / Medicine Management</h1><p>Organize the catalogue by category, brand and prescription requirement.</p></div>
   ${toolbarTabs("products", PRODUCT_TABS)}
-  <div class="view-toolbar">${toolbarSearch("products","Search product, category or brand")}</div>
+  <div class="view-toolbar">${toolbarSearch("products","Search product, category or brand")}
+    <button class="btn primary" data-act="product-add">＋ Add Product for Merchant</button></div>
   <div class="card"><div class="card-body pad0" id="tablewrap-products">
     ${renderTable("products",[
       {key:"name",label:"Product",render:r=>medCell(r)},
@@ -4957,6 +4958,75 @@ function isSuperAdmin(){
   const em = String((DATA.me && DATA.me.email) || "").toLowerCase();
   return em===MAIN_ADMIN_EMAIL || roleRule()===null;
 }
+/* Admin-created merchant catalogue entries use the existing medicines table and its RLS guard. */
+Actions["product-add"] = ()=>{
+  const merchantOptions=DATA.merchants.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} · #${esc(m.id)} · ${esc(m.status||"status unknown")}</option>`).join("");
+  openModal("Add Product for Merchant",`
+    <div class="hint" style="margin-bottom:12px">The product is linked to the selected merchant. Unverified merchants' products remain hidden until their required verification is complete.</div>
+    <div class="field"><label>Merchant / Pharmacy *</label><select id="apMerchant"><option value="">Select merchant</option>${merchantOptions}</select></div>
+    <div class="field"><label>Product Name *</label><input id="apName" maxlength="180" placeholder="e.g. Paracetamol 500 mg"></div>
+    <div class="field-row">
+      <div class="field"><label>Category *</label><select id="apCategory"><option>Tablet</option><option>Capsule</option><option>Syrup</option><option>Other</option></select></div>
+      <div class="field"><label>Brand</label><input id="apBrand" maxlength="100" placeholder="Brand name"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>MRP (₹) *</label><input id="apMrp" type="number" min="0.01" step="0.01" placeholder="0.00"></div>
+      <div class="field"><label>Selling Price (₹) *</label><input id="apSelling" type="number" min="0.01" step="0.01" placeholder="0.00"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Stock Quantity *</label><input id="apStock" type="number" min="0" step="1" value="0"></div>
+      <div class="field"><label>Unit Type</label><select id="apUnit"><option>Strip</option><option>Piece</option><option>Bottle</option><option>Pack</option><option>Box</option></select></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Generic Name</label><input id="apGeneric" maxlength="160"></div>
+      <div class="field"><label>Strength / Dosage</label><input id="apStrength" maxlength="80" placeholder="500 mg"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Pack Size</label><input id="apPack" maxlength="80" placeholder="10 tablets"></div>
+      <div class="field"><label>Weight (kg)</label><input id="apWeight" type="number" min="0" step="0.001" placeholder="0.05"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Batch Number</label><input id="apBatch" maxlength="80"></div>
+      <div class="field"><label>Expiry Date</label><input id="apExpiry" type="date" min="${new Date().toISOString().slice(0,10)}"></div>
+    </div>
+    <div class="field"><label>Product Image URL</label><input id="apImage" type="url" placeholder="https://..."></div>
+    <div class="field"><label>Description</label><textarea id="apDescription" maxlength="1200" placeholder="Product details"></textarea></div>
+    <div class="field"><label class="chk"><input id="apRx" type="checkbox"> Prescription required (Rx)</label></div>
+    <div class="hint">Admin-created records are saved as Pending when the merchant is not fully verified. Stock, price and batch information must match the merchant's actual inventory.</div>
+  `,`<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="product-add-save">Save Product</button>`);
+};
+Actions["product-add-save"] = async ()=>{
+  const merchantId=Number($("#apMerchant").value), merchant=DATA.merchants.find(m=>Number(m.id)===merchantId);
+  const name=$("#apName").value.trim(), mrp=Number($("#apMrp").value), selling=Number($("#apSelling").value), stock=Number($("#apStock").value);
+  const weightRaw=$("#apWeight").value, weight=weightRaw===""?null:Number(weightRaw), expiry=$("#apExpiry").value||null, imageUrl=$("#apImage").value.trim();
+  if(!merchant){ toast("Select a valid merchant","danger"); return; }
+  if(!name){ toast("Enter the product name","danger"); return; }
+  if(!Number.isFinite(mrp)||mrp<=0||!Number.isFinite(selling)||selling<=0||selling>mrp){ toast("Enter valid prices. Selling price cannot exceed MRP.","danger"); return; }
+  if(!Number.isInteger(stock)||stock<0){ toast("Enter a valid stock quantity","danger"); return; }
+  if(weight!==null&&(!Number.isFinite(weight)||weight<=0)){ toast("Enter a valid product weight in kg","danger"); return; }
+  if(imageUrl&&!/^https:\/\//i.test(imageUrl)){ toast("Use a secure HTTPS image URL","danger"); return; }
+  if(expiry&&expiry<new Date().toISOString().slice(0,10)){ toast("Expiry date cannot be in the past","danger"); return; }
+  const merchantVerified=["approved","active","verified"].includes(String(merchant.status||"").toLowerCase())&&String(merchant.license||"").toLowerCase()==="verified";
+  const rx=$("#apRx").checked, category=$("#apCategory").value;
+  const payload={
+    merchant_id:merchantId, product_name:name, name, brand_name:$("#apBrand").value.trim()||null,
+    category, sub_category:category, product_type:"Medicine", dosage_form:category,
+    generic_name:$("#apGeneric").value.trim()||null, strength:$("#apStrength").value.trim()||null,
+    dosage:$("#apStrength").value.trim()||null, pack_size:$("#apPack").value.trim()||null,
+    mrp, selling_price:selling, unit_price:selling, stock_qty:stock, unit_type:$("#apUnit").value,
+    weight_kg:weight, batch_number:$("#apBatch").value.trim()||null, expiry_date:expiry,
+    image_url:imageUrl||"", description:$("#apDescription").value.trim()||"",
+    is_rx:rx, prescription_req:rx?"Yes":"No", status:merchantVerified?"Approved":"Pending",
+    admin_approved:merchantVerified, is_visible:merchantVerified, min_stock_alert:5,
+    extra_details:{created_by_admin:true, created_for_merchant:merchantId}
+  };
+  const {data,error}=await supabase.from("medicines").insert(payload).select("id").single();
+  if(error){ toast("Product was not saved: "+error.message,"danger"); return; }
+  await logAdminAction(`Created product ${name} for merchant #${merchantId} (product #${data.id})`);
+  await loadProductsFromDB(); closeModal(); render();
+  toast(merchantVerified?"Product added and published":"Product added as Pending; merchant verification is required","success");
+};
+
 function navAllowed(id){
   const r = roleRule(); if(!r || id==="logout") return true;
   if(r.allow) return r.allow.includes(id);
