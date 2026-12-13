@@ -196,13 +196,14 @@
       var logo = u ? '<a class="cp-partner-logo" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer sponsored" data-cp="sp">' + im + '</a>' : '<span class="cp-partner-logo">' + im + '</span>';
       return '<div class="cp-partner">' + logo + (p.name ? '<span class="cp-partner-name">' + esc(p.name) + '</span>' : '') + '</div>';
     }
-    var rows = groups.map(function(k) {
-      var g = seen[k], cards = g.items.map(item).join('');
-      var moving = g.items.length > 4;
-      return '<div class="cp-sponsor-tier"><div class="cp-sponsor-tier-title">' + esc(g.label) + '</div><div class="cp-sponsor-viewport"><div class="cp-sponsor-track' + (moving ? ' is-moving' : '') + '">' + cards + (moving ? cards : '') + '</div></div></div>';
+    var flat = groups.map(function(k) { return seen[k].items.map(function(p) { return { partner:p, label:seen[k].label }; }); }).reduce(function(a,b){return a.concat(b);},[]);
+    var cards = flat.map(function(x) {
+      var p=x.partner, im='<img src="' + esc(safeImg(p.logo)) + '" alt="' + esc(p.name || 'Campaign partner') + '" loading="lazy">', u=safeWeb(p.url);
+      var logo=u?'<a class="cp-partner-logo" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer sponsored" data-cp="sp">' + im + '</a>':'<span class="cp-partner-logo">' + im + '</span>';
+      return '<div class="cp-partner">' + logo + (p.name?'<span class="cp-partner-name">' + esc(p.name) + '</span>':'') + '<span class="cp-partner-tag">' + esc(x.label) + '</span></div>';
     }).join('');
     return '<section class="cp-sec cp-sponsor-section" aria-label="Campaign sponsors">' +
-      '<div class="cp-sec-h"><h2>' + esc(s.title || 'Campaign partners') + '</h2></div>' + rows + '</section>';
+      '<div class="cp-sec-h"><h2>' + esc(s.title || 'Campaign partners') + '</h2></div><div class="cp-sponsor-viewport"><div class="cp-partners">' + cards + '</div></div></section>';
   }
   function campaignTags(c) {
     var s = status(c), lbl = { live: 'Offer is going on', scheduled: 'Offer starts soon', ended: 'Offer ended' }[s];
@@ -213,8 +214,9 @@
   }
   function infoCard(c) {
     var s = status(c), lbl = { live: 'Live now', scheduled: 'Starts soon', ended: 'Ended' }[s];
-    return '<section class="cp-info cp-info-art"><div class="cp-info-content">' +
-      campaignTags(c) +
+    var bg = safeImg(c.image_url), art = bg ? ' style="--cp-info-bg:url(&quot;' + esc(bg) + '&quot;)"' : '';
+    return '<section class="cp-info cp-info-art"' + art + '><div class="cp-info-content">' +
+      '<h1>' + esc(c.title) + '</h1>' +
       (c.discount_text ? '<p class="cp-campaign-discount">' + esc(c.discount_text) + '</p>' : '') +
       (c.description ? '<p class="cp-campaign-description">' + esc(c.description) + '</p>' : '') +
       '<div class="cp-meta"><span class="cp-status ' + s + '" id="cp-status">' + lbl + '</span><span>' + fmt(c.start_at) + ' – ' + fmt(c.end_at) + '</span></div>' +
@@ -247,11 +249,11 @@
     var terms = c.terms || c.terms_text || '';
     var privacy = c.privacy_policy || c.privacy_text || '';
     var privacyUrl = safeWeb(c.privacy_url || c.privacy_policy_url || '');
-    return '<footer class="cp-campaign-legal">' +
-      (terms ? '<details><summary>Terms &amp; Conditions</summary><div>' + esc(terms) + '</div></details>' : '') +
-      (privacyUrl ? '<a href="' + esc(privacyUrl) + '" target="_blank" rel="noopener noreferrer">Privacy Policy</a>' :
-        (privacy ? '<details><summary>Privacy Policy</summary><div>' + esc(privacy) + '</div></details>' : '')) +
-      '<small class="cp-copyright">© ' + new Date().getFullYear() + ' Medifinder India. All rights reserved.</small></footer>';
+    var termsLink = terms ? '<details class="cp-policy-link"><summary>Terms &amp; Conditions</summary><div>' + esc(terms) + '</div></details>' : '';
+    var privacyLink = privacyUrl ? '<a class="cp-policy-link" href="' + esc(privacyUrl) + '" target="_blank" rel="noopener noreferrer">Privacy Policy</a>' :
+      (privacy ? '<details class="cp-policy-link"><summary>Privacy Policy</summary><div>' + esc(privacy) + '</div></details>' : '');
+    return '<footer class="cp-campaign-legal"><span class="cp-policy-applied">Terms and Conditions and Privacy Policy applied</span>' +
+      termsLink + privacyLink + '<small class="cp-copyright">© ' + new Date().getFullYear() + ' Medifinder India</small></footer>';
   }
   function buildHTML() {
     var d = st.data, c = d.campaign, h = infoCard(c), secs = (d.sections || []).filter(function (s) { return s.type !== 'product_carousel' && s.type !== 'product_grid' && s.type !== 'hero_carousel' && s.type !== 'single_banner'; }).map(section).join('');
@@ -265,7 +267,7 @@
     var hasSpSec = (d.sections || []).some(function (s) { return s.type === 'sponsor_tiers' || s.type === 'sponsor_strip'; });
     var autoSp = !hasSpSec && (d.sponsors || []).length ? section({ id: 'auto-sponsors', type: 'sponsor_tiers', title: 'Campaign partners', config: {}, images: [] }) : '';
     var bg = safeImg(c.image_url), backdrop = bg ? ' style="--cp-campaign-bg:url(&quot;' + esc(bg) + '&quot;)"' : '';
-    return '<div class="cp-campaign-surface"' + backdrop + '>' + h + (auto ? '' : chips()) + secs + autoSv + auto + fallback + autoSp + empty + campaignLegal(c) + '</div>';
+    return '<div class="cp-campaign-surface"' + backdrop + '>' + h + campaignTags(c) + (auto ? '' : chips()) + secs + autoSv + auto + fallback + autoSp + empty + campaignLegal(c) + '</div>';
   }
   function render() { $('cp-root').innerHTML = buildHTML(); bindTracks(); startTimer(); paintCart(); }
   // Admin live preview: same renderer, no page state touched. Returns HTML only.
