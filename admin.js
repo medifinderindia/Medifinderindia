@@ -5170,7 +5170,7 @@ async function init(){
   // Signed in, but not verified as an admin yet: decide what this person needs next
   const { data: st, error: stError } = await supabase.rpc('admin_my_status');
   if(stError){
-    gateMessage("Could not verify admin access", "Check your connection and try again.", "Retry", ()=>window.location.reload());
+    showAdminLoginGate();
     return;
   }
   if(!st || !st.invited){
