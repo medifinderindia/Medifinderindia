@@ -246,12 +246,16 @@
       }).join('') + '</div>');
   }
   function campaignLegal(c) {
-    var terms = c.terms || c.terms_text || '';
-    var privacy = c.privacy_policy || c.privacy_text || '';
+    var terms = c.terms || c.terms_text || c.terms_conditions || c.terms_and_conditions || c.merchant_terms || '';
+    var privacy = c.privacy_policy || c.privacy_text || c.privacy_notice || '';
+    var termsUrl = safeWeb(c.terms_url || c.terms_conditions_url || '');
     var privacyUrl = safeWeb(c.privacy_url || c.privacy_policy_url || '');
-    var termsLink = terms ? '<details class="cp-policy-link"><summary>Terms &amp; Conditions</summary><div>' + esc(terms) + '</div></details>' : '';
-    var privacyLink = privacyUrl ? '<a class="cp-policy-link" href="' + esc(privacyUrl) + '" target="_blank" rel="noopener noreferrer">Privacy Policy</a>' :
-      (privacy ? '<details class="cp-policy-link"><summary>Privacy Policy</summary><div>' + esc(privacy) + '</div></details>' : '');
+    var termsLink = termsUrl
+      ? '<a class="cp-policy-link" href="' + esc(termsUrl) + '" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>'
+      : '<details class="cp-policy-link"><summary>Terms &amp; Conditions</summary><div>' + (terms ? esc(terms) : 'Campaign terms and conditions have not been provided by the organiser.') + '</div></details>';
+    var privacyLink = privacyUrl
+      ? '<a class="cp-policy-link" href="' + esc(privacyUrl) + '" target="_blank" rel="noopener noreferrer">Privacy Policy</a>'
+      : '<details class="cp-policy-link"><summary>Privacy Policy</summary><div>' + (privacy ? esc(privacy) : 'Privacy policy details have not been provided by the organiser.') + '</div></details>';
     return '<footer class="cp-campaign-legal"><span class="cp-policy-applied">Terms and Conditions and Privacy Policy applied</span>' +
       termsLink + privacyLink + '<small class="cp-copyright">© ' + new Date().getFullYear() + ' Medifinder India</small></footer>';
   }
