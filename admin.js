@@ -353,13 +353,16 @@ async function loadPrescriptionsFromDB(){
 
 async function loadTransactionsFromDB(){
   if(!supabase) return;
-  const [drafts,lab,nurse,ambulance]=await Promise.all([
-    selectAllAdminRows("gateway_payment_drafts","*",q=>q.order("created_at",{ascending:false})),
+  const [financeSnapshot,lab,nurse,ambulance]=await Promise.all([
+    supabase.functions.invoke("admin-finance-read",{body:{}}),
     selectAllAdminRows("lab_bookings","id,booking_id,user_id,patient_name,test_name,test_price,payment_mode,payment_method,payment_status,payment_verification_status,payment_utr,payment_verified_at,razorpay_order_id,razorpay_payment_id,service_payment_draft_id,created_at,status"),
     selectAllAdminRows("nurse_bookings","id,user_id,patient_name,service_label,total_amount,payment_method,payment_status,payment_verification_status,payment_utr,payment_verified_at,razorpay_payment_id,service_payment_draft_id,created_at,status"),
     selectAllAdminRows("ambulance_bookings","id,user_id,patient_name,fare_final,fare_estimate,payment_method,payment_status,payment_verification_status,payment_utr,payment_verified_at,razorpay_order_id,razorpay_payment_id,service_payment_draft_id,created_at,status")
   ]);
-  if(drafts.error)toast("Gateway transaction history could not be loaded: "+drafts.error.message,"danger");
+  const financeData=financeSnapshot.data||{};
+  const drafts={data:financeData.gateway_payment_drafts||[],error:financeSnapshot.error};
+  const serviceDrafts=financeData.service_payment_drafts||[];
+  if(drafts.error)toast("Secure gateway finance feed could not be loaded: "+drafts.error.message,"danger");
   const orderByRef=new Map(),userById=new Map();
   DATA.orders.forEach(o=>{orderByRef.set(String(o.id),o);orderByRef.set(String(o._raw?.order_id||""),o);});
   DATA.users.forEach(u=>userById.set(String(u.id),u));
@@ -378,6 +381,24 @@ async function loadTransactionsFromDB(){
       verifiedAt:d.verified_at||null,expiresAt:d.expires_at||null,checkoutStartedAt:d.checkout_started_at||null
     };
   });
+  const serviceDraftRows=serviceDrafts.map(d=>{
+    const raw=String(d.status||"created").toLowerCase();
+    const status=["verified","finalized","success","paid"].includes(raw)?"success":["failed","expired","cancelled","rejected"].includes(raw)?"failed":"pending";
+    const amount=Number(d.gateway_amount||0)>0?Number(d.gateway_amount):Number(d.amount||0);
+    return {
+      id:"SVC-GW-"+String(d.id||"").slice(-10),
+      order:d.booking_id||"Service booking · not yet linked",
+      type:String(d.service_type||"Healthcare")+" · FamGateway",
+      payer:"Patient / service booking",amount,
+      method:d.payment_method||"FamGateway hosted checkout",
+      destination:"Gateway settlement · bank settlement reference not stored in this record",
+      status,date:fmtDateTime(d.created_at),gatewayOrderId:d.gateway_order_id||"",
+      utr:d.utr||"",paymentReference:d.gateway_order_id||d.id||"",
+      source:"service_payment_drafts",verifiedAt:d.verified_at||null,expiresAt:d.expires_at||null,
+      _bookingId:d.booking_id||null
+    };
+  });
+  const serviceDraftBookingIds=new Set(serviceDraftRows.map(d=>String(d._bookingId||"")).filter(Boolean));
   const hasDraftOrder=new Set((drafts.data||[]).map(d=>String(d.order_id||"")).filter(Boolean));
   const orderRows=DATA.orders.filter(o=>!hasDraftOrder.has(String(o.id))&&!hasDraftOrder.has(String(o._raw?.order_id||""))).map(o=>{
     const rawValues=[o._raw?.payment_status,o._raw?.payment_verification_status].map(v=>String(v||"").toLowerCase());
@@ -404,6 +425,7 @@ async function loadTransactionsFromDB(){
       const verified=verification==="verified"||["paid","success","captured","verified","completed"].includes(payment);
       const failed=verification==="rejected"||["failed","rejected","cancelled"].includes(payment);
       const amount=Number(b[amountField]||0);
+      if((b.service_payment_draft_id&&serviceDraftRows.some(d=>String(d.id).endsWith(String(b.service_payment_draft_id).slice(-10))))||serviceDraftBookingIds.has(String(b.id))||serviceDraftBookingIds.has(String(b.booking_id||"")))return;
       if(!method&&!verification&&!payment&&!b.service_payment_draft_id&&!b[referenceField])return;
       serviceRows.push({
         id:kind.toUpperCase()+"-"+String(b.id).slice(-10),
@@ -421,7 +443,7 @@ async function loadTransactionsFromDB(){
   pushService(lab.data,"Lab","test_price","razorpay_payment_id");
   pushService(nurse.data,"Nurse","total_amount","razorpay_payment_id");
   pushService(ambulance.data,"Ambulance","fare_final","razorpay_payment_id");
-  DATA.transactions=mapped.concat(orderRows,serviceRows).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+  DATA.transactions=mapped.concat(serviceDraftRows,orderRows,serviceRows).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
 }
 async function loadBeneficiariesFromDB(){
   if(!supabase) return;
