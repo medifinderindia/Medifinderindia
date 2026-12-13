@@ -351,19 +351,39 @@ async function loadPrescriptionsFromDB(){
   }));
 }
 
-function loadTransactionsFromDB(){
-  // No separate payment-gateway ledger table exists in the schema — orders IS
-  // the real source of truth for payments, so transactions are derived from it.
-  const statusMap = { delivered:"success", cancelled:"failed", failed:"failed" };
-  DATA.transactions = DATA.orders.map(o=>({
-    id: "TXN-"+String(o.id).slice(-8),
-    order: o.id,
-    type: "Order Payment",
-    amount: o.total,
-    method: o.payment,
-    status: statusMap[o.status] || "pending",
-    date: o.date,
-  }));
+async function loadTransactionsFromDB(){
+  if(!supabase) return;
+  const {data:drafts,error}=await selectAllAdminRows("gateway_payment_drafts","*",q=>q.order("created_at",{ascending:false}));
+  if(error){ toast("Could not load gateway payment drafts: "+error.message,"danger"); return; }
+  const orderByRef=new Map();
+  DATA.orders.forEach(o=>{ orderByRef.set(String(o.id),o); orderByRef.set(String(o._raw?.order_id||""),o); });
+  const mapped=(drafts||[]).map(d=>{
+    const order=orderByRef.get(String(d.order_id||""));
+    const raw=String(d.status||"created").toLowerCase();
+    const status=raw==="verified"?"success":raw==="failed"?"failed":raw==="expired"?"expired":raw==="refunded"?"refunded":"pending";
+    return {
+      id:"GW-"+String(d.id||"").slice(-12), order:d.order_id||order?.id||"—", type:"Hosted Gateway Payment",
+      payer:order?.customer||"Customer account", amount:Number(d.gateway_amount??d.amount??0),
+      method:"FamGateway", status, date:fmtDateTime(d.created_at), gatewayOrderId:d.gateway_order_id||"",
+      utr:d.utr||"", paymentReference:d.gateway_order_id||d.id||"", source:"gateway_payment_drafts",
+      verifiedAt:d.verified_at||null, expiresAt:d.expires_at||null, checkoutStartedAt:d.checkout_started_at||null
+    };
+  });
+  const hasDraftOrder=new Set((drafts||[]).map(d=>String(d.order_id||"")).filter(Boolean));
+  const orderRows=DATA.orders.filter(o=>!hasDraftOrder.has(String(o.id))&&!hasDraftOrder.has(String(o._raw?.order_id||""))).map(o=>{
+    const raw=String(o._raw?.payment_status||o._raw?.payment_verification_status||"").toLowerCase();
+    const cod=o.payment==="COD";
+    const paid=["paid","success","verified","collected","completed"].includes(raw);
+    return {
+      id:"ORD-"+String(o.id).slice(-10), order:o.id, type:cod?"COD Collection":"Order Payment",
+      payer:o.customer||"Customer", amount:Number(o._raw?.final_amount??o._raw?.total_amount??o.total??0),
+      method:cod?"Cash on Delivery":(o._raw?.payment_method||"Online · provider reference unavailable"),
+      status:paid?(cod?"collected":"success"):(cod?"collection_pending":"verification_pending"),
+      date:o.date, gatewayOrderId:"", utr:o._raw?.payment_utr||"", paymentReference:o._raw?.razorpay_payment_id||"",
+      source:"orders", verifiedAt:o._raw?.payment_verified_at||null, expiresAt:null
+    };
+  });
+  DATA.transactions=mapped.concat(orderRows).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
 
 async function loadMerchantPayoutsFromDB(){
@@ -728,7 +748,7 @@ async function refreshLiveData(){
   await loadMerchantsFromDB(); // needs DATA.orders (for per-merchant order/earnings stats) loaded first
   await loadRidersFromDB();
   await loadPrescriptionsFromDB(); // needs DATA.merchants loaded first (accepted-by name lookup)
-  loadTransactionsFromDB(); // needs DATA.orders loaded first (synchronous — derived, not fetched)
+  await loadTransactionsFromDB(); // reads actual gateway drafts and explicit order payment fields
   await loadMerchantPayoutsFromDB(); // needs DATA.merchants loaded first (name lookup)
   await loadRiderPayoutsFromDB();
   await loadRefundsFromDB();
@@ -1454,9 +1474,11 @@ VIEWS.finance = () => {
   let table;
   if(state.tab==="transactions"){
     table = renderTable("finance",[
-      {key:"id",label:"Txn ID"},{key:"order",label:"Order"},{key:"type",label:"Type"},
-      {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"method",label:"Method"},
-      {key:"status",label:"Status",render:r=>statusBadge(r.status)},{key:"date",label:"Date"},
+      {key:"id",label:"Transaction ID"},{key:"order",label:"Order / Booking"},{key:"payer",label:"Payer"},
+      {key:"type",label:"Type"},{key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"method",label:"Method"},
+      {key:"gatewayOrderId",label:"Gateway Order ID",render:r=>r.gatewayOrderId?'<code>'+esc(r.gatewayOrderId)+'</code>':"—"},
+      {key:"utr",label:"UTR",render:r=>r.utr?'<code>'+esc(r.utr)+'</code>':"—"},
+      {key:"status",label:"Payment Status",render:r=>statusBadge(r.status)},{key:"date",label:"Created"},
     ], DATA.transactions);
   } else if(state.tab==="merchant-payouts"){
     table = renderTable("finance",[
