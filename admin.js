@@ -389,6 +389,58 @@ async function loadTransactionsFromDB(){
   DATA.transactions=mapped.concat(orderRows).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
 
+async function loadCodReconciliationFromDB(){
+  if(!supabase) return;
+  const [orders,payments,partnerRows]=await Promise.all([
+    selectAllAdminRows("orders","id,order_id,rider_id,total_amount,final_amount,total,payment_mode,payment_method,status,created_at,delivered_at",q=>q.order("created_at",{ascending:false})),
+    selectAllAdminRows("rider_cod_remittance_payments","id,rider_id,amount,order_ids,status,gateway_order_id,utr,created_at,verified_at",q=>q.order("created_at",{ascending:false})),
+    selectAllAdminRows("partner_cod_remittances","*",q=>q.order("created_at",{ascending:false}))
+  ]);
+  const errs=[orders.error,payments.error,partnerRows.error].filter(Boolean);
+  if(errs.length){toast("COD reconciliation data incomplete: "+errs.map(e=>e.message).join(" · "),"danger");}
+  const riderNames={};(DATA.riders||[]).forEach(r=>riderNames[String(r.id)]=r.name||"Rider");
+  const verifiedOrders=new Map(),paymentByOrder=new Map();
+  (payments.data||[]).forEach(p=>{
+    (Array.isArray(p.order_ids)?p.order_ids:[]).forEach(id=>{
+      paymentByOrder.set(String(id),p);
+      if(String(p.status||"").toLowerCase()==="verified")verifiedOrders.set(String(id),p);
+    });
+  });
+  const orderRows=(orders.data||[]).filter(o=>
+    ["delivered","completed"].includes(String(o.status||"").toLowerCase()) &&
+    ["cod","cash","cash on delivery","cash_on_delivery"].includes(String(o.payment_mode||o.payment_method||"").trim().toLowerCase())
+  ).map(o=>{
+    const ref=String(o.order_id||o.id),payment=paymentByOrder.get(ref),verified=verifiedOrders.get(ref);
+    const amount=Number(o.final_amount??o.total_amount??o.total??0);
+    return {
+      id:"order-"+ref,service:"Medicine / Order",booking:ref,
+      partner:riderNames[String(o.rider_id)]|| (o.rider_id?"Rider #"+o.rider_id:"Rider not assigned"),
+      amount,collection:"Delivery completed · cash collection assumed; proof not stored",
+      remittance:verified?"Remitted · gateway verified":payment?"Remittance "+String(payment.status||"pending"):"Remittance due",
+      reference:verified?.utr||payment?.gateway_order_id||"—",
+      createdAt:o.created_at,verifiedAt:verified?.verified_at||null,
+      status:verified?"verified":payment?String(payment.status||"pending"):"due",
+      source:"orders / rider_cod_remittance_payments"
+    };
+  });
+  const serviceRows=(partnerRows.data||[]).map(r=>({
+    id:"partner-"+r.id,service:String(r.service_type||"Partner").replace(/_/g," "),
+    booking:r.booking_ref||r.booking_id||"—",partner:r.partner_name||("Partner #"+r.partner_id),
+    amount:Number(r.remittance_amount??r.amount??0),
+    collection:String(r.collection_status||"not recorded"),
+    remittance:String(r.remittance_status||"pending"),
+    reference:r.remittance_reference||"—",createdAt:r.created_at,
+    verifiedAt:r.verified_at||null,status:String(r.remittance_status||"pending").toLowerCase(),
+    source:"partner_cod_remittances"
+  }));
+  DATA.codRemittances=orderRows.concat(serviceRows).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+}
+
+function maskUpiId(value){
+  const v=String(value||"").trim();if(!v||!v.includes("@"))return v||"";
+  const [name,bank]=v.split("@");return (name.length<=2?name[0]+"*":name.slice(0,2)+"***")+"@"+bank;
+}
+
 async function loadMerchantPayoutsFromDB(){
   if(!supabase) return;
   const { data, error } = await selectAllAdminRows('merchant_payout_requests','*',q=>q.order('requested_at',{ascending:false}));
@@ -412,9 +464,9 @@ async function loadMerchantPayoutsFromDB(){
       paidAt: (p.processed_at||"").slice(0,16).replace("T"," "),
       txnRef: p.txn_ref || "",
       bankHolder: bank.bank_account_holder || "",
-      bankAccount: bank.bank_no || "",
+      bankAccount: bank.bank_no ? mask(bank.bank_no) : "",
       ifsc: bank.ifsc_code || "",
-      upi: bank.upi_id || ""
+      upi: maskUpiId(bank.upi_id || "")
     };
   });
 }
@@ -755,6 +807,7 @@ async function refreshLiveData(){
   await loadPrescriptionsFromDB(); // needs DATA.merchants loaded first (accepted-by name lookup)
   await loadTransactionsFromDB(); // reads actual gateway drafts and explicit order payment fields
   await loadMerchantPayoutsFromDB(); // needs DATA.merchants loaded first (name lookup)
+  await loadCodReconciliationFromDB();
   await loadRiderPayoutsFromDB();
   await loadRefundsFromDB();
   await loadProductsFromDB(); // needs DATA.merchants loaded first (shop-name lookup)
@@ -815,6 +868,11 @@ function renderSoft(){
   },400);
 }
 
+  ['rider_cod_remittance_payments','partner_cod_remittances'].forEach(t=>{
+    supabase.channel('admin-cod-'+t)
+      .on('postgres_changes',{event:'*',schema:'public',table:t},()=>{loadCodReconciliationFromDB().then(renderSoft);})
+      .subscribe();
+  });
 function subscribeLiveData(){
   if(!supabase) return;
   supabase.channel('admin-users-live')
@@ -921,6 +979,9 @@ const DATA = {
   brands: [], // derived from real medicines.brand_name values once loaded
   prescriptions: [
     // Loaded live from Supabase (public.prescription_orders) by loadPrescriptionsFromDB() — see bottom of file.
+  ],
+  codRemittances: [
+    // Reconciled COD delivery and partner remittance records from source tables.
   ],
   transactions: [
     // Derived live from real orders (no separate payment-gateway log table exists) by loadTransactionsFromDB() — see bottom of file.
@@ -1469,7 +1530,7 @@ VIEWS.prescriptions = () => {
 };
 
 /* ---- Finance ---- */
-const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
+const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"cod",label:"COD & Remittance"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
 VIEWS.finance = () => {
   const state = vs("finance",{tab:"transactions"});
   const gmv = DATA.orders.reduce((s,o)=>s+o.total,0);
@@ -1487,11 +1548,28 @@ VIEWS.finance = () => {
       {key:"utr",label:"UTR",render:r=>r.utr?'<code>'+esc(r.utr)+'</code>':"—"},
       {key:"status",label:"Payment Status",render:r=>statusBadge(r.status)},{key:"verifiedAt",label:"Verified At",render:r=>r.verifiedAt?fmtDateTime(r.verifiedAt):"—"},{key:"date",label:"Created"},
     ], DATA.transactions);
+  } else if(state.tab==="cod"){
+    const due=DATA.codRemittances.filter(r=>r.status!=="verified").reduce((sum,r)=>sum+r.amount,0);
+    table = `<div class="stat-grid" style="margin-bottom:14px">
+      <div class="stat-card"><div class="lbl">COD / Remittance records</div><div class="val">${DATA.codRemittances.length}</div></div>
+      <div class="stat-card"><div class="lbl">Awaiting verified remittance</div><div class="val">${money(due)}</div></div>
+      <div class="stat-card"><div class="lbl">Verified remittances</div><div class="val">${DATA.codRemittances.filter(r=>r.status==="verified").length}</div></div>
+    </div>`+renderTable("finance",[
+      {key:"service",label:"Service"},
+      {key:"booking",label:"Order / Booking"},
+      {key:"partner",label:"Collector / Partner"},
+      {key:"amount",label:"Amount",render:r=>money(r.amount)},
+      {key:"collection",label:"Collection Status"},
+      {key:"remittance",label:"Remittance Status",render:r=>statusBadge(r.status)},
+      {key:"reference",label:"UTR / Reference",render:r=>r.reference&&r.reference!=="—"?'<code>'+esc(r.reference)+'</code>':"—"},
+      {key:"createdAt",label:"Created",render:r=>r.createdAt?fmtDateTime(r.createdAt):"—"},
+      {key:"verifiedAt",label:"Verified",render:r=>r.verifiedAt?fmtDateTime(r.verifiedAt):"—"}
+    ],DATA.codRemittances,{emptyText:"No COD remittance records found. Delivered COD orders will appear here when source records are available."});
   } else if(state.tab==="merchant-payouts"){
     table = renderTable("finance",[
       {key:"id",label:"Request ID",render:r=>String(r.id).slice(0,8)},{key:"merchant",label:"Merchant"},{key:"period",label:"Requested"},
       {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},
-      {key:"upi",label:"UPI"},{key:"bankAccount",label:"Bank Account"},
+      {key:"upi",label:"UPI (masked)"},{key:"bankAccount",label:"Bank Account (masked)"},
       {key:"ifsc",label:"IFSC"},{key:"txnRef",label:"Transfer Ref"},
       {key:"_actions",label:"",sortable:false,render:r=>r.status==="requested"?`<button class="btn sm primary" data-act="payout-mark" data-kind="merchant" data-id="${r.id}">Mark paid</button>`:""},
     ], DATA.merchantPayouts);
@@ -1518,9 +1596,15 @@ VIEWS.finance = () => {
   } else if(state.tab==="refunds"){
     table = renderTable("finance",[
       {key:"id",label:"Refund ID"},{key:"order",label:"Order"},{key:"customer",label:"Customer"},
-      {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"reason",label:"Reason"},
+      {key:"amount",label:"Refund Due",render:r=>money(r.amount)},{key:"reason",label:"Reason"},
+      {key:"_paymentMethod",label:"Original Method",render:r=>esc(r._paymentMethod||"—")},
+      {key:"_gatewayOrderId",label:"Gateway Order",render:r=>r._gatewayOrderId?'<code>'+esc(r._gatewayOrderId)+'</code>':"—"},
+      {key:"_gatewayPaymentReference",label:"Original Payment Ref",render:r=>r._gatewayPaymentReference?'<code>'+esc(r._gatewayPaymentReference)+'</code>':"—"},
+      {key:"_refundReference",label:"Refund Reference",render:r=>r._refundReference?'<code>'+esc(r._refundReference)+'</code>':"Not recorded"},
       {key:"status",label:"Status",render:r=>statusBadge(r.status)},
-      {key:"_actions",label:"",sortable:false,render:r=>r.status==="pending" && r._source==="cancelled_orders"?`<button class="btn sm primary" data-act="refund-process" data-id="${r.id}">Process legacy</button>`:r._source==="order_refund_requests"?`<span class="cell-sub">Gateway refund workflow · review required</span>`:""},
+      {key:"_source",label:"Source",render:r=>esc(r._source||"—")},
+      {key:"_created",label:"Requested",render:r=>r._created?fmtDateTime(r._created):"—"},
+      {key:"_actions",label:"Action",sortable:false,render:r=>'<span class="cell-sub">No manual “mark refunded” action. Actual gateway refund confirmation required.</span>'},
     ], DATA.refunds);
   } else {
     const ledgerRows = [
