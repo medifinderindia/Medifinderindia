@@ -13228,7 +13228,7 @@ window.addEventListener('mf:page-enter', (e)=>{ if(e.detail && e.detail.page==='
             redirecting = true;
             toast('Please log in or register to continue.', 'info');
             setTimeout(function () {
-                window.location.href = 'auth.html?panel=login&reason=' + encodeURIComponent(action.reason || 'account');
+                window.location.href = 'auth.html?panel=' + (action.type === 'product_add' ? 'signup' : 'login') + '&reason=' + encodeURIComponent(action.reason || 'account');
             }, 700);
         }
         return false;
