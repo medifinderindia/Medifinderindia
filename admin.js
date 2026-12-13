@@ -5194,14 +5194,40 @@ Actions["product-add"] = ()=>{
       <div class="field"><label>Strength / Dosage</label><input id="apStrength" maxlength="80" placeholder="500 mg"></div>
     </div>
     <div class="field-row">
+      <div class="field"><label>Composition</label><input id="apComposition" maxlength="300" placeholder="Active ingredients"></div>
+      <div class="field"><label>Manufacturer</label><input id="apManufacturer" maxlength="160"></div>
+    </div>
+    <div class="field-row">
       <div class="field"><label>Pack Size</label><input id="apPack" maxlength="80" placeholder="10 tablets"></div>
       <div class="field"><label>Weight (kg)</label><input id="apWeight" type="number" min="0" step="0.001" placeholder="0.05"></div>
     </div>
     <div class="field-row">
       <div class="field"><label>Batch Number</label><input id="apBatch" maxlength="80"></div>
-      <div class="field"><label>Expiry Date</label><input id="apExpiry" type="date" min="${new Date().toISOString().slice(0,10)}"></div>
+      <div class="field"><label>Manufacturing Date</label><input id="apMfd" type="date"></div>
     </div>
+    <div class="field-row">
+      <div class="field"><label>Expiry Date</label><input id="apExpiry" type="date" min="${new Date().toISOString().slice(0,10)}"></div>
+      <div class="field"><label>Storage Conditions</label><input id="apStorage" maxlength="180" placeholder="Store below 25°C"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>GST Rate (%)</label><input id="apGst" type="number" min="0" max="100" step="0.01" placeholder="0"></div>
+      <div class="field"><label>HSN Code</label><input id="apHsn" maxlength="20"></div>
+    </div>
+    <div class="field"><label>Side Effects / Warnings</label><textarea id="apSideEffects" maxlength="800"></textarea></div>
     <div class="field"><label>Product Image URL</label><input id="apImage" type="url" placeholder="https://..."></div>
+    <div class="field-row">
+      <div class="field"><label>Additional Image URL 2</label><input id="apImage2" type="url" placeholder="https://..."></div>
+      <div class="field"><label>Additional Image URL 3</label><input id="apImage3" type="url" placeholder="https://..."></div>
+    </div>
+    <div class="field"><label>Additional Image URL 4</label><input id="apImage4" type="url" placeholder="https://..."></div>
+    <div class="field-row">
+      <div class="field"><label class="chk"><input id="apReturnable" type="checkbox"> Returnable (subject to policy)</label></div>
+      <div class="field"><label>Return Window (days)</label><input id="apReturnDays" type="number" min="0" max="30" value="0"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label class="chk"><input id="apExchangeable" type="checkbox"> Exchangeable</label></div>
+      <div class="field"><label>Exchange Window (days)</label><input id="apExchangeDays" type="number" min="0" max="30" value="0"></div>
+    </div>
     <div class="field"><label>Description</label><textarea id="apDescription" maxlength="1200" placeholder="Product details"></textarea></div>
     <div class="field"><label class="chk"><input id="apRx" type="checkbox"> Prescription required (Rx)</label></div>
     <div class="hint">Admin-created records are saved as Pending when the merchant is not fully verified. Stock, price and batch information must match the merchant's actual inventory.</div>
@@ -5210,7 +5236,7 @@ Actions["product-add"] = ()=>{
 Actions["product-add-save"] = async ()=>{
   const merchantId=Number($("#apMerchant").value), merchant=DATA.merchants.find(m=>Number(m.id)===merchantId);
   const name=$("#apName").value.trim(), mrp=Number($("#apMrp").value), selling=Number($("#apSelling").value), stock=Number($("#apStock").value);
-  const weightRaw=$("#apWeight").value, weight=weightRaw===""?null:Number(weightRaw), expiry=$("#apExpiry").value||null, imageUrl=$("#apImage").value.trim();
+  const weightRaw=$("#apWeight").value, weight=weightRaw===""?null:Number(weightRaw), expiry=$("#apExpiry").value||null, mfd=$("#apMfd").value||null, imageUrl=$("#apImage").value.trim();
   if(!merchant){ toast("Select a valid merchant","danger"); return; }
   if(!name){ toast("Enter the product name","danger"); return; }
   if(DATA.products.some(p=>Number(p._merchantId)===merchantId&&String(p.name||"").trim().toLowerCase()===name.toLowerCase())){ toast("This merchant already has a product with the same name. Check the existing catalogue first.","danger"); return; }
@@ -5219,13 +5245,27 @@ Actions["product-add-save"] = async ()=>{
   if(weight!==null&&(!Number.isFinite(weight)||weight<=0)){ toast("Enter a valid product weight in kg","danger"); return; }
   if(imageUrl&&!/^https:\/\//i.test(imageUrl)){ toast("Use a secure HTTPS image URL","danger"); return; }
   if(expiry&&expiry<new Date().toISOString().slice(0,10)){ toast("Expiry date cannot be in the past","danger"); return; }
-  const merchantVerified=["approved","active","verified"].includes(String(merchant.status||"").toLowerCase())&&String(merchant.license||"").toLowerCase()==="verified";
+  if(mfd&&mfd>new Date().toISOString().slice(0,10)){toast("Manufacturing date cannot be in the future","danger");return;}
+  if(mfd&&expiry&&mfd>=expiry){toast("Expiry date must be after manufacturing date","danger");return;}
+  const gst=Number($("#apGst").value||0),returnDays=Number($("#apReturnDays").value||0),exchangeDays=Number($("#apExchangeDays").value||0);
+  if(!Number.isFinite(gst)||gst<0||gst>100||!Number.isInteger(returnDays)||returnDays<0||returnDays>30||!Number.isInteger(exchangeDays)||exchangeDays<0||exchangeDays>30){toast("Check GST and return/exchange windows","danger");return;}
+  const extraImages=[$("#apImage2").value.trim(),$("#apImage3").value.trim(),$("#apImage4").value.trim()];
+  if(extraImages.some(url=>url&&!/^https:\/\//i.test(url))){toast("Additional image links must use HTTPS","danger");return;}
+  const isPharmacy=/pharmacy|medical store|chemist|drug store/i.test(String(merchant.category||""));
+  const merchantVerified=["approved","active"].includes(String(merchant.status||"").toLowerCase())&&["verified","approved"].includes(String(merchant.kycStatusRaw||"").toLowerCase())&&(!isPharmacy||String(merchant.license||"").toLowerCase()==="verified")&&!merchant.reapprovalRequired;
   const rx=$("#apRx").checked, category=$("#apCategory").value;
   const payload={
     merchant_id:merchantId, product_name:name, name, brand_name:$("#apBrand").value.trim()||null,
     category, sub_category:category, product_type:"Medicine", dosage_form:category,
     generic_name:$("#apGeneric").value.trim()||null, strength:$("#apStrength").value.trim()||null,
-    dosage:$("#apStrength").value.trim()||null, pack_size:$("#apPack").value.trim()||null,
+    dosage:$("#apStrength").value.trim()||null, composition:$("#apComposition").value.trim()||null,
+    manufacturer:$("#apManufacturer").value.trim()||null, storage_condition:$("#apStorage").value.trim()||null,
+    side_effects:$("#apSideEffects").value.trim()||null, mfd_date:mfd,
+    gst_rate:gst, hsn_code:$("#apHsn").value.trim()||null,
+    is_returnable:$("#apReturnable").checked, return_window_days:returnDays,
+    is_exchangeable:$("#apExchangeable").checked, exchange_window_days:exchangeDays,
+    image_url_2:extraImages[0]||null,image_url_3:extraImages[1]||null,image_url_4:extraImages[2]||null,
+    pack_size:$("#apPack").value.trim()||null,
     mrp, selling_price:selling, unit_price:selling, stock_qty:stock, unit_type:$("#apUnit").value,
     weight_kg:weight, batch_number:$("#apBatch").value.trim()||null, expiry_date:expiry,
     image_url:imageUrl||"", description:$("#apDescription").value.trim()||"",
