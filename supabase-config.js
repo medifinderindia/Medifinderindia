@@ -1827,9 +1827,11 @@ if (phoneSignupToggle) {
 }
 
 const ADMIN_REDIRECT_MAX_MS = 20000; // finalize-er por max 20 sec-er moddhe admin.html-e jabei
-let adminPhoneTicket = null; // server-encrypted ticket (email OTP verified, phone number pending)
-// 'owner'   = main admin: secret password -> email OTP -> phone + code (admin-auth edge function)
-// 'invited' = invited admin: own email + password -> own phone + own 6-digit code (database checks)
+let adminPhoneTicket = null; // encrypted owner session ticket, held until SMS OTP succeeds
+let adminOtpChallengeId = null;
+let adminOtpMode = null; // 'owner' or 'invited'
+// 'owner'   = main admin: secret password -> email OTP -> fresh SMS OTP (admin-auth edge function)
+// 'invited' = invited admin: own email + password -> fresh SMS OTP to the invited phone
 const ADMIN_OWNER_EMAIL = 'medifinderindia@gmail.com';
 let adminLoginMode = 'owner';
 let adminInvitedSignedIn = false; // true while an invited admin has passed the password step but not the phone/code step
@@ -1878,7 +1880,9 @@ function openAdminVerification() {
         document.getElementById('admin-invited-password').value = "";
         document.getElementById('admin-email-otp').value = "";
         document.getElementById('admin-phone-otp').value = "";
+        document.getElementById('admin-phone-otp').readOnly = false;
         const _fo = document.getElementById('admin-fixed-otp'); if (_fo) _fo.value = "";
+        adminPhoneTicket = null; adminOtpChallengeId = null; adminOtpMode = null;
     }
 }
 
@@ -1991,21 +1995,31 @@ if (adminBtnStep1b) {
         }
 
         document.getElementById('admin-invited-password').value = "";
-        // Same phone + 6-digit screen as the owner, but checked against what THIS admin created
+        // Send a fresh SMS OTP to the phone number stored in the private Admin invite record.
+        const sms = await callAdminAuth('send-invited-sms-otp');
+        if (sms.error || !sms.data || !sms.data.challengeId) {
+            localStorage.removeItem('admin_auth_in_progress');
+            await abandonInvitedAdminLogin();
+            showToast("Could not send Admin SMS OTP: " + ((sms.error && sms.error.message) || "Please try again."), "error");
+            return;
+        }
+        adminOtpMode = 'invited';
+        adminOtpChallengeId = sms.data.challengeId;
+        adminPhoneTicket = null;
         const desc = document.querySelector('#admin-step-3 .step-desc');
-        if (desc) desc.textContent = "Step 2: Enter your Phone Number & 6-Digit Code";
+        if (desc) desc.textContent = "Step 2: Enter the fresh SMS OTP sent to " + (sms.data.maskedPhone || "your registered phone");
         const phoneInput = document.getElementById('admin-phone-otp');
         if (phoneInput) {
-            phoneInput.value = "";
-            phoneInput.placeholder = "Your phone number";
-            phoneInput.type = "tel";
-            phoneInput.inputMode = "tel";
+            phoneInput.value = sms.data.maskedPhone || "Registered phone";
+            phoneInput.placeholder = "Registered Admin phone";
+            phoneInput.type = "text";
+            phoneInput.readOnly = true;
         }
         const codeInput = document.getElementById('admin-fixed-otp');
-        if (codeInput) { codeInput.value = ""; codeInput.type = "password"; codeInput.placeholder = "Your 6-digit code"; }
+        if (codeInput) { codeInput.value = ""; codeInput.type = "text"; codeInput.placeholder = "Enter 6-digit SMS OTP"; }
         document.getElementById('admin-step-1b').classList.add('hidden-section');
         document.getElementById('admin-step-3').classList.remove('hidden-section');
-        showToast("Password verified. Now enter your phone number and 6-digit code.", "info");
+        showToast("Password verified. A fresh SMS OTP has been sent to your registered phone.", "success");
     });
 }
 
@@ -2056,27 +2070,26 @@ if (adminBtnStep2) {
             return;
         }
 
-        // Admin phone configured thakle admin ke nijer phone number type korte hobe (SMS OTP nei)
+        // The Edge Function has sent a fresh SMS OTP to the Owner phone stored in secrets.
         if (data.needPhone) {
             adminPhoneTicket = data.ticket;
+            adminOtpChallengeId = data.challengeId;
+            adminOtpMode = 'owner';
             const desc = document.querySelector('#admin-step-3 .step-desc');
-            if (desc) desc.textContent = "Step 3: Verify Admin Phone & 6-digit Security Code";
+            if (desc) desc.textContent = "Step 3: Enter the SMS OTP sent to " + (data.maskedPhone || "your registered phone");
             const otpInput = document.getElementById('admin-fixed-otp');
-            if (otpInput) otpInput.value = "";
+            if (otpInput) { otpInput.value = ""; otpInput.type = "text"; otpInput.placeholder = "Enter 6-digit SMS OTP"; }
             const phoneInput = document.getElementById('admin-phone-otp');
-            const _codeBack = document.getElementById('admin-fixed-otp');
-            if (_codeBack) { _codeBack.type = "text"; _codeBack.placeholder = "Enter 6-Digit Security Code"; }
             if (phoneInput) {
-                phoneInput.value = "";
-                phoneInput.placeholder = "Admin phone number";
-                phoneInput.type = "tel";
-                phoneInput.inputMode = "tel";
-                phoneInput.removeAttribute('maxlength');
+                phoneInput.value = data.maskedPhone || "Registered phone";
+                phoneInput.placeholder = "Registered Admin phone";
+                phoneInput.type = "text";
+                phoneInput.readOnly = true;
             }
             document.getElementById('admin-email-otp').value = "";
             document.getElementById('admin-step-2').classList.add('hidden-section');
             document.getElementById('admin-step-3').classList.remove('hidden-section');
-            showToast("Email verified! Now enter Admin Phone Number and OTP.", "info");
+            showToast("Email verified. A fresh SMS OTP has been sent to the Owner phone.", "success");
             return;
         }
 
@@ -2087,27 +2100,26 @@ if (adminBtnStep2) {
 const adminBtnStep3 = document.getElementById('admin-btn-step-3');
 if (adminBtnStep3) {
     adminBtnStep3.addEventListener('click', async () => {
-        const phoneNumber = document.getElementById('admin-phone-otp').value.trim();
-
-        if (!phoneNumber) {
-            showToast("Verification Failed: Please enter the Phone Number!", "error");
-            return;
-        }
         const enteredOtp = (document.getElementById('admin-fixed-otp')?.value || '').trim();
-        if (!enteredOtp) {
-            showToast("Verification Failed: Please enter the 6-digit security code!", "error");
+        if (!/^\d{6}$/.test(enteredOtp)) {
+            showToast("Please enter the 6-digit SMS OTP sent to your registered Admin phone.", "error");
             return;
         }
-        // Invited admin: the database checks the phone + 6-digit code this admin created (5 wrong tries = 15 min lock)
-        if (adminLoginMode === 'invited') {
-            adminBtnStep3.disabled = true;
-            const { data: vr, error: vErr } = await supabaseClient.rpc('admin_verify_login', { p_phone: phoneNumber, p_pin: enteredOtp });
+        if (!adminOtpChallengeId || !adminOtpMode) {
+            showToast("Admin OTP session expired. Please start login again.", "error");
+            openAdminVerification();
+            return;
+        }
+        adminBtnStep3.disabled = true;
+        if (adminOtpMode === 'invited') {
+            const { data, error } = await callAdminAuth('verify-invited-sms-otp', {
+                challengeId: adminOtpChallengeId, code: enteredOtp
+            });
             adminBtnStep3.disabled = false;
-            if (vErr || !vr || vr.ok !== true) {
-                const msg = (vErr && vErr.message) || (vr && vr.error) || "Verification failed";
-                showToast("Verification Failed: " + msg, "error");
-                document.getElementById('admin-fixed-otp').value = "";
-                if (/suspended|blocked|not an admin|finish setup|sign in again/i.test(msg)) {
+            if (error || !data || data.ok !== true) {
+                showToast("SMS OTP verification failed: " + ((error && error.message) || "Please try again."), "error");
+                const codeInput = document.getElementById('admin-fixed-otp'); if (codeInput) codeInput.value = "";
+                if (/not an active Admin|linked to a different login|expired|already been used/i.test((error && error.message) || "")) {
                     if (adminModal) adminModal.style.display = 'none';
                     localStorage.removeItem('admin_auth_in_progress');
                     await abandonInvitedAdminLogin();
@@ -2115,28 +2127,29 @@ if (adminBtnStep3) {
                 return;
             }
             adminInvitedSignedIn = false;
-            localStorage.setItem('admin_auth_in_progress', 'true'); // admin.js clears it on load
-            showToast("Verification Complete! Welcome Admin.", "success");
+            adminOtpChallengeId = null; adminOtpMode = null;
+            localStorage.setItem('admin_auth_in_progress', 'true');
+            showToast("SMS OTP verified. Welcome, Admin.", "success");
             if (adminModal) adminModal.style.display = 'none';
-            window.location.href = "admin.html";
+            window.location.replace("admin.html");
             return;
         }
-
-        if (!adminPhoneTicket) {
-            showToast("Session expired. Please start again.", "error");
+        if (adminOtpMode !== 'owner' || !adminPhoneTicket) {
+            adminBtnStep3.disabled = false;
+            showToast("Owner Admin verification session expired. Start again.", "error");
             openAdminVerification();
             return;
         }
-
-        adminBtnStep3.disabled = true;
-        const { data, error } = await callAdminAuth('verify-phone', { phone: phoneNumber, ticket: adminPhoneTicket, code: enteredOtp });
+        const { data, error } = await callAdminAuth('verify-phone-otp', {
+            ticket: adminPhoneTicket, challengeId: adminOtpChallengeId, code: enteredOtp
+        });
         adminBtnStep3.disabled = false;
-
-        if (error) {
-            showToast("Phone Verification Failed: " + error.message, "error");
+        if (error || !data || !data.session) {
+            showToast("SMS OTP verification failed: " + ((error && error.message) || "Please try again."), "error");
+            const codeInput = document.getElementById('admin-fixed-otp'); if (codeInput) codeInput.value = "";
             return;
         }
-
+        adminOtpChallengeId = null; adminOtpMode = null;
         await finishAdminLogin(data.session);
     });
 }
