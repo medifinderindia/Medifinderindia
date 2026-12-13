@@ -360,6 +360,7 @@ async function loadTransactionsFromDB(){
     selectAllAdminRows("ambulance_bookings","id,user_id,patient_name,fare_final,fare_estimate,payment_method,payment_status,payment_verification_status,payment_utr,payment_verified_at,razorpay_order_id,razorpay_payment_id,service_payment_draft_id,created_at,status")
   ]);
   const financeData=financeSnapshot.data||{};
+  DATA.financialFeedStatus=financeSnapshot.error?{ok:false,message:financeSnapshot.error.message||"Secure finance endpoint unavailable"}:{ok:true,fetchedAt:financeData.fetched_at||null,medicineCount:(financeData.gateway_payment_drafts||[]).length,serviceCount:(financeData.service_payment_drafts||[]).length};
   const drafts={data:financeData.gateway_payment_drafts||[],error:financeSnapshot.error};
   const serviceDrafts=financeData.service_payment_drafts||[];
   if(drafts.error)toast("Secure gateway finance feed could not be loaded: "+drafts.error.message,"danger");
@@ -455,7 +456,9 @@ async function loadBeneficiariesFromDB(){
     selectAllAdminRows("nurse_payouts","user_id,upi_id,bank_name,account_last4,ifsc,status,processed_at,created_at",q=>q.order("created_at",{ascending:false}))
   ]);
   const errors=[merchants,riders,collectors,ambulance,nursePayouts].filter(x=>x.error);
-  if(errors.length) toast("Some beneficiary details could not be loaded due to access or source errors.","warning");
+  DATA.loadErrors=DATA.loadErrors||{};
+  if(errors.length){DATA.loadErrors.beneficiary_directory=errors.length+" beneficiary source(s) unavailable";toast("Some beneficiary details could not be loaded due to access or source errors.","warning");}
+  else delete DATA.loadErrors.beneficiary_directory;
   const rows=[];
   (merchants.data||[]).forEach(m=>rows.push({id:"merchant-"+m.id,partner:m.shop_name||m.merchant_name||("Merchant #"+m.id),type:"Merchant",holder:m.bank_account_holder||"—",bank:"Bank transfer",account:m.bank_no?mask(m.bank_no):"Not supplied",ifsc:m.ifsc_code||"—",upi:maskUpiId(m.upi_id)||"—",verified:String(m.bank_status||"not submitted").toLowerCase(),proof:(m.bank_image||m.qr_code_img)?"Uploaded":"Not uploaded"}));
   (riders.data||[]).forEach(r=>rows.push({id:"rider-"+r.id,partner:r.full_name||r.name||("Rider #"+r.id),type:"Rider",holder:r.full_name||r.name||"—",bank:r.bank_name||"Bank transfer",account:(r.account_number||r.bank_account)?mask(r.account_number||r.bank_account):"Not supplied",ifsc:r.ifsc_code||"—",upi:maskUpiId(r.upi_id)||"—",verified:r.bank_verified?"Verified":"Not verified",proof:"Check rider KYC"}));
@@ -476,7 +479,9 @@ async function loadCodReconciliationFromDB(){
     selectAllAdminRows("partner_cod_remittances","*",q=>q.order("created_at",{ascending:false}))
   ]);
   const errs=[orders.error,payments.error,partnerRows.error].filter(Boolean);
-  if(errs.length){toast("COD reconciliation data incomplete: "+errs.map(e=>e.message).join(" · "),"danger");}
+  DATA.loadErrors=DATA.loadErrors||{};
+  if(errs.length){DATA.loadErrors.cod_reconciliation=errs.length+" COD source(s) unavailable";toast("COD reconciliation data incomplete: "+errs.map(e=>e.message).join(" · "),"danger");}
+  else delete DATA.loadErrors.cod_reconciliation;
   const riderNames={};(DATA.riders||[]).forEach(r=>riderNames[String(r.id)]=r.name||"Rider");
   const verifiedOrders=new Map(),paymentByOrder=new Map();
   (payments.data||[]).forEach(p=>{
@@ -875,6 +880,10 @@ async function computeSystemHealthLive(){
   health.push({ name:"Push Notification Delivery", status:"not-monitored", meta:"No open/delivery tracking wired up yet" });
   health.push({ name:"Storage (uploads)", status:"not-monitored", meta:"No storage health check wired up yet" });
   health.push({ name:"Backups", status:"not-monitored", meta:"Managed by Supabase — check Project Settings → Backups" });
+  const financeStatus=DATA.financialFeedStatus;
+  health.push({name:"Secure Finance Feed",status:financeStatus?.ok?"operational":financeStatus?"degraded":"not-monitored",meta:financeStatus?.ok?`Loaded ${financeStatus.medicineCount} medicine + ${financeStatus.serviceCount} service payment drafts`:financeStatus?.message||"Not checked yet"});
+  const sourceIssues=Object.keys(DATA.loadErrors||{});
+  health.push({name:"Admin Data Source Integrity",status:sourceIssues.length?"degraded":"operational",meta:sourceIssues.length?sourceIssues.join(", "):"No tracked source errors"});
   DATA.systemHealth = health;
 }
 
