@@ -119,7 +119,7 @@ async function loadCouponsFromDB(){
 
 async function loadAdsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('sponsored_products').select('*').order('sort_order', { ascending:true });
+  const { data, error } = await selectAllAdminRows('sponsored_products','*',q=>q.order('sort_order',{ascending:true}));
   if(error){ toast("Could not load sponsored banners: "+error.message, "danger"); return; }
   const productNames = {}; DATA.products.forEach(p=>{ productNames[p.id] = p.name; });
   DATA.ads = (data || []).map(a=>{
@@ -293,7 +293,7 @@ async function loadRidersFromDB(){
   if(!supabase) return;
   const { data:riders, error } = await selectAllAdminRows('riders','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load riders: "+error.message, "danger"); return; }
-  const { data:kycRows } = await supabase.from('rider_kyc_application').select('rider_id, status, rejection_reason');
+  const { data:kycRows } = await selectAllAdminRows('rider_kyc_application','rider_id, status, rejection_reason');
   const kycByRider = {};
   (kycRows || []).forEach(k=>{ kycByRider[k.rider_id] = k; });
   DATA.riders = (riders || []).map((r)=>{
@@ -470,7 +470,7 @@ async function loadMerchantPayoutsFromDB(){
   if(error){ toast("Could not load merchant payout requests: "+error.message, "danger"); return; }
   const merchantNames = {}, merchantIds = DATA.merchants.map(m=>m.id).filter(Boolean);
   const { data: bankRows } = merchantIds.length
-    ? await supabase.from('merchants').select('id,bank_account_holder,bank_no,ifsc_code,upi_id').in('id',merchantIds)
+    ? await selectAllAdminRows('merchants','id,bank_account_holder,bank_no,ifsc_code,upi_id',q=>q.in('id',merchantIds))
     : { data: [] };
   const bankByMerchant = {};
   (bankRows||[]).forEach(m=>{ bankByMerchant[String(m.id)] = m; });
@@ -583,7 +583,7 @@ async function loadAmbulanceDriverNameMap(){
 
 async function loadNursesFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('nurses').select('*').order('created_at', { ascending:false });
+  const { data, error } = await selectAllAdminRows('nurses','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load nurses: "+error.message, "danger"); return; }
   DATA.nurses = (data || []).map(n=>({
     id: n.id,
@@ -734,7 +734,7 @@ async function loadAmbulanceBookingsFromDB(){
 
 async function loadAdminsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('admins').select('*').order('created_at', { ascending:true });
+  const { data, error } = await selectAllAdminRows('admins','*',q=>q.order('created_at',{ascending:true}));
   if(error){ toast("Could not load admins: "+error.message, "danger"); return; }
   DATA.admins = (data || []).map(a=>({
     id: a.id,
@@ -3419,7 +3419,7 @@ function commissionLabel(v){ if(v==null || v==="") return "Not set"; return /[%â
 
 async function loadCommissionRules(){
   if(!supabase) return;
-  const { data, error } = await supabase.from("commission_rules").select("*").order("created_at",{ascending:false});
+  const { data, error } = await selectAllAdminRows("commission_rules","*",q=>q.order("created_at",{ascending:false}));
   if(error){ DATA.commissionError = error.message; DATA.commissionRules = []; return; }
   DATA.commissionError = "";
   DATA.commissionRules = (data||[]).map(r=>({ id:r.id, type:r.partner_type, partnerId:r.partner_id, partnerName:r.partner_name||"", rateType:r.rate_type==="flat"?"flat":"percent", rate:Number(r.rate||0), note:r.note||"", active:r.is_active!==false }));
@@ -3427,7 +3427,7 @@ async function loadCommissionRules(){
 
 async function loadPlatformControls(){
   if(!supabase) return;
-  const { data, error } = await supabase.from("platform_controls").select("*");
+  const { data, error } = await selectAllAdminRows("platform_controls","*");
   if(error){ DATA.controlsError = error.message; return; }
   DATA.controlsError = "";
   (data||[]).forEach(r=>{
