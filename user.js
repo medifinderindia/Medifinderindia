@@ -2301,6 +2301,8 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
 (function () {
     'use strict';
     var params = new URLSearchParams(location.search);
+    var canonicalPath = params.get('mfCanonical') || '';
+    if (!/^\\/product\\/[0-9]+-[a-z0-9-]+$/i.test(canonicalPath)) canonicalPath = '';
     var pid = params.get('product') || params.get('pid');
     // Clean public product URLs (e.g. /product/31-calpol-500) open the
     // same customer app and its native Product Details screen.
@@ -2330,9 +2332,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
     function updateProductSEO(row, productData) {
         try {
             var productName = productData.name || 'Product';
-            var canonicalPath = params.get('mfCanonical');
-            if (!canonicalPath || !/^\\/product\\/[0-9]+-[a-z0-9-]+$/i.test(canonicalPath)) canonicalPath = location.pathname;
-            var canonical = location.origin + canonicalPath;
+            var canonical = location.origin + (canonicalPath || location.pathname);
             var description = String(row.description || ('Buy ' + productName + ' on MediFinder India. Check current price, availability and delivery at checkout.')).replace(/\s+/g, ' ').slice(0, 300);
             var images = [row.image_url, row.image_url_2, row.image_url_3, row.image_url_4].filter(function (x) { return typeof x === 'string' && /^https?:\/\//i.test(x); });
             var price = Number(row.selling_price || row.unit_price || row.price || row.mrp || 0);
