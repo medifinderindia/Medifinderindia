@@ -661,3 +661,57 @@ body.mf-cp-home #mf-offers{display:none!important}
  #page-campaign .cp-sec .cp-svc .cp-btn{grid-column:2;justify-self:start}
 }
 @media(prefers-reduced-motion:reduce){#page-campaign .cp-campaign-marquee-track{animation:none!important}}
+
+
+/* v5: exactly five partner logo columns side-by-side on mobile and desktop */
+#page-campaign .cp-sponsor-section .cp-partners{
+  display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  align-items:start!important;justify-items:stretch!important;gap:10px!important;
+  width:100%!important;overflow:visible!important;
+}
+#page-campaign .cp-sponsor-section .cp-partner{
+  display:flex!important;flex-direction:column!important;align-items:center!important;
+  justify-content:flex-start!important;gap:5px!important;
+  width:100%!important;min-width:0!important;max-width:none!important;flex:none!important;
+}
+#page-campaign .cp-sponsor-section .cp-partner-logo{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:100%!important;max-width:none!important;min-width:0!important;height:clamp(34px,7vw,62px)!important;
+  padding:4px!important;box-sizing:border-box!important;overflow:hidden!important;
+}
+#page-campaign .cp-sponsor-section .cp-partner-logo img{
+  display:block!important;width:100%!important;height:100%!important;
+  max-width:100%!important;max-height:100%!important;object-fit:contain!important;
+}
+#page-campaign .cp-sponsor-section .cp-partner-name,
+#page-campaign .cp-sponsor-section .cp-partner-tag{
+  display:block!important;width:100%!important;min-width:0!important;
+  font-size:clamp(8px,1.8vw,11px)!important;line-height:1.2!important;
+  text-align:center!important;overflow-wrap:anywhere!important;
+}
+#page-campaign .cp-campaign-legal .cp-policy-link{
+  display:inline-flex!important;align-items:center!important;
+  color:#16834a!important;font-size:13px!important;font-weight:850!important;
+  text-decoration:underline!important;text-underline-offset:3px!important;
+  cursor:pointer!important;
+}
+#page-campaign .cp-campaign-legal details.cp-policy-link>summary{
+  display:inline!important;list-style:none!important;cursor:pointer!important;
+  color:#16834a!important;font-size:13px!important;font-weight:850!important;
+  text-decoration:underline!important;text-underline-offset:3px!important;
+}
+#page-campaign .cp-campaign-legal details.cp-policy-link>summary::-webkit-details-marker{display:none!important}
+#page-campaign .cp-campaign-legal details.cp-policy-link[open]{
+  flex-basis:100%!important;display:block!important;
+}
+#page-campaign .cp-campaign-legal details.cp-policy-link>div{
+  margin:10px auto!important;padding:12px!important;
+  border:1px solid #e5e9ed!important;border-radius:10px!important;
+  background:#fff!important;line-height:1.55!important;
+}
+@media(max-width:520px){
+  #page-campaign .cp-sponsor-section .cp-partners{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:5px!important}
+  #page-campaign .cp-sponsor-section .cp-partner-logo{height:38px!important;padding:3px!important}
+  #page-campaign .cp-sponsor-section .cp-partner-name,
+  #page-campaign .cp-sponsor-section .cp-partner-tag{font-size:8px!important;line-height:1.1!important}
+}
