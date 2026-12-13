@@ -905,7 +905,7 @@ if (mfMenuToggle) {
             setTimeout(function(){ var c = document.getElementById('mf-auth-cover'); if (c) { c.remove(); showView('login'); } }, 15000);
         }
 
-        // Footer-logo secret trigger (home.html): open login view + admin modal
+        // Explicit admin login route: this only opens the verification modal; server-side admin checks still control access.
         window._mfAdminOpen = params.get('admin') === '1';
 
         var panel = params.get('panel');
