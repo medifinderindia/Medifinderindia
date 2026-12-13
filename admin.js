@@ -5181,7 +5181,7 @@ async function init(){
     return;
   }
 
-  // Already verified (the owner login, or an invited admin who finished password + phone + 6-digit code)?
+  // Already verified (Owner email OTP + SMS OTP, or invited Admin password + SMS OTP)?
   const { data: isAdmin, error: rpcError } = await supabase.rpc('is_admin');
   if(rpcError){
     // Network/transient error: don't sign out, just offer a retry
@@ -5218,7 +5218,7 @@ async function init(){
     showAdminSetup(session.user.email, st.name, st.phone);   // phone is fixed by the Super Admin invitation
     return;
   }
-  // Active admin, but this session has not passed password + phone + 6-digit code: full login needed every time
+  // Active admin, but this session has not passed the fresh SMS OTP step: full login needed every time
   await supabase.auth.signOut();
   showAdminLoginGate();
 }
