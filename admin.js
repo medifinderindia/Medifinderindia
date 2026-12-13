@@ -4696,9 +4696,7 @@ async function loadCampaigns(){
 }
 async function loadCampaignProducts(){
   if(!supabase) return;
-  const { data, error } = await supabase.from("campaign_products")
-    .select("id,status,created_at,campaign_id,medicine_id,merchant_id,medicines(name,product_name,image_url,selling_price,mrp,category,stock_qty),merchants(shop_name)")
-    .order("created_at",{ascending:false}).limit(3000);
+  const { data, error } = await selectAllAdminRows("campaign_products","id,status,created_at,campaign_id,medicine_id,merchant_id,medicines(name,product_name,image_url,selling_price,mrp,category,stock_qty),merchants(shop_name)",q=>q.order("created_at",{ascending:false}));
   DATA.campProdsError = error ? error.message : "";
   DATA.campProds = data || [];
 }
