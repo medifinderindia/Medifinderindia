@@ -616,7 +616,6 @@ async function loadAdminsFromDB(){
     name: a.name || a.email,
     role: a.role || "Support Admin",
     email: a.email,
-    phone: a.phone || "—",
     lastLogin: a.last_login ? fmtDateTime(a.last_login) : "—",
     twofa: !!a.twofa_enabled,
     status: a.status || "invited",
@@ -1807,7 +1806,7 @@ VIEWS.adminroles = () => `
   ${isSuperAdmin() ? `<div class="view-toolbar"><button class="btn primary" data-act="admin-add">+ Invite admin</button></div>` : ""}
   <div class="card"><div class="card-head"><h3>Admin accounts</h3></div><div class="card-body pad0" id="tablewrap-adminroles">
     ${renderTable("adminroles",[
-      {key:"name",label:"Admin"},{key:"role",label:"Role",render:r=>badge(r.role,"blue")},{key:"email",label:"Email"},{key:"phone",label:"Invited phone"},
+      {key:"name",label:"Admin"},{key:"role",label:"Role",render:r=>badge(r.role,"blue")},{key:"email",label:"Email"},
       {key:"lastLogin",label:"Last login"},
       {key:"status",label:"Status",render:r=>adminStatusBadge(r)},
       {key:"twofa",label:"2FA",render:r=>r.twofa?badge("Enabled","green"):badge("Disabled","gold")},
@@ -2249,13 +2248,13 @@ const Actions = {
     const name=$("#aName").value.trim(); if(!name){ toast("Name required","danger"); return; }
     const email=$("#aEmail").value.trim().toLowerCase();
     if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){ toast("Enter a valid email address","danger"); return; }
-    const phoneDigits = String($("#aPhone").value||"").replace(/\\D/g,"");
+    const phoneDigits = String($("#aPhone").value||"").replace(/\D/g,"");
     const phone = phoneDigits.length===10 ? "+91"+phoneDigits : phoneDigits.length===12 && phoneDigits.startsWith("91") ? "+"+phoneDigits : "";
     if(!phone || !phoneOk(phone)){ toast("Enter a valid 10-digit Indian mobile number","danger"); return; }
-    if(DATA.admins.some(a=>String(a.email||"").toLowerCase()===email)){ toast("This email is already an admin - use Resend link","danger"); return; }
-    if(DATA.admins.some(a=>String(a.phone||"").replace(/\\D/g,"").slice(-10)===phone.replace(/\\D/g,"").slice(-10))){ toast("This phone number is already assigned to another admin","danger"); return; }
-    const { error } = await supabase.from('admins').insert({ name, role:$("#aRole").value, email, phone });
-    if(error){ toast("Failed to add admin: "+error.message,"danger"); return; }
+    const created = await supabase.rpc('admin_create_invite', {
+      p_name:name, p_email:email, p_phone:phone, p_role:$("#aRole").value
+    });
+    if(created.error){ toast("Failed to create invite: "+created.error.message,"danger"); return; }
     const mail = await sendAdminLoginLink(email);
     await loadAdminsFromDB(); await logAdminAction(`Invited admin ${name} (${email}) with approved phone ${phone}`);
     closeModal(); render();
