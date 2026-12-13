@@ -41,7 +41,7 @@ async function loadRiderNameMap(){
 
 async function loadUsersFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('profiles').select('*').or('role.eq.user,role.is.null').order('created_at', { ascending:false }).limit(500);
+  const { data, error } = await selectAllAdminRows('profiles','*',q=>q.or('role.eq.user,role.is.null').order('created_at',{ascending:false}));
   if(error){ toast("Could not load users: "+error.message, "danger"); return; }
   const orderCounts = {};
   DATA.orders.forEach(o=>{ if(o._userId) orderCounts[o._userId] = (orderCounts[o._userId]||0)+1; });
@@ -172,7 +172,7 @@ async function loadZonesFromDB(){
 
 async function loadProductsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('medicines').select('*').order('created_at', { ascending:false }).limit(500);
+  const { data, error } = await selectAllAdminRows('medicines','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load products: "+error.message, "danger"); return; }
   const merchantNames = {};
   DATA.merchants.forEach(m=>{ merchantNames[m.id] = m.name; });
@@ -201,9 +201,9 @@ async function loadProductsFromDB(){
 
 async function loadMerchantsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('merchants').select('*').order('created_at', { ascending:false });
+  const { data, error } = await selectAllAdminRows('merchants','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load merchants: "+error.message, "danger"); return; }
-  const { data: profileRows } = await supabase.from('profiles').select('id,phone');
+  const { data: profileRows } = await selectAllAdminRows('profiles','id,phone');
   const profilePhoneById = {};
   (profileRows || []).forEach(p=>{ if(p.id && p.phone) profilePhoneById[String(p.id)] = p.phone; });
   const stats = {};
@@ -252,9 +252,24 @@ async function loadMerchantsFromDB(){
   });
 }
 
+/* Admin-wide pagination: Supabase's API row cap must never silently hide older records. */
+async function selectAllAdminRows(table, columns="*", buildQuery=null, pageSize=500){
+  const rows=[];
+  for(let from=0, page=0; page<100; page++, from+=pageSize){
+    let query=supabase.from(table).select(columns);
+    if(typeof buildQuery==="function") query=buildQuery(query);
+    const {data,error}=await query.range(from,from+pageSize-1);
+    if(error) return {data:null,error};
+    const batch=data||[];
+    rows.push(...batch);
+    if(batch.length<pageSize) return {data:rows,error:null};
+  }
+  return {data:null,error:new Error("Admin list exceeded the safe 50,000-row scan limit. Narrow the filters or export in batches.")};
+}
+
 async function loadOrdersFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('orders').select('*').order('created_at', { ascending:false }).limit(1000);
+  const { data, error } = await selectAllAdminRows('orders','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load orders: "+error.message, "danger"); return; }
   const riderNames = await loadRiderNameMap();
   DATA.orders = (data || []).map(o=>({
@@ -276,7 +291,7 @@ async function loadOrdersFromDB(){
 
 async function loadRidersFromDB(){
   if(!supabase) return;
-  const { data:riders, error } = await supabase.from('riders').select('*').order('created_at', { ascending:false });
+  const { data:riders, error } = await selectAllAdminRows('riders','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load riders: "+error.message, "danger"); return; }
   const { data:kycRows } = await supabase.from('rider_kyc_application').select('rider_id, status, rejection_reason');
   const kycByRider = {};
@@ -426,16 +441,26 @@ async function loadLegacyRiderPayouts(){
 }
 async function loadRefundsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('cancelled_orders').select('*').order('created_at', { ascending:false }).limit(200);
-  if(error){ toast("Could not load refunds: "+error.message, "danger"); return; }
-  DATA.refunds = (data || []).filter(r=>String(r.payment||"").toLowerCase()!=="cod").map(r=>({
-    id: r.id,
-    order: r.order_id,
-    customer: r.customer || r.user_email || "Customer",
-    amount: Number(r.refund_amount || r.total_amount || r.amount || 0),
-    reason: r.reason || "—",
-    status: (r.status||"Pending").toLowerCase()==="refunded" ? "processed" : "pending",
+  const [requests, legacy] = await Promise.all([
+    selectAllAdminRows('order_refund_requests','*',q=>q.order('created_at',{ascending:false})),
+    selectAllAdminRows('cancelled_orders','*',q=>q.order('created_at',{ascending:false}))
+  ]);
+  if(requests.error && legacy.error){ toast("Could not load refund records: "+requests.error.message+" · "+legacy.error.message,"danger"); return; }
+  const current=(requests.data||[]).map(r=>({
+    id:r.id, order:r.order_id, customer:r.customer_name||r.customer_email||"Customer",
+    amount:Number(r.refund_amount||0), reason:r.cancellation_reason||"—",
+    status:({refunded:"processed",refund_processing:"processing",approved:"approved",rejected:"rejected",needs_manual_review:"review",pending_admin_review:"pending"})[String(r.status||"").toLowerCase()]||"pending",
+    _source:"order_refund_requests", _gatewayOrderId:r.gateway_order_id||"", _gatewayPaymentReference:r.gateway_payment_reference||"",
+    _paymentMethod:r.payment_method||"", _refundReference:r.refund_reference||"", _created:r.created_at||""
   }));
+  const currentOrders=new Set(current.map(r=>String(r.order||"")));
+  const old=(legacy.data||[]).filter(r=>String(r.payment||"").toLowerCase()!=="cod"&&!currentOrders.has(String(r.order_id||""))).map(r=>({
+    id:r.id, order:r.order_id, customer:r.customer||r.user_email||"Customer",
+    amount:Number(r.refund_amount||r.total_amount||r.amount||0), reason:r.reason||"—",
+    status:String(r.status||"").toLowerCase()==="refunded"?"processed":"pending",
+    _source:"cancelled_orders", _created:r.created_at||""
+  }));
+  DATA.refunds=current.concat(old).sort((a,b)=>String(b._created).localeCompare(String(a._created)));
 }
 
 async function loadSampleCollectorNameMap(){
@@ -1465,7 +1490,7 @@ VIEWS.finance = () => {
       {key:"id",label:"Refund ID"},{key:"order",label:"Order"},{key:"customer",label:"Customer"},
       {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"reason",label:"Reason"},
       {key:"status",label:"Status",render:r=>statusBadge(r.status)},
-      {key:"_actions",label:"",sortable:false,render:r=>r.status==="pending"?`<button class="btn sm primary" data-act="refund-process" data-id="${r.id}">Process</button>`:""},
+      {key:"_actions",label:"",sortable:false,render:r=>r.status==="pending" && r._source==="cancelled_orders"?`<button class="btn sm primary" data-act="refund-process" data-id="${r.id}">Process legacy</button>`:r._source==="order_refund_requests"?`<span class="cell-sub">Gateway refund workflow · review required</span>`:""},
     ], DATA.refunds);
   } else {
     const ledgerRows = [
@@ -2937,13 +2962,35 @@ Object.assign(Actions, {
   },
 });
 
+/* Consistent inline SVG navigation icons (Lucide-style strokes; no emoji/font dependency). */
+const ADMIN_NAV_ICON_PATHS={
+ dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+ users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+ merchants:'<path d="M3 10h18l-1.5-6h-15L3 10Z"/><path d="M5 10v10h14V10M9 20v-6h6v6"/><path d="M3 10a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0"/>',
+ riders:'<circle cx="7" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M7 17h6l3-7h-4l-2 4H7l-2-4H3"/><path d="M13 10h4l3 7"/>',
+ products:'<path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z"/><path d="m3.5 8 8.5 5 8.5-5M12 13v8"/>',
+ orders:'<path d="M8 4h11v17H5V7l3-3Z"/><path d="M8 4v4H5M9 12h6M9 16h6"/>',
+ notifications:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+ kyc:'<path d="m12 3 8 3v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/>',
+ fleet:'<path d="M3 6h18M3 12h18M3 18h18"/><circle cx="7" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
+ delivery:'<path d="M3 7h11v11H3zM14 11h4l3 3v4h-7z"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="17.5" cy="19" r="1.5"/>',
+ finance:'<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+ payout:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19v2h16v-2"/>',
+ support:'<path d="M4 13v-2a8 8 0 0 1 16 0v2"/><path d="M4 13h3v6H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 1-2ZM20 13h-3v6h2a2 2 0 0 0 2-2v-2a2 2 0 0 0-1-2Z"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z"/>'
+};
+function adminNavIcon(id,fallback=""){
+ const path=ADMIN_NAV_ICON_PATHS[id]||'<circle cx="12" cy="12" r="8"/>';
+ return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</g></svg>`;
+}
+
 function renderSidebar(){
   const html = NAV.map(g=>({...g, items:g.items.filter(i=>navAllowed(i.id))})).filter(g=>g.items.length).map(g=>`
     <div class="nav-group">
       ${g.group ? `<div class="nav-group-title">${esc(g.group)}</div>` : ""}
       ${g.items.map(item=>`
         <div class="nav-item ${STATE.view===item.id?"active":""}" data-nav="${item.id}">
-          <span class="ic">${item.icon}</span><span class="lbl">${esc(item.label)}</span>
+          <span class="ic">${adminNavIcon(item.id,item.icon)}</span><span class="lbl">${esc(item.label)}</span>
           ${(()=>{ const n = item.count ? item.count() : 0; return n>0 ? `<span class="count">${n}</span>` : ""; })()}
         </div>
         ${item.children && STATE.view===item.id ? `<div class="nav-children">
@@ -2956,7 +3003,7 @@ function renderSidebar(){
 function renderBottomNav(){
   $("#bottomNav").innerHTML = BOTTOM_NAV.filter(id=>navAllowed(id)).map(id=>{
     const item = navItem(id);
-    return `<div class="bn-item ${STATE.view===id?"active":""}" data-nav="${id}"><span class="ic">${item.icon}</span>${item.label}</div>`;
+    return `<div class="bn-item ${STATE.view===id?"active":""}" data-nav="${id}"><span class="ic">${adminNavIcon(id,item.icon)}</span>${item.label}</div>`;
   }).join("") + `<div class="bn-item" data-open-drawer><span class="ic">☰</span>More</div>`;
 }
 let _fleetMapInstance = null;
