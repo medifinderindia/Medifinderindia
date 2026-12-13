@@ -1800,7 +1800,18 @@ VIEWS.reviews = () => `
 /* ---- Reports ---- */
 
 /* ---- Admin & Permissions ---- */
-const PERM_MODULES = ["Orders","Finance","Merchants","Riders","Settings"];
+const PERM_MODULES = [
+  {module:"Orders",operations:"Manage",finance:"View",support:"View",readonly:"View"},
+  {module:"Finance & Payouts",operations:"—",finance:"Manage",support:"—",readonly:"View"},
+  {module:"Merchants & Riders",operations:"Manage",finance:"View",support:"View",readonly:"View"},
+  {module:"KYC Verification",operations:"Manage",finance:"—",support:"—",readonly:"View"},
+  {module:"Products & Stock",operations:"Manage",finance:"—",support:"—",readonly:"View"},
+  {module:"Service Bookings",operations:"Manage",finance:"View",support:"View",readonly:"View"},
+  {module:"Campaigns & Sponsored",operations:"Manage",finance:"—",support:"—",readonly:"View"},
+  {module:"Complaints & Support",operations:"View",finance:"—",support:"Manage",readonly:"View"},
+  {module:"Notifications",operations:"Manage",finance:"—",support:"Manage",readonly:"View"},
+  {module:"Admin & System",operations:"—",finance:"—",support:"—",readonly:"—"},
+];
 VIEWS.adminroles = () => `
   <div class="view-head"><h1>Security &amp; Audit</h1><p>Role-based access, admin accounts, 2FA and the full audit trail of admin actions.</p></div>
   ${isSuperAdmin() ? `<div class="view-toolbar"><button class="btn primary" data-act="admin-add">+ Invite admin</button></div>` : ""}
@@ -1817,7 +1828,7 @@ VIEWS.adminroles = () => `
     <div class="card-body">
       <div class="roles-scroll"><div class="roles-grid">
         <div class="rh">Module</div><div class="rh">Super</div><div class="rh">Operations</div><div class="rh">Finance</div><div class="rh">Support</div><div class="rh">Read-only</div>
-        ${PERM_MODULES.map(m=>`<div class="rl">${m}</div><div class="rc">✔</div><div class="rc">${m==="Finance"?"—":"✔"}</div><div class="rc">${m==="Finance"||m==="Orders"?"✔":"—"}</div><div class="rc">${m==="Orders"?"View":"—"}</div><div class="rc">View</div>`).join("")}
+        ${PERM_MODULES.map(m=>`<div class="rl">${m.module}</div><div class="rc">✔</div><div class="rc">${m.operations}</div><div class="rc">${m.finance}</div><div class="rc">${m.support}</div><div class="rc">${m.readonly}</div>`).join("")}
       </div></div>
     </div>
   </div>
