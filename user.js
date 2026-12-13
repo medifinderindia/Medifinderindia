@@ -4240,6 +4240,29 @@ async function mfHydrateCartFromServer(uid) {
 }
 
 function addToCart(product) {
+    // Guest users must create an account before adding a product. Keep the exact
+    // product and SPA location so the action can resume after authentication.
+    if (!window.__mfReplayAddToCart && typeof window.mfEnsureLoggedIn === 'function') {
+        const activePage = document.querySelector('.app-page.active, .app-page[style*="display: block"]');
+        const returnPage = activePage ? (activePage.dataset.page || activePage.id.replace(/^page-/, '')) : 'home';
+        const pendingProduct = Object.assign({}, product || {});
+        window.mfEnsureLoggedIn({
+            type: 'product_add',
+            reason: 'cart',
+            product: pendingProduct,
+            page: returnPage,
+            returnPage: returnPage,
+            scrollY: window.scrollY || window.pageYOffset || 0
+        }).then(function (allowed) {
+            if (!allowed) return;
+            window.__mfReplayAddToCart = true;
+            try { addToCart(pendingProduct); } finally { window.__mfReplayAddToCart = false; }
+            const y = Number(sessionStorage.getItem('mf_product_return_scroll') || 0);
+            sessionStorage.removeItem('mf_product_return_scroll');
+            if (y > 0) requestAnimationFrame(function(){ window.scrollTo({top:y,behavior:'instant'}); });
+        }).catch(function(){});
+        return;
+    }
     const isControlledRx = product.isRx === true || product.isRx === 'true';
     const existing = currentCart.find(item => String(item.id) === String(product.id));
     if (existing) {
@@ -13173,8 +13196,14 @@ window.addEventListener('mf:page-enter', (e)=>{ if(e.detail && e.detail.page==='
             localStorage.setItem(PENDING_KEY, JSON.stringify({
                 type: action.type || 'account',
                 page: action.page || '',
+                returnPage: action.returnPage || action.page || '',
+                product: action.product || null,
+                scrollY: Number(action.scrollY) || 0,
                 ts: Date.now()
             }));
+            if (action.type === 'product_add') {
+                try { sessionStorage.setItem('mf_product_return_scroll', String(Number(action.scrollY) || 0)); } catch (e) {}
+            }
         } catch (e) {}
     }
 
@@ -13218,6 +13247,15 @@ window.addEventListener('mf:page-enter', (e)=>{ if(e.detail && e.detail.page==='
         if (pending.type === 'checkout') {
             go('cart');
             toast('Welcome! Review your cart and place your order.', 'success');
+        } else if (pending.type === 'product_add' && pending.product && pending.product.id) {
+            var returnPage = pending.returnPage || pending.page || 'home';
+            go(returnPage);
+            // Replay only after the authenticated user page has fully mounted.
+            window.__mfReplayAddToCart = true;
+            try { addToCart(pending.product); } finally { window.__mfReplayAddToCart = false; }
+            toast('Welcome! The product has been added to your cart.', 'success');
+            var savedY = Number(pending.scrollY) || 0;
+            if (savedY > 0) setTimeout(function(){ window.scrollTo({top:savedY,behavior:'instant'}); }, 350);
         } else if (pending.type === 'nav' || pending.type === 'booking') {
             go(pending.page);
             if (pending.type === 'booking') toast('Welcome! You can continue your booking now.', 'success');
