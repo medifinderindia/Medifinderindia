@@ -616,6 +616,7 @@ async function loadAdminsFromDB(){
     name: a.name || a.email,
     role: a.role || "Support Admin",
     email: a.email,
+    phone: a.phone || "—",
     lastLogin: a.last_login ? fmtDateTime(a.last_login) : "—",
     twofa: !!a.twofa_enabled,
     status: a.status || "invited",
@@ -1806,7 +1807,7 @@ VIEWS.adminroles = () => `
   ${isSuperAdmin() ? `<div class="view-toolbar"><button class="btn primary" data-act="admin-add">+ Invite admin</button></div>` : ""}
   <div class="card"><div class="card-head"><h3>Admin accounts</h3></div><div class="card-body pad0" id="tablewrap-adminroles">
     ${renderTable("adminroles",[
-      {key:"name",label:"Admin"},{key:"role",label:"Role",render:r=>badge(r.role,"blue")},{key:"email",label:"Email"},
+      {key:"name",label:"Admin"},{key:"role",label:"Role",render:r=>badge(r.role,"blue")},{key:"email",label:"Email"},{key:"phone",label:"Invited phone"},
       {key:"lastLogin",label:"Last login"},
       {key:"status",label:"Status",render:r=>adminStatusBadge(r)},
       {key:"twofa",label:"2FA",render:r=>r.twofa?badge("Enabled","green"):badge("Disabled","gold")},
@@ -2238,8 +2239,8 @@ const Actions = {
     if(!isSuperAdmin()){ toast("Only the Super Admin can invite admins","danger"); return; }
     openModal("Invite admin", `
       <div class="field"><label>Name</label><input id="aName" autocomplete="off"></div>
-      <div class="field"><label>Gmail / email</label><input id="aEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@gmail.com">
-        <div class="hint">A secure setup link is emailed to this address. When they open it they must create a strong password, a phone number and a 6-digit code. All three are needed at every login.</div></div>
+      <div class="field"><label>Email address</label><input id="aEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com"></div>
+      <div class="field"><label>Approved mobile number</label><input id="aPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit Indian mobile number"><div class="hint">This number is locked to this invitation. The invited admin cannot replace it during setup.</div></div>
       <div class="field"><label>Role</label><select id="aRole"><option>Operations Admin</option><option>Finance Admin</option><option>Support Admin</option><option>Read-only Admin</option></select></div>`,
       `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="admin-save">Send invite</button>`);
   },
@@ -2247,12 +2248,16 @@ const Actions = {
     if(!isSuperAdmin()){ toast("Only the Super Admin can invite admins","danger"); return; }
     const name=$("#aName").value.trim(); if(!name){ toast("Name required","danger"); return; }
     const email=$("#aEmail").value.trim().toLowerCase();
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast("Enter a valid email address","danger"); return; }
+    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){ toast("Enter a valid email address","danger"); return; }
+    const phoneDigits = String($("#aPhone").value||"").replace(/\\D/g,"");
+    const phone = phoneDigits.length===10 ? "+91"+phoneDigits : phoneDigits.length===12 && phoneDigits.startsWith("91") ? "+"+phoneDigits : "";
+    if(!phone || !phoneOk(phone)){ toast("Enter a valid 10-digit Indian mobile number","danger"); return; }
     if(DATA.admins.some(a=>String(a.email||"").toLowerCase()===email)){ toast("This email is already an admin - use Resend link","danger"); return; }
-    const { error } = await supabase.from('admins').insert({ name, role:$("#aRole").value, email });
+    if(DATA.admins.some(a=>String(a.phone||"").replace(/\\D/g,"").slice(-10)===phone.replace(/\\D/g,"").slice(-10))){ toast("This phone number is already assigned to another admin","danger"); return; }
+    const { error } = await supabase.from('admins').insert({ name, role:$("#aRole").value, email, phone });
     if(error){ toast("Failed to add admin: "+error.message,"danger"); return; }
     const mail = await sendAdminLoginLink(email);
-    await loadAdminsFromDB(); await logAdminAction(`Invited admin ${name} (${email})`);
+    await loadAdminsFromDB(); await logAdminAction(`Invited admin ${name} (${email}) with approved phone ${phone}`);
     closeModal(); render();
     if(mail.error) toast("Admin saved, but the email could not be sent: "+mail.error.message+" - use Resend link","danger");
     else toast("Invite sent - login link emailed to "+email);
@@ -5078,18 +5083,19 @@ function phoneOk(v){
   return /^[6-9]\d{9}$/.test(n) || /^0[6-9]\d{9}$/.test(n) || /^91[6-9]\d{9}$/.test(n);
 }
 
-function showAdminSetup(email, name){
+function showAdminSetup(email, name, invitedPhone){
+  const phone = String(invitedPhone||"");
   gateShow(`
     <h2>Welcome${name ? ", "+esc(name) : ""}</h2>
-    <p class="gate-sub">Signed in as <b>${esc(email)}</b>. Create your sign-in details. You will need <b>all three</b> every time you log in.</p>
+    <p class="gate-sub">Signed in as <b>${esc(email)}</b>. Create your sign-in details. Your invited mobile number is fixed by the Super Admin.</p>
+    <div class="field"><label>Approved mobile number</label><input id="gsPhone" type="tel" value="${esc(phone)}" readonly></div>
     <div class="field"><label>1. Create password</label><input id="gsPass" type="password" autocomplete="new-password"></div>
     <ul class="pw-rules" id="gsRules"></ul>
     <div class="field"><label>Confirm password</label><input id="gsPass2" type="password" autocomplete="new-password"></div>
-    <div class="field"><label>2. Phone number</label><input id="gsPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile number"></div>
-    <div class="field"><label>3. Create a 6-digit code</label><input id="gsPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 digits"></div>
+    <div class="field"><label>2. Create a 6-digit code</label><input id="gsPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 digits"></div>
     <div class="field"><label>Confirm 6-digit code</label><input id="gsPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 digits"></div>
-    <div class="gate-err" id="gsErr" role="alert"></div>
-    <button class="btn primary gate-btn" id="gsSave">Save and continue</button>
+    <div class="gate-err" id="gsErr" role="alert">${phoneOk(phone) ? "" : "This invitation has no approved phone number. Ask the Super Admin to reset and resend the invitation."}</div>
+    <button class="btn primary gate-btn" id="gsSave" ${phoneOk(phone)?"":"disabled"}>Save and continue</button>
     <button class="btn gate-btn" id="gsCancel">Cancel and sign out</button>`);
   const $g = (id)=>document.getElementById(id);
   const drawRules = ()=>{ $g("gsRules").innerHTML = pwRules($g("gsPass").value, email).map(r=>`<li class="${r.ok?"ok":""}">${r.ok?"✔":"○"} ${esc(r.t)}</li>`).join(""); };
@@ -5185,7 +5191,7 @@ async function init(){
   }
   if(st.status==="invited" || !st.has_security){
     document.documentElement.classList.add("mf-admin-authorized");
-    showAdminSetup(session.user.email, st.name);   // first time: create password, phone, 6-digit code
+    showAdminSetup(session.user.email, st.name, st.phone);   // phone is fixed by the Super Admin invitation
     return;
   }
   // Active admin, but this session has not passed password + phone + 6-digit code: full login needed every time
