@@ -25,14 +25,14 @@ function fmtDateTime(iso){
 
 async function loadOnDutyRidersLite(){
   if(!supabase) return [];
-  const { data, error } = await supabase.from('riders').select('id, full_name, phone').eq('duty_status','online');
+  const { data, error } = await selectAllAdminRows('riders','id, full_name, phone',q=>q.eq('duty_status','online'));
   if(error || !data) return [];
   return data.map(r=>({ id:r.id, name:r.full_name || ('Rider #'+r.id), phone:r.phone || "" }));
 }
 
 async function loadRiderNameMap(){
   if(!supabase) return {};
-  const { data, error } = await supabase.from('riders').select('id, full_name');
+  const { data, error } = await selectAllAdminRows('riders','id, full_name');
   if(error || !data) return {};
   const map = {};
   data.forEach(r=>{ map[r.id] = r.full_name || ('Rider #'+r.id); });
@@ -490,7 +490,7 @@ async function loadRefundsFromDB(){
 
 async function loadSampleCollectorNameMap(){
   if(!supabase) return {};
-  const { data, error } = await supabase.from('sample_collectors').select('id, full_name');
+  const { data, error } = await selectAllAdminRows('sample_collectors','id, full_name');
   if(error || !data) return {};
   const map = {};
   data.forEach(c=>{ map[c.id] = c.full_name || ('Collector #'+c.id); });
@@ -499,7 +499,7 @@ async function loadSampleCollectorNameMap(){
 
 async function loadAmbulanceDriverNameMap(){
   if(!supabase) return {};
-  const { data, error } = await supabase.from('ambulance_drivers').select('id, driver_name');
+  const { data, error } = await selectAllAdminRows('ambulance_drivers','id, driver_name');
   if(error || !data) return {};
   const map = {};
   data.forEach(d=>{ map[d.id] = d.driver_name || ('Driver #'+d.id); });
@@ -552,7 +552,7 @@ async function loadNurseBookingsFromDB(){
 async function loadLabTestsFromDB(){
   if(!supabase) return;
   const collectorMap = await loadSampleCollectorNameMap();
-  const { data, error } = await supabase.from('lab_tests').select('*').order('created_at', { ascending:false });
+  const { data, error } = await selectAllAdminRows('lab_tests','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load lab tests: "+error.message, "danger"); return; }
   DATA.labs = (data || []).map(t=>({
     id: t.id,
@@ -574,7 +574,7 @@ async function loadLabTestsFromDB(){
 async function loadLabBookingsFromDB(){
   if(!supabase) return;
   const collectorMap = await loadSampleCollectorNameMap();
-  const { data, error } = await supabase.from('lab_bookings').select('*').order('created_at', { ascending:false }).limit(1000);
+  const { data, error } = await selectAllAdminRows('lab_bookings','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load lab bookings: "+error.message, "danger"); return; }
   const hist = {}; (await safeSelect("booking_status_history", "booking_id, new_status, created_at", 1000)).forEach(h=>{ (hist[h.booking_id] = hist[h.booking_id] || []).push([h.new_status, h.created_at]); });
   const statusMap = { Pending:"new", Confirmed:"accepted", "Sample Collected":"accepted", Processing:"accepted", Completed:"completed", Cancelled:"cancelled" };
@@ -599,7 +599,7 @@ async function loadLabBookingsFromDB(){
 
 async function loadAmbulanceDriversFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('ambulance_drivers').select('*').order('created_at', { ascending:false });
+  const { data, error } = await selectAllAdminRows('ambulance_drivers','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load ambulance drivers: "+error.message, "danger"); return; }
   DATA.raw.ambulance = data || [];
   DATA.ambulanceDrivers = (data || []).map(d=>({
@@ -2358,11 +2358,12 @@ function normPayStatus(v){
   return "pending";
 }
 STATUS_TONE.on_hold = "gray"; STATUS_TONE.verified = "green"; STATUS_TONE.in_progress = "blue"; STATUS_TONE.urgent = "red"; STATUS_TONE.low = "gray";
-async function safeSelect(table, cols="*", limit=500){
+async function safeSelect(table, cols="*", pageSize=500){
   if(!supabase) return [];
-  const { data, error } = await supabase.from(table).select(cols).limit(limit);
-  if(error){ console.warn("[admin] "+table+": "+error.message); return []; }
-  return data || [];
+  const {data,error}=await selectAllAdminRows(table,cols,null,pageSize);
+  if(error){ console.warn("[admin] "+table+": "+error.message); DATA.loadErrors=DATA.loadErrors||{}; DATA.loadErrors[table]=error.message; return []; }
+  if(DATA.loadErrors) delete DATA.loadErrors[table];
+  return data||[];
 }
 function doc(label, ref, bucket){ return ref ? {label, ref:String(ref), bucket} : null; }
 /* JSON-column documents (ambulance_drivers.kyc_documents / vehicle_documents):
@@ -2629,7 +2630,7 @@ VIEWS.payout = () => {
 DATA.payQueue = [];
 async function loadPaymentQueue(){
   if(!supabase) return;
-  const sel = (t, c)=> supabase.from(t).select(c).not("payment_verification_status","is",null).order("created_at",{ascending:false}).limit(150);
+  const sel = (t, c)=> selectAllAdminRows(t,c,q=>q.not("payment_verification_status","is",null).order("created_at",{ascending:false}));
   const [o,l,n,a] = await Promise.all([
     sel("orders","id, order_id, customer_name, customer_phone, user_name, user_phone, total_amount, payment_utr, payment_verification_status, payment_verified_at, payment_note, status, created_at"),
     sel("lab_bookings","id, booking_id, patient_name, patient_phone, test_name, test_price, payment_utr, payment_verification_status, payment_verified_at, payment_note, status, created_at"),
