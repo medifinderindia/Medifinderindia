@@ -29,27 +29,39 @@
     if (!ref) return;
     ref = String(ref);
     var cur = activePageKey();
-    if (cur && cur !== 'campaign') st.ret = PAGES.indexOf(cur) > -1 ? cur : 'home';
+    if (cur && cur !== 'campaign') {
+      st.ret = PAGES.indexOf(cur) > -1 ? cur : 'home';
+      st.returnScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    }
     var already = cur === 'campaign' && st.ref === ref;
-    try { if (!(history.state && history.state.mfCampaign === ref)) history.pushState({ mfCampaign: ref }, '', '#campaign/' + encodeURIComponent(ref)); } catch (e) {}
+    try {
+      if (!(history.state && history.state.mfCampaign === ref)) {
+        history.pushState({ mfCampaign: ref, returnPage: st.ret, returnScrollY: st.returnScrollY || 0 }, '', '#campaign/' + encodeURIComponent(ref));
+      }
+    } catch (e) {}
     if (typeof window.navigateTo === 'function') window.navigateTo('campaign');
     if (!already) { st.ref = ref; st.cat = 'all'; st.q = ''; st.view = 'main'; load(); }
   }
-  function returnToOrigin() {
+  function returnToOrigin(state) {
     stopTimer();
+    var page = state && state.returnPage;
+    if (page && PAGES.indexOf(page) > -1) st.ret = page;
+    var y = state && Number.isFinite(Number(state.returnScrollY)) ? Number(state.returnScrollY) : Number(st.returnScrollY || 0);
     if (st.ret === 'public-home') { window.location.href = 'home.html'; return; }
     if (typeof window.navigateTo === 'function') window.navigateTo(st.ret || 'home');
+    requestAnimationFrame(function () { window.scrollTo(0, y); });
+    setTimeout(function () { window.scrollTo(0, y); }, 120);
   }
   function back() {
     if (st.view === 'all' && !(history.state && history.state.all)) { showMain(); return; }
     if (history.state && history.state.mfCampaign) { history.back(); return; }
-    returnToOrigin();
+    returnToOrigin(history.state);
   }
   function leave() { stopTimer(); }
   window.addEventListener('popstate', function (e) {
     if (activePageKey() !== 'campaign') return;
-    if (e.state && e.state.mfCampaign) { if (st.view === 'all' && !e.state.all) showMain(); return; }   // moved between campaign states
-    returnToOrigin();
+    if (e.state && e.state.mfCampaign) { if (st.view === 'all' && !e.state.all) showMain(); return; }
+    returnToOrigin(e.state);
   });
   window.addEventListener('mf:page-enter', function (e) {
     var p = e.detail && e.detail.page;
