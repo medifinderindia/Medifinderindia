@@ -1861,8 +1861,8 @@ async function callAdminAuth(action, payload = {}) {
     }
 }
 
-// Admin modal ekhon home.html-er footer logo (7 tap / 20 sec) theke khulbe:
-// home.html -> auth.html?admin=1 -> niche openAdminVerification() call hoy.
+// Admin verification is opened only through the explicit admin access route:
+// auth.html?admin=1. The public footer logo has no admin gesture or secret trigger.
 
 function openAdminVerification() {
     if (adminModal) {
