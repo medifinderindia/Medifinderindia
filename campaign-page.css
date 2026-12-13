@@ -717,6 +717,18 @@ body.mf-cp-home #mf-offers{display:none!important}
 }
 
 
+/* Sponsored banner card sizing: full-width media, no tall empty slide */
+#page-home .mf-deal-rotator-track{align-items:flex-start!important;height:auto!important;min-height:0!important}
+#page-home .mf-deal-sponsored-slide{height:auto!important;min-height:0!important;align-self:flex-start!important;overflow:hidden!important}
+#page-home .mf-deal-sponsored-slide .hm-sponsored{display:block!important;position:relative!important;width:100%!important;height:auto!important;min-height:0!important;aspect-ratio:16/7!important;max-height:230px!important;padding:0!important;margin:0!important;overflow:hidden!important;border:0!important;border-radius:0 0 15px 15px!important;background:#f7f8fb!important;box-shadow:none!important}
+#page-home .mf-deal-sponsored-slide .hm-sponsored img,
+#page-home .mf-deal-sponsored-slide .hm-sponsored video{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;object-fit:cover!important;object-position:center!important;border:0!important;border-radius:0!important;background:transparent!important}
+#page-home .mf-deal-sponsored-slide .hm-sponsored-copy{position:absolute!important;left:10px!important;bottom:9px!important;z-index:2!important;max-width:calc(100% - 20px)!important;padding:7px 10px!important;border-radius:10px!important;background:rgba(255,255,255,.94)!important;box-shadow:0 2px 10px #0002!important}
+#page-home .mf-deal-sponsored-slide .hm-sponsored-label{z-index:3!important}
+@media(max-width:480px){
+ #page-home .mf-deal-sponsored-slide .hm-sponsored{aspect-ratio:16/7!important;max-height:190px!important}
+}
+
 /* Home hot deals — compact campaign artwork and full-card sponsored placements */
 #page-home #mf-home-campaigns{padding:0 12px!important;margin:8px 0 12px!important}
 #page-home .mf-deal-rotator{max-width:680px;margin:8px auto 12px!important;border:1px solid #f1d5dc!important;border-radius:16px!important;box-shadow:0 5px 18px rgba(130,25,60,.09)!important;background:#fff!important}
