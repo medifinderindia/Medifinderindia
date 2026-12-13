@@ -1164,7 +1164,7 @@ const STATE = {
   drawerOpen: false,
   viewState: {}, // per-view: {tab, search, sortKey, sortDir}
   settings: {
-    platformName: "MediFinder India",
+    platformName: "Medifinder India",
     commission: 2,
     returnWindowHours: 24,
     payoutProcessingDays: 3,
@@ -1713,7 +1713,7 @@ VIEWS.finance = () => {
   } else {
     const ledgerRows = [
       ...DATA.transactions.filter(t=>["success","collected"].includes(t.status)).map(t=>({date:t.date, ref:t.id, kind:t.type, party:t.order, amount:t.amount, status:t.status})),
-      ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Company Commission & Fees", party:"MediFinder India", amount:p.commission+p.deliveryRevenue+p.additionalRevenue, status:p.status})),
+      ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Company Commission & Fees", party:"Medifinder India", amount:p.commission+p.deliveryRevenue+p.additionalRevenue, status:p.status})),
       ...DATA.merchantSettlements.filter(p=>p.courierExpense>0).map(p=>({date:p.createdAt, ref:p.order, kind:"Courier Expense", party:p.merchant, amount:-p.courierExpense, status:p.status})),
       ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Merchant Settlement", party:p.merchant, amount:-p.merchantAmount, status:p.status})),
       ...DATA.merchantPayouts.map(p=>({date:p.period, ref:p.id, kind:"Merchant Payout Request", party:p.merchant, amount:-p.amount, status:p.status})),
@@ -2071,7 +2071,7 @@ VIEWS.adminroles = () => `
 
 /* ---- Settings ---- */
 VIEWS.settings = () => { const s = STATE.settings; return `
-  <div class="view-head"><h1>Platform Settings</h1><p>Fees, commission, tax and policies applied across MediFinder India.</p></div>
+  <div class="view-head"><h1>Platform Settings</h1><p>Fees, commission, tax and policies applied across Medifinder India.</p></div>
   <div class="card"><div class="card-head"><h3>General</h3></div><div class="card-body">
     <div class="field-row">
       <div class="field"><label>Platform name</label><input id="setName" value="${esc(s.platformName)}"></div>
@@ -2125,12 +2125,12 @@ const Actions = {
   "user-bulk-message-send": async (el)=>{ const msg=$("#uBulkMsg").value.trim(); if(!msg){ toast("Message is required","danger"); return; }
     const seg=el.dataset.seg;
     if(seg==="all"){
-      const { error } = await supabase.from('notifications').insert({ user_id:null, type:'admin_broadcast', title:'Message from MediFinder India', message:msg });
+      const { error } = await supabase.from('notifications').insert({ user_id:null, type:'admin_broadcast', title:'Message from Medifinder India', message:msg });
       if(error){ toast("Failed: "+error.message,"danger"); return; }
     } else {
       const targets = DATA.users.filter(u=>userSegment(u)===seg);
       if(!targets.length){ toast("No customers in this segment","danger"); return; }
-      const rows = targets.map(u=>({ user_id:u.id, type:'admin_broadcast', title:'Message from MediFinder India', message:msg }));
+      const rows = targets.map(u=>({ user_id:u.id, type:'admin_broadcast', title:'Message from Medifinder India', message:msg }));
       const { error } = await supabase.from('notifications').insert(rows);
       if(error){ toast("Failed: "+error.message,"danger"); return; }
     }
@@ -2145,7 +2145,7 @@ const Actions = {
     if(error){ Object.assign(m, prev); render(); toast("Approve failed: "+error.message,"danger"); return; }
     Promise.all([
       supabase.from('merchants').update({ kyc_status:'approved', kyc_rejection_reason:'', signature_status: m.signature ? 'verified' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id),
-      supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Shop verified', message:'Your shop & drug licence have been verified. You are now live on MediFinder India.', type:'success', category:'kyc' })
+      supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Shop verified', message:'Your shop & drug licence have been verified. You are now live on Medifinder India.', type:'success', category:'kyc' })
     ]).catch(e=>console.warn("[admin] merchant approve follow-up", e));
   },
   "merchant-reject": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
@@ -2182,7 +2182,7 @@ const Actions = {
   },
   "merchant-notify-confirm": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
     const msg = $("#mNotifyMsg").value.trim(); if(!msg){ toast("Message is required","danger"); return; }
-    const { error } = await supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Message from MediFinder India Admin', message:msg, type:'info', category:'general' });
+    const { error } = await supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Message from Medifinder India Admin', message:msg, type:'info', category:'general' });
     if(error){ toast("Failed to send: "+error.message,"danger"); return; }
     closeModal(); render(); toast(`Notification sent to ${m.name}`);
   },
@@ -2232,7 +2232,7 @@ const Actions = {
     await supabase.from("cancelled_orders").insert([{order_id:o.id,customer:o.customer||"",total_amount:o.total||0,reason:reason,payment:o.payment||"Online",status:"Pending",cancelled_by:"admin"}]);
     if(raw.merchant_id) await supabase.from("merchant_notifications").insert({merchant_id:raw.merchant_id,title:"Order rejected by Admin",message:"Order "+o.id+" was rejected by Admin. Reason: "+reason,type:"error",category:"order"});
     const customerUserId = raw.user_id || raw.customer_id;
-    if(customerUserId) await supabase.from("notifications").insert({user_id:customerUserId,type:"order_rejected",title:"Order rejected by MediFinder India",message:"Your order "+o.id+" was rejected. Reason: "+reason});
+    if(customerUserId) await supabase.from("notifications").insert({user_id:customerUserId,type:"order_rejected",title:"Order rejected by Medifinder India",message:"Your order "+o.id+" was rejected. Reason: "+reason});
     await logAdminAction("Rejected order "+o.id+" — "+reason);
     closeModal(); await refreshLiveData(); render(); toast("Order rejected and customer/merchant records updated","danger");
   },
@@ -3664,7 +3664,7 @@ VIEWS.dashboard = () => {
   ].slice(0,6);
   const card = (l,v,sub)=>`<div class="stat-card"><div class="lbl">${l}</div><div class="val">${v}</div>${sub||""}</div>`;
   return `
-  <div class="view-head"><h1>Business Overview</h1><p>Live snapshot of orders, revenue and platform activity across MediFinder India.</p></div>
+  <div class="view-head"><h1>Business Overview</h1><p>Live snapshot of orders, revenue and platform activity across Medifinder India.</p></div>
   <div class="stat-grid">
     ${card("Total Users", totalUsers, trend(c.users7||0, c.usersPrev7||0, "new this week vs last week"))}
     ${card("Total Merchants", DATA.merchants.length, `<div class="delta ${pendingMerchants?"down":"up"}">${pendingMerchants} pending review · ${mNew} new this week</div>`)}
@@ -4346,7 +4346,7 @@ VIEWS.commission = () => {
   const type = vs("commission",{tab:"merchant"}).tab, rules = DATA.commissionRules.filter(r=>r.type===type);
   const def = commissionFor(type, "__none__", 100);
   return `
-  <div class="view-head"><h1>Commission — ${esc(COMM_TYPES[type])}</h1><p>Decide how much MediFinder India keeps. A rule for one partner overrides the default for everyone.</p></div>
+  <div class="view-head"><h1>Commission — ${esc(COMM_TYPES[type])}</h1><p>Decide how much Medifinder India keeps. A rule for one partner overrides the default for everyone.</p></div>
   ${DATA.commissionError ? `<div class="notice-bad">Commission rules cannot load: ${esc(DATA.commissionError)}${SQL_HINT}</div>` : ""}
   <div class="stat-grid">
     <div class="stat-card"><div class="lbl">Default for all ${esc(COMM_TYPES[type])}</div><div class="val">${esc(commissionText(def))}</div><div class="delta">${esc(def.source)}</div></div>
@@ -4544,7 +4544,7 @@ async function runReport(tables, label){
   }));
   const by = Object.fromEntries(results.map(r=>[r.table, r.rows])), has = t=>Array.isArray(by[t]);
   const sum = (a,f)=>a.reduce((x,y)=>x+(Number(f(y))||0),0);
-  const summary = [["Report","MediFinder India — "+label.replace(/-/g," ")],["Generated at",fmtDateTime(new Date().toISOString())],["Generated by",`${DATA.me.name} (${DATA.me.email})`],["Period",(from||"start")+" to "+(to||"today")]];
+  const summary = [["Report","Medifinder India — "+label.replace(/-/g," ")],["Generated at",fmtDateTime(new Date().toISOString())],["Generated by",`${DATA.me.name} (${DATA.me.email})`],["Period",(from||"start")+" to "+(to||"today")]];
   if(has("orders")){ const o = by.orders, live = o.filter(x=>!DEAD_ORDER.includes(String(x.status||"")));
     summary.push(["Orders",o.length],["Orders delivered",o.filter(x=>x.status==="delivered").length],["Orders cancelled / failed",o.length-live.length],["Gross order value (excluding cancelled)",sum(live,orderTotalOf)],["Cash on delivery orders",o.filter(x=>/cod/i.test(String(x.payment_mode||x.payment_method||""))).length]); }
   [["profiles","Customers"],["merchants","Pharmacies"],["riders","Riders"],["nurses","Nurses"],["sample_collectors","Lab collectors"],["ambulance_drivers","Ambulance drivers"],["lab_bookings","Lab bookings"],["nurse_bookings","Nurse bookings"],["ambulance_bookings","Ambulance bookings"],["service_zones","Service zones"],["prescription_orders","Prescription requests"],["product_reviews","Product reviews"]].forEach(([t,l])=>{ if(has(t)) summary.push([l, by[t].length]); });
@@ -4558,7 +4558,7 @@ async function runReport(tables, label){
   if(has("nurse_bookings")) sheets.push({ name:"Nurse (readable)", rows:reportRowsInRange(DATA.nurseBookings, b=>b._createdAt, from, to).map(b=>({ "Booking No":b.id, "Date":b.date, "Patient":b.customer, "Phone":b.phone, "Service":b.service, "Nurse":b.provider, "Address":b.location, "Amount (₹)":b.amount, "Payment":b.payment, "Status":b.status })) });
   if(has("lab_bookings")) sheets.push({ name:"Lab (readable)", rows:reportRowsInRange(DATA.labBookings, b=>b._createdAt, from, to).map(b=>({ "Booking No":b.id, "Patient":b.customer, "Phone":b.phone, "Test":b.test, "Address":b.location, "Amount (₹)":b.amount, "Status":b.status })) });
   results.forEach(r=>sheets.push({ name:r.name, rows:r.rows }));
-  _repProg("Building file…"); const stamp = localDayStr(), base = `MediFinder-India-${label}-${stamp}`;
+  _repProg("Building file…"); const stamp = localDayStr(), base = `Medifinder-India-${label}-${stamp}`;
   try{
     if(fmt==="csv") throw new Error("csv");
     const X = await loadSheetJS(), wb = X.utils.book_new(), used = new Set();
@@ -4652,11 +4652,11 @@ function receiptHtml(r){
   table{width:100%;border-collapse:collapse;margin:10px 0}td,th{padding:7px 4px;border-bottom:1px solid #e6ecea;text-align:left;vertical-align:top}th{font-size:12px;color:#5b6f6a}.r{text-align:right}
   .kv td:first-child{color:#5b6f6a;width:38%}.total td{font-weight:700;font-size:16px;border-top:2px solid #142421;border-bottom:none}.foot{margin-top:18px;color:#5b6f6a;font-size:11.5px;text-align:center}
   @media print{body{padding:0}.box{border:none}}</style></head><body><div class="box">
-  <div class="top"><div><h1>MediFinder India</h1><div class="sub">${e(r.title)}</div></div><div style="text-align:right"><div class="sub">Invoice / Booking no.</div><b>${e(r.no)}</b><div class="sub">${e(r.date)}</div><div class="sub">Status: ${e(String(r.status).replace(/_/g," "))}</div></div></div>
+  <div class="top"><div><h1>Medifinder India</h1><div class="sub">${e(r.title)}</div></div><div style="text-align:right"><div class="sub">Invoice / Booking no.</div><b>${e(r.no)}</b><div class="sub">${e(r.date)}</div><div class="sub">Status: ${e(String(r.status).replace(/_/g," "))}</div></div></div>
   <table class="kv"><tr><td>Customer</td><td>${e(r.who||"—")}</td></tr>${r.phone?`<tr><td>Phone</td><td>${e(r.phone)}</td></tr>`:""}${r.addr?`<tr><td>Address</td><td>${e(r.addr)}</td></tr>`:""}${r.rows.map(([k,v])=>`<tr><td>${e(k)}</td><td>${e(v||"—")}</td></tr>`).join("")}<tr><td>Payment</td><td>${e(r.pay||"—")}</td></tr></table>
   ${r.lines.length?`<table><tr><th>Item</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr>${r.lines.map(l=>`<tr><td>${e(l.name)}</td><td class="r">${l.qty}</td><td class="r">${m(l.price)}</td><td class="r">${m(l.amt)}</td></tr>`).join("")}</table>`:""}
   <table>${r.extra.map(([k,v])=>`<tr><td>${e(k)}</td><td class="r">${e(v)}</td></tr>`).join("")}<tr class="total"><td>Total</td><td class="r">${r.total!=null?m(r.total):"—"}</td></tr></table>
-  <div class="foot">Computer-generated receipt · MediFinder India · medifinderindia.com</div></div></body></html>`;
+  <div class="foot">Computer-generated receipt · Medifinder India · medifinderindia.com</div></div></body></html>`;
 }
 Actions["receipt-open"] = (el)=>{
   const r = buildReceipt(el.dataset.kind, el.dataset.id); if(!r){ toast("Receipt data not found","danger"); return; }
@@ -5420,7 +5420,7 @@ async function adminManage(id, what){
 function gateShow(inner){
   let root = document.getElementById("adminGate");
   if(!root){ root = document.createElement("div"); root.id = "adminGate"; root.className = "gate-overlay"; document.body.appendChild(root); }
-  root.innerHTML = `<div class="gate-card"><div class="gate-brand"><div class="brand-mark">M</div><div><strong>MediFinder India</strong><span>Admin Console</span></div></div>${inner}</div>`;
+  root.innerHTML = `<div class="gate-card"><div class="gate-brand"><div class="brand-mark">M</div><div><strong>Medifinder India</strong><span>Admin Console</span></div></div>${inner}</div>`;
   return root;
 }
 function gateMessage(title, text, btnLabel, onBtn){
@@ -5596,7 +5596,7 @@ const ERR_RULES = [
   [/Pincode missing/i, "Pincode is missing", "The customer address or the shop address has no 6-digit pincode. Add it and try again."],
   [/not a valid 10-digit/i, "Customer phone number is not valid", "A courier needs a 10-digit mobile number. Fix the phone on the order."],
   [/Merchant profile incomplete/i, "Merchant profile is incomplete for pickup", "Ask the merchant to complete phone, address, city, state and pincode in Settings."],
-  [/No courier is serviceable|not serviceable/i, "No courier delivers on this route", "Check both pincodes. Use MediFinder India delivery for this order instead."],
+  [/No courier is serviceable|not serviceable/i, "No courier delivers on this route", "Check both pincodes. Use Medifinder India delivery for this order instead."],
   [/Order must be accepted/i, "Order was not accepted before dispatch", "Accept the order first, then dispatch."],
   [/label/i, "Shipping label is not available", "Open the order again after a few minutes, or download the label from the courier panel."],
   [/ProxiedDomainError/i, "NimbusPost rejected the request", "Read the details below for the exact reason."],
