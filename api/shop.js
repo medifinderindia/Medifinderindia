@@ -164,7 +164,7 @@ function listPage(list, cs, cur) {
   return layout({ title, desc, path, body, ld, image: items[0] && items[0].image_url });
 }
 
-function productPage(m, list) {
+function productPage(m, list, action) {
   const p = priceOf(m), mrp = num(m.mrp), off = mrp > p && p > 0 ? Math.round((mrp - p) / mrp * 100) : 0, inStock = num(m.stock_qty) > 0;
   const name = nameOf(m), path = urlOf(m), cs = slug(m.category);
   const desc = trunc(m.description, 155) || `Buy ${name}${m.pack_size ? ' (' + m.pack_size + ')' : ''} at ${money(p)} on MediFinder India from a licensed partner pharmacy in West Bengal.`;
@@ -172,9 +172,9 @@ function productPage(m, list) {
   const ld = [crumbLd([['Home', '/'], ['Products', '/products'], ...(m.category ? [[m.category, '/category/' + cs]] : []), [name, path]]),
   { '@context': 'https://schema.org', '@type': 'Product', name, image: imagesOf(m).length ? imagesOf(m) : undefined, description: trunc(m.description, 500) || undefined, brand: m.brand_name ? { '@type': 'Brand', name: m.brand_name } : undefined, category: m.category || undefined, sku: String(m.id), url: SITE + path, offers: p > 0 ? { '@type': 'Offer', priceCurrency: 'INR', price: p.toFixed(2), availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', itemCondition: 'https://schema.org/NewCondition', url: SITE + path } : undefined }];
 
-  const appUrl = '/home.html?product=' + encodeURIComponent(m.id);
-  const addUrl = appUrl + '&action=add';
-  const buyUrl = appUrl + '&action=buy';
+  const appUrl = path;
+  const addUrl = appUrl + '?action=add';
+  const buyUrl = appUrl + '?action=buy';
   const productImages = imagesOf(m);
   const gallery = productImages.length ? productImages : [];
   const body = `<div class="crumbs"><a href="/home.html">Home</a> › <a href="/products">Products</a>${m.category ? ' › <a href="/category/' + cs + '">' + esc(m.category) + '</a>' : ''} › ${esc(name)}</div>
@@ -204,7 +204,9 @@ function productPage(m, list) {
 </section>
 ${inStock ? '<div class="pd-mobile-sticky"><a class="pd-action secondary" href="' + addUrl + '">＋ Add to cart</a><a class="pd-action primary" href="' + buyUrl + '">⚡ Buy now</a></div>' : ''}`;
   const more = list.filter(x => x.id !== m.id && x.category === m.category).slice(0, 8);
-  return layout({ title: name + (m.pack_size ? ' ' + m.pack_size : ''), desc, path, ld, image: imagesOf(m)[0], body: body + (more.length ? `<h2 style="margin:26px 0 12px">More in ${esc(m.category)}</h2><div class="grid">${more.map(card).join('')}</div>` : '') });
+  const appTarget = '/user.html?product=' + encodeURIComponent(m.id) + '&mfCanonical=' + encodeURIComponent(path) + (action === 'add' || action === 'buy' ? '&action=' + action : '');
+  const handoff = `<script>(function(){var ua=navigator.userAgent||'';if(/bot|crawler|spider|slurp|facebookexternalhit|whatsapp|telegram|preview/i.test(ua))return;location.replace(${JSON.stringify(appTarget)});})();</script>`;
+  return layout({ title: name + (m.pack_size ? ' ' + m.pack_size : ''), desc, path, ld, image: imagesOf(m)[0], body: body + (more.length ? `<h2 style="margin:26px 0 12px">More in ${esc(m.category)}</h2><div class="grid">${more.map(card).join('')}</div>` : '') + handoff });
 }
 
 function notFound(res) {
@@ -235,7 +237,7 @@ module.exports = async (req, res) => {
       if (!row.length) return notFound(res);
       const m = row[0], canon = urlOf(m);
       if (u.searchParams.get('id') !== canon.split('/product/')[1]) { res.statusCode = 301; res.setHeader('Location', canon); return res.end(); }
-      return res.end(productPage(m, await listAll()));
+      return res.end(productPage(m, await listAll(), String(u.searchParams.get('action') || '').toLowerCase()));
     }
     return notFound(res);
   } catch (e) {
