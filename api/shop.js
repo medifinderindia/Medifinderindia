@@ -111,7 +111,7 @@ table.spec{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}.spe
 @media(max-width:380px){.brand span{font-size:12px}.nav{max-width:calc(100vw - 174px)}.nav a{padding:7px 6px}}
 `;
 
-const NAVJS = `<script>(function(){var cache={};function ok(h){try{var u=new URL(h,location.href);if(u.origin!==location.origin)return null;var p=u.pathname;return(p==='/products'||/^\\/(product|category)\\/[^\\/]+$/.test(p))?p:null}catch(e){return null}}
+const NAVJS = `<script>(function(){var cache={};function ok(h){try{var u=new URL(h,location.href);if(u.origin!==location.origin)return null;var p=u.pathname;return(p==='/products'||/^\\/category\\/[^\\/]+$/.test(p))?p:null}catch(e){return null}}
 function get(p){return cache[p]||(cache[p]=fetch(p,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){return new DOMParser().parseFromString(t,'text/html')}))}
 function swap(d){var s=function(x,r){return(r||document).querySelector(x)};s('main.wrap').innerHTML=s('main.wrap',d).innerHTML;document.title=d.title;
 ['meta[name="description"]:content','link[rel="canonical"]:href','meta[property="og:url"]:content','meta[name="robots"]:content'].forEach(function(z){var a=z.split(':'),n=s(a[0]),m=s(a[0],d);if(n&&m)n.setAttribute(a[1],m.getAttribute(a[1]))});
