@@ -2060,12 +2060,12 @@ if (adminBtnStep2) {
         if (data.needPhone) {
             adminPhoneTicket = data.ticket;
             const desc = document.querySelector('#admin-step-3 .step-desc');
-            if (desc) desc.textContent = "Step 3: Enter Admin Phone Number & OTP";
+            if (desc) desc.textContent = "Step 3: Verify Admin Phone & 6-digit Security Code";
             const otpInput = document.getElementById('admin-fixed-otp');
             if (otpInput) otpInput.value = "";
             const phoneInput = document.getElementById('admin-phone-otp');
             const _codeBack = document.getElementById('admin-fixed-otp');
-            if (_codeBack) { _codeBack.type = "text"; _codeBack.placeholder = "Enter 6-Digit OTP"; }
+            if (_codeBack) { _codeBack.type = "text"; _codeBack.placeholder = "Enter 6-Digit Security Code"; }
             if (phoneInput) {
                 phoneInput.value = "";
                 phoneInput.placeholder = "Admin phone number";
@@ -2095,7 +2095,7 @@ if (adminBtnStep3) {
         }
         const enteredOtp = (document.getElementById('admin-fixed-otp')?.value || '').trim();
         if (!enteredOtp) {
-            showToast("Verification Failed: Please enter the OTP!", "error");
+            showToast("Verification Failed: Please enter the 6-digit security code!", "error");
             return;
         }
         // Invited admin: the database checks the phone + 6-digit code this admin created (5 wrong tries = 15 min lock)
