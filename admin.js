@@ -2247,7 +2247,7 @@ const Actions = {
     if(!isSuperAdmin()){ toast("Only the Super Admin can invite admins","danger"); return; }
     const name=$("#aName").value.trim(); if(!name){ toast("Name required","danger"); return; }
     const email=$("#aEmail").value.trim().toLowerCase();
-    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){ toast("Enter a valid email address","danger"); return; }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast("Enter a valid email address","danger"); return; }
     const phoneDigits = String($("#aPhone").value||"").replace(/\D/g,"");
     const phone = phoneDigits.length===10 ? "+91"+phoneDigits : phoneDigits.length===12 && phoneDigits.startsWith("91") ? "+"+phoneDigits : "";
     if(!phone || !phoneOk(phone)){ toast("Enter a valid 10-digit Indian mobile number","danger"); return; }
