@@ -2342,6 +2342,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
                 if (node) node.setAttribute(attr, value);
             }
             setMeta('meta[name="description"]', 'content', description);
+            setMeta('meta[name="robots"]', 'content', 'index, follow, max-image-preview:large');
             setMeta('link[rel="canonical"]', 'href', canonical);
             setMeta('meta[property="og:type"]', 'content', 'product');
             setMeta('meta[property="og:url"]', 'content', canonical);
