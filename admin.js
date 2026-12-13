@@ -452,7 +452,7 @@ async function loadBeneficiariesFromDB(){
     selectAllAdminRows("riders","id,full_name,name,bank_name,account_number,bank_account,ifsc_code,upi_id,bank_verified"),
     selectAllAdminRows("collector_kyc","collector_id,full_name,bank_holder,bank_account_no,ifsc,upi_id,passbook_url,status"),
     selectAllAdminRows("ambulance_drivers","id,driver_name,bank_account_holder,bank_name,bank_account_number,bank_ifsc_code,bank_upi_id,bank_verified"),
-    selectAllAdminRows("nurse_payouts","user_id,upi_id,bank_name,account_last4,ifsc,status,processed_at",q=>q.order("processed_at",{ascending:false}))
+    selectAllAdminRows("nurse_payouts","user_id,upi_id,bank_name,account_last4,ifsc,status,processed_at,created_at",q=>q.order("created_at",{ascending:false}))
   ]);
   const errors=[merchants,riders,collectors,ambulance,nursePayouts].filter(x=>x.error);
   if(errors.length) toast("Some beneficiary details could not be loaded due to access or source errors.","warning");
@@ -5179,7 +5179,7 @@ Actions["product-add"] = ()=>{
     <div class="field"><label>Merchant / Pharmacy *</label><select id="apMerchant"><option value="">Select merchant</option>${merchantOptions}</select></div>
     <div class="field"><label>Product Name *</label><input id="apName" maxlength="180" placeholder="e.g. Paracetamol 500 mg"></div>
     <div class="field-row">
-      <div class="field"><label>Category *</label><select id="apCategory"><option>Tablet</option><option>Capsule</option><option>Syrup</option><option>Other</option></select></div>
+      <div class="field"><label>Category *</label><select id="apCategory"><option>Tablet</option><option>Capsule</option><option>Syrup</option></select></div>
       <div class="field"><label>Brand</label><input id="apBrand" maxlength="100" placeholder="Brand name"></div>
     </div>
     <div class="field-row">
