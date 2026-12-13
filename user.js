@@ -2302,7 +2302,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
     'use strict';
     var params = new URLSearchParams(location.search);
     var canonicalPath = params.get('mfCanonical') || '';
-    if (!/^\\/product\\/[0-9]+-[a-z0-9-]+$/i.test(canonicalPath)) canonicalPath = '';
+    if (!/^\/product\/[0-9]+-[a-z0-9-]+$/i.test(canonicalPath)) canonicalPath = '';
     var pid = params.get('product') || params.get('pid');
     // Clean public product URLs (e.g. /product/31-calpol-500) open the
     // same customer app and its native Product Details screen.
@@ -2446,7 +2446,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
                         }
                     }, 0);
                 }
-                try { history.replaceState(null, '', canonicalPath && /^\\/product\\/[0-9]+-[a-z0-9-]+$/i.test(canonicalPath) ? canonicalPath : location.pathname + '?product=' + encodeURIComponent(pid) + '#product-detail'); } catch (e) {}
+                try { history.replaceState(null, '', canonicalPath && /^\/product\/[0-9]+-[a-z0-9-]+$/i.test(canonicalPath) ? canonicalPath : location.pathname + '?product=' + encodeURIComponent(pid) + '#product-detail'); } catch (e) {}
                 // Guest page: other startup scripts can re-activate Home after we open the product,
                 // leaving Home + Product stacked on one screen. Re-assert "product page only" briefly.
                 var settle = function () {
