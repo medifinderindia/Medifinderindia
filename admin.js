@@ -2294,9 +2294,14 @@ const Actions = {
       const transferRef=window.prompt("Enter the bank / UPI transaction reference. Required before marking paid:","");
       if(transferRef===null)return;
       if(!transferRef.trim()){toast("Transfer reference is required before marking this payout paid","danger");return;}
-      const { error } = await supabase.from('admin_payout_requests').update({ request_status:'completed', processed_at:new Date().toISOString(), txn_ref:transferRef.trim() }).eq('id', p.id);
+      const { data, error } = await supabase.from('admin_payout_requests')
+        .update({ request_status:'completed', processed_at:new Date().toISOString(), txn_ref:transferRef.trim() })
+        .eq('id', p.id).select('id');
       if(error){ toast("Failed: "+error.message,"danger"); return; }
-      p.status="paid";
+      if(!data || !data.length){ toast("No payout was updated. Check Admin permission and payout status.","danger"); return; }
+      await logAdminAction(`Rider payout ${p.id} marked paid · transfer ref ${transferRef.trim()}`);
+      await loadRiderPayoutsFromDB();
+      await loadPartnerExtras();
     }
     render(); toast("Marked as paid");
   },
