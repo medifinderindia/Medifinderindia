@@ -353,42 +353,76 @@ async function loadPrescriptionsFromDB(){
 
 async function loadTransactionsFromDB(){
   if(!supabase) return;
-  const {data:drafts,error}=await selectAllAdminRows("gateway_payment_drafts","*",q=>q.order("created_at",{ascending:false}));
-  if(error){ toast("Could not load gateway payment drafts: "+error.message,"danger"); return; }
-  const orderByRef=new Map(), userById=new Map();
-  DATA.orders.forEach(o=>{ orderByRef.set(String(o.id),o); orderByRef.set(String(o._raw?.order_id||""),o); });
+  const [drafts,lab,nurse,ambulance]=await Promise.all([
+    selectAllAdminRows("gateway_payment_drafts","*",q=>q.order("created_at",{ascending:false})),
+    selectAllAdminRows("lab_bookings","id,booking_id,user_id,patient_name,test_name,test_price,payment_mode,payment_method,payment_status,payment_verification_status,payment_utr,payment_verified_at,razorpay_order_id,razorpay_payment_id,service_payment_draft_id,created_at,status"),
+    selectAllAdminRows("nurse_bookings","id,user_id,patient_name,service_label,total_amount,payment_method,payment_status,payment_verification_status,payment_utr,payment_verified_at,razorpay_payment_id,service_payment_draft_id,created_at,status"),
+    selectAllAdminRows("ambulance_bookings","id,user_id,patient_name,fare_final,fare_estimate,payment_method,payment_status,payment_verification_status,payment_utr,payment_verified_at,razorpay_order_id,razorpay_payment_id,service_payment_draft_id,created_at,status")
+  ]);
+  if(drafts.error)toast("Gateway transaction history could not be loaded: "+drafts.error.message,"danger");
+  const orderByRef=new Map(),userById=new Map();
+  DATA.orders.forEach(o=>{orderByRef.set(String(o.id),o);orderByRef.set(String(o._raw?.order_id||""),o);});
   DATA.users.forEach(u=>userById.set(String(u.id),u));
-  const mapped=(drafts||[]).map(d=>{
+  const mapped=(drafts.data||[]).map(d=>{
     const order=orderByRef.get(String(d.order_id||""));
     const raw=String(d.status||"created").toLowerCase();
     const status=(raw==="verified"||raw==="finalized"||raw==="success")?"success":raw==="failed"?"failed":raw==="expired"?"expired":raw==="refunded"?"refunded":"pending";
+    const gatewayAmount=Number(d.gateway_amount||0),draftAmount=Number(d.amount||0);
     return {
-      id:"GW-"+String(d.id||"").slice(-12), order:d.order_id||order?.id||"—", type:"Hosted Gateway Payment",
-      payer:order?.customer||userById.get(String(d.user_id||""))?.name||"Customer account", amount:Number(d.gateway_amount??d.amount??0),
-      method:"FamGateway hosted checkout", destination:"Gateway settlement · bank settlement reference not stored in this record",
-      status, date:fmtDateTime(d.created_at), gatewayOrderId:d.gateway_order_id||"",
-      utr:d.utr||"", paymentReference:d.gateway_order_id||d.id||"", source:"gateway_payment_drafts",
-      verifiedAt:d.verified_at||null, expiresAt:d.expires_at||null, checkoutStartedAt:d.checkout_started_at||null
+      id:"GW-"+String(d.id||"").slice(-12),order:d.order_id||order?.id||"—",type:"Medicine · FamGateway",
+      payer:order?.customer||userById.get(String(d.user_id||""))?.name||"Customer account",
+      amount:gatewayAmount>0?gatewayAmount:draftAmount,method:"FamGateway hosted checkout",
+      destination:"Gateway settlement · bank settlement reference not stored in this record",
+      status,date:fmtDateTime(d.created_at),gatewayOrderId:d.gateway_order_id||"",
+      utr:d.utr||"",paymentReference:d.gateway_order_id||d.id||"",source:"gateway_payment_drafts",
+      verifiedAt:d.verified_at||null,expiresAt:d.expires_at||null,checkoutStartedAt:d.checkout_started_at||null
     };
   });
-  const hasDraftOrder=new Set((drafts||[]).map(d=>String(d.order_id||"")).filter(Boolean));
+  const hasDraftOrder=new Set((drafts.data||[]).map(d=>String(d.order_id||"")).filter(Boolean));
   const orderRows=DATA.orders.filter(o=>!hasDraftOrder.has(String(o.id))&&!hasDraftOrder.has(String(o._raw?.order_id||""))).map(o=>{
-    const raw=String(o._raw?.payment_status||o._raw?.payment_verification_status||"").toLowerCase();
+    const rawValues=[o._raw?.payment_status,o._raw?.payment_verification_status].map(v=>String(v||"").toLowerCase());
     const cod=o.payment==="COD";
-    const paid=["paid","success","verified","collected","completed"].includes(raw);
+    const paid=rawValues.some(v=>["paid","success","verified","collected","completed"].includes(v));
     return {
-      id:"ORD-"+String(o.id).slice(-10), order:o.id, type:cod?"COD Collection":"Order Payment",
-      payer:o.customer||"Customer", amount:Number(o._raw?.final_amount??o._raw?.total_amount??o.total??0),
+      id:"ORD-"+String(o.id).slice(-10),order:o.id,type:cod?"Medicine · COD":"Medicine · Online payment",
+      payer:o.customer||"Customer",amount:Number(o._raw?.final_amount??o._raw?.total_amount??o.total??0),
       method:cod?"Cash on Delivery":(o._raw?.payment_method||"Online · provider reference unavailable"),
-      destination:cod?"Cash collection · collector/remittance proof must be reconciled":"Payment provider reference not stored on order",
+      destination:cod?"Rider collection · remittance proof must be reconciled":"Payment provider settlement reference not stored on order",
       status:paid?(cod?"collected":"success"):(cod?"collection_pending":"verification_pending"),
-      date:o.date, gatewayOrderId:"", utr:o._raw?.payment_utr||"", paymentReference:o._raw?.razorpay_payment_id||"",
-      source:"orders", verifiedAt:o._raw?.payment_verified_at||null, expiresAt:null
+      date:o.date,gatewayOrderId:"",utr:o._raw?.payment_utr||"",
+      paymentReference:o._raw?.razorpay_payment_id||"",source:"orders",
+      verifiedAt:o._raw?.payment_verified_at||null,expiresAt:null
     };
   });
-  DATA.transactions=mapped.concat(orderRows).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const serviceRows=[];
+  const pushService=(rows,kind,amountField,referenceField)=>{
+    (rows||[]).forEach(b=>{
+      const method=String(b.payment_method||b.payment_mode||"").toLowerCase();
+      const verification=String(b.payment_verification_status||"").toLowerCase();
+      const payment=String(b.payment_status||"").toLowerCase();
+      const cod=["cod","cash","cash on delivery","cash_on_delivery"].includes(method);
+      const verified=verification==="verified"||["paid","success","captured","verified","completed"].includes(payment);
+      const failed=verification==="rejected"||["failed","rejected","cancelled"].includes(payment);
+      const amount=Number(b[amountField]||0);
+      if(!method&&!verification&&!payment&&!b.service_payment_draft_id&&!b[referenceField])return;
+      serviceRows.push({
+        id:kind.toUpperCase()+"-"+String(b.id).slice(-10),
+        order:b.booking_id||kind.toUpperCase()+"-"+String(b.id).slice(0,8),
+        type:kind+" service payment",payer:b.patient_name||"Patient",amount,
+        method:cod?"Cash on Delivery":(method|| (b.service_payment_draft_id?"FamGateway service checkout":"Online · method not recorded")),
+        destination:cod?"Partner collection · COD remittance must be reconciled":"Provider settlement destination not stored in booking record",
+        status:failed?"failed":verified?(cod?"collected":"success"):(cod?"collection_pending":"verification_pending"),
+        date:fmtDateTime(b.created_at),gatewayOrderId:b.razorpay_order_id||"",
+        utr:b.payment_utr||"",paymentReference:b[referenceField]||b.razorpay_payment_id||b.service_payment_draft_id||"",
+        source:kind+"_bookings",verifiedAt:b.payment_verified_at||null,expiresAt:null
+      });
+    });
+  };
+  pushService(lab.data,"Lab","test_price","razorpay_payment_id");
+  pushService(nurse.data,"Nurse","total_amount","razorpay_payment_id");
+  pushService(ambulance.data,"Ambulance","fare_final","razorpay_payment_id");
+  DATA.transactions=mapped.concat(orderRows,serviceRows).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
 }
-
 async function loadBeneficiariesFromDB(){
   if(!supabase) return;
   const [merchants,riders,collectors,ambulance,nursePayouts]=await Promise.all([
