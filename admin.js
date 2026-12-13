@@ -3206,6 +3206,7 @@ Object.assign(ADMIN_NAV_ICON_PATHS,{
  adminroles:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M19 8v6M16 11h6"/>',
  syshealth:'<path d="M3 12h4l2-6 4 12 2-6h6"/>',
  errorlogs:'<path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4M12 16h.01"/>',
+ prescriptions:'<path d="M7 3h10l4 4v14H7z"/><path d="M17 3v5h5M10 13h8M10 17h5"/><path d="M3 8v13h12"/>',
  emergency:'<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/>'
 });
 function adminNavIcon(id,fallback=""){
