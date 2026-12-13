@@ -2101,7 +2101,7 @@ const adminBtnStep3 = document.getElementById('admin-btn-step-3');
 if (adminBtnStep3) {
     adminBtnStep3.addEventListener('click', async () => {
         const enteredOtp = (document.getElementById('admin-fixed-otp')?.value || '').trim();
-        if (!/^\\d{6}$/.test(enteredOtp)) {
+        if (!/^\d{6}$/.test(enteredOtp)) {
             showToast("Please enter the 6-digit SMS OTP sent to your registered Admin phone.", "error");
             return;
         }
