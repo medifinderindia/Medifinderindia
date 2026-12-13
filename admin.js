@@ -389,6 +389,29 @@ async function loadTransactionsFromDB(){
   DATA.transactions=mapped.concat(orderRows).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
 
+async function loadBeneficiariesFromDB(){
+  if(!supabase) return;
+  const [merchants,riders,collectors,ambulance,nursePayouts]=await Promise.all([
+    selectAllAdminRows("merchants","id,shop_name,merchant_name,bank_account_holder,bank_no,ifsc_code,upi_id,bank_status,qr_code_img,bank_image"),
+    selectAllAdminRows("riders","id,full_name,name,bank_name,account_number,bank_account,ifsc_code,upi_id,bank_verified"),
+    selectAllAdminRows("collector_kyc","collector_id,full_name,bank_holder,bank_account_no,ifsc,upi_id,passbook_url,status"),
+    selectAllAdminRows("ambulance_drivers","id,driver_name,bank_account_holder,bank_name,bank_account_number,bank_ifsc_code,bank_upi_id,bank_verified"),
+    selectAllAdminRows("nurse_payouts","user_id,upi_id,bank_name,account_last4,ifsc,status,processed_at",q=>q.order("processed_at",{ascending:false}))
+  ]);
+  const errors=[merchants,riders,collectors,ambulance,nursePayouts].filter(x=>x.error);
+  if(errors.length) toast("Some beneficiary details could not be loaded due to access or source errors.","warning");
+  const rows=[];
+  (merchants.data||[]).forEach(m=>rows.push({id:"merchant-"+m.id,partner:m.shop_name||m.merchant_name||("Merchant #"+m.id),type:"Merchant",holder:m.bank_account_holder||"—",bank:"Bank transfer",account:m.bank_no?mask(m.bank_no):"Not supplied",ifsc:m.ifsc_code||"—",upi:maskUpiId(m.upi_id)||"—",verified:String(m.bank_status||"not submitted").toLowerCase(),proof:(m.bank_image||m.qr_code_img)?"Uploaded":"Not uploaded"}));
+  (riders.data||[]).forEach(r=>rows.push({id:"rider-"+r.id,partner:r.full_name||r.name||("Rider #"+r.id),type:"Rider",holder:r.full_name||r.name||"—",bank:r.bank_name||"Bank transfer",account:(r.account_number||r.bank_account)?mask(r.account_number||r.bank_account):"Not supplied",ifsc:r.ifsc_code||"—",upi:maskUpiId(r.upi_id)||"—",verified:r.bank_verified?"Verified":"Not verified",proof:"Check rider KYC"}));
+  (collectors.data||[]).forEach(c=>rows.push({id:"collector-"+c.collector_id,partner:c.full_name||("Collector #"+c.collector_id),type:"Lab / Blood Collector",holder:c.bank_holder||"—",bank:"Bank transfer",account:c.bank_account_no?mask(c.bank_account_no):"Not supplied",ifsc:c.ifsc||"—",upi:maskUpiId(c.upi_id)||"—",verified:"Bank verification flag not stored on this KYC record",proof:c.passbook_url?"Passbook uploaded":"Not uploaded"}));
+  (ambulance.data||[]).forEach(d=>rows.push({id:"ambulance-"+d.id,partner:d.driver_name||("Ambulance #"+d.id),type:"Ambulance",holder:d.bank_account_holder||d.driver_name||"—",bank:d.bank_name||"Bank transfer",account:d.bank_account_number?mask(d.bank_account_number):"Not supplied",ifsc:d.bank_ifsc_code||"—",upi:maskUpiId(d.bank_upi_id)||"—",verified:d.bank_verified?"Verified":"Not verified",proof:"Check ambulance KYC"}));
+  const nurseLatest=new Map();
+  (nursePayouts.data||[]).forEach(n=>{if(n.user_id&&!nurseLatest.has(String(n.user_id)))nurseLatest.set(String(n.user_id),n);});
+  const nurseNameByUid=new Map((DATA.nurses||[]).map(n=>[String(n.authUserId||""),n.name]));
+  nurseLatest.forEach((n,uid)=>rows.push({id:"nurse-"+uid,partner:nurseNameByUid.get(uid)||("Nurse "+uid.slice(0,6)),type:"Nurse",holder:"—",bank:n.bank_name||"Bank transfer",account:n.account_last4?"••••"+String(n.account_last4).slice(-4):"Full account not stored in payout table",ifsc:n.ifsc||"—",upi:maskUpiId(n.upi_id)||"—",verified:"No separate beneficiary verification flag",proof:"Not stored"}));
+  DATA.beneficiaries=rows;
+}
+
 async function loadCodReconciliationFromDB(){
   if(!supabase) return;
   const [orders,payments,partnerRows]=await Promise.all([
@@ -825,6 +848,7 @@ async function refreshLiveData(){
   await loadAmbulanceBookingsFromDB();
   await loadPaymentQueue();
   await loadPartnerExtras(); // KYC queues + payouts (needs merchants/riders/nurses/ambulance loaded)
+  await loadBeneficiariesFromDB(); // masked payout destinations across all partner types
   await loadAdminsFromDB();
   await loadAuditLogFromDB();
   await loadNotificationBroadcastsFromDB();
@@ -983,6 +1007,9 @@ const DATA = {
   brands: [], // derived from real medicines.brand_name values once loaded
   prescriptions: [
     // Loaded live from Supabase (public.prescription_orders) by loadPrescriptionsFromDB() — see bottom of file.
+  ],
+  beneficiaries: [
+    // Masked payout destination details and bank verification status from partner profiles.
   ],
   codRemittances: [
     // Reconciled COD delivery and partner remittance records from source tables.
@@ -1534,7 +1561,7 @@ VIEWS.prescriptions = () => {
 };
 
 /* ---- Finance ---- */
-const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"cod",label:"COD & Remittance"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
+const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"cod",label:"COD & Remittance"},{key:"beneficiaries",label:"Beneficiary Accounts"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
 VIEWS.finance = () => {
   const state = vs("finance",{tab:"transactions"});
   const gmv = DATA.orders.reduce((s,o)=>s+o.total,0);
@@ -1569,6 +1596,14 @@ VIEWS.finance = () => {
       {key:"createdAt",label:"Created",render:r=>r.createdAt?fmtDateTime(r.createdAt):"—"},
       {key:"verifiedAt",label:"Verified",render:r=>r.verifiedAt?fmtDateTime(r.verifiedAt):"—"}
     ],DATA.codRemittances,{emptyText:"No COD remittance records found. Delivered COD orders will appear here when source records are available."});
+  } else if(state.tab==="beneficiaries"){
+    table = `<div class="hint" style="margin-bottom:12px">Sensitive bank and UPI details are masked in the Admin overview. A “not verified” status must be resolved before any payout. An uploaded proof is not treated as bank verification.</div>`+renderTable("finance",[
+      {key:"type",label:"Partner Type"},{key:"partner",label:"Partner / Account"},
+      {key:"holder",label:"Account Holder"},{key:"bank",label:"Bank"},
+      {key:"account",label:"Account Number (masked)"},{key:"ifsc",label:"IFSC"},
+      {key:"upi",label:"UPI ID (masked)"},{key:"verified",label:"Verification"},
+      {key:"proof",label:"Proof / QR"}
+    ],DATA.beneficiaries,{emptyText:"No partner beneficiary details are stored yet."});
   } else if(state.tab==="merchant-payouts"){
     table = renderTable("finance",[
       {key:"id",label:"Request ID",render:r=>String(r.id).slice(0,8)},{key:"merchant",label:"Merchant"},{key:"period",label:"Requested"},
