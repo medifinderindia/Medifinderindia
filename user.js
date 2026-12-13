@@ -2330,7 +2330,9 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
     function updateProductSEO(row, productData) {
         try {
             var productName = productData.name || 'Product';
-            var canonical = location.origin + location.pathname;
+            var canonicalPath = params.get('mfCanonical');
+            if (!canonicalPath || !/^\\/product\\/[0-9]+-[a-z0-9-]+$/i.test(canonicalPath)) canonicalPath = location.pathname;
+            var canonical = location.origin + canonicalPath;
             var description = String(row.description || ('Buy ' + productName + ' on MediFinder India. Check current price, availability and delivery at checkout.')).replace(/\s+/g, ' ').slice(0, 300);
             var images = [row.image_url, row.image_url_2, row.image_url_3, row.image_url_4].filter(function (x) { return typeof x === 'string' && /^https?:\/\//i.test(x); });
             var price = Number(row.selling_price || row.unit_price || row.price || row.mrp || 0);
@@ -2444,7 +2446,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
                         }
                     }, 0);
                 }
-                try { history.replaceState(null, '', location.pathname + '?product=' + encodeURIComponent(pid) + '#product-detail'); } catch (e) {}
+                try { history.replaceState(null, '', canonicalPath && /^\\/product\\/[0-9]+-[a-z0-9-]+$/i.test(canonicalPath) ? canonicalPath : location.pathname + '?product=' + encodeURIComponent(pid) + '#product-detail'); } catch (e) {}
                 // Guest page: other startup scripts can re-activate Home after we open the product,
                 // leaving Home + Product stacked on one screen. Re-assert "product page only" briefly.
                 var settle = function () {
