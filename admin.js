@@ -1093,8 +1093,8 @@ function toast(msg, kind="default"){
 function badge(text, tone="gray"){ return `<span class="badge ${tone}"><span class="dot"></span>${esc(text)}</span>`; }
 
 const STATUS_TONE = {
-  active:"green", available:"green", approved:"green", delivered:"green", paid:"green", success:"green", running:"green", Running:"green", online:"green", verified:"green", "on-duty":"green", accepted:"green", assigned:"green",
-  pending:"gold", processing:"gold", Scheduled:"gold", scheduled:"gold", busy:"gold", booked:"gold", "on-route":"gold", new:"gold",
+  active:"green", available:"green", approved:"green", delivered:"green", paid:"green", success:"green", collected:"green", running:"green", Running:"green", online:"green", verified:"green", "on-duty":"green", accepted:"green", assigned:"green",
+  pending:"gold", processing:"gold", collection_pending:"gold", verification_pending:"gold", Scheduled:"gold", scheduled:"gold", busy:"gold", booked:"gold", "on-route":"gold", new:"gold",
   blocked:"red", suspended:"red", rejected:"red", cancelled:"red", failed:"red", red:"red", Expired:"red", expired:"red", high:"red", open:"red",
   confirmed:"blue", out_for_delivery:"blue", refunded:"blue", medium:"blue", closed:"gray", "off-duty":"gray", hidden:"gray", shipped:"blue", picked_up:"blue", broadcasted:"gold",
 };
@@ -1517,7 +1517,7 @@ VIEWS.finance = () => {
     ], DATA.refunds);
   } else {
     const ledgerRows = [
-      ...DATA.transactions.map(t=>({date:t.date, ref:t.id, kind:t.type, party:t.order, amount:t.amount, status:t.status})),
+      ...DATA.transactions.filter(t=>["success","collected"].includes(t.status)).map(t=>({date:t.date, ref:t.id, kind:t.type, party:t.order, amount:t.amount, status:t.status})),
       ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Company Commission & Fees", party:"MediFinder India", amount:p.commission+p.deliveryRevenue+p.additionalRevenue, status:p.status})),
       ...DATA.merchantSettlements.filter(p=>p.courierExpense>0).map(p=>({date:p.createdAt, ref:p.order, kind:"Courier Expense", party:p.merchant, amount:-p.courierExpense, status:p.status})),
       ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Merchant Settlement", party:p.merchant, amount:-p.merchantAmount, status:p.status})),
