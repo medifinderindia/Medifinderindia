@@ -4909,8 +4909,10 @@ const ROLE_RULES = {
 };
 const READ_SAFE = /^(logout|doc-open|fleet-|analytics-|report-|receipt-|invoice-|ledger-export|emg-goto|health-check|theme-)|-(view|detail|history)$/;
 function roleRule(){
-  const r = (DATA.me && DATA.me.role) || "Read-only Admin";
-  if(r==="Super Admin") return null;
+  const r = String((DATA.me && DATA.me.role) || "Read-only Admin");
+  const em = String((DATA.me && DATA.me.email) || "").trim().toLowerCase();
+  const status = String((DATA.me && DATA.me.status) || "").toLowerCase();
+  if(r==="Super Admin" && em===MAIN_ADMIN_EMAIL && status==="active") return null;
   return ROLE_RULES[r] || { readOnly:true, deny:["adminroles"] };
 }
 function isSuperAdmin(){
