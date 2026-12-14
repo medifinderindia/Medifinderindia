@@ -1508,7 +1508,7 @@ VIEWS.riders = () => {
       {key:"online",label:"Online",render:r=>r.online?badge("Online","green"):badge("Offline","gray")},
       {key:"status",label:"Status",render:r=>statusBadge(r.status)},
       {key:"_actions",label:"",sortable:false,render:r=>`<div class="actions-cell">
-          ${r.status==="pending" ? `<button class="btn sm primary" data-act="rider-approve" data-id="${r.id}">Approve</button><button class="btn sm danger" data-act="rider-reject" data-id="${r.id}">Reject</button>` :
+          ${r.status==="pending" ? `<button class="btn sm primary" data-act="rider-approve" data-id="${r.id}" title="Review the original payment evidence before approval">Approve after review</button><button class="btn sm danger" data-act="rider-reject" data-id="${r.id}">Reject</button>` :
             r.status==="suspended" ? `<button class="btn sm primary" data-act="rider-activate" data-id="${r.id}">Activate</button>` :
             `<button class="btn sm danger" data-act="rider-suspend" data-id="${r.id}">Suspend</button>`}
         </div>`},
@@ -1700,7 +1700,7 @@ VIEWS.finance = () => {
   } else if(state.tab==="refunds"){
     table = renderTable("finance",[
       {key:"id",label:"Refund ID"},{key:"order",label:"Order"},{key:"customer",label:"Customer"},
-      {key:"amount",label:"Refund Due",render:r=>money(r.amount)},{key:"reason",label:"Reason"},
+      {key:"_paidAmount",label:"Verified Paid",render:r=>r._source==="order_refund_requests"?money(r._paidAmount):"—"},{key:"amount",label:"Refund Due",render:r=>money(r.amount)},{key:"_amountSource",label:"Amount Source",render:r=>esc(r._amountSource||"—")},{key:"reason",label:"Reason"},
       {key:"_paymentMethod",label:"Original Method",render:r=>esc(r._paymentMethod||"—")},
       {key:"_gatewayOrderId",label:"Gateway Order",render:r=>r._gatewayOrderId?'<code>'+esc(r._gatewayOrderId)+'</code>':"—"},
       {key:"_gatewayPaymentReference",label:"Original Payment Ref",render:r=>r._gatewayPaymentReference?'<code>'+esc(r._gatewayPaymentReference)+'</code>':"—"},
