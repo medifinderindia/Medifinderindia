@@ -507,7 +507,7 @@ console.log("marchent.js v15 loaded");
       prescriptionUrl: r.prescription_url || r.rx_prescription_url || '',
       partner: r.delivery_partner || (['shipped', 'picked_up'].includes(status) ? 'medifinder' : ''),
       courierName: r.courier_name || '', courierTracking: r.courier_tracking || '', courierProvider: r.courier_provider || '', courierShipmentId: r.courier_shipment_id || '', courierOrderId: r.courier_order_id || '', courierCost: num(r.courier_cost),
-      deliverySpeed: r.delivery_speed || 'manual',
+      deliverySpeed: r.delivery_speed || 'manual', invoiceVerifiedAt: r.invoice_verified_at || null, invoiceVerified: !!r.invoice_verified_at,
       coupon: r.coupon_code || '', cancelReason: r.cancellation_reason || '',
       createdAt: r.created_at, deliveredAt: r.delivered_at
     };
@@ -878,6 +878,7 @@ console.log("marchent.js v15 loaded");
     dispatchOrder: async (order, partner, courierName, tracking) => {
       const merchant = await DB.getMerchant();
       if (String(merchant.warehouse?.status || '').toLowerCase() !== 'verified') throw new Error('Warehouse verification required. Verify your warehouse before dispatch.');
+      if (!order.invoiceVerifiedAt) throw new Error('Dispatch locked: verify the invoice first. Open the order invoice and complete e-verification.');
       const patch = { status: 'shipped', delivery_partner: partner };
       if (partner === 'courier') { patch.courier_name = courierName || 'Courier'; patch.courier_tracking = tracking || ''; }
       await DB.updateOrder(order.id, patch);
@@ -890,7 +891,7 @@ console.log("marchent.js v15 loaded");
       if (String(merchant.warehouse?.status || '').toLowerCase() !== 'verified') return { ok: false, error: new Error('Warehouse verification required. Verify your warehouse before dispatch.') };
       if (!COURIER_AUTO) return { ok: false, manual: true };
       try {
-        const { data, error } = await sb.functions.invoke('courier', { body: { action: 'dispatch', order_id: order.code, provider_preference: preferredProvider || 'auto' } });
+        const { data, error } = await sb.functions.invoke('courier', { body: { action: 'dispatch', order_id: order.code, provider_preference: preferredProvider || 'nimbuspost' } });
         let body = data;
         if (!body && error && error.context && typeof error.context.json === 'function') { try { body = await error.context.json(); } catch (_e) { /* generic */ } }
         if (error || !body || body.success === false || !body.awb_code) {
@@ -2045,12 +2046,12 @@ console.log("marchent.js v15 loaded");
       ? [{ title: 'Order placed', done: true }, { title: 'Cancelled', done: true }]
       : ORDER_STEPS.map((s, i) => ({ title: ORDER_STEP_TITLE[s], done: i <= curIdx }));
     const courier = order.partner === 'courier';
-    const partnerLabel = courier ? `Courier — ${esc(order.courierName || 'Partner')}` : 'MediFinder India riders';
+    const partnerLabel = courier ? `Courier — ${esc(order.courierName || 'NimbusPost')}` : 'MediFinder India riders';
     const warehouseVerified = String(state.merchant?.warehouse?.status || '').toLowerCase() === 'verified';
 
     let actions = '';
     if (order.status === 'pending') actions = `<button class="btn btn-primary" data-order-action="accept" data-order-id="${order.id}">Accept order</button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Reject order</button>`;
-    else if (order.status === 'accepted') actions = `<button class="btn btn-primary" data-order-action="dispatch" data-order-id="${order.id}"${warehouseVerified ? '' : ' disabled title="Verify your warehouse before dispatch"'}>${icon('truck')}<span>${warehouseVerified ? 'Dispatch order' : 'Warehouse verification required'}</span></button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Cancel order</button>`;
+    else if (order.status === 'accepted') { const dispatchReady = warehouseVerified && !!order.invoiceVerifiedAt; const dispatchLock = !warehouseVerified ? 'Warehouse verification required' : !order.invoiceVerifiedAt ? 'Verify invoice before dispatch' : 'Dispatch order'; actions = `<button class="btn btn-primary" data-order-action="dispatch" data-order-id="${order.id}"${dispatchReady ? '' : ` disabled title="${dispatchLock}"`}>${icon('truck')}<span>${dispatchLock}</span></button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Cancel order</button>`; }
     else if (order.status === 'shipped' && courier) actions = order.courierProvider ? `<p class="cell-muted" style="font-size:12.5px">${esc(order.courierName)} · AWB ${esc(order.courierTracking)} — status updates automatically when the courier delivers.</p>` : (!order.courierTracking && !order.courierShipmentId && !order.courierOrderId ? `<button class="btn btn-primary" data-order-action="reaccept" data-order-id="${order.id}">Accept again for dispatch</button><p class="cell-muted" style="font-size:12px;margin-top:8px">No AWB or shipment ID is saved. Re-accepting will allow a fresh courier booking.</p>` : `<button class="btn btn-primary" data-order-action="delivered" data-order-id="${order.id}">Mark delivered</button><button class="btn btn-outline" data-order-action="courier" data-order-id="${order.id}">Edit tracking</button>`);
 
     return `
@@ -2108,45 +2109,23 @@ console.log("marchent.js v15 loaded");
     </div>`;
   }
 
-  /* Merchant dispatch: own MediFinder riders OR automatic cheapest courier booking. */
-  const COURIER_AUTO = true;
+  /* Standard 5–7 day orders are courier-only (NimbusPost). Express / same-day orders use MediFinder riders. */
   function openDispatchSheet(order, onDone) {
     openSheet('Dispatch order', `
-      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · choose who will deliver it.</p>
-      <form id="dispatchForm">
-        <label class="radio-card"><input type="radio" name="partner" value="medifinder">
-          <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
-        <label class="radio-card"><input type="radio" name="partner" value="courier" checked>
-          <span class="radio-card-body"><b>Automatic Courier Booking</b><small>Choose Auto for the lowest available price, or prefer NimbusPost / Shiprocket. If your preferred courier is unavailable or booking fails, the other provider is tried automatically. AWB and tracking are saved automatically.</small></span></label>
-        <label class="field"><span>Courier preference</span><select name="courierPreference"><option value="auto">Automatic — lowest available price</option><option value="nimbuspost">Prefer NimbusPost</option><option value="shiprocket">Prefer Shiprocket</option></select><small class="cell-muted">If your preferred courier is unavailable or booking fails, the other available courier will be tried automatically.</small></label>
-        <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="dispatchGo">Dispatch order</button></div>
-      </form>`, {
+      <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · Standard 5–7 day delivery.</p>
+      <div class="radio-card" style="border-color:var(--brand);background:var(--brand-soft)"><span class="radio-card-body"><b>NimbusPost courier booking</b><small>Only NimbusPost is used for standard delivery. AWB and tracking are saved automatically. MediFinder riders and Shiprocket are not available for this delivery type.</small></span></div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" id="dispatchGo">Dispatch via NimbusPost</button></div>`, {
       onOpen: (sh) => {
-        const form = sh.el.querySelector('#dispatchForm');
-        form.addEventListener('submit', async (e) => {
-          e.preventDefault();
-          const partner = form.partner.value;
-          const btn = form.querySelector('#dispatchGo'); BtnState.start(btn, 'Dispatching…');
+        const btn = sh.el.querySelector('#dispatchGo');
+        btn.addEventListener('click', async (e) => {
+          e.preventDefault(); BtnState.start(btn, 'Booking NimbusPost…');
           try {
-            if (partner === 'medifinder') {
-              await DB.dispatchOrder(order, 'medifinder');
-              await BtnState.ok(btn, 'Dispatched');
-              sh.close(); showToast('Order sent to MediFinder India riders'); onDone(); return;
-            }
-            const result = await DB.autoDispatch(order, form.courierPreference.value);
-            if (!result || !result.ok || result.mode !== 'courier' || !result.awb) {
-              const reason = result?.error?.message || result?.error || 'Neither courier provider could complete the booking.';
-              throw new Error(typeof reason === 'string' ? reason : JSON.stringify(reason));
-            }
-            await BtnState.ok(btn, 'Booked');
-            sh.close();
-            showToast(`Booked via ${result.courier}. AWB: ${result.awb}`);
-            onDone();
-          } catch (err) {
-            console.error('Merchant courier dispatch failed', err);
-            BtnState.fail(btn, 'Failed — Retry');
-            showToast(err?.message || 'Could not dispatch this order. Check courier serviceability and pickup setup.', 'error');
-          }
+            if (!order.invoiceVerifiedAt) throw new Error('Dispatch locked: verify the invoice first.');
+            const result = await DB.autoDispatch(order, 'nimbuspost');
+            if (!result || !result.ok || result.mode !== 'courier' || !result.awb) throw new Error(result?.error?.message || result?.error || 'NimbusPost booking failed.');
+            await BtnState.ok(btn, 'Booked'); sh.close();
+            showToast(`Booked via NimbusPost. AWB: ${result.awb}`); onDone();
+          } catch (err) { console.error('NimbusPost dispatch failed', err); BtnState.fail(btn, 'Failed — Retry'); showToast(err?.message || 'NimbusPost booking failed. Check serviceability and warehouse setup.', 'error'); }
         });
       }
     });
@@ -2206,18 +2185,12 @@ console.log("marchent.js v15 loaded");
         else if (act === 'reaccept') { const ok = await confirmDialog('Accept this order again?', 'This will only reset the order to Accepted if no courier provider, AWB, order ID, or shipment ID exists. It will not create a courier shipment yet.'); if (ok) { BtnState.start(b, 'Re-opening…'); await DB.reopenCourierOrder(order); await BtnState.ok(b, 'Accepted Again', 500); showToast('Order returned to Accepted — ready for courier dispatch'); done(); } }
         else if (act === 'delivered') { const ok = await confirmDialog('Mark as delivered?', 'The customer will be notified.'); if (ok) { BtnState.start(b, 'Updating…'); await DB.markDelivered(order); await BtnState.ok(b, 'Delivered', 500); showToast('Order delivered'); done(); } }
         else if (act === 'dispatch') {
+          if (!order.invoiceVerifiedAt) throw new Error('Dispatch locked: verify the invoice first.');
           if (order.deliverySpeed && order.deliverySpeed !== 'manual') {
-            BtnState.start(b, 'Dispatching…');
-            const r = await DB.autoDispatch(order);
-            if (r.ok) { await BtnState.ok(b, 'Sent to Riders', 500); showToast('Sent to MediFinder India riders'); done(); }
-            else { BtnState.fail(b, 'Failed — Retry'); showToast('Could not dispatch this order', 'error'); }
+            await DB.dispatchOrder(order, 'medifinder');
+            await BtnState.ok(b, 'Sent to Riders', 500); showToast('Sent to MediFinder India riders'); done();
           } else {
-            if (!COURIER_AUTO) { openDispatchSheet(order, done); return; }
-            BtnState.start(b, 'Finding courier…');
-            showToast('Finding the cheapest courier…');
-            const r = await DB.autoDispatch(order);
-            if (r.ok) { await BtnState.ok(b, 'Courier Booked', 600); showToast(`Booked with ${r.courier} (AWB ${r.awb})`); done(); }
-            else { BtnState.fail(b, 'Booking Failed — Retry'); const why = r.error && r.error.message ? String(r.error.message).slice(0, 140) : ''; showToast('Courier booking failed' + (why ? ': ' + why : '') + ' — choose delivery manually', 'error'); openDispatchSheet(order, done); }
+            openDispatchSheet(order, done);
           }
         }
         else if (act === 'cancel') openCancelSheet(order, done);

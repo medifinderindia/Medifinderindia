@@ -540,14 +540,24 @@ function signatureToPng(url){
    const im=new Image();im.crossOrigin='anonymous';
    im.onload=()=>{
      try{
-       const maxW=900,maxH=260,k=Math.min(maxW/im.naturalWidth,maxH/im.naturalHeight,1);
-       const w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k));
-       const c=document.createElement('canvas');c.width=w;c.height=h;
-       c.getContext('2d').drawImage(im,0,0,w,h);
-       res(c.toDataURL('image/png'));
+       // sign_invoice accepts PNG data URLs up to 200 KB. Downscale large uploaded
+       // photos progressively so a normal merchant signature cannot exceed that limit.
+       let w=Math.min(600,im.naturalWidth||600),h=Math.max(1,Math.round(w*(im.naturalHeight||1)/(im.naturalWidth||1)));
+       const maxH=174;if(h>maxH){const k=maxH/h;w=Math.max(1,Math.round(w*k));h=maxH;}
+       let data='';
+       for(let attempt=0;attempt<7;attempt++){
+         const c=document.createElement('canvas');c.width=w;c.height=h;
+         const ctx=c.getContext('2d');
+         ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(im,0,0,w,h);
+         data=c.toDataURL('image/png');
+         if(data.length<=190000)break;
+         w=Math.max(96,Math.floor(w*.78));h=Math.max(48,Math.floor(h*.78));
+       }
+       if(!/^data:image\/png;base64,/.test(data)||data.length>200000)throw new Error('Signature image is too detailed or large. Please upload a clear signature on a plain white background.');
+       res(data);
      }catch(e){rej(e)}
    };
-   im.onerror=()=>rej(new Error('image load failed'));
+   im.onerror=()=>rej(new Error('Signature image could not be loaded. Check that the uploaded image is public and accessible.'));
    im.src=url;
  });
 }
@@ -559,7 +569,7 @@ async function offerSavedSignature(){
  box.insertBefore(b,$('vSg'));
  b.onclick=async()=>{
    if(!confirm('Sign and verify this invoice with your saved signature?'))return;
-   try{ submitVerify('signature',await signatureToPng(url)); }
+   try{ await submitVerify('signature',await signatureToPng(url)); }
    catch(e){console.error(e);alert('Could not use the saved signature. Please use "Sign manually" instead.')}
  };
 }

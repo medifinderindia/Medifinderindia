@@ -25,14 +25,14 @@ function fmtDateTime(iso){
 
 async function loadOnDutyRidersLite(){
   if(!supabase) return [];
-  const { data, error } = await supabase.from('riders').select('id, full_name, phone').eq('duty_status','online');
+  const { data, error } = await selectAllAdminRows('riders','id, full_name, phone',q=>q.eq('duty_status','online'));
   if(error || !data) return [];
   return data.map(r=>({ id:r.id, name:r.full_name || ('Rider #'+r.id), phone:r.phone || "" }));
 }
 
 async function loadRiderNameMap(){
   if(!supabase) return {};
-  const { data, error } = await supabase.from('riders').select('id, full_name');
+  const { data, error } = await selectAllAdminRows('riders','id, full_name');
   if(error || !data) return {};
   const map = {};
   data.forEach(r=>{ map[r.id] = r.full_name || ('Rider #'+r.id); });
@@ -41,7 +41,7 @@ async function loadRiderNameMap(){
 
 async function loadUsersFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('profiles').select('*').or('role.eq.user,role.is.null').order('created_at', { ascending:false }).limit(500);
+  const { data, error } = await selectAllAdminRows('profiles','*',q=>q.or('role.eq.user,role.is.null').order('created_at',{ascending:false}));
   if(error){ toast("Could not load users: "+error.message, "danger"); return; }
   const orderCounts = {};
   DATA.orders.forEach(o=>{ if(o._userId) orderCounts[o._userId] = (orderCounts[o._userId]||0)+1; });
@@ -66,9 +66,9 @@ async function loadTicketsFromDB(){
   const merchantNames = {}; DATA.merchants.forEach(m=>{ merchantNames[m.id] = m.name; });
   const riderNames = await loadRiderNameMap();
   const [c, mc, rc] = await Promise.all([
-    supabase.from('complaints').select('*').order('created_at', { ascending:false }).limit(200),
-    supabase.from('merchant_complaints').select('*').order('created_at', { ascending:false }).limit(200),
-    supabase.from('rider_complaints').select('*').order('created_at', { ascending:false }).limit(200),
+    selectAllAdminRows('complaints','*',q=>q.order('created_at',{ascending:false})),
+    selectAllAdminRows('merchant_complaints','*',q=>q.order('created_at',{ascending:false})),
+    selectAllAdminRows('rider_complaints','*',q=>q.order('created_at',{ascending:false})),
   ]);
   const mk = (t, table, from, name)=>({ id:t.id, _table:table, from, name, subject:t.subject||t.category||t.reason||"(no subject)", category:t.category||t.reason||"", message:t.message||"", priority:String(t.priority||"medium").toLowerCase(), status:normTicketStatus(t.status), reply:t.admin_reply||"", repliedAt:t.replied_at||"", _userId:t.user_id||null, _created:t.created_at||"", date:fmtDateTime(t.created_at), token:t.token||"" });
   const rows = [];
@@ -84,9 +84,9 @@ async function loadReviewsFromDB(){
   if(!supabase) return;
   const medNames = {}; DATA.products.forEach(p=>{ medNames[p.id] = p.name; });
   const [pr, lr, of] = await Promise.all([
-    supabase.from('product_reviews').select('*').order('created_at', { ascending:false }).limit(300),
-    supabase.from('lab_test_reviews').select('*').order('created_at', { ascending:false }).limit(300),
-    supabase.from('order_feedback').select('*').order('created_at', { ascending:false }).limit(300),
+    selectAllAdminRows('product_reviews','*',q=>q.order('created_at',{ascending:false})),
+    selectAllAdminRows('lab_test_reviews','*',q=>q.order('created_at',{ascending:false})),
+    selectAllAdminRows('order_feedback','*',q=>q.order('created_at',{ascending:false})),
   ]);
   const rows = [], rt = (v)=> Math.max(0, Math.min(5, Math.round(Number(v)||0)));
   (pr.data||[]).forEach(r=>rows.push({ id:r.id, _table:'product_reviews', type:"Product", _medId:r.medicine_id, _rating:Number(r.rating||0), subject:medNames[r.medicine_id]||("Medicine #"+r.medicine_id), by:r.user_name||"Customer", rating:rt(r.rating), comment:r.review_text||"", reported:!!r.reported, canFlag:true, date:fmtDateTime(r.created_at), _created:r.created_at||"" }));
@@ -99,7 +99,7 @@ async function loadReviewsFromDB(){
 
 async function loadCouponsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('coupons').select('*').eq('is_active', true).order('created_at', { ascending:false }).limit(300);
+  const { data, error } = await selectAllAdminRows('coupons','*',q=>q.eq('is_active',true).order('created_at',{ascending:false}));
   if(error){ toast("Could not load coupons: "+error.message, "danger"); return; }
   const merchantNames = {};
   DATA.merchants.forEach(m=>{ merchantNames[m.id] = m.name; });
@@ -119,7 +119,7 @@ async function loadCouponsFromDB(){
 
 async function loadAdsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('sponsored_products').select('*').order('sort_order', { ascending:true });
+  const { data, error } = await selectAllAdminRows('sponsored_products','*',q=>q.order('sort_order',{ascending:true}));
   if(error){ toast("Could not load sponsored banners: "+error.message, "danger"); return; }
   const productNames = {}; DATA.products.forEach(p=>{ productNames[p.id] = p.name; });
   DATA.ads = (data || []).map(a=>{
@@ -146,7 +146,7 @@ async function loadAdsFromDB(){
 
 async function loadZonesFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('service_zones').select('*').order('created_at', { ascending:false }).limit(300);
+  const { data, error } = await selectAllAdminRows('service_zones','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load zones: "+error.message, "danger"); return; }
   DATA.zones = (data || []).map(z=>({
     id: z.id,
@@ -172,7 +172,7 @@ async function loadZonesFromDB(){
 
 async function loadProductsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('medicines').select('*').order('created_at', { ascending:false }).limit(500);
+  const { data, error } = await selectAllAdminRows('medicines','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load products: "+error.message, "danger"); return; }
   const merchantNames = {};
   DATA.merchants.forEach(m=>{ merchantNames[m.id] = m.name; });
@@ -201,9 +201,9 @@ async function loadProductsFromDB(){
 
 async function loadMerchantsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('merchants').select('*').order('created_at', { ascending:false });
+  const { data, error } = await selectAllAdminRows('merchants','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load merchants: "+error.message, "danger"); return; }
-  const { data: profileRows } = await supabase.from('profiles').select('id,phone');
+  const { data: profileRows } = await selectAllAdminRows('profiles','id,phone');
   const profilePhoneById = {};
   (profileRows || []).forEach(p=>{ if(p.id && p.phone) profilePhoneById[String(p.id)] = p.phone; });
   const stats = {};
@@ -252,9 +252,24 @@ async function loadMerchantsFromDB(){
   });
 }
 
+/* Admin-wide pagination: Supabase's API row cap must never silently hide older records. */
+async function selectAllAdminRows(table, columns="*", buildQuery=null, pageSize=500){
+  const rows=[];
+  for(let from=0, page=0; page<100; page++, from+=pageSize){
+    let query=supabase.from(table).select(columns);
+    if(typeof buildQuery==="function") query=buildQuery(query);
+    const {data,error}=await query.range(from,from+pageSize-1);
+    if(error) return {data:null,error};
+    const batch=data||[];
+    rows.push(...batch);
+    if(batch.length<pageSize) return {data:rows,error:null};
+  }
+  return {data:null,error:new Error("Admin list exceeded the safe 50,000-row scan limit. Narrow the filters or export in batches.")};
+}
+
 async function loadOrdersFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('orders').select('*').order('created_at', { ascending:false }).limit(1000);
+  const { data, error } = await selectAllAdminRows('orders','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load orders: "+error.message, "danger"); return; }
   const riderNames = await loadRiderNameMap();
   DATA.orders = (data || []).map(o=>({
@@ -276,9 +291,9 @@ async function loadOrdersFromDB(){
 
 async function loadRidersFromDB(){
   if(!supabase) return;
-  const { data:riders, error } = await supabase.from('riders').select('*').order('created_at', { ascending:false });
+  const { data:riders, error } = await selectAllAdminRows('riders','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load riders: "+error.message, "danger"); return; }
-  const { data:kycRows } = await supabase.from('rider_kyc_application').select('rider_id, status, rejection_reason');
+  const { data:kycRows } = await selectAllAdminRows('rider_kyc_application','rider_id, status, rejection_reason');
   const kycByRider = {};
   (kycRows || []).forEach(k=>{ kycByRider[k.rider_id] = k; });
   DATA.riders = (riders || []).map((r)=>{
@@ -320,7 +335,7 @@ async function loadRidersFromDB(){
 
 async function loadPrescriptionsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('prescription_orders').select('*').order('created_at', { ascending:false }).limit(200);
+  const { data, error } = await selectAllAdminRows('prescription_orders','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load prescriptions: "+error.message, "danger"); return; }
   const merchantNames = {};
   DATA.merchants.forEach(m=>{ merchantNames[m.id] = m.name; });
@@ -336,28 +351,187 @@ async function loadPrescriptionsFromDB(){
   }));
 }
 
-function loadTransactionsFromDB(){
-  // No separate payment-gateway ledger table exists in the schema — orders IS
-  // the real source of truth for payments, so transactions are derived from it.
-  const statusMap = { delivered:"success", cancelled:"failed", failed:"failed" };
-  DATA.transactions = DATA.orders.map(o=>({
-    id: "TXN-"+String(o.id).slice(-8),
-    order: o.id,
-    type: "Order Payment",
-    amount: o.total,
-    method: o.payment,
-    status: statusMap[o.status] || "pending",
-    date: o.date,
+async function loadTransactionsFromDB(){
+  if(!supabase) return;
+  const [financeSnapshot,lab,nurse,ambulance]=await Promise.all([
+    supabase.functions.invoke("admin-finance-read",{body:{}}),
+    selectAllAdminRows("lab_bookings","id,booking_id,user_id,patient_name,test_name,test_price,payment_mode,payment_method,payment_status,payment_verification_status,payment_utr,payment_verified_at,razorpay_order_id,razorpay_payment_id,service_payment_draft_id,created_at,status"),
+    selectAllAdminRows("nurse_bookings","id,user_id,patient_name,service_label,total_amount,payment_method,payment_status,payment_verification_status,payment_utr,payment_verified_at,razorpay_payment_id,service_payment_draft_id,created_at,status"),
+    selectAllAdminRows("ambulance_bookings","id,user_id,patient_name,fare_final,fare_estimate,payment_method,payment_status,payment_verification_status,payment_utr,payment_verified_at,razorpay_order_id,razorpay_payment_id,service_payment_draft_id,created_at,status")
+  ]);
+  const financeData=financeSnapshot.data||{};
+  DATA.financialFeedStatus=financeSnapshot.error?{ok:false,message:financeSnapshot.error.message||"Secure finance endpoint unavailable"}:{ok:true,fetchedAt:financeData.fetched_at||null,medicineCount:(financeData.gateway_payment_drafts||[]).length,serviceCount:(financeData.service_payment_drafts||[]).length};
+  const drafts={data:financeData.gateway_payment_drafts||[],error:financeSnapshot.error};
+  const serviceDrafts=financeData.service_payment_drafts||[];
+  if(drafts.error)toast("Secure gateway finance feed could not be loaded: "+drafts.error.message,"danger");
+  const orderByRef=new Map(),userById=new Map();
+  DATA.orders.forEach(o=>{orderByRef.set(String(o.id),o);orderByRef.set(String(o._raw?.order_id||""),o);});
+  DATA.users.forEach(u=>userById.set(String(u.id),u));
+  const mapped=(drafts.data||[]).map(d=>{
+    const order=orderByRef.get(String(d.order_id||""));
+    const raw=String(d.status||"created").toLowerCase();
+    const status=(raw==="verified"||raw==="finalized"||raw==="success")?"success":raw==="failed"?"failed":raw==="expired"?"expired":raw==="refunded"?"refunded":"pending";
+    const gatewayAmount=Number(d.gateway_amount||0),draftAmount=Number(d.amount||0);
+    return {
+      id:"GW-"+String(d.id||"").slice(-12),order:d.order_id||order?.id||"—",type:"Medicine · FamGateway",
+      payer:order?.customer||userById.get(String(d.user_id||""))?.name||"Customer account",
+      amount:gatewayAmount>0?gatewayAmount:draftAmount,method:"FamGateway hosted checkout",
+      destination:"Gateway settlement · bank settlement reference not stored in this record",
+      status,date:fmtDateTime(d.created_at),_createdAt:d.created_at||"",gatewayOrderId:d.gateway_order_id||"",
+      utr:d.utr||"",paymentReference:d.gateway_order_id||d.id||"",source:"gateway_payment_drafts",
+      verifiedAt:d.verified_at||null,expiresAt:d.expires_at||null,checkoutStartedAt:d.checkout_started_at||null
+    };
+  });
+  const serviceDraftRows=serviceDrafts.map(d=>{
+    const raw=String(d.status||"created").toLowerCase();
+    const status=["verified","finalized","success","paid"].includes(raw)?"success":["failed","expired","cancelled","rejected"].includes(raw)?"failed":"pending";
+    const amount=Number(d.gateway_amount||0)>0?Number(d.gateway_amount):Number(d.amount||0);
+    return {
+      id:"SVC-GW-"+String(d.id||"").slice(-10),
+      order:d.booking_id||"Service booking · not yet linked",
+      type:String(d.service_type||"Healthcare")+" · FamGateway",
+      payer:userById.get(String(d.user_id||""))?.name||"Patient / service booking",amount,
+      method:d.payment_method||"FamGateway hosted checkout",
+      destination:"Gateway settlement · bank settlement reference not stored in this record",
+      status,date:fmtDateTime(d.created_at),_createdAt:d.created_at||"",gatewayOrderId:d.gateway_order_id||"",
+      utr:d.utr||"",paymentReference:d.gateway_order_id||d.id||"",
+      source:"service_payment_drafts",verifiedAt:d.verified_at||null,expiresAt:d.expires_at||null,
+      _bookingId:d.booking_id||null
+    };
+  });
+  const serviceDraftBookingIds=new Set(serviceDraftRows.map(d=>String(d._bookingId||"")).filter(Boolean));
+  const hasDraftOrder=new Set((drafts.data||[]).map(d=>String(d.order_id||"")).filter(Boolean));
+  const orderRows=DATA.orders.filter(o=>!hasDraftOrder.has(String(o.id))&&!hasDraftOrder.has(String(o._raw?.order_id||""))).map(o=>{
+    const rawValues=[o._raw?.payment_status,o._raw?.payment_verification_status].map(v=>String(v||"").toLowerCase());
+    const cod=o.payment==="COD";
+    const paid=rawValues.some(v=>["paid","success","verified","collected","completed"].includes(v));
+    return {
+      id:"ORD-"+String(o.id).slice(-10),order:o.id,type:cod?"Medicine · COD":"Medicine · Online payment",
+      payer:o.customer||"Customer",amount:Number(o._raw?.final_amount??o._raw?.total_amount??o.total??0),
+      method:cod?"Cash on Delivery":(o._raw?.payment_method||"Online · provider reference unavailable"),
+      destination:cod?"Rider collection · remittance proof must be reconciled":"Payment provider settlement reference not stored on order",
+      status:paid?(cod?"collected":"success"):(cod?"collection_pending":"verification_pending"),
+      date:o.date,_createdAt:o._raw?.created_at||"",gatewayOrderId:"",utr:o._raw?.payment_utr||"",
+      paymentReference:o._raw?.razorpay_payment_id||"",source:"orders",
+      verifiedAt:o._raw?.payment_verified_at||null,expiresAt:null
+    };
+  });
+  const serviceRows=[];
+  const pushService=(rows,kind,amountField,referenceField)=>{
+    (rows||[]).forEach(b=>{
+      const method=String(b.payment_method||b.payment_mode||"").toLowerCase();
+      const verification=String(b.payment_verification_status||"").toLowerCase();
+      const payment=String(b.payment_status||"").toLowerCase();
+      const cod=["cod","cash","cash on delivery","cash_on_delivery"].includes(method);
+      const verified=verification==="verified"||["paid","success","captured","verified","completed"].includes(payment);
+      const failed=verification==="rejected"||["failed","rejected","cancelled"].includes(payment);
+      const amount=Number(b[amountField]||0);
+      if((b.service_payment_draft_id&&serviceDraftRows.some(d=>String(d.id).endsWith(String(b.service_payment_draft_id).slice(-10))))||serviceDraftBookingIds.has(String(b.id))||serviceDraftBookingIds.has(String(b.booking_id||"")))return;
+      if(!method&&!verification&&!payment&&!b.service_payment_draft_id&&!b[referenceField])return;
+      serviceRows.push({
+        id:kind.toUpperCase()+"-"+String(b.id).slice(-10),
+        order:b.booking_id||kind.toUpperCase()+"-"+String(b.id).slice(0,8),
+        type:kind+" service payment",payer:b.patient_name||"Patient",amount,
+        method:cod?"Cash on Delivery":(method|| (b.service_payment_draft_id?"FamGateway service checkout":"Online · method not recorded")),
+        destination:cod?"Partner collection · COD remittance must be reconciled":"Provider settlement destination not stored in booking record",
+        status:failed?"failed":verified?(cod?"collected":"success"):(cod?"collection_pending":"verification_pending"),
+        date:fmtDateTime(b.created_at),_createdAt:b.created_at||"",gatewayOrderId:b.razorpay_order_id||"",
+        utr:b.payment_utr||"",paymentReference:b[referenceField]||b.razorpay_payment_id||b.service_payment_draft_id||"",
+        source:kind+"_bookings",verifiedAt:b.payment_verified_at||null,expiresAt:null
+      });
+    });
+  };
+  pushService(lab.data,"Lab","test_price","razorpay_payment_id");
+  pushService(nurse.data,"Nurse","total_amount","razorpay_payment_id");
+  pushService(ambulance.data,"Ambulance","fare_final","razorpay_payment_id");
+  DATA.transactions=mapped.concat(serviceDraftRows,orderRows,serviceRows).sort((a,b)=>String(b._createdAt||"").localeCompare(String(a._createdAt||"")));
+}
+async function loadBeneficiariesFromDB(){
+  if(!supabase) return;
+  const [merchants,riders,collectors,ambulance,nursePayouts]=await Promise.all([
+    selectAllAdminRows("merchants","id,shop_name,merchant_name,bank_account_holder,bank_no,ifsc_code,upi_id,bank_status,qr_code_img,bank_image"),
+    selectAllAdminRows("riders","id,full_name,name,bank_name,account_number,bank_account,ifsc_code,upi_id,bank_verified"),
+    selectAllAdminRows("collector_kyc","collector_id,full_name,bank_holder,bank_account_no,ifsc,upi_id,passbook_url,status"),
+    selectAllAdminRows("ambulance_drivers","id,driver_name,bank_account_holder,bank_name,bank_account_number,bank_ifsc_code,bank_upi_id,bank_verified"),
+    selectAllAdminRows("nurse_payouts","user_id,upi_id,bank_name,account_last4,ifsc,status,processed_at,created_at",q=>q.order("created_at",{ascending:false}))
+  ]);
+  const errors=[merchants,riders,collectors,ambulance,nursePayouts].filter(x=>x.error);
+  DATA.loadErrors=DATA.loadErrors||{};
+  if(errors.length){DATA.loadErrors.beneficiary_directory=errors.length+" beneficiary source(s) unavailable";toast("Some beneficiary details could not be loaded due to access or source errors.","warning");}
+  else delete DATA.loadErrors.beneficiary_directory;
+  const rows=[];
+  (merchants.data||[]).forEach(m=>rows.push({id:"merchant-"+m.id,partner:m.shop_name||m.merchant_name||("Merchant #"+m.id),type:"Merchant",holder:m.bank_account_holder||"—",bank:"Bank transfer",account:m.bank_no?mask(m.bank_no):"Not supplied",ifsc:m.ifsc_code||"—",upi:maskUpiId(m.upi_id)||"—",verified:String(m.bank_status||"not submitted").toLowerCase(),proof:(m.bank_image||m.qr_code_img)?"Uploaded":"Not uploaded"}));
+  (riders.data||[]).forEach(r=>rows.push({id:"rider-"+r.id,partner:r.full_name||r.name||("Rider #"+r.id),type:"Rider",holder:r.full_name||r.name||"—",bank:r.bank_name||"Bank transfer",account:(r.account_number||r.bank_account)?mask(r.account_number||r.bank_account):"Not supplied",ifsc:r.ifsc_code||"—",upi:maskUpiId(r.upi_id)||"—",verified:r.bank_verified?"Verified":"Not verified",proof:"Check rider KYC"}));
+  (collectors.data||[]).forEach(c=>rows.push({id:"collector-"+c.collector_id,partner:c.full_name||("Collector #"+c.collector_id),type:"Lab / Blood Collector",holder:c.bank_holder||"—",bank:"Bank transfer",account:c.bank_account_no?mask(c.bank_account_no):"Not supplied",ifsc:c.ifsc||"—",upi:maskUpiId(c.upi_id)||"—",verified:"Bank verification flag not stored on this KYC record",proof:c.passbook_url?"Passbook uploaded":"Not uploaded"}));
+  (ambulance.data||[]).forEach(d=>rows.push({id:"ambulance-"+d.id,partner:d.driver_name||("Ambulance #"+d.id),type:"Ambulance",holder:d.bank_account_holder||d.driver_name||"—",bank:d.bank_name||"Bank transfer",account:d.bank_account_number?mask(d.bank_account_number):"Not supplied",ifsc:d.bank_ifsc_code||"—",upi:maskUpiId(d.bank_upi_id)||"—",verified:d.bank_verified?"Verified":"Not verified",proof:"Check ambulance KYC"}));
+  const nurseLatest=new Map();
+  (nursePayouts.data||[]).forEach(n=>{if(n.user_id&&!nurseLatest.has(String(n.user_id)))nurseLatest.set(String(n.user_id),n);});
+  const nurseNameByUid=new Map((DATA.nurses||[]).map(n=>[String(n.authUserId||""),n.name]));
+  nurseLatest.forEach((n,uid)=>rows.push({id:"nurse-"+uid,partner:nurseNameByUid.get(uid)||("Nurse "+uid.slice(0,6)),type:"Nurse",holder:"—",bank:n.bank_name||"Bank transfer",account:n.account_last4?"••••"+String(n.account_last4).slice(-4):"Full account not stored in payout table",ifsc:n.ifsc||"—",upi:maskUpiId(n.upi_id)||"—",verified:"No separate beneficiary verification flag",proof:"Not stored"}));
+  DATA.beneficiaries=rows;
+}
+
+async function loadCodReconciliationFromDB(){
+  if(!supabase) return;
+  const [orders,payments,partnerRows]=await Promise.all([
+    selectAllAdminRows("orders","id,order_id,rider_id,total_amount,final_amount,total,payment_mode,payment_method,status,created_at,delivered_at",q=>q.order("created_at",{ascending:false})),
+    selectAllAdminRows("rider_cod_remittance_payments","id,rider_id,amount,order_ids,status,gateway_order_id,utr,created_at,verified_at",q=>q.order("created_at",{ascending:false})),
+    selectAllAdminRows("partner_cod_remittances","*",q=>q.order("created_at",{ascending:false}))
+  ]);
+  const errs=[orders.error,payments.error,partnerRows.error].filter(Boolean);
+  DATA.loadErrors=DATA.loadErrors||{};
+  if(errs.length){DATA.loadErrors.cod_reconciliation=errs.length+" COD source(s) unavailable";toast("COD reconciliation data incomplete: "+errs.map(e=>e.message).join(" · "),"danger");}
+  else delete DATA.loadErrors.cod_reconciliation;
+  const riderNames={};(DATA.riders||[]).forEach(r=>riderNames[String(r.id)]=r.name||"Rider");
+  const verifiedOrders=new Map(),paymentByOrder=new Map();
+  (payments.data||[]).forEach(p=>{
+    (Array.isArray(p.order_ids)?p.order_ids:[]).forEach(id=>{
+      paymentByOrder.set(String(id),p);
+      if(String(p.status||"").toLowerCase()==="verified")verifiedOrders.set(String(id),p);
+    });
+  });
+  const orderRows=(orders.data||[]).filter(o=>
+    ["delivered","completed"].includes(String(o.status||"").toLowerCase()) &&
+    ["cod","cash","cash on delivery","cash_on_delivery"].some(v=>[o.payment_mode,o.payment_method].some(x=>String(x||"").trim().toLowerCase()===v))
+  ).map(o=>{
+    const ref=String(o.order_id||o.id),payment=paymentByOrder.get(ref),verified=verifiedOrders.get(ref);
+    const amount=Number(o.final_amount??o.total_amount??o.total??0);
+    return {
+      id:"order-"+ref,service:"Medicine / Order",booking:ref,
+      partner:riderNames[String(o.rider_id)]|| (o.rider_id?"Rider #"+o.rider_id:"Rider not assigned"),
+      amount,collection:"Delivery completed · cash collection assumed; proof not stored",
+      remittance:verified?"Remitted · gateway verified":payment?"Remittance "+String(payment.status||"pending"):"Remittance due",
+      reference:verified?.utr||payment?.gateway_order_id||"—",
+      createdAt:o.created_at,verifiedAt:verified?.verified_at||null,
+      status:verified?"verified":payment?String(payment.status||"pending"):"due",
+      source:"orders / rider_cod_remittance_payments"
+    };
+  });
+  const serviceRows=(partnerRows.data||[]).map(r=>({
+    id:"partner-"+r.id,service:String(r.service_type||"Partner").replace(/_/g," "),
+    booking:r.booking_ref||r.booking_id||"—",partner:r.partner_name||("Partner #"+r.partner_id),
+    amount:Number(r.remittance_amount??r.amount??0),
+    collection:String(r.collection_status||"not recorded"),
+    remittance:String(r.remittance_status||"pending"),
+    reference:r.remittance_reference||"—",createdAt:r.created_at,
+    verifiedAt:r.verified_at||null,status:String(r.remittance_status||"pending").toLowerCase(),
+    source:"partner_cod_remittances"
   }));
+  DATA.codRemittances=orderRows.concat(serviceRows).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+}
+
+function maskUpiId(value){
+  const v=String(value||"").trim();if(!v||!v.includes("@"))return v||"";
+  const [name,bank]=v.split("@");return (name.length<=2?name[0]+"*":name.slice(0,2)+"***")+"@"+bank;
 }
 
 async function loadMerchantPayoutsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('merchant_payout_requests').select('*').order('requested_at', { ascending:false }).limit(200);
+  const { data, error } = await selectAllAdminRows('merchant_payout_requests','*',q=>q.order('requested_at',{ascending:false}));
   if(error){ toast("Could not load merchant payout requests: "+error.message, "danger"); return; }
   const merchantNames = {}, merchantIds = DATA.merchants.map(m=>m.id).filter(Boolean);
   const { data: bankRows } = merchantIds.length
-    ? await supabase.from('merchants').select('id,bank_account_holder,bank_no,ifsc_code,upi_id').in('id',merchantIds)
+    ? await selectAllAdminRows('merchants','id,bank_account_holder,bank_no,ifsc_code,upi_id',q=>q.in('id',merchantIds))
     : { data: [] };
   const bankByMerchant = {};
   (bankRows||[]).forEach(m=>{ bankByMerchant[String(m.id)] = m; });
@@ -374,9 +548,9 @@ async function loadMerchantPayoutsFromDB(){
       paidAt: (p.processed_at||"").slice(0,16).replace("T"," "),
       txnRef: p.txn_ref || "",
       bankHolder: bank.bank_account_holder || "",
-      bankAccount: bank.bank_no || "",
+      bankAccount: bank.bank_no ? mask(bank.bank_no) : "",
       ifsc: bank.ifsc_code || "",
-      upi: bank.upi_id || ""
+      upi: maskUpiId(bank.upi_id || "")
     };
   });
 }
@@ -384,7 +558,7 @@ async function loadMerchantSettlementsFromDB(){
   if(!supabase) return;
   const { error: refreshError } = await supabase.rpc('refresh_merchant_settlements');
   if(refreshError) console.warn('[admin] settlement refresh:', refreshError.message);
-  const { data, error } = await supabase.from('merchant_payouts').select('*').order('created_at',{ascending:false}).limit(500);
+  const { data, error } = await selectAllAdminRows('merchant_payouts','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load merchant settlements: "+error.message,"danger"); return; }
   const names = {}; DATA.merchants.forEach(m=>{ names[String(m.id)] = m.name; });
   DATA.merchantSettlements = (data||[]).map(p=>({
@@ -401,7 +575,7 @@ async function loadMerchantSettlementsFromDB(){
 
 async function loadRiderPayoutsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('admin_payout_requests').select('*').order('requested_at', { ascending:false }).limit(200);
+  const { data, error } = await selectAllAdminRows('admin_payout_requests','*',q=>q.order('requested_at',{ascending:false}));
   if(error){ toast("Could not load rider payouts: "+error.message, "danger"); return; }
   const riderNames = await loadRiderNameMap();
   DATA.riderPayouts = (data || []).map(p=>{
@@ -420,27 +594,39 @@ async function loadRiderPayoutsFromDB(){
 
 async function loadLegacyRiderPayouts(){
   if(!supabase) return;
-  const { data } = await supabase.from('rider_payouts').select('*').order('created_at', { ascending:false }).limit(200);
+  const { data } = await selectAllAdminRows('rider_payouts','*',q=>q.order('created_at',{ascending:false}));
   const names = await loadRiderNameMap();
   DATA.riderPayouts = (DATA.riderPayouts||[]).filter(x=>!String(x.id).startsWith("rp-")).concat((data||[]).map(p=>({ id:"rp-"+p.id, rider:names[p.rider_id]||p.name||("Rider #"+p.rider_id), period:(p.created_at||"").slice(0,10), amount:Number(p.amount||0), status: p.paid ? "paid" : normPayStatus(p.status), requestedAt:(p.created_at||"").slice(0,16).replace("T"," "), paidAt:(p.paid_at||"").slice(0,16).replace("T"," ") })));
 }
 async function loadRefundsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('cancelled_orders').select('*').order('created_at', { ascending:false }).limit(200);
-  if(error){ toast("Could not load refunds: "+error.message, "danger"); return; }
-  DATA.refunds = (data || []).filter(r=>String(r.payment||"").toLowerCase()!=="cod").map(r=>({
-    id: r.id,
-    order: r.order_id,
-    customer: r.customer || r.user_email || "Customer",
-    amount: Number(r.refund_amount || r.total_amount || r.amount || 0),
-    reason: r.reason || "—",
-    status: (r.status||"Pending").toLowerCase()==="refunded" ? "processed" : "pending",
+  const [requests, legacy] = await Promise.all([
+    selectAllAdminRows('order_refund_requests','*',q=>q.order('created_at',{ascending:false})),
+    selectAllAdminRows('cancelled_orders','*',q=>q.order('created_at',{ascending:false}))
+  ]);
+  if(requests.error && legacy.error){ toast("Could not load refund records: "+requests.error.message+" · "+legacy.error.message,"danger"); return; }
+  if(requests.error) toast("New refund requests could not be loaded: "+requests.error.message,"danger");
+  if(legacy.error) toast("Legacy refund history could not be loaded: "+legacy.error.message,"danger");
+  const current=(requests.data||[]).map(r=>({
+    id:r.id, order:r.order_id, customer:r.customer_name||r.customer_email||"Customer",
+    amount:Number(r.refund_amount||0), reason:r.cancellation_reason||"—",
+    status:({refunded:"processed",refund_processing:"processing",approved:"approved",rejected:"rejected",needs_manual_review:"review",pending_admin_review:"pending"})[String(r.status||"").toLowerCase()]||"pending",
+    _source:"order_refund_requests", _gatewayOrderId:r.gateway_order_id||"", _gatewayPaymentReference:r.gateway_payment_reference||"",
+    _paymentMethod:r.payment_method||"", _refundReference:r.refund_reference||"", _created:r.created_at||""
   }));
+  const currentOrders=new Set(current.map(r=>String(r.order||"")));
+  const old=(legacy.data||[]).filter(r=>String(r.payment||"").toLowerCase()!=="cod"&&!currentOrders.has(String(r.order_id||""))).map(r=>({
+    id:r.id, order:r.order_id, customer:r.customer||r.user_email||"Customer",
+    amount:Number(r.refund_amount||r.total_amount||r.amount||0), reason:r.reason||"—",
+    status:String(r.status||"").toLowerCase()==="refunded"?"processed":"pending",
+    _source:"cancelled_orders", _created:r.created_at||""
+  }));
+  DATA.refunds=current.concat(old).sort((a,b)=>String(b._created).localeCompare(String(a._created)));
 }
 
 async function loadSampleCollectorNameMap(){
   if(!supabase) return {};
-  const { data, error } = await supabase.from('sample_collectors').select('id, full_name');
+  const { data, error } = await selectAllAdminRows('sample_collectors','id, full_name');
   if(error || !data) return {};
   const map = {};
   data.forEach(c=>{ map[c.id] = c.full_name || ('Collector #'+c.id); });
@@ -449,7 +635,7 @@ async function loadSampleCollectorNameMap(){
 
 async function loadAmbulanceDriverNameMap(){
   if(!supabase) return {};
-  const { data, error } = await supabase.from('ambulance_drivers').select('id, driver_name');
+  const { data, error } = await selectAllAdminRows('ambulance_drivers','id, driver_name');
   if(error || !data) return {};
   const map = {};
   data.forEach(d=>{ map[d.id] = d.driver_name || ('Driver #'+d.id); });
@@ -458,7 +644,7 @@ async function loadAmbulanceDriverNameMap(){
 
 async function loadNursesFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('nurses').select('*').order('created_at', { ascending:false });
+  const { data, error } = await selectAllAdminRows('nurses','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load nurses: "+error.message, "danger"); return; }
   DATA.nurses = (data || []).map(n=>({
     id: n.id,
@@ -477,7 +663,7 @@ async function loadNursesFromDB(){
 
 async function loadNurseBookingsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('nurse_bookings').select('*').order('created_at', { ascending:false }).limit(1000);
+  const { data, error } = await selectAllAdminRows('nurse_bookings','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load nurse bookings: "+error.message, "danger"); return; }
   const statusMap = { pending:"new", approved:"assigned", cancelled:"cancelled" };
   DATA.nurseBookings = (data || []).map(b=>({
@@ -502,7 +688,7 @@ async function loadNurseBookingsFromDB(){
 async function loadLabTestsFromDB(){
   if(!supabase) return;
   const collectorMap = await loadSampleCollectorNameMap();
-  const { data, error } = await supabase.from('lab_tests').select('*').order('created_at', { ascending:false });
+  const { data, error } = await selectAllAdminRows('lab_tests','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load lab tests: "+error.message, "danger"); return; }
   DATA.labs = (data || []).map(t=>({
     id: t.id,
@@ -524,7 +710,7 @@ async function loadLabTestsFromDB(){
 async function loadLabBookingsFromDB(){
   if(!supabase) return;
   const collectorMap = await loadSampleCollectorNameMap();
-  const { data, error } = await supabase.from('lab_bookings').select('*').order('created_at', { ascending:false }).limit(1000);
+  const { data, error } = await selectAllAdminRows('lab_bookings','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load lab bookings: "+error.message, "danger"); return; }
   const hist = {}; (await safeSelect("booking_status_history", "booking_id, new_status, created_at", 1000)).forEach(h=>{ (hist[h.booking_id] = hist[h.booking_id] || []).push([h.new_status, h.created_at]); });
   const statusMap = { Pending:"new", Confirmed:"accepted", "Sample Collected":"accepted", Processing:"accepted", Completed:"completed", Cancelled:"cancelled" };
@@ -549,7 +735,7 @@ async function loadLabBookingsFromDB(){
 
 async function loadAmbulanceDriversFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('ambulance_drivers').select('*').order('created_at', { ascending:false });
+  const { data, error } = await selectAllAdminRows('ambulance_drivers','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load ambulance drivers: "+error.message, "danger"); return; }
   DATA.raw.ambulance = data || [];
   DATA.ambulanceDrivers = (data || []).map(d=>({
@@ -586,7 +772,7 @@ async function loadAmbulanceDriversFromDB(){
 async function loadAmbulanceBookingsFromDB(){
   if(!supabase) return;
   const driverMap = await loadAmbulanceDriverNameMap();
-  const { data, error } = await supabase.from('ambulance_bookings').select('*').order('created_at', { ascending:false }).limit(1000);
+  const { data, error } = await selectAllAdminRows('ambulance_bookings','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load ambulance bookings: "+error.message, "danger"); return; }
   const statusMap = { searching:"new", accepted:"on-route", arriving:"on-route", picked_up:"on-route", completed:"completed", cancelled:"cancelled" };
   DATA.ambulanceBookings = (data || []).map(b=>({
@@ -609,7 +795,7 @@ async function loadAmbulanceBookingsFromDB(){
 
 async function loadAdminsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('admins').select('*').order('created_at', { ascending:true });
+  const { data, error } = await selectAllAdminRows('admins','*',q=>q.order('created_at',{ascending:true}));
   if(error){ toast("Could not load admins: "+error.message, "danger"); return; }
   DATA.admins = (data || []).map(a=>({
     id: a.id,
@@ -624,7 +810,7 @@ async function loadAdminsFromDB(){
 
 async function loadAuditLogFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('admin_audit_log').select('*').order('created_at', { ascending:false }).limit(100);
+  const { data, error } = await selectAllAdminRows('admin_audit_log','*',q=>q.order('created_at',{ascending:false}));
   if(error){ toast("Could not load audit log: "+error.message, "danger"); return; }
   DATA.auditLog = (data || []).map(a=>({
     who: a.admin_email || "Admin",
@@ -649,7 +835,7 @@ function logAdminAction(action){
 
 async function loadNotificationBroadcastsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('admin_notification_broadcasts').select('*').order('sent_at', { ascending:false }).limit(50);
+  const { data, error } = await selectAllAdminRows('admin_notification_broadcasts','*',q=>q.order('sent_at',{ascending:false}));
   if(error){ toast("Could not load notification history: "+error.message, "danger"); return; }
   DATA.notificationsHistory = (data || []).map(n=>({
     id: "NTF-"+String(n.id).slice(0,8),
@@ -694,6 +880,10 @@ async function computeSystemHealthLive(){
   health.push({ name:"Push Notification Delivery", status:"not-monitored", meta:"No open/delivery tracking wired up yet" });
   health.push({ name:"Storage (uploads)", status:"not-monitored", meta:"No storage health check wired up yet" });
   health.push({ name:"Backups", status:"not-monitored", meta:"Managed by Supabase — check Project Settings → Backups" });
+  const financeStatus=DATA.financialFeedStatus;
+  health.push({name:"Secure Finance Feed",status:financeStatus?.ok?"operational":financeStatus?"degraded":"not-monitored",meta:financeStatus?.ok?`Loaded ${financeStatus.medicineCount} medicine + ${financeStatus.serviceCount} service payment drafts`:financeStatus?.message||"Not checked yet"});
+  const sourceIssues=Object.keys(DATA.loadErrors||{});
+  health.push({name:"Admin Data Source Integrity",status:sourceIssues.length?"degraded":"operational",meta:sourceIssues.length?sourceIssues.join(", "):"No tracked source errors"});
   DATA.systemHealth = health;
 }
 
@@ -703,8 +893,10 @@ async function refreshLiveData(){
   await loadMerchantsFromDB(); // needs DATA.orders (for per-merchant order/earnings stats) loaded first
   await loadRidersFromDB();
   await loadPrescriptionsFromDB(); // needs DATA.merchants loaded first (accepted-by name lookup)
-  loadTransactionsFromDB(); // needs DATA.orders loaded first (synchronous — derived, not fetched)
+  await loadTransactionsFromDB(); // reads actual gateway drafts and explicit order payment fields
   await loadMerchantPayoutsFromDB(); // needs DATA.merchants loaded first (name lookup)
+  await loadMerchantSettlementsFromDB(); // refreshes return holds and loads the real per-order settlement ledger
+  await loadCodReconciliationFromDB();
   await loadRiderPayoutsFromDB();
   await loadRefundsFromDB();
   await loadProductsFromDB(); // needs DATA.merchants loaded first (shop-name lookup)
@@ -721,7 +913,10 @@ async function refreshLiveData(){
   await loadAmbulanceBookingsFromDB();
   await loadPaymentQueue();
   await loadPartnerExtras(); // KYC queues + payouts (needs merchants/riders/nurses/ambulance loaded)
+  await loadBeneficiariesFromDB(); // masked payout destinations across all partner types
   await loadAdminsFromDB();
+  await loadMe();
+  updateAdminChip();
   await loadAuditLogFromDB();
   await loadNotificationBroadcastsFromDB();
   computeWeeklyOrdersFromDB(); // needs DATA.orders loaded first
@@ -765,6 +960,11 @@ function renderSoft(){
   },400);
 }
 
+  ['rider_cod_remittance_payments','partner_cod_remittances'].forEach(t=>{
+    supabase.channel('admin-cod-'+t)
+      .on('postgres_changes',{event:'*',schema:'public',table:t},()=>{loadCodReconciliationFromDB().then(renderSoft);})
+      .subscribe();
+  });
 function subscribeLiveData(){
   if(!supabase) return;
   supabase.channel('admin-users-live')
@@ -793,6 +993,9 @@ function subscribeLiveData(){
     .subscribe();
   supabase.channel('admin-refunds-live')
     .on('postgres_changes', { event:'*', schema:'public', table:'cancelled_orders' }, ()=>{ loadRefundsFromDB().then(renderSoft); })
+    .subscribe();
+  supabase.channel('admin-refund-requests-live')
+    .on('postgres_changes', { event:'*', schema:'public', table:'order_refund_requests' }, ()=>{ loadRefundsFromDB().then(renderSoft); })
     .subscribe();
   supabase.channel('admin-products-live')
     .on('postgres_changes', { event:'*', schema:'public', table:'medicines' }, ()=>{ loadProductsFromDB().then(renderSoft); })
@@ -836,7 +1039,7 @@ function subscribeLiveData(){
     .on('postgres_changes', { event:'*', schema:'public', table:'ambulance_bookings' }, ()=>{ loadAmbulanceBookingsFromDB().then(renderSoft); })
     .subscribe();
   supabase.channel('admin-admins-live')
-    .on('postgres_changes', { event:'*', schema:'public', table:'admins' }, ()=>{ loadAdminsFromDB().then(renderSoft); })
+    .on('postgres_changes', { event:'*', schema:'public', table:'admins' }, ()=>{ loadAdminsFromDB().then(loadMe).then(updateAdminChip).then(renderSoft); })
     .subscribe();
   supabase.channel('admin-audit-log-live')
     .on('postgres_changes', { event:'*', schema:'public', table:'admin_audit_log' }, ()=>{ loadAuditLogFromDB().then(renderSoft); })
@@ -871,6 +1074,12 @@ const DATA = {
   brands: [], // derived from real medicines.brand_name values once loaded
   prescriptions: [
     // Loaded live from Supabase (public.prescription_orders) by loadPrescriptionsFromDB() — see bottom of file.
+  ],
+  beneficiaries: [
+    // Masked payout destination details and bank verification status from partner profiles.
+  ],
+  codRemittances: [
+    // Reconciled COD delivery and partner remittance records from source tables.
   ],
   transactions: [
     // Derived live from real orders (no separate payment-gateway log table exists) by loadTransactionsFromDB() — see bottom of file.
@@ -957,7 +1166,7 @@ const STATE = {
   drawerOpen: false,
   viewState: {}, // per-view: {tab, search, sortKey, sortDir}
   settings: {
-    platformName: "MediFinder India",
+    platformName: "Medifinder India",
     commission: 2,
     returnWindowHours: 24,
     payoutProcessingDays: 3,
@@ -1048,8 +1257,8 @@ function toast(msg, kind="default"){
 function badge(text, tone="gray"){ return `<span class="badge ${tone}"><span class="dot"></span>${esc(text)}</span>`; }
 
 const STATUS_TONE = {
-  active:"green", available:"green", approved:"green", delivered:"green", paid:"green", success:"green", running:"green", Running:"green", online:"green", verified:"green", "on-duty":"green", accepted:"green", assigned:"green",
-  pending:"gold", processing:"gold", Scheduled:"gold", scheduled:"gold", busy:"gold", booked:"gold", "on-route":"gold", new:"gold",
+  active:"green", available:"green", approved:"green", delivered:"green", paid:"green", success:"green", collected:"green", running:"green", Running:"green", online:"green", verified:"green", "on-duty":"green", accepted:"green", assigned:"green",
+  pending:"gold", processing:"gold", collection_pending:"gold", verification_pending:"gold", Scheduled:"gold", scheduled:"gold", busy:"gold", booked:"gold", "on-route":"gold", new:"gold",
   blocked:"red", suspended:"red", rejected:"red", cancelled:"red", failed:"red", red:"red", Expired:"red", expired:"red", high:"red", open:"red",
   confirmed:"blue", out_for_delivery:"blue", refunded:"blue", medium:"blue", closed:"gray", "off-duty":"gray", hidden:"gray", shipped:"blue", picked_up:"blue", broadcasted:"gold",
 };
@@ -1301,7 +1510,7 @@ VIEWS.riders = () => {
       {key:"online",label:"Online",render:r=>r.online?badge("Online","green"):badge("Offline","gray")},
       {key:"status",label:"Status",render:r=>statusBadge(r.status)},
       {key:"_actions",label:"",sortable:false,render:r=>`<div class="actions-cell">
-          ${r.status==="pending" ? `<button class="btn sm primary" data-act="rider-approve" data-id="${r.id}">Approve</button><button class="btn sm danger" data-act="rider-reject" data-id="${r.id}">Reject</button>` :
+          ${r.status==="pending" ? `<button class="btn sm primary" data-act="rider-approve" data-id="${r.id}" title="Review the original payment evidence before approval">Approve after review</button><button class="btn sm danger" data-act="rider-reject" data-id="${r.id}">Reject</button>` :
             r.status==="suspended" ? `<button class="btn sm primary" data-act="rider-activate" data-id="${r.id}">Activate</button>` :
             `<button class="btn sm danger" data-act="rider-suspend" data-id="${r.id}">Suspend</button>`}
         </div>`},
@@ -1376,7 +1585,8 @@ VIEWS.products = () => {
   return `
   <div class="view-head"><h1>Product / Medicine Management</h1><p>Organize the catalogue by category, brand and prescription requirement.</p></div>
   ${toolbarTabs("products", PRODUCT_TABS)}
-  <div class="view-toolbar">${toolbarSearch("products","Search product, category or brand")}</div>
+  <div class="view-toolbar">${toolbarSearch("products","Search product, category or brand")}
+    <button class="btn primary" data-act="product-add">＋ Add Product for Merchant</button></div>
   <div class="card"><div class="card-body pad0" id="tablewrap-products">
     ${renderTable("products",[
       {key:"name",label:"Product",render:r=>medCell(r)},
@@ -1418,7 +1628,7 @@ VIEWS.prescriptions = () => {
 };
 
 /* ---- Finance ---- */
-const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
+const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"cod",label:"COD & Remittance"},{key:"beneficiaries",label:"Beneficiary Accounts"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
 VIEWS.finance = () => {
   const state = vs("finance",{tab:"transactions"});
   const gmv = DATA.orders.reduce((s,o)=>s+o.total,0);
@@ -1428,15 +1638,44 @@ VIEWS.finance = () => {
   let table;
   if(state.tab==="transactions"){
     table = renderTable("finance",[
-      {key:"id",label:"Txn ID"},{key:"order",label:"Order"},{key:"type",label:"Type"},
-      {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"method",label:"Method"},
-      {key:"status",label:"Status",render:r=>statusBadge(r.status)},{key:"date",label:"Date"},
+      {key:"id",label:"Transaction ID"},{key:"order",label:"Order / Booking"},{key:"payer",label:"Payer"},
+      {key:"type",label:"Type"},{key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"method",label:"Method"},
+      {key:"destination",label:"Money Destination / Reconciliation",render:r=>esc(r.destination||"Not recorded")},
+      {key:"gatewayOrderId",label:"Gateway Order ID",render:r=>r.gatewayOrderId?'<code>'+esc(r.gatewayOrderId)+'</code>':"—"},
+      {key:"paymentReference",label:"Payment Reference",render:r=>r.paymentReference?'<code>'+esc(r.paymentReference)+'</code>':"—"},
+      {key:"utr",label:"UTR",render:r=>r.utr?'<code>'+esc(r.utr)+'</code>':"—"},
+      {key:"status",label:"Payment Status",render:r=>statusBadge(r.status)},{key:"verifiedAt",label:"Verified At",render:r=>r.verifiedAt?fmtDateTime(r.verifiedAt):"—"},{key:"date",label:"Created"},
     ], DATA.transactions);
+  } else if(state.tab==="cod"){
+    const due=DATA.codRemittances.filter(r=>r.status!=="verified").reduce((sum,r)=>sum+r.amount,0);
+    table = `<div class="stat-grid" style="margin-bottom:14px">
+      <div class="stat-card"><div class="lbl">COD / Remittance records</div><div class="val">${DATA.codRemittances.length}</div></div>
+      <div class="stat-card"><div class="lbl">Awaiting verified remittance</div><div class="val">${money(due)}</div></div>
+      <div class="stat-card"><div class="lbl">Verified remittances</div><div class="val">${DATA.codRemittances.filter(r=>r.status==="verified").length}</div></div>
+    </div>`+renderTable("finance",[
+      {key:"service",label:"Service"},
+      {key:"booking",label:"Order / Booking"},
+      {key:"partner",label:"Collector / Partner"},
+      {key:"amount",label:"Amount",render:r=>money(r.amount)},
+      {key:"collection",label:"Collection Status"},
+      {key:"remittance",label:"Remittance Status",render:r=>statusBadge(r.status)},
+      {key:"reference",label:"UTR / Reference",render:r=>r.reference&&r.reference!=="—"?'<code>'+esc(r.reference)+'</code>':"—"},
+      {key:"createdAt",label:"Created",render:r=>r.createdAt?fmtDateTime(r.createdAt):"—"},
+      {key:"verifiedAt",label:"Verified",render:r=>r.verifiedAt?fmtDateTime(r.verifiedAt):"—"}
+    ],DATA.codRemittances,{emptyText:"No COD remittance records found. Delivered COD orders will appear here when source records are available."});
+  } else if(state.tab==="beneficiaries"){
+    table = `<div class="hint" style="margin-bottom:12px">Sensitive bank and UPI details are masked in the Admin overview. A “not verified” status must be resolved before any payout. An uploaded proof is not treated as bank verification.</div>`+renderTable("finance",[
+      {key:"type",label:"Partner Type"},{key:"partner",label:"Partner / Account"},
+      {key:"holder",label:"Account Holder"},{key:"bank",label:"Bank"},
+      {key:"account",label:"Account Number (masked)"},{key:"ifsc",label:"IFSC"},
+      {key:"upi",label:"UPI ID (masked)"},{key:"verified",label:"Verification"},
+      {key:"proof",label:"Proof / QR"}
+    ],DATA.beneficiaries,{emptyText:"No partner beneficiary details are stored yet."});
   } else if(state.tab==="merchant-payouts"){
     table = renderTable("finance",[
       {key:"id",label:"Request ID",render:r=>String(r.id).slice(0,8)},{key:"merchant",label:"Merchant"},{key:"period",label:"Requested"},
       {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},
-      {key:"upi",label:"UPI"},{key:"bankAccount",label:"Bank Account"},
+      {key:"upi",label:"UPI (masked)"},{key:"bankAccount",label:"Bank Account (masked)"},
       {key:"ifsc",label:"IFSC"},{key:"txnRef",label:"Transfer Ref"},
       {key:"_actions",label:"",sortable:false,render:r=>r.status==="requested"?`<button class="btn sm primary" data-act="payout-mark" data-kind="merchant" data-id="${r.id}">Mark paid</button>`:""},
     ], DATA.merchantPayouts);
@@ -1463,14 +1702,29 @@ VIEWS.finance = () => {
   } else if(state.tab==="refunds"){
     table = renderTable("finance",[
       {key:"id",label:"Refund ID"},{key:"order",label:"Order"},{key:"customer",label:"Customer"},
-      {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"reason",label:"Reason"},
+      {key:"_paidAmount",label:"Verified Paid",render:r=>r._source==="order_refund_requests"?money(r._paidAmount):"—"},{key:"amount",label:"Refund Due",render:r=>money(r.amount)},{key:"_amountSource",label:"Amount Source",render:r=>esc(r._amountSource||"—")},{key:"reason",label:"Reason"},
+      {key:"_paymentMethod",label:"Original Method",render:r=>esc(r._paymentMethod||"—")},
+      {key:"_gatewayOrderId",label:"Gateway Order",render:r=>r._gatewayOrderId?'<code>'+esc(r._gatewayOrderId)+'</code>':"—"},
+      {key:"_gatewayPaymentReference",label:"Original Payment Ref",render:r=>r._gatewayPaymentReference?'<code>'+esc(r._gatewayPaymentReference)+'</code>':"—"},
+      {key:"_refundReference",label:"Refund Reference",render:r=>r._refundReference?'<code>'+esc(r._refundReference)+'</code>':"Not recorded"},
       {key:"status",label:"Status",render:r=>statusBadge(r.status)},
-      {key:"_actions",label:"",sortable:false,render:r=>r.status==="pending"?`<button class="btn sm primary" data-act="refund-process" data-id="${r.id}">Process</button>`:""},
+      {key:"_source",label:"Source",render:r=>esc(r._source||"—")},
+      {key:"_created",label:"Requested",render:r=>r._created?fmtDateTime(r._created):"—"},
+      {key:"_actions",label:"Action",sortable:false,render:r=>{
+        if(r._source!=="order_refund_requests") return '<span class="cell-sub">Legacy history · read only</span>';
+        const st=String(r._rawStatus||"");
+        if(["pending_admin_review","needs_manual_review"].includes(st)) return `<div class="row-flex"><button class="btn sm primary" data-act="refund-review" data-to="approved" data-id="${esc(r.id)}">Approve</button><button class="btn sm danger" data-act="refund-reject-open" data-id="${esc(r.id)}">Reject</button></div>`;
+        if(st==="approved") return `<button class="btn sm primary" data-act="refund-start" data-id="${esc(r.id)}">Start manual refund</button>`;
+        if(st==="refund_processing") return `<button class="btn sm primary" data-act="refund-record-open" data-id="${esc(r.id)}">Record sent refund</button>`;
+        if(st==="refunded") return '<span class="cell-sub">Reference recorded · completed</span>';
+        if(st==="rejected") return '<span class="cell-sub">Closed</span>';
+        return '<span class="cell-sub">Review required</span>';
+      }},
     ], DATA.refunds);
   } else {
     const ledgerRows = [
-      ...DATA.transactions.map(t=>({date:t.date, ref:t.id, kind:t.type, party:t.order, amount:t.amount, status:t.status})),
-      ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Company Commission & Fees", party:"MediFinder India", amount:p.commission+p.deliveryRevenue+p.additionalRevenue, status:p.status})),
+      ...DATA.transactions.filter(t=>["success","collected"].includes(t.status)).map(t=>({date:t.date, ref:t.id, kind:t.type, party:t.order, amount:t.amount, status:t.status})),
+      ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Company Commission & Fees", party:"Medifinder India", amount:p.commission+p.deliveryRevenue+p.additionalRevenue, status:p.status})),
       ...DATA.merchantSettlements.filter(p=>p.courierExpense>0).map(p=>({date:p.createdAt, ref:p.order, kind:"Courier Expense", party:p.merchant, amount:-p.courierExpense, status:p.status})),
       ...DATA.merchantSettlements.map(p=>({date:p.createdAt, ref:p.order, kind:"Merchant Settlement", party:p.merchant, amount:-p.merchantAmount, status:p.status})),
       ...DATA.merchantPayouts.map(p=>({date:p.period, ref:p.id, kind:"Merchant Payout Request", party:p.merchant, amount:-p.amount, status:p.status})),
@@ -1482,14 +1736,18 @@ VIEWS.finance = () => {
       {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},
     ], ledgerRows, {emptyText:"No ledger entries yet."});
   }
+  const financeSourceErrors = Object.entries(DATA.loadErrors||{}).filter(([k])=>/^(merchant_payouts|admin_payout_requests|rider_payouts|nurse_payouts|collector_earnings|ambulance_bookings|merchant_payout_requests|partner_cod_remittances|rider_cod_remittance_payments|order_refund_requests|cancelled_orders|gateway_payment_drafts|service_payment_drafts|cod_reconciliation)$/.test(k));
+  if(DATA.financialFeedStatus && !DATA.financialFeedStatus.ok) financeSourceErrors.push(["secure_gateway_feed",DATA.financialFeedStatus.message||"Secure finance endpoint unavailable"]);
   return `
   <div class="view-head"><h1>Finance & Payments</h1><p>GMV, platform earnings, payouts, refunds and settlement in one place.</p></div>
+  ${financeSourceErrors.length ? `<div class="card" role="alert" style="border:1px solid var(--danger,#c33);margin-bottom:12px"><div class="card-body"><b>Some finance data sources are unavailable.</b><p class="hint">The affected feeds are not being treated as zero or empty. Do not approve payouts or reconcile totals until these sources load successfully.</p><ul>${financeSourceErrors.map(([k,v])=>`<li><b>${esc(k)}</b>: ${esc(v)}</li>`).join("")}</ul></div></div>` : ""}
   <div class="stat-grid">
     <div class="stat-card"><div class="lbl">Total GMV</div><div class="val">${money(gmv)}</div></div>
     <div class="stat-card"><div class="lbl">Company Revenue (2% + fees)</div><div class="val">${money(platformFee)}</div></div>
     <div class="stat-card"><div class="lbl">Courier Costs (expense)</div><div class="val">${money(courierExpense)}</div></div>
     <div class="stat-card"><div class="lbl">Company Net</div><div class="val">${money(companyNet)}</div></div>
-    <div class="stat-card"><div class="lbl">COD Collected</div><div class="val">${money(DATA.orders.filter(o=>o.payment==="COD").reduce((s,o)=>s+o.total,0))}</div></div>
+    <div class="stat-card"><div class="lbl">COD Delivered Order Value</div><div class="val">${money(DATA.codRemittances.filter(r=>r.service==="Medicine / Order").reduce((s,r)=>s+r.amount,0))}</div></div>
+    <div class="stat-card"><div class="lbl">COD Remittance Due</div><div class="val">${money(DATA.codRemittances.filter(r=>r.status!=="verified").reduce((s,r)=>s+r.amount,0))}</div></div>
     <div class="stat-card"><div class="lbl">Pending Refunds</div><div class="val">${DATA.refunds.filter(r=>r.status==="pending").length}</div></div>
   </div>
   ${toolbarTabs("finance", FIN_TABS)}
@@ -1827,7 +2085,7 @@ VIEWS.adminroles = () => `
 
 /* ---- Settings ---- */
 VIEWS.settings = () => { const s = STATE.settings; return `
-  <div class="view-head"><h1>Platform Settings</h1><p>Fees, commission, tax and policies applied across MediFinder India.</p></div>
+  <div class="view-head"><h1>Platform Settings</h1><p>Fees, commission, tax and policies applied across Medifinder India.</p></div>
   <div class="card"><div class="card-head"><h3>General</h3></div><div class="card-body">
     <div class="field-row">
       <div class="field"><label>Platform name</label><input id="setName" value="${esc(s.platformName)}"></div>
@@ -1881,12 +2139,12 @@ const Actions = {
   "user-bulk-message-send": async (el)=>{ const msg=$("#uBulkMsg").value.trim(); if(!msg){ toast("Message is required","danger"); return; }
     const seg=el.dataset.seg;
     if(seg==="all"){
-      const { error } = await supabase.from('notifications').insert({ user_id:null, type:'admin_broadcast', title:'Message from MediFinder India', message:msg });
+      const { error } = await supabase.from('notifications').insert({ user_id:null, type:'admin_broadcast', title:'Message from Medifinder India', message:msg });
       if(error){ toast("Failed: "+error.message,"danger"); return; }
     } else {
       const targets = DATA.users.filter(u=>userSegment(u)===seg);
       if(!targets.length){ toast("No customers in this segment","danger"); return; }
-      const rows = targets.map(u=>({ user_id:u.id, type:'admin_broadcast', title:'Message from MediFinder India', message:msg }));
+      const rows = targets.map(u=>({ user_id:u.id, type:'admin_broadcast', title:'Message from Medifinder India', message:msg }));
       const { error } = await supabase.from('notifications').insert(rows);
       if(error){ toast("Failed: "+error.message,"danger"); return; }
     }
@@ -1901,7 +2159,7 @@ const Actions = {
     if(error){ Object.assign(m, prev); render(); toast("Approve failed: "+error.message,"danger"); return; }
     Promise.all([
       supabase.from('merchants').update({ kyc_status:'approved', kyc_rejection_reason:'', signature_status: m.signature ? 'verified' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id),
-      supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Shop verified', message:'Your shop & drug licence have been verified. You are now live on MediFinder India.', type:'success', category:'kyc' })
+      supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Shop verified', message:'Your shop & drug licence have been verified. You are now live on Medifinder India.', type:'success', category:'kyc' })
     ]).catch(e=>console.warn("[admin] merchant approve follow-up", e));
   },
   "merchant-reject": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
@@ -1938,7 +2196,7 @@ const Actions = {
   },
   "merchant-notify-confirm": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
     const msg = $("#mNotifyMsg").value.trim(); if(!msg){ toast("Message is required","danger"); return; }
-    const { error } = await supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Message from MediFinder India Admin', message:msg, type:'info', category:'general' });
+    const { error } = await supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Message from Medifinder India Admin', message:msg, type:'info', category:'general' });
     if(error){ toast("Failed to send: "+error.message,"danger"); return; }
     closeModal(); render(); toast(`Notification sent to ${m.name}`);
   },
@@ -1988,7 +2246,7 @@ const Actions = {
     await supabase.from("cancelled_orders").insert([{order_id:o.id,customer:o.customer||"",total_amount:o.total||0,reason:reason,payment:o.payment||"Online",status:"Pending",cancelled_by:"admin"}]);
     if(raw.merchant_id) await supabase.from("merchant_notifications").insert({merchant_id:raw.merchant_id,title:"Order rejected by Admin",message:"Order "+o.id+" was rejected by Admin. Reason: "+reason,type:"error",category:"order"});
     const customerUserId = raw.user_id || raw.customer_id;
-    if(customerUserId) await supabase.from("notifications").insert({user_id:customerUserId,type:"order_rejected",title:"Order rejected by MediFinder India",message:"Your order "+o.id+" was rejected. Reason: "+reason});
+    if(customerUserId) await supabase.from("notifications").insert({user_id:customerUserId,type:"order_rejected",title:"Order rejected by Medifinder India",message:"Your order "+o.id+" was rejected. Reason: "+reason});
     await logAdminAction("Rejected order "+o.id+" — "+reason);
     closeModal(); await refreshLiveData(); render(); toast("Order rejected and customer/merchant records updated","danger");
   },
@@ -2040,24 +2298,28 @@ const Actions = {
     const arr = isMerchant ? DATA.merchantPayouts : DATA.riderPayouts;
     const p=arr.find(x=>x.id===el.dataset.id); if(!p) return;
     if(isMerchant){
-      const transferRef = window.prompt("Enter bank / UPI transfer reference (optional):", "");
+      const transferRef = window.prompt("Enter the bank / UPI transaction reference. Required before marking paid:", "");
       if(transferRef === null) return;
-      const { error } = await supabase.rpc('admin_mark_merchant_payout_paid',{p_request_id:p.id,p_txn_ref:transferRef.trim()||null,p_admin_note:null});
+      if(!transferRef.trim()){toast("Transfer reference is required before marking this payout paid","danger");return;}
+      const { error } = await supabase.rpc('admin_mark_merchant_payout_paid',{p_request_id:p.id,p_txn_ref:transferRef.trim(),p_admin_note:null});
       if(error){ toast("Failed: "+error.message,"danger"); return; }
+      await logAdminAction(`Merchant payout ${p.id} marked paid · transfer ref ${transferRef.trim()}`);
       await loadMerchantPayoutsFromDB(); await loadMerchantSettlementsFromDB();
     } else {
-      const { error } = await supabase.from('admin_payout_requests').update({ request_status:'completed', processed_at:new Date().toISOString() }).eq('id', p.id);
+      const transferRef=window.prompt("Enter the bank / UPI transaction reference. Required before marking paid:","");
+      if(transferRef===null)return;
+      if(!transferRef.trim()){toast("Transfer reference is required before marking this payout paid","danger");return;}
+      const { data, error } = await supabase.from('admin_payout_requests')
+        .update({ request_status:'completed', processed_at:new Date().toISOString(), txn_ref:transferRef.trim() })
+        .eq('id', p.id).select('id');
       if(error){ toast("Failed: "+error.message,"danger"); return; }
-      p.status="paid";
+      if(!data || !data.length){ toast("No payout was updated. Check Admin permission and payout status.","danger"); return; }
+      await logAdminAction(`Rider payout ${p.id} marked paid · transfer ref ${transferRef.trim()}`);
+      await loadRiderPayoutsFromDB();
+      await loadPartnerExtras();
     }
     render(); toast("Marked as paid");
   },
-  "refund-process": async (el)=>{ const r=DATA.refunds.find(x=>x.id===el.dataset.id); if(!r) return;
-    const { error } = await supabase.from('cancelled_orders').update({ status:'Refunded', refund_amount:r.amount, refunded_at:new Date().toISOString() }).eq('id', r.id);
-    if(error){ toast("Failed: "+error.message,"danger"); return; }
-    r.status="processed"; render(); toast("Refund processed");
-  },
-
   "coupon-add": ()=> openModal("Create coupon", `
       <div class="field-row"><div class="field"><label>Code</label><input id="cCode" placeholder="e.g. SAVE20"></div>
       <div class="field"><label>Type</label><select id="cType"><option value="percent">Percentage</option><option value="fixed">Fixed amount</option></select></div></div>
@@ -2303,11 +2565,12 @@ function normPayStatus(v){
   return "pending";
 }
 STATUS_TONE.on_hold = "gray"; STATUS_TONE.verified = "green"; STATUS_TONE.in_progress = "blue"; STATUS_TONE.urgent = "red"; STATUS_TONE.low = "gray";
-async function safeSelect(table, cols="*", limit=500){
+async function safeSelect(table, cols="*", pageSize=500){
   if(!supabase) return [];
-  const { data, error } = await supabase.from(table).select(cols).limit(limit);
-  if(error){ console.warn("[admin] "+table+": "+error.message); return []; }
-  return data || [];
+  const {data,error}=await selectAllAdminRows(table,cols,null,pageSize);
+  if(error){ console.warn("[admin] "+table+": "+error.message); DATA.loadErrors=DATA.loadErrors||{}; DATA.loadErrors[table]=error.message; return []; }
+  if(DATA.loadErrors) delete DATA.loadErrors[table];
+  return data||[];
 }
 function doc(label, ref, bucket){ return ref ? {label, ref:String(ref), bucket} : null; }
 /* JSON-column documents (ambulance_drivers.kyc_documents / vehicle_documents):
@@ -2345,7 +2608,7 @@ async function loadPartnerExtras(){
   const colKyc = {}; R.collectorKyc.forEach(k=>{ colKyc[k.collector_id] = k; });
   const drvById = {}; R.ambulance.forEach(d=>{ drvById[d.id] = d; });
 
-  const bankLine = (upi, acct, ifsc, bank)=> upi ? `UPI · ${upi}` : (acct || bank) ? `Bank · ${bank?bank+" ":""}${acct?mask(acct):""}${ifsc?" · "+ifsc:""}` : "—";
+  const bankLine = (upi, acct, ifsc, bank)=> upi ? `UPI · ${maskUpiId(upi)}` : (acct || bank) ? `Bank · ${bank?bank+" ":""}${acct?mask(acct):""}${ifsc?" · "+ifsc:""}` : "—";
   const base = (p)=>({ gross:null, commission:null, fees:null, adj:null, ...p });
 
   /* merchant */
@@ -2574,7 +2837,7 @@ VIEWS.payout = () => {
 DATA.payQueue = [];
 async function loadPaymentQueue(){
   if(!supabase) return;
-  const sel = (t, c)=> supabase.from(t).select(c).not("payment_verification_status","is",null).order("created_at",{ascending:false}).limit(150);
+  const sel = (t, c)=> selectAllAdminRows(t,c,q=>q.not("payment_verification_status","is",null).order("created_at",{ascending:false}));
   const [o,l,n,a] = await Promise.all([
     sel("orders","id, order_id, customer_name, customer_phone, user_name, user_phone, total_amount, payment_utr, payment_verification_status, payment_verified_at, payment_note, status, created_at"),
     sel("lab_bookings","id, booking_id, patient_name, patient_phone, test_name, test_price, payment_utr, payment_verification_status, payment_verified_at, payment_note, status, created_at"),
@@ -2890,11 +3153,25 @@ Object.assign(Actions, {
   },
   "payout-set": async (el)=>{
     const { kind, id, to } = el.dataset; const note = (($("#payNote")||{}).value||"").trim();
-    if(to==="paid" && !note){ toast("Enter the transaction ID / UTR first","danger"); return; }
+    if(to==="paid" && note.length<4){ toast("Enter a valid bank / UPI transfer reference (at least 4 characters) before marking Paid.","danger"); return; }
+    if(to==="paid" && note.length>128){ toast("Transfer reference is too long (maximum 128 characters).","danger"); return; }
     if((to==="failed"||to==="on_hold") && !note){ toast("Enter a reason first","danger"); return; }
+    const sourceByKind={merchant:"merchant_payouts",rider:"admin_payout_requests",nurse:"nurse_payouts",collector:"collector_earnings",ambulance:"ambulance_bookings"};
+    const sourceError=DATA.loadErrors&&DATA.loadErrors[sourceByKind[kind]];
+    if(sourceError && !(kind==="rider" && String(id).startsWith("rp-"))){ toast("Cannot update payout: "+sourceByKind[kind]+" did not load successfully. Refresh Finance first.","danger"); return; }
+    if(to==="paid"){
+      const duplicate=Object.values(DATA.payouts||{}).flat().find(p=>String(p.id)!==String(id)&&String(p.txn||"").trim().toLowerCase()===note.toLowerCase());
+      if(duplicate){ toast("This transfer reference is already recorded on another payout. Verify the bank statement before continuing.","danger"); return; }
+    }
     const now = new Date().toISOString(); const paid = to==="paid"; let q;
     if(kind==="merchant") q = supabase.from("merchant_payouts").update({status:({processing:"Processing",paid:"Paid",failed:"Failed",on_hold:"On Hold"})[to], ...(paid?{paid_at:now, txn_ref:note}:{admin_note:note||null})}).eq("id", id);
     const _row = kind==="rider" ? payoutRows("rider").find(x=>String(x.id)===String(id)) : null;
+    // Legacy rider_payouts has no txn_ref column. Never mark it Paid without a
+    // durable transfer reference; route payment through admin_payout_requests.
+    if(kind==="rider" && _row && _row._src==="rider_payouts" && paid){
+      toast("This legacy rider payout cannot be marked Paid safely: its table has no transaction-reference field. Use a verified admin payout request instead.", "danger");
+      return;
+    }
     if(kind==="rider" && _row && _row._src==="rider_payouts") q = supabase.from("rider_payouts").update({ status:to, paid:paid, ...(paid?{paid_at:now}:{}) }).eq("id", _row._rawId);
     else if(kind==="rider") q = supabase.from("admin_payout_requests").update({request_status:({processing:"processing",paid:"completed",failed:"failed",on_hold:"on_hold"})[to], ...(paid?{processed_at:now, txn_ref:note}:{notes:note||null})}).eq("id", id);
     if(kind==="nurse") q = supabase.from("nurse_payouts").update({status:to, ...(paid?{processed_at:now, txn_ref:note}:{admin_note:note||null})}).eq("id", id);
@@ -2937,13 +3214,50 @@ Object.assign(Actions, {
   },
 });
 
+/* Consistent inline SVG navigation icons (Lucide-style strokes; no emoji/font dependency). */
+const ADMIN_NAV_ICON_PATHS={
+ dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+ users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+ merchants:'<path d="M3 10h18l-1.5-6h-15L3 10Z"/><path d="M5 10v10h14V10M9 20v-6h6v6"/><path d="M3 10a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0"/>',
+ riders:'<circle cx="7" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M7 17h6l3-7h-4l-2 4H7l-2-4H3"/><path d="M13 10h4l3 7"/>',
+ products:'<path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z"/><path d="m3.5 8 8.5 5 8.5-5M12 13v8"/>',
+ orders:'<path d="M8 4h11v17H5V7l3-3Z"/><path d="M8 4v4H5M9 12h6M9 16h6"/>',
+ notifications:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+ kyc:'<path d="m12 3 8 3v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/>',
+ fleet:'<path d="M3 6h18M3 12h18M3 18h18"/><circle cx="7" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
+ delivery:'<path d="M3 7h11v11H3zM14 11h4l3 3v4h-7z"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="17.5" cy="19" r="1.5"/>',
+ finance:'<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+ payout:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19v2h16v-2"/>',
+ support:'<path d="M4 13v-2a8 8 0 0 1 16 0v2"/><path d="M4 13h3v6H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 1-2ZM20 13h-3v6h2a2 2 0 0 0 2-2v-2a2 2 0 0 0-1-2Z"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z"/>'
+};
+Object.assign(ADMIN_NAV_ICON_PATHS,{
+ deliveryanalytics:'<path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/>',
+ payment:'<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M7 15h3"/>',
+ booking:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18M8 13h3M8 17h7"/>',
+ coupons:'<path d="M3 7a2 2 0 0 0 0 4v2a2 2 0 0 0 0 4h18v-4a2 2 0 0 1 0-4V5H3v2Z"/><path d="m9 9 6 6M15 9h.01M9 15h.01"/>',
+ reviews:'<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
+ reports:'<path d="M4 20V4M4 20h17"/><rect x="7" y="11" width="3" height="6" rx=".5"/><rect x="13" y="7" width="3" height="10" rx=".5"/><rect x="19" y="4" width="2" height="13" rx=".5"/>',
+ system:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ logout:'<path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>',
+ adminroles:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M19 8v6M16 11h6"/>',
+ syshealth:'<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+ errorlogs:'<path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4M12 16h.01"/>',
+ prescriptions:'<path d="M7 3h10l4 4v14H7z"/><path d="M17 3v5h5M10 13h8M10 17h5"/><path d="M3 8v13h12"/>',
+ emergency:'<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/>'
+});
+function adminNavIcon(id,fallback=""){
+ const path=ADMIN_NAV_ICON_PATHS[id]||'<circle cx="12" cy="12" r="8"/>';
+ return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</g></svg>`;
+}
+
 function renderSidebar(){
   const html = NAV.map(g=>({...g, items:g.items.filter(i=>navAllowed(i.id))})).filter(g=>g.items.length).map(g=>`
     <div class="nav-group">
       ${g.group ? `<div class="nav-group-title">${esc(g.group)}</div>` : ""}
       ${g.items.map(item=>`
         <div class="nav-item ${STATE.view===item.id?"active":""}" data-nav="${item.id}">
-          <span class="ic">${item.icon}</span><span class="lbl">${esc(item.label)}</span>
+          <span class="ic">${adminNavIcon(item.id,item.icon)}</span><span class="lbl">${esc(item.label)}</span>
           ${(()=>{ const n = item.count ? item.count() : 0; return n>0 ? `<span class="count">${n}</span>` : ""; })()}
         </div>
         ${item.children && STATE.view===item.id ? `<div class="nav-children">
@@ -2956,7 +3270,7 @@ function renderSidebar(){
 function renderBottomNav(){
   $("#bottomNav").innerHTML = BOTTOM_NAV.filter(id=>navAllowed(id)).map(id=>{
     const item = navItem(id);
-    return `<div class="bn-item ${STATE.view===id?"active":""}" data-nav="${id}"><span class="ic">${item.icon}</span>${item.label}</div>`;
+    return `<div class="bn-item ${STATE.view===id?"active":""}" data-nav="${id}"><span class="ic">${adminNavIcon(id,item.icon)}</span>${item.label}</div>`;
   }).join("") + `<div class="bn-item" data-open-drawer><span class="ic">☰</span>More</div>`;
 }
 let _fleetMapInstance = null;
@@ -3176,7 +3490,7 @@ function trend(cur, prev, suffix){
 }
 
 DATA.counts = {}; DATA.recent = {today:[], yesterday:[]}; DATA.commissionRules = [];
-DATA.me = { name:"Admin", email:"", role:"Admin", lastLogin:"—", twofa:false };
+DATA.me = { name:"Admin", email:"", role:"Read-only Admin", lastLogin:"—", twofa:false };
 Object.assign(STATE.emergency, { pauseNurse:false, pauseAmbulance:false, pauseLab:false });
 const MAIN_ADMIN_EMAIL = "medifinderindia@gmail.com";
 
@@ -3199,7 +3513,7 @@ function commissionLabel(v){ if(v==null || v==="") return "Not set"; return /[%�
 
 async function loadCommissionRules(){
   if(!supabase) return;
-  const { data, error } = await supabase.from("commission_rules").select("*").order("created_at",{ascending:false});
+  const { data, error } = await selectAllAdminRows("commission_rules","*",q=>q.order("created_at",{ascending:false}));
   if(error){ DATA.commissionError = error.message; DATA.commissionRules = []; return; }
   DATA.commissionError = "";
   DATA.commissionRules = (data||[]).map(r=>({ id:r.id, type:r.partner_type, partnerId:r.partner_id, partnerName:r.partner_name||"", rateType:r.rate_type==="flat"?"flat":"percent", rate:Number(r.rate||0), note:r.note||"", active:r.is_active!==false }));
@@ -3207,7 +3521,7 @@ async function loadCommissionRules(){
 
 async function loadPlatformControls(){
   if(!supabase) return;
-  const { data, error } = await supabase.from("platform_controls").select("*");
+  const { data, error } = await selectAllAdminRows("platform_controls","*");
   if(error){ DATA.controlsError = error.message; return; }
   DATA.controlsError = "";
   (data||[]).forEach(r=>{
@@ -3229,7 +3543,7 @@ async function loadCounts(){
   const d7 = dayStart(-7).toISOString(), d14 = dayStart(-14).toISOString();
   const [users, users7, usersPrev7] = await Promise.all([ cnt(prof()), cnt(prof().gte("created_at",d7)), cnt(prof().gte("created_at",d14).lt("created_at",d7)) ]);
   Object.assign(DATA.counts, { users, users7, usersPrev7 });
-  const { data } = await supabase.from("orders").select("*").gte("created_at", dayStart(-1).toISOString()).order("created_at",{ascending:false}).limit(3000);
+  const { data } = await selectAllAdminRows("orders","*",q=>q.gte("created_at",dayStart(-1).toISOString()).order("created_at",{ascending:false}));
   const t0 = dayStart(0).getTime(), today = [], yest = [];
   (data||[]).forEach(o=>{
     const row = { created:o.created_at, total:orderTotalOf(o), status:String(o.status||"pending"), merchantId:o.merchant_id };
@@ -3384,7 +3698,7 @@ VIEWS.dashboard = () => {
   ].slice(0,6);
   const card = (l,v,sub)=>`<div class="stat-card"><div class="lbl">${l}</div><div class="val">${v}</div>${sub||""}</div>`;
   return `
-  <div class="view-head"><h1>Business Overview</h1><p>Live snapshot of orders, revenue and platform activity across MediFinder India.</p></div>
+  <div class="view-head"><h1>Business Overview</h1><p>Live snapshot of orders, revenue and platform activity across Medifinder India.</p></div>
   <div class="stat-grid">
     ${card("Total Users", totalUsers, trend(c.users7||0, c.usersPrev7||0, "new this week vs last week"))}
     ${card("Total Merchants", DATA.merchants.length, `<div class="delta ${pendingMerchants?"down":"up"}">${pendingMerchants} pending review · ${mNew} new this week</div>`)}
@@ -4066,7 +4380,7 @@ VIEWS.commission = () => {
   const type = vs("commission",{tab:"merchant"}).tab, rules = DATA.commissionRules.filter(r=>r.type===type);
   const def = commissionFor(type, "__none__", 100);
   return `
-  <div class="view-head"><h1>Commission — ${esc(COMM_TYPES[type])}</h1><p>Decide how much MediFinder India keeps. A rule for one partner overrides the default for everyone.</p></div>
+  <div class="view-head"><h1>Commission — ${esc(COMM_TYPES[type])}</h1><p>Decide how much Medifinder India keeps. A rule for one partner overrides the default for everyone.</p></div>
   ${DATA.commissionError ? `<div class="notice-bad">Commission rules cannot load: ${esc(DATA.commissionError)}${SQL_HINT}</div>` : ""}
   <div class="stat-grid">
     <div class="stat-card"><div class="lbl">Default for all ${esc(COMM_TYPES[type])}</div><div class="val">${esc(commissionText(def))}</div><div class="delta">${esc(def.source)}</div></div>
@@ -4264,7 +4578,7 @@ async function runReport(tables, label){
   }));
   const by = Object.fromEntries(results.map(r=>[r.table, r.rows])), has = t=>Array.isArray(by[t]);
   const sum = (a,f)=>a.reduce((x,y)=>x+(Number(f(y))||0),0);
-  const summary = [["Report","MediFinder India — "+label.replace(/-/g," ")],["Generated at",fmtDateTime(new Date().toISOString())],["Generated by",`${DATA.me.name} (${DATA.me.email})`],["Period",(from||"start")+" to "+(to||"today")]];
+  const summary = [["Report","Medifinder India — "+label.replace(/-/g," ")],["Generated at",fmtDateTime(new Date().toISOString())],["Generated by",`${DATA.me.name} (${DATA.me.email})`],["Period",(from||"start")+" to "+(to||"today")]];
   if(has("orders")){ const o = by.orders, live = o.filter(x=>!DEAD_ORDER.includes(String(x.status||"")));
     summary.push(["Orders",o.length],["Orders delivered",o.filter(x=>x.status==="delivered").length],["Orders cancelled / failed",o.length-live.length],["Gross order value (excluding cancelled)",sum(live,orderTotalOf)],["Cash on delivery orders",o.filter(x=>/cod/i.test(String(x.payment_mode||x.payment_method||""))).length]); }
   [["profiles","Customers"],["merchants","Pharmacies"],["riders","Riders"],["nurses","Nurses"],["sample_collectors","Lab collectors"],["ambulance_drivers","Ambulance drivers"],["lab_bookings","Lab bookings"],["nurse_bookings","Nurse bookings"],["ambulance_bookings","Ambulance bookings"],["service_zones","Service zones"],["prescription_orders","Prescription requests"],["product_reviews","Product reviews"]].forEach(([t,l])=>{ if(has(t)) summary.push([l, by[t].length]); });
@@ -4278,7 +4592,7 @@ async function runReport(tables, label){
   if(has("nurse_bookings")) sheets.push({ name:"Nurse (readable)", rows:reportRowsInRange(DATA.nurseBookings, b=>b._createdAt, from, to).map(b=>({ "Booking No":b.id, "Date":b.date, "Patient":b.customer, "Phone":b.phone, "Service":b.service, "Nurse":b.provider, "Address":b.location, "Amount (₹)":b.amount, "Payment":b.payment, "Status":b.status })) });
   if(has("lab_bookings")) sheets.push({ name:"Lab (readable)", rows:reportRowsInRange(DATA.labBookings, b=>b._createdAt, from, to).map(b=>({ "Booking No":b.id, "Patient":b.customer, "Phone":b.phone, "Test":b.test, "Address":b.location, "Amount (₹)":b.amount, "Status":b.status })) });
   results.forEach(r=>sheets.push({ name:r.name, rows:r.rows }));
-  _repProg("Building file…"); const stamp = localDayStr(), base = `MediFinder-India-${label}-${stamp}`;
+  _repProg("Building file…"); const stamp = localDayStr(), base = `Medifinder-India-${label}-${stamp}`;
   try{
     if(fmt==="csv") throw new Error("csv");
     const X = await loadSheetJS(), wb = X.utils.book_new(), used = new Set();
@@ -4372,11 +4686,11 @@ function receiptHtml(r){
   table{width:100%;border-collapse:collapse;margin:10px 0}td,th{padding:7px 4px;border-bottom:1px solid #e6ecea;text-align:left;vertical-align:top}th{font-size:12px;color:#5b6f6a}.r{text-align:right}
   .kv td:first-child{color:#5b6f6a;width:38%}.total td{font-weight:700;font-size:16px;border-top:2px solid #142421;border-bottom:none}.foot{margin-top:18px;color:#5b6f6a;font-size:11.5px;text-align:center}
   @media print{body{padding:0}.box{border:none}}</style></head><body><div class="box">
-  <div class="top"><div><h1>MediFinder India</h1><div class="sub">${e(r.title)}</div></div><div style="text-align:right"><div class="sub">Invoice / Booking no.</div><b>${e(r.no)}</b><div class="sub">${e(r.date)}</div><div class="sub">Status: ${e(String(r.status).replace(/_/g," "))}</div></div></div>
+  <div class="top"><div><h1>Medifinder India</h1><div class="sub">${e(r.title)}</div></div><div style="text-align:right"><div class="sub">Invoice / Booking no.</div><b>${e(r.no)}</b><div class="sub">${e(r.date)}</div><div class="sub">Status: ${e(String(r.status).replace(/_/g," "))}</div></div></div>
   <table class="kv"><tr><td>Customer</td><td>${e(r.who||"—")}</td></tr>${r.phone?`<tr><td>Phone</td><td>${e(r.phone)}</td></tr>`:""}${r.addr?`<tr><td>Address</td><td>${e(r.addr)}</td></tr>`:""}${r.rows.map(([k,v])=>`<tr><td>${e(k)}</td><td>${e(v||"—")}</td></tr>`).join("")}<tr><td>Payment</td><td>${e(r.pay||"—")}</td></tr></table>
   ${r.lines.length?`<table><tr><th>Item</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr>${r.lines.map(l=>`<tr><td>${e(l.name)}</td><td class="r">${l.qty}</td><td class="r">${m(l.price)}</td><td class="r">${m(l.amt)}</td></tr>`).join("")}</table>`:""}
   <table>${r.extra.map(([k,v])=>`<tr><td>${e(k)}</td><td class="r">${e(v)}</td></tr>`).join("")}<tr class="total"><td>Total</td><td class="r">${r.total!=null?m(r.total):"—"}</td></tr></table>
-  <div class="foot">Computer-generated receipt · MediFinder India · medifinderindia.com</div></div></body></html>`;
+  <div class="foot">Computer-generated receipt · Medifinder India · medifinderindia.com</div></div></body></html>`;
 }
 Actions["receipt-open"] = (el)=>{
   const r = buildReceipt(el.dataset.kind, el.dataset.id); if(!r){ toast("Receipt data not found","danger"); return; }
@@ -4597,16 +4911,14 @@ Actions["invoice-dl"] = async (el)=>{ const r = await buildReceiptFull(el.datase
 DATA.campaigns = []; DATA._campLoaded = false;
 async function loadCampaigns(){
   if(!supabase) return;
-  const { data, error } = await supabase.from("campaigns").select("*").order("start_at",{ascending:false}).limit(200);
+  const { data, error } = await selectAllAdminRows("campaigns","*",q=>q.order("start_at",{ascending:false}));
   DATA.campaignsError = error ? error.message : "";
   DATA.campaigns = data || []; DATA._campLoaded = true;
   await loadCampaignProducts();
 }
 async function loadCampaignProducts(){
   if(!supabase) return;
-  const { data, error } = await supabase.from("campaign_products")
-    .select("id,status,created_at,campaign_id,medicine_id,merchant_id,medicines(name,product_name,image_url,selling_price,mrp,category,stock_qty),merchants(shop_name)")
-    .order("created_at",{ascending:false}).limit(3000);
+  const { data, error } = await selectAllAdminRows("campaign_products","id,status,created_at,campaign_id,medicine_id,merchant_id,medicines(name,product_name,image_url,selling_price,mrp,category,stock_qty),merchants(shop_name)",q=>q.order("created_at",{ascending:false}));
   DATA.campProdsError = error ? error.message : "";
   DATA.campProds = data || [];
 }
@@ -4889,13 +5201,176 @@ const ROLE_RULES = {
 const READ_SAFE = /^(logout|doc-open|fleet-|analytics-|report-|receipt-|invoice-|ledger-export|emg-goto|health-check|theme-)|-(view|detail|history)$/;
 function roleRule(){
   const r = (DATA.me && DATA.me.role) || "Admin";
-  if(r==="Admin" || r==="Super Admin") return null;
+  if(r==="Super Admin") return null;
   return ROLE_RULES[r] || { readOnly:true, deny:["adminroles"] };
 }
 function isSuperAdmin(){
   const em = String((DATA.me && DATA.me.email) || "").toLowerCase();
-  return em===MAIN_ADMIN_EMAIL || roleRule()===null;
+  return em===MAIN_ADMIN_EMAIL || String((DATA.me && DATA.me.role) || "")==="Super Admin";
 }
+/* Admin-created merchant catalogue entries use the existing medicines table and its RLS guard. */
+Actions["product-add"] = ()=>{
+  const merchantOptions=DATA.merchants.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} · #${esc(m.id)} · ${esc(m.status||"status unknown")}</option>`).join("");
+  openModal("Add Product for Merchant",`
+    <div class="hint" style="margin-bottom:12px">The product is linked to the selected merchant. Unverified merchants' products remain hidden until their required verification is complete.</div>
+    <div class="field"><label>Merchant / Pharmacy *</label><select id="apMerchant"><option value="">Select merchant</option>${merchantOptions}</select></div>
+    <div class="field"><label>Product Name *</label><input id="apName" maxlength="180" placeholder="e.g. Paracetamol 500 mg"></div>
+    <div class="field-row">
+      <div class="field"><label>Category *</label><select id="apCategory"><option>Tablet</option><option>Capsule</option><option>Syrup</option></select></div>
+      <div class="field"><label>Brand</label><input id="apBrand" maxlength="100" placeholder="Brand name"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>MRP (₹) *</label><input id="apMrp" type="number" min="0.01" step="0.01" placeholder="0.00"></div>
+      <div class="field"><label>Selling Price (₹) *</label><input id="apSelling" type="number" min="0.01" step="0.01" placeholder="0.00"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Stock Quantity *</label><input id="apStock" type="number" min="0" step="1" value="0"></div>
+      <div class="field"><label>Unit Type</label><select id="apUnit"><option>Strip</option><option>Piece</option><option>Bottle</option><option>Pack</option><option>Box</option></select></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Generic Name</label><input id="apGeneric" maxlength="160"></div>
+      <div class="field"><label>Strength / Dosage</label><input id="apStrength" maxlength="80" placeholder="500 mg"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Composition</label><input id="apComposition" maxlength="300" placeholder="Active ingredients"></div>
+      <div class="field"><label>Manufacturer</label><input id="apManufacturer" maxlength="160"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Pack Size</label><input id="apPack" maxlength="80" placeholder="10 tablets"></div>
+      <div class="field"><label>Weight (kg)</label><input id="apWeight" type="number" min="0" step="0.001" placeholder="0.05"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Batch Number</label><input id="apBatch" maxlength="80"></div>
+      <div class="field"><label>Manufacturing Date</label><input id="apMfd" type="date"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Expiry Date</label><input id="apExpiry" type="date" min="${new Date().toISOString().slice(0,10)}"></div>
+      <div class="field"><label>Storage Conditions</label><input id="apStorage" maxlength="180" placeholder="Store below 25°C"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>GST Rate (%)</label><input id="apGst" type="number" min="0" max="100" step="0.01" placeholder="0"></div>
+      <div class="field"><label>HSN Code</label><input id="apHsn" maxlength="20"></div>
+    </div>
+    <div class="field"><label>Side Effects / Warnings</label><textarea id="apSideEffects" maxlength="800"></textarea></div>
+    <div class="field"><label>Product Image URL</label><input id="apImage" type="url" placeholder="https://..."></div>
+    <div class="field-row">
+      <div class="field"><label>Additional Image URL 2</label><input id="apImage2" type="url" placeholder="https://..."></div>
+      <div class="field"><label>Additional Image URL 3</label><input id="apImage3" type="url" placeholder="https://..."></div>
+    </div>
+    <div class="field"><label>Additional Image URL 4</label><input id="apImage4" type="url" placeholder="https://..."></div>
+    <div class="field-row">
+      <div class="field"><label class="chk"><input id="apReturnable" type="checkbox"> Returnable (subject to policy)</label></div>
+      <div class="field"><label>Return Window (days)</label><input id="apReturnDays" type="number" min="0" max="30" value="0"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label class="chk"><input id="apExchangeable" type="checkbox"> Exchangeable</label></div>
+      <div class="field"><label>Exchange Window (days)</label><input id="apExchangeDays" type="number" min="0" max="30" value="0"></div>
+    </div>
+    <div class="field"><label>Description</label><textarea id="apDescription" maxlength="1200" placeholder="Product details"></textarea></div>
+    <div class="field"><label class="chk"><input id="apRx" type="checkbox"> Prescription required (Rx)</label></div>
+    <div class="hint">Admin-created records are saved as Pending when the merchant is not fully verified. Stock, price and batch information must match the merchant's actual inventory.</div>
+  `,`<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="product-add-save">Save Product</button>`);
+};
+Actions["product-add-save"] = async ()=>{
+  const merchantId=Number($("#apMerchant").value), merchant=DATA.merchants.find(m=>Number(m.id)===merchantId);
+  const name=$("#apName").value.trim(), mrp=Number($("#apMrp").value), selling=Number($("#apSelling").value), stock=Number($("#apStock").value);
+  const weightRaw=$("#apWeight").value, weight=weightRaw===""?null:Number(weightRaw), expiry=$("#apExpiry").value||null, mfd=$("#apMfd").value||null, imageUrl=$("#apImage").value.trim();
+  if(!merchant){ toast("Select a valid merchant","danger"); return; }
+  if(!name){ toast("Enter the product name","danger"); return; }
+  if(DATA.products.some(p=>Number(p._merchantId)===merchantId&&String(p.name||"").trim().toLowerCase()===name.toLowerCase())){ toast("This merchant already has a product with the same name. Check the existing catalogue first.","danger"); return; }
+  if(!Number.isFinite(mrp)||mrp<=0||!Number.isFinite(selling)||selling<=0||selling>mrp){ toast("Enter valid prices. Selling price cannot exceed MRP.","danger"); return; }
+  if(!Number.isInteger(stock)||stock<0){ toast("Enter a valid stock quantity","danger"); return; }
+  if(weight!==null&&(!Number.isFinite(weight)||weight<=0)){ toast("Enter a valid product weight in kg","danger"); return; }
+  if(imageUrl&&!/^https:\/\//i.test(imageUrl)){ toast("Use a secure HTTPS image URL","danger"); return; }
+  if(expiry&&expiry<new Date().toISOString().slice(0,10)){ toast("Expiry date cannot be in the past","danger"); return; }
+  if(mfd&&mfd>new Date().toISOString().slice(0,10)){toast("Manufacturing date cannot be in the future","danger");return;}
+  if(mfd&&expiry&&mfd>=expiry){toast("Expiry date must be after manufacturing date","danger");return;}
+  const gst=Number($("#apGst").value||0),returnDays=Number($("#apReturnDays").value||0),exchangeDays=Number($("#apExchangeDays").value||0);
+  if(!Number.isFinite(gst)||gst<0||gst>100||!Number.isInteger(returnDays)||returnDays<0||returnDays>30||!Number.isInteger(exchangeDays)||exchangeDays<0||exchangeDays>30){toast("Check GST and return/exchange windows","danger");return;}
+  const extraImages=[$("#apImage2").value.trim(),$("#apImage3").value.trim(),$("#apImage4").value.trim()];
+  if(extraImages.some(url=>url&&!/^https:\/\//i.test(url))){toast("Additional image links must use HTTPS","danger");return;}
+  const isPharmacy=/pharmacy|medical store|chemist|drug store/i.test(String(merchant.category||""));
+  const merchantVerified=["approved","active"].includes(String(merchant.status||"").toLowerCase())&&["verified","approved"].includes(String(merchant.kycStatusRaw||"").toLowerCase())&&(!isPharmacy||String(merchant.license||"").toLowerCase()==="verified")&&!merchant.reapprovalRequired;
+  const rx=$("#apRx").checked, category=$("#apCategory").value;
+  const payload={
+    merchant_id:merchantId, product_name:name, name, brand_name:$("#apBrand").value.trim()||null,
+    category, sub_category:category, product_type:"Medicine", dosage_form:category,
+    generic_name:$("#apGeneric").value.trim()||null, strength:$("#apStrength").value.trim()||null,
+    dosage:$("#apStrength").value.trim()||null, composition:$("#apComposition").value.trim()||null,
+    manufacturer:$("#apManufacturer").value.trim()||null, storage_condition:$("#apStorage").value.trim()||null,
+    side_effects:$("#apSideEffects").value.trim()||null, mfd_date:mfd,
+    gst_rate:gst, hsn_code:$("#apHsn").value.trim()||null,
+    is_returnable:$("#apReturnable").checked, return_window_days:returnDays,
+    is_exchangeable:$("#apExchangeable").checked, exchange_window_days:exchangeDays,
+    image_url_2:extraImages[0]||null,image_url_3:extraImages[1]||null,image_url_4:extraImages[2]||null,
+    pack_size:$("#apPack").value.trim()||null,
+    mrp, selling_price:selling, unit_price:selling, stock_qty:stock, unit_type:$("#apUnit").value,
+    weight_kg:weight, batch_number:$("#apBatch").value.trim()||null, expiry_date:expiry,
+    image_url:imageUrl||"", description:$("#apDescription").value.trim()||"",
+    is_rx:rx, prescription_req:rx?"Yes":"No", status:merchantVerified?"Approved":"Pending",
+    admin_approved:merchantVerified, is_visible:merchantVerified, min_stock_alert:5,
+    extra_details:{created_by_admin:true, created_for_merchant:merchantId}
+  };
+  const {data,error}=await supabase.from("medicines").insert(payload).select("id").single();
+  if(error){ toast("Product was not saved: "+error.message,"danger"); return; }
+  await logAdminAction(`Created product ${name} for merchant #${merchantId} (product #${data.id})`);
+  await loadProductsFromDB(); closeModal(); render();
+  toast(merchantVerified?"Product added and published":"Product added as Pending; merchant verification is required","success");
+};
+
+// Manual refund workflow: payment is sent outside FamGateway, then the real bank/UPI reference is recorded.
+Actions["refund-review"] = async (el)=>{
+  const id=el.dataset.id, row=DATA.refunds.find(x=>String(x.id)===String(id));
+  if(!row || row._source!=="order_refund_requests" || el.dataset.to!=="approved") return;
+  const {data,error}=await supabase.from("order_refund_requests").update({status:"approved"}).eq("id",id).eq("status",row._rawStatus).select("id");
+  if(error || !data?.length){toast("Refund approval failed: "+(error?.message||"No row updated; refresh and verify the current status."),"danger");return;}
+  await logAdminAction(`Refund ${id} approved for manual processing`);
+  await loadRefundsFromDB();closeModal();render();toast("Refund approved. Send the refund manually, then record its UTR.");
+};
+Actions["refund-reject-open"] = (el)=>{
+  const id=el.dataset.id;
+  openModal("Reject refund request",`<p class="hint">Reject only after checking the cancellation and payment details.</p><div class="field"><label>Reason (required)</label><textarea id="refundRejectReason" rows="3" maxlength="500"></textarea></div>`,
+    `<button class="btn" data-close-modal>Cancel</button><button class="btn danger" data-act="refund-reject" data-id="${esc(id)}">Reject request</button>`);
+};
+Actions["refund-reject"] = async (el)=>{
+  const id=el.dataset.id, row=DATA.refunds.find(x=>String(x.id)===String(id));
+  const reason=(($("#refundRejectReason")||{}).value||"").trim();
+  if(!row || row._source!=="order_refund_requests" || !["pending_admin_review","needs_manual_review","approved"].includes(row._rawStatus)) return;
+  if(reason.length<4){toast("Enter a clear rejection reason (at least 4 characters).","danger");return;}
+  const {data,error}=await supabase.from("order_refund_requests").update({status:"rejected",admin_note:reason}).eq("id",id).eq("status",row._rawStatus).select("id");
+  if(error || !data?.length){toast("Refund rejection failed: "+(error?.message||"No row updated; refresh and verify the current status."),"danger");return;}
+  await logAdminAction(`Refund ${id} rejected — ${reason}`);
+  await loadRefundsFromDB();closeModal();render();toast("Refund request rejected");
+};
+Actions["refund-start"] = async (el)=>{
+  const id=el.dataset.id, row=DATA.refunds.find(x=>String(x.id)===String(id));
+  if(!row || row._source!=="order_refund_requests" || row._rawStatus!=="approved") return;
+  const {data,error}=await supabase.from("order_refund_requests").update({status:"refund_processing"}).eq("id",id).eq("status","approved").select("id");
+  if(error || !data?.length){toast("Could not start refund processing: "+(error?.message||"No row updated; refresh and verify the current status."),"danger");return;}
+  await logAdminAction(`Refund ${id} moved to manual processing`);
+  await loadRefundsFromDB();render();
+  openModal("Send refund manually",`<p><b>Refund due: ${money(row.amount)}</b></p><p>FamGateway does not debit your account or issue refunds. Send this amount to the customer from the original UPI/bank app. After the transfer succeeds, return here and record its actual UTR.</p><p class="hint">Do not mark this complete before the money is actually sent.</p>`,
+    `<button class="btn primary" data-close-modal>Understood</button>`);
+};
+Actions["refund-record-open"] = (el)=>{
+  const id=el.dataset.id, row=DATA.refunds.find(x=>String(x.id)===String(id));
+  if(!row || row._source!=="order_refund_requests" || row._rawStatus!=="refund_processing") return;
+  openModal("Record completed manual refund",`<p><b>Refund amount: ${money(row.amount)}</b></p><p>Only continue after the bank/UPI app confirms the transfer is successful.</p><div class="field"><label>Actual bank / UPI UTR or transaction reference</label><input id="refundActualRef" maxlength="128" autocomplete="off" placeholder="Enter actual transfer reference"></div><div class="field"><label>Admin note (optional)</label><textarea id="refundActualNote" rows="2" maxlength="500"></textarea></div><label class="check-row"><input id="refundSentConfirm" type="checkbox"> I confirm the refund transfer has succeeded in the bank/UPI app.</label>`,
+    `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="refund-record" data-id="${esc(id)}">Confirm refund record</button>`);
+};
+Actions["refund-record"] = async (el)=>{
+  const id=el.dataset.id, row=DATA.refunds.find(x=>String(x.id)===String(id));
+  const ref=(($("#refundActualRef")||{}).value||"").trim();
+  const note=(($("#refundActualNote")||{}).value||"").trim();
+  if(!row || row._source!=="order_refund_requests" || row._rawStatus!=="refund_processing") return;
+  if(!($("#refundSentConfirm")||{}).checked){toast("Confirm the bank/UPI transfer succeeded before recording it.","danger");return;}
+  if(ref.length<4 || ref.length>128){toast("Enter the actual UTR/reference (4–128 characters).","danger");return;}
+  const {data,error}=await supabase.from("order_refund_requests").update({status:"refunded",refund_reference:ref,admin_note:note||null}).eq("id",id).eq("status","refund_processing").select("id");
+  if(error || !data?.length){toast("Refund record failed: "+(error?.message||"No row updated; refresh and verify the current status."),"danger");return;}
+  await logAdminAction(`Manual refund ${id} recorded with bank/UPI reference ${ref}`);
+  await loadRefundsFromDB();closeModal();render();toast("Refund reference recorded. Keep the bank/UPI receipt for reconciliation.");
+};
+
 function navAllowed(id){
   const r = roleRule(); if(!r || id==="logout") return true;
   if(r.allow) return r.allow.includes(id);
@@ -5032,7 +5507,7 @@ async function adminManage(id, what){
 function gateShow(inner){
   let root = document.getElementById("adminGate");
   if(!root){ root = document.createElement("div"); root.id = "adminGate"; root.className = "gate-overlay"; document.body.appendChild(root); }
-  root.innerHTML = `<div class="gate-card"><div class="gate-brand"><div class="brand-mark">M</div><div><strong>MediFinder India</strong><span>Admin Console</span></div></div>${inner}</div>`;
+  root.innerHTML = `<div class="gate-card"><div class="gate-brand"><div class="brand-mark">M</div><div><strong>Medifinder India</strong><span>Admin Console</span></div></div>${inner}</div>`;
   return root;
 }
 function gateMessage(title, text, btnLabel, onBtn){
@@ -5192,7 +5667,7 @@ async function init(){
 }
 async function loadErrorLogsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('system_error_logs').select('*').order('created_at', { ascending:false }).limit(300);
+  const { data, error } = await selectAllAdminRows('system_error_logs','*',q=>q.order('created_at',{ascending:false}));
   if(error){ console.warn("[admin] error logs not loaded:", error.message); return; }
   DATA.errorLogs = data || [];
 }
@@ -5208,7 +5683,7 @@ const ERR_RULES = [
   [/Pincode missing/i, "Pincode is missing", "The customer address or the shop address has no 6-digit pincode. Add it and try again."],
   [/not a valid 10-digit/i, "Customer phone number is not valid", "A courier needs a 10-digit mobile number. Fix the phone on the order."],
   [/Merchant profile incomplete/i, "Merchant profile is incomplete for pickup", "Ask the merchant to complete phone, address, city, state and pincode in Settings."],
-  [/No courier is serviceable|not serviceable/i, "No courier delivers on this route", "Check both pincodes. Use MediFinder India delivery for this order instead."],
+  [/No courier is serviceable|not serviceable/i, "No courier delivers on this route", "Check both pincodes. Use Medifinder India delivery for this order instead."],
   [/Order must be accepted/i, "Order was not accepted before dispatch", "Accept the order first, then dispatch."],
   [/label/i, "Shipping label is not available", "Open the order again after a few minutes, or download the label from the courier panel."],
   [/ProxiedDomainError/i, "NimbusPost rejected the request", "Read the details below for the exact reason."],
