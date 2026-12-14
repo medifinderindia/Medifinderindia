@@ -2287,8 +2287,9 @@ const Actions = {
       const transferRef = window.prompt("Enter the bank / UPI transaction reference. Required before marking paid:", "");
       if(transferRef === null) return;
       if(!transferRef.trim()){toast("Transfer reference is required before marking this payout paid","danger");return;}
-      const { error } = await supabase.rpc('admin_mark_merchant_payout_paid',{p_request_id:p.id,p_txn_ref:transferRef.trim()||null,p_admin_note:null});
+      const { error } = await supabase.rpc('admin_mark_merchant_payout_paid',{p_request_id:p.id,p_txn_ref:transferRef.trim(),p_admin_note:null});
       if(error){ toast("Failed: "+error.message,"danger"); return; }
+      await logAdminAction(`Merchant payout ${p.id} marked paid · transfer ref ${transferRef.trim()}`);
       await loadMerchantPayoutsFromDB(); await loadMerchantSettlementsFromDB();
     } else {
       const transferRef=window.prompt("Enter the bank / UPI transaction reference. Required before marking paid:","");
