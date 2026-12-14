@@ -1725,8 +1725,10 @@ VIEWS.finance = () => {
       {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},
     ], ledgerRows, {emptyText:"No ledger entries yet."});
   }
+  const financeSourceErrors = Object.entries(DATA.loadErrors||{}).filter(([k])=>/^(merchant_payouts|admin_payout_requests|rider_payouts|nurse_payouts|collector_earnings|ambulance_bookings|merchant_payout_requests|partner_cod_remittances|rider_cod_remittance_payments|order_refund_requests|cancelled_orders|gateway_payment_drafts|service_payment_drafts)$/.test(k));
   return `
   <div class="view-head"><h1>Finance & Payments</h1><p>GMV, platform earnings, payouts, refunds and settlement in one place.</p></div>
+  ${financeSourceErrors.length ? `<div class="card" role="alert" style="border:1px solid var(--danger,#c33);margin-bottom:12px"><div class="card-body"><b>Some finance data sources are unavailable.</b><p class="hint">The affected feeds are not being treated as zero or empty. Do not approve payouts or reconcile totals until these sources load successfully.</p><ul>${financeSourceErrors.map(([k,v])=>`<li><b>${esc(k)}</b>: ${esc(v)}</li>`).join("")}</ul></div></div>` : ""}
   <div class="stat-grid">
     <div class="stat-card"><div class="lbl">Total GMV</div><div class="val">${money(gmv)}</div></div>
     <div class="stat-card"><div class="lbl">Company Revenue (2% + fees)</div><div class="val">${money(platformFee)}</div></div>
@@ -3139,8 +3141,16 @@ Object.assign(Actions, {
   },
   "payout-set": async (el)=>{
     const { kind, id, to } = el.dataset; const note = (($("#payNote")||{}).value||"").trim();
-    if(to==="paid" && !note){ toast("Enter the transaction ID / UTR first","danger"); return; }
+    if(to==="paid" && note.length<4){ toast("Enter a valid bank / UPI transfer reference (at least 4 characters) before marking Paid.","danger"); return; }
+    if(to==="paid" && note.length>128){ toast("Transfer reference is too long (maximum 128 characters).","danger"); return; }
     if((to==="failed"||to==="on_hold") && !note){ toast("Enter a reason first","danger"); return; }
+    const sourceByKind={merchant:"merchant_payouts",rider:"admin_payout_requests",nurse:"nurse_payouts",collector:"collector_earnings",ambulance:"ambulance_bookings"};
+    const sourceError=DATA.loadErrors&&DATA.loadErrors[sourceByKind[kind]];
+    if(sourceError && !(kind==="rider" && String(id).startsWith("rp-"))){ toast("Cannot update payout: "+sourceByKind[kind]+" did not load successfully. Refresh Finance first.","danger"); return; }
+    if(to==="paid"){
+      const duplicate=Object.values(DATA.payouts||{}).flat().find(p=>String(p.id)!==String(id)&&String(p.txn||"").trim().toLowerCase()===note.toLowerCase());
+      if(duplicate){ toast("This transfer reference is already recorded on another payout. Verify the bank statement before continuing.","danger"); return; }
+    }
     const now = new Date().toISOString(); const paid = to==="paid"; let q;
     if(kind==="merchant") q = supabase.from("merchant_payouts").update({status:({processing:"Processing",paid:"Paid",failed:"Failed",on_hold:"On Hold"})[to], ...(paid?{paid_at:now, txn_ref:note}:{admin_note:note||null})}).eq("id", id);
     const _row = kind==="rider" ? payoutRows("rider").find(x=>String(x.id)===String(id)) : null;
