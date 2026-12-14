@@ -3184,7 +3184,7 @@ function trend(cur, prev, suffix){
 }
 
 DATA.counts = {}; DATA.recent = {today:[], yesterday:[]}; DATA.commissionRules = [];
-DATA.me = { name:"Admin", email:"", role:"Admin", lastLogin:"—", twofa:false };
+DATA.me = { name:"Admin", email:"", role:"Read-only Admin", status:"unknown", lastLogin:"—", twofa:false };
 Object.assign(STATE.emergency, { pauseNurse:false, pauseAmbulance:false, pauseLab:false });
 const MAIN_ADMIN_EMAIL = "medifinderindia@gmail.com";
 
@@ -3248,16 +3248,29 @@ async function loadCounts(){
 async function loadMe(){
   if(!supabase) return;
   try{
-    const { data:{ user } = {} } = await supabase.auth.getUser(); if(!user) return;
-    const email = user.email || "";
-    const a = DATA.admins.find(x=>(x.email||"").toLowerCase()===email.toLowerCase());
+    const { data:{ user } = {} } = await supabase.auth.getUser();
+    if(!user){ DATA.me = {name:"Admin",email:"",role:"Read-only Admin",status:"unknown",lastLogin:"—",twofa:false}; return; }
+    const email = String(user.email || "").trim().toLowerCase();
+    // Do not infer admin privileges from a missing/hidden admins-table row.
+    // This SECURITY DEFINER status RPC returns the caller's own role safely under RLS.
+    const { data: ownStatus, error: statusError } = await supabase.rpc("admin_my_status");
+    if(statusError || !ownStatus || ownStatus.invited!==true || ownStatus.status!=="active"){
+      DATA.me = {email,name:user.user_metadata?.full_name || user.user_metadata?.name || email.split("@")[0] || "Admin",role:"Read-only Admin",status:"unverified",lastLogin:"—",twofa:false};
+      return;
+    }
+    const a = DATA.admins.find(x=>(x.email||"").toLowerCase()===email);
+    const role = String(ownStatus.role || "Read-only Admin");
     DATA.me = {
       email,
-      name: (a && a.name && a.name!==a.email) ? a.name : (user.user_metadata?.full_name || user.user_metadata?.name || (email ? email.split("@")[0] : "Admin")),
-      role: a ? a.role : (email.toLowerCase()===MAIN_ADMIN_EMAIL ? "Super Admin" : "Admin"),
-      lastLogin: a ? a.lastLogin : "—", twofa: a ? a.twofa : false,
+      name: (ownStatus.name || (a && a.name) || user.user_metadata?.full_name || user.user_metadata?.name || email.split("@")[0] || "Admin"),
+      role,
+      status: ownStatus.status,
+      lastLogin: a ? a.lastLogin : "—",
+      twofa: a ? a.twofa : !!ownStatus.has_security,
     };
-  }catch(e){}
+  }catch(e){
+    DATA.me = {name:"Admin",email:"",role:"Read-only Admin",status:"unknown",lastLogin:"—",twofa:false};
+  }
 }
 function updateAdminChip(){
   const chip = document.querySelector(".admin-chip"); if(!chip) return;
@@ -4896,13 +4909,16 @@ const ROLE_RULES = {
 };
 const READ_SAFE = /^(logout|doc-open|fleet-|analytics-|report-|receipt-|invoice-|ledger-export|emg-goto|health-check|theme-)|-(view|detail|history)$/;
 function roleRule(){
-  const r = (DATA.me && DATA.me.role) || "Admin";
-  if(r==="Admin" || r==="Super Admin") return null;
+  const r = (DATA.me && DATA.me.role) || "Read-only Admin";
+  if(r==="Super Admin") return null;
   return ROLE_RULES[r] || { readOnly:true, deny:["adminroles"] };
 }
 function isSuperAdmin(){
-  const em = String((DATA.me && DATA.me.email) || "").toLowerCase();
-  return em===MAIN_ADMIN_EMAIL || roleRule()===null;
+  const em = String((DATA.me && DATA.me.email) || "").trim().toLowerCase();
+  const role = String((DATA.me && DATA.me.role) || "");
+  const status = String((DATA.me && DATA.me.status) || "").toLowerCase();
+  // Only the active, database-verified owner account is Super Admin.
+  return em===MAIN_ADMIN_EMAIL && role==="Super Admin" && status==="active";
 }
 function navAllowed(id){
   const r = roleRule(); if(!r || id==="logout") return true;
