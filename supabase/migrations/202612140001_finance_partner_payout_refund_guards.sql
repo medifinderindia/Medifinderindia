@@ -103,6 +103,37 @@ begin
       raise exception 'Transfer reference can only be recorded when payout is completed';
     end if;
     return new;
+  elsif tg_table_name = 'merchant_payouts' then
+    if not private.admin_can('finance.write') then
+      raise exception 'Finance admin permission required';
+    end if;
+    if (to_jsonb(new) - array['status','paid_at','txn_ref','admin_note'])
+       is distinct from (to_jsonb(old) - array['status','paid_at','txn_ref','admin_note']) then
+      raise exception 'Merchant payout financial details are immutable';
+    end if;
+    v_status := lower(btrim(coalesce(new.status,'')));
+    v_ref := btrim(coalesce(new.txn_ref,''));
+    if v_status not in ('pending','processing','paid','failed','on hold') then
+      raise exception 'Invalid merchant payout status';
+    end if;
+    if lower(btrim(coalesce(old.status,''))) = 'paid'
+       and (new.status is distinct from old.status or new.txn_ref is distinct from old.txn_ref) then
+      raise exception 'Completed merchant payouts are immutable';
+    end if;
+    if v_status = 'paid' then
+      if length(v_ref) < 4 or length(v_ref) > 128 then
+        raise exception 'A valid 4–128 character bank/UPI transfer reference is required';
+      end if;
+      if exists (select 1 from public.merchant_payouts p
+                 where p.id <> new.id and lower(btrim(coalesce(p.txn_ref,''))) = lower(v_ref)) then
+        raise exception 'Transfer reference already used by another merchant payout';
+      end if;
+      new.txn_ref := v_ref;
+      new.paid_at := coalesce(new.paid_at, now());
+    elsif new.txn_ref is distinct from old.txn_ref then
+      raise exception 'Transfer reference can only be recorded when payout is paid';
+    end if;
+    return new;
   elsif tg_table_name = 'ambulance_bookings' then
     if new.settlement_status is not distinct from old.settlement_status
        and new.settlement_txn_ref is not distinct from old.settlement_txn_ref
@@ -150,6 +181,11 @@ for each row execute function public.guard_partner_payout_finance();
 drop trigger if exists trg_guard_nurse_payout_finance on public.nurse_payouts;
 create trigger trg_guard_nurse_payout_finance
 before update on public.nurse_payouts
+for each row execute function public.guard_partner_payout_finance();
+
+drop trigger if exists trg_guard_merchant_payout_finance on public.merchant_payouts;
+create trigger trg_guard_merchant_payout_finance
+before update on public.merchant_payouts
 for each row execute function public.guard_partner_payout_finance();
 
 drop trigger if exists trg_guard_collector_payout_finance on public.collector_earnings;
