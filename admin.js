@@ -1708,7 +1708,16 @@ VIEWS.finance = () => {
       {key:"status",label:"Status",render:r=>statusBadge(r.status)},
       {key:"_source",label:"Source",render:r=>esc(r._source||"—")},
       {key:"_created",label:"Requested",render:r=>r._created?fmtDateTime(r._created):"—"},
-      {key:"_actions",label:"Action",sortable:false,render:r=>'<span class="cell-sub">No manual “mark refunded” action. Actual gateway refund confirmation required.</span>'},
+      {key:"_actions",label:"Action",sortable:false,render:r=>{
+        if(r._source!=="order_refund_requests") return '<span class="cell-sub">Legacy history · read only</span>';
+        const st=String(r._rawStatus||"");
+        if(["pending_admin_review","needs_manual_review"].includes(st)) return `<div class="row-flex"><button class="btn sm primary" data-act="refund-review" data-to="approved" data-id="${esc(r.id)}">Approve</button><button class="btn sm danger" data-act="refund-reject-open" data-id="${esc(r.id)}">Reject</button></div>`;
+        if(st==="approved") return `<button class="btn sm primary" data-act="refund-start" data-id="${esc(r.id)}">Start manual refund</button>`;
+        if(st==="refund_processing") return `<button class="btn sm primary" data-act="refund-record-open" data-id="${esc(r.id)}">Record sent refund</button>`;
+        if(st==="refunded") return '<span class="cell-sub">Reference recorded · completed</span>';
+        if(st==="rejected") return '<span class="cell-sub">Closed</span>';
+        return '<span class="cell-sub">Review required</span>';
+      }},
     ], DATA.refunds);
   } else {
     const ledgerRows = [
@@ -5305,6 +5314,59 @@ Actions["product-add-save"] = async ()=>{
   await logAdminAction(`Created product ${name} for merchant #${merchantId} (product #${data.id})`);
   await loadProductsFromDB(); closeModal(); render();
   toast(merchantVerified?"Product added and published":"Product added as Pending; merchant verification is required","success");
+};
+
+// Manual refund workflow: payment is sent outside FamGateway, then the real bank/UPI reference is recorded.
+Actions["refund-review"] = async (el)=>{
+  const id=el.dataset.id, row=DATA.refunds.find(x=>String(x.id)===String(id));
+  if(!row || row._source!=="order_refund_requests" || el.dataset.to!=="approved") return;
+  const {error}=await supabase.from("order_refund_requests").update({status:"approved"}).eq("id",id).eq("status",row._rawStatus).select("id");
+  if(error){toast("Refund approval failed: "+error.message,"danger");return;}
+  await logAdminAction(`Refund ${id} approved for manual processing`);
+  await loadRefundsFromDB();closeModal();render();toast("Refund approved. Send the refund manually, then record its UTR.");
+};
+Actions["refund-reject-open"] = (el)=>{
+  const id=el.dataset.id;
+  openModal("Reject refund request",`<p class="hint">Reject only after checking the cancellation and payment details.</p><div class="field"><label>Reason (required)</label><textarea id="refundRejectReason" rows="3" maxlength="500"></textarea></div>`,
+    `<button class="btn" data-close-modal>Cancel</button><button class="btn danger" data-act="refund-reject" data-id="${esc(id)}">Reject request</button>`);
+};
+Actions["refund-reject"] = async (el)=>{
+  const id=el.dataset.id, row=DATA.refunds.find(x=>String(x.id)===String(id));
+  const reason=(($("#refundRejectReason")||{}).value||"").trim();
+  if(!row || row._source!=="order_refund_requests" || !["pending_admin_review","needs_manual_review","approved"].includes(row._rawStatus)) return;
+  if(reason.length<4){toast("Enter a clear rejection reason (at least 4 characters).","danger");return;}
+  const {error}=await supabase.from("order_refund_requests").update({status:"rejected",admin_note:reason}).eq("id",id).eq("status",row._rawStatus).select("id");
+  if(error){toast("Refund rejection failed: "+error.message,"danger");return;}
+  await logAdminAction(`Refund ${id} rejected — ${reason}`);
+  await loadRefundsFromDB();closeModal();render();toast("Refund request rejected");
+};
+Actions["refund-start"] = async (el)=>{
+  const id=el.dataset.id, row=DATA.refunds.find(x=>String(x.id)===String(id));
+  if(!row || row._source!=="order_refund_requests" || row._rawStatus!=="approved") return;
+  const {error}=await supabase.from("order_refund_requests").update({status:"refund_processing"}).eq("id",id).eq("status","approved").select("id");
+  if(error){toast("Could not start refund processing: "+error.message,"danger");return;}
+  await logAdminAction(`Refund ${id} moved to manual processing`);
+  await loadRefundsFromDB();render();
+  openModal("Send refund manually",`<p><b>Refund due: ${money(row.amount)}</b></p><p>FamGateway does not debit your account or issue refunds. Send this amount to the customer from the original UPI/bank app. After the transfer succeeds, return here and record its actual UTR.</p><p class="hint">Do not mark this complete before the money is actually sent.</p>`,
+    `<button class="btn primary" data-close-modal>Understood</button>`);
+};
+Actions["refund-record-open"] = (el)=>{
+  const id=el.dataset.id, row=DATA.refunds.find(x=>String(x.id)===String(id));
+  if(!row || row._source!=="order_refund_requests" || row._rawStatus!=="refund_processing") return;
+  openModal("Record completed manual refund",`<p><b>Refund amount: ${money(row.amount)}</b></p><p>Only continue after the bank/UPI app confirms the transfer is successful.</p><div class="field"><label>Actual bank / UPI UTR or transaction reference</label><input id="refundActualRef" maxlength="128" autocomplete="off" placeholder="Enter actual transfer reference"></div><div class="field"><label>Admin note (optional)</label><textarea id="refundActualNote" rows="2" maxlength="500"></textarea></div><label class="check-row"><input id="refundSentConfirm" type="checkbox"> I confirm the refund transfer has succeeded in the bank/UPI app.</label>`,
+    `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="refund-record" data-id="${esc(id)}">Confirm refund record</button>`);
+};
+Actions["refund-record"] = async (el)=>{
+  const id=el.dataset.id, row=DATA.refunds.find(x=>String(x.id)===String(id));
+  const ref=(($("#refundActualRef")||{}).value||"").trim();
+  const note=(($("#refundActualNote")||{}).value||"").trim();
+  if(!row || row._source!=="order_refund_requests" || row._rawStatus!=="refund_processing") return;
+  if(!($("#refundSentConfirm")||{}).checked){toast("Confirm the bank/UPI transfer succeeded before recording it.","danger");return;}
+  if(ref.length<4 || ref.length>128){toast("Enter the actual UTR/reference (4–128 characters).","danger");return;}
+  const {error}=await supabase.from("order_refund_requests").update({status:"refunded",refund_reference:ref,admin_note:note||null}).eq("id",id).eq("status","refund_processing").select("id");
+  if(error){toast("Refund record failed: "+error.message,"danger");return;}
+  await logAdminAction(`Manual refund ${id} recorded with bank/UPI reference ${ref}`);
+  await loadRefundsFromDB();closeModal();render();toast("Refund reference recorded. Keep the bank/UPI receipt for reconciliation.");
 };
 
 function navAllowed(id){
