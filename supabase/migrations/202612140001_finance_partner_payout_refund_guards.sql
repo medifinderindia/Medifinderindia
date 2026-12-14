@@ -10,7 +10,38 @@ declare
   v_status text;
   v_ref text;
 begin
-  if tg_table_name = 'nurse_payouts' then
+  if tg_table_name = 'admin_payout_requests' then
+    if not private.admin_can('finance.write') then
+      raise exception 'Finance admin permission required';
+    end if;
+    if (to_jsonb(new) - array['request_status','status','txn_ref','notes','processed_at'])
+       is distinct from (to_jsonb(old) - array['request_status','status','txn_ref','notes','processed_at']) then
+      raise exception 'Rider payout financial details are immutable';
+    end if;
+    v_status := lower(btrim(coalesce(new.request_status,new.status,'')));
+    v_ref := btrim(coalesce(new.txn_ref,''));
+    if v_status not in ('pending','requested','processing','on_hold','completed','paid','failed') then
+      raise exception 'Invalid rider payout status';
+    end if;
+    if lower(coalesce(old.request_status,old.status,'')) in ('completed','paid') and
+       (new.request_status is distinct from old.request_status or new.status is distinct from old.status or new.txn_ref is distinct from old.txn_ref) then
+      raise exception 'Completed rider payouts are immutable';
+    end if;
+    if v_status in ('completed','paid') then
+      if length(v_ref) < 4 or length(v_ref) > 128 then
+        raise exception 'A valid 4–128 character bank/UPI transfer reference is required';
+      end if;
+      if exists (select 1 from public.admin_payout_requests p
+                 where p.id <> new.id and lower(btrim(coalesce(p.txn_ref,''))) = lower(v_ref)) then
+        raise exception 'Transfer reference already used by another rider payout';
+      end if;
+      new.txn_ref := v_ref;
+      new.processed_at := coalesce(new.processed_at, now());
+    elsif new.txn_ref is distinct from old.txn_ref then
+      raise exception 'Transfer reference can only be recorded when payout is completed';
+    end if;
+    return new;
+  elsif tg_table_name = 'nurse_payouts' then
     if not private.admin_can('finance.write') then
       raise exception 'Finance admin permission required';
     end if;
