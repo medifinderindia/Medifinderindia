@@ -142,6 +142,11 @@ begin
 end;
 $$;
 
+drop trigger if exists trg_guard_rider_payout_finance on public.admin_payout_requests;
+create trigger trg_guard_rider_payout_finance
+before update on public.admin_payout_requests
+for each row execute function public.guard_partner_payout_finance();
+
 drop trigger if exists trg_guard_nurse_payout_finance on public.nurse_payouts;
 create trigger trg_guard_nurse_payout_finance
 before update on public.nurse_payouts
