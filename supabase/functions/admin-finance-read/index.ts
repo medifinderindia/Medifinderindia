@@ -20,7 +20,7 @@ const env = (name: string) => {
 async function readAll(client: ReturnType<typeof createClient>, table: string, columns: string) {
   const rows: Record<string, unknown>[] = [];
   const pageSize = 500;
-  for (let page = 0; page < 100; page++) {
+  for (let page = 0; page <= 100; page++) {
     const from = page * pageSize;
     const { data, error } = await client
       .from(table)
