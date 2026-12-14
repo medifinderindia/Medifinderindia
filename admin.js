@@ -1725,7 +1725,8 @@ VIEWS.finance = () => {
       {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},
     ], ledgerRows, {emptyText:"No ledger entries yet."});
   }
-  const financeSourceErrors = Object.entries(DATA.loadErrors||{}).filter(([k])=>/^(merchant_payouts|admin_payout_requests|rider_payouts|nurse_payouts|collector_earnings|ambulance_bookings|merchant_payout_requests|partner_cod_remittances|rider_cod_remittance_payments|order_refund_requests|cancelled_orders|gateway_payment_drafts|service_payment_drafts)$/.test(k));
+  const financeSourceErrors = Object.entries(DATA.loadErrors||{}).filter(([k])=>/^(merchant_payouts|admin_payout_requests|rider_payouts|nurse_payouts|collector_earnings|ambulance_bookings|merchant_payout_requests|partner_cod_remittances|rider_cod_remittance_payments|order_refund_requests|cancelled_orders|gateway_payment_drafts|service_payment_drafts|cod_reconciliation)$/.test(k));
+  if(DATA.financialFeedStatus && !DATA.financialFeedStatus.ok) financeSourceErrors.push(["secure_gateway_feed",DATA.financialFeedStatus.message||"Secure finance endpoint unavailable"]);
   return `
   <div class="view-head"><h1>Finance & Payments</h1><p>GMV, platform earnings, payouts, refunds and settlement in one place.</p></div>
   ${financeSourceErrors.length ? `<div class="card" role="alert" style="border:1px solid var(--danger,#c33);margin-bottom:12px"><div class="card-body"><b>Some finance data sources are unavailable.</b><p class="hint">The affected feeds are not being treated as zero or empty. Do not approve payouts or reconcile totals until these sources load successfully.</p><ul>${financeSourceErrors.map(([k,v])=>`<li><b>${esc(k)}</b>: ${esc(v)}</li>`).join("")}</ul></div></div>` : ""}
