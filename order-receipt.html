@@ -553,7 +553,7 @@ function signatureToPng(url){
          if(data.length<=190000)break;
          w=Math.max(96,Math.floor(w*.78));h=Math.max(48,Math.floor(h*.78));
        }
-       if(!/^data:image\\/png;base64,/.test(data)||data.length>200000)throw new Error('Signature image is too detailed or large. Please upload a clear signature on a plain white background.');
+       if(!/^data:image\/png;base64,/.test(data)||data.length>200000)throw new Error('Signature image is too detailed or large. Please upload a clear signature on a plain white background.');
        res(data);
      }catch(e){rej(e)}
    };
