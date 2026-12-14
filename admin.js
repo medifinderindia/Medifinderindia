@@ -915,6 +915,8 @@ async function refreshLiveData(){
   await loadPartnerExtras(); // KYC queues + payouts (needs merchants/riders/nurses/ambulance loaded)
   await loadBeneficiariesFromDB(); // masked payout destinations across all partner types
   await loadAdminsFromDB();
+  await loadMe();
+  updateAdminChip();
   await loadAuditLogFromDB();
   await loadNotificationBroadcastsFromDB();
   computeWeeklyOrdersFromDB(); // needs DATA.orders loaded first
@@ -1037,7 +1039,7 @@ function subscribeLiveData(){
     .on('postgres_changes', { event:'*', schema:'public', table:'ambulance_bookings' }, ()=>{ loadAmbulanceBookingsFromDB().then(renderSoft); })
     .subscribe();
   supabase.channel('admin-admins-live')
-    .on('postgres_changes', { event:'*', schema:'public', table:'admins' }, ()=>{ loadAdminsFromDB().then(renderSoft); })
+    .on('postgres_changes', { event:'*', schema:'public', table:'admins' }, ()=>{ loadAdminsFromDB().then(loadMe).then(updateAdminChip).then(renderSoft); })
     .subscribe();
   supabase.channel('admin-audit-log-live')
     .on('postgres_changes', { event:'*', schema:'public', table:'admin_audit_log' }, ()=>{ loadAuditLogFromDB().then(renderSoft); })
@@ -3488,7 +3490,7 @@ function trend(cur, prev, suffix){
 }
 
 DATA.counts = {}; DATA.recent = {today:[], yesterday:[]}; DATA.commissionRules = [];
-DATA.me = { name:"Admin", email:"", role:"Admin", lastLogin:"—", twofa:false };
+DATA.me = { name:"Admin", email:"", role:"Read-only Admin", lastLogin:"—", twofa:false };
 Object.assign(STATE.emergency, { pauseNurse:false, pauseAmbulance:false, pauseLab:false });
 const MAIN_ADMIN_EMAIL = "medifinderindia@gmail.com";
 
@@ -5199,12 +5201,12 @@ const ROLE_RULES = {
 const READ_SAFE = /^(logout|doc-open|fleet-|analytics-|report-|receipt-|invoice-|ledger-export|emg-goto|health-check|theme-)|-(view|detail|history)$/;
 function roleRule(){
   const r = (DATA.me && DATA.me.role) || "Admin";
-  if(r==="Admin" || r==="Super Admin") return null;
+  if(r==="Super Admin") return null;
   return ROLE_RULES[r] || { readOnly:true, deny:["adminroles"] };
 }
 function isSuperAdmin(){
   const em = String((DATA.me && DATA.me.email) || "").toLowerCase();
-  return em===MAIN_ADMIN_EMAIL || roleRule()===null;
+  return em===MAIN_ADMIN_EMAIL || String((DATA.me && DATA.me.role) || "")==="Super Admin";
 }
 /* Admin-created merchant catalogue entries use the existing medicines table and its RLS guard. */
 Actions["product-add"] = ()=>{
