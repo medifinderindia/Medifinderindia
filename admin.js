@@ -2237,9 +2237,11 @@ const Actions = {
   "admin-add": ()=>{
     if(!isSuperAdmin()){ toast("Only the Super Admin can invite admins","danger"); return; }
     openModal("Invite admin", `
-      <div class="field"><label>Name</label><input id="aName" autocomplete="off"></div>
-      <div class="field"><label>Gmail / email</label><input id="aEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@gmail.com">
-        <div class="hint">A secure setup link is emailed to this address. When they open it they must create a strong password, a phone number and a 6-digit code. All three are needed at every login.</div></div>
+      <div class="field"><label>Name</label><input id="aName" autocomplete="name" maxlength="100" required></div>
+      <div class="field"><label>Gmail / email</label><input id="aEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@gmail.com" maxlength="254" required>
+        <div class="hint">A secure setup link is emailed to this address. The invitee must use this email to set a password and complete phone + 6-digit security code setup.</div></div>
+      <div class="field"><label>Invitee mobile number</label><input id="aPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="14" placeholder="10-digit mobile number" required>
+        <div class="hint">This number is saved securely and must match when the invitee completes setup.</div></div>
       <div class="field"><label>Role</label><select id="aRole"><option>Operations Admin</option><option>Finance Admin</option><option>Support Admin</option><option>Read-only Admin</option></select></div>`,
       `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="admin-save">Send invite</button>`);
   },
@@ -2248,9 +2250,15 @@ const Actions = {
     const name=$("#aName").value.trim(); if(!name){ toast("Name required","danger"); return; }
     const email=$("#aEmail").value.trim().toLowerCase();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast("Enter a valid email address","danger"); return; }
+    const phone=$("#aPhone").value.trim();
+    if(!/^(?:\+?91[-\s]?)?[6-9]\d{9}$/.test(phone.replace(/[()]/g,""))){ toast("Enter a valid 10-digit Indian mobile number","danger"); return; }
     if(DATA.admins.some(a=>String(a.email||"").toLowerCase()===email)){ toast("This email is already an admin - use Resend link","danger"); return; }
-    const { error } = await supabase.from('admins').insert({ name, role:$("#aRole").value, email });
-    if(error){ toast("Failed to add admin: "+error.message,"danger"); return; }
+    // Use the guarded SECURITY DEFINER RPC: server-side Super Admin validation and private invite-phone storage.
+    const { data: invite, error } = await supabase.rpc('admin_create_invite', {
+      p_name:name, p_email:email, p_phone:phone, p_role:$("#aRole").value
+    });
+    if(error){ toast("Failed to create admin invite: "+error.message,"danger"); return; }
+    if(!invite || invite.ok!==true){ toast("The admin invite could not be created. Please retry.","danger"); return; }
     const mail = await sendAdminLoginLink(email);
     await loadAdminsFromDB(); await logAdminAction(`Invited admin ${name} (${email})`);
     closeModal(); render();
