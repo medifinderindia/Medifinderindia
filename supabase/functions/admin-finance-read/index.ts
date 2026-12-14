@@ -65,12 +65,12 @@ Deno.serve(async (request: Request) => {
       readAll(
         admin,
         "gateway_payment_drafts",
-        "id,order_id,amount,gateway_amount,status,gateway_order_id,utr,verified_at,expires_at,created_at,checkout_started_at",
+        "id,user_id,order_id,amount,gateway_amount,status,gateway_order_id,utr,verified_at,expires_at,created_at,checkout_started_at",
       ),
       readAll(
         admin,
         "service_payment_drafts",
-        "id,service_type,payment_method,amount,currency,status,gateway_order_id,gateway_amount,utr,verified_at,expires_at,booking_id,created_at,updated_at",
+        "id,user_id,service_type,payment_method,amount,currency,status,gateway_order_id,gateway_amount,utr,verified_at,expires_at,booking_id,created_at,updated_at",
       ),
     ]);
 
