@@ -2099,8 +2099,8 @@ const Actions = {
     if(status==="pickup_scheduled"||status==="scheduled") actions.push(`<button class="btn primary" data-act="return-transition" data-step="picked_up" data-id="${r.id}">Mark picked up</button>`);
     if(status==="picked_up"||status==="collected") actions.push(`<button class="btn primary" data-act="return-transition" data-step="inspect" data-id="${r.id}">Save inspection</button>`);
     if(status==="inspected"||status==="inspection_passed"){
-      if(isExchange) actions.push(`<button class="btn primary" data-act="return-transition" data-step="exchange_dispatch" data-id="${r.id}">Dispatch replacement</button>`);
-      else actions.push(`<button class="btn primary" data-act="return-transition" data-step="refund_pending" data-id="${r.id}">Approve refund transfer</button>`);
+      if(isExchange && r.inspection_status==="resellable") actions.push(`<button class="btn primary" data-act="return-transition" data-step="exchange_dispatch" data-id="${r.id}">Dispatch replacement</button>`);
+      else if(!isExchange) actions.push(`<button class="btn primary" data-act="return-transition" data-step="refund_pending" data-id="${r.id}">Approve refund transfer</button>`);
     }
     if(status==="refund_pending_transfer") actions.push(`<button class="btn primary" data-act="return-transition" data-step="refund_complete" data-id="${r.id}">Confirm refund transferred</button>`);
     if(status==="replacement_pending_dispatch"||status==="replacement_dispatching") actions.push(`<button class="btn primary" data-act="return-transition" data-step="exchange_dispatched" data-id="${r.id}">Save replacement AWB</button>`);
@@ -2127,7 +2127,10 @@ const Actions = {
     const note=$("#retAdminNote")?.value.trim()||null;
     const patch={updated_at:now,admin_notes:note};
     if(step==="approve") patch.status="approved";
-    else if(step==="reject"){ patch.status="rejected"; }
+    else if(step==="reject"){
+      if(!note || note.length<5){toast("Add a clear rejection reason in Admin note (at least 5 characters).","danger");return;}
+      patch.status="rejected";
+    }
     else if(step==="schedule"){
       const date=$("#retPickupDate")?.value, provider=$("#retProvider")?.value.trim(), awb=$("#retAwb")?.value.trim();
       if(!date||!provider||!awb){toast("Pickup date, courier and return AWB are required.","danger");return;}
@@ -2151,6 +2154,7 @@ const Actions = {
       patch.status="refunded"; patch.refund_status="refunded"; patch.refund_actual_amount=amount; patch.refund_reference=reference; patch.refund_processed_at=now;
     } else if(step==="exchange_dispatch"){
       const provider=$("#retReplacementProvider")?.value.trim(), awb=$("#retReplacementAwb")?.value.trim();
+      if(r.inspection_status!=="resellable"){toast("Replacement dispatch is allowed only after the returned item is inspected and marked resellable.","danger");return;}
       if(!provider||!awb){toast("Replacement courier and AWB are required.","danger");return;}
       patch.status="replacement_dispatched"; patch.replacement_provider=provider; patch.replacement_courier_name=provider; patch.replacement_awb=awb; patch.replacement_dispatched_at=now;
     } else if(step==="exchange_dispatched"){
