@@ -1459,24 +1459,46 @@ async function loginWithFacebook(roleValue) {
         showToast('Please select an account type first.', 'error');
         return;
     }
-    localStorage.setItem('selected_role', roleValue);
+    if (window._mfFacebookOAuthBusy) return;
+    window._mfFacebookOAuthBusy = true;
+
+    const buttons = [
+        document.getElementById('facebook-btn'),
+        document.getElementById('facebook-signup-btn')
+    ].filter(Boolean);
+    buttons.forEach(function (button) {
+        button.dataset.mfOriginalText = button.innerHTML;
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        const label = button.querySelector('.lbl');
+        if (label) label.textContent = 'Connecting…';
+    });
+
     try {
+        localStorage.setItem('selected_role', roleValue);
         sessionStorage.setItem('mf_oauth_role', roleValue);
         localStorage.setItem('mf_oauth_role', roleValue);
         sessionStorage.setItem('mf_oauth_pending', '1');
-    } catch (e) {}
-    showAuthCover();
-    const { data, error } = await supabaseClient.auth.signInWithOAuth({
-        provider: 'facebook',
-        options: {
-            redirectTo: window.location.origin + '/auth.html?oauth=facebook',
-            scopes: 'public_profile,email'
-        }
-    });
-    if (error) {
-        hideAuthCover();
+
+        const { error } = await supabaseClient.auth.signInWithOAuth({
+            provider: 'facebook',
+            options: {
+                redirectTo: window.location.origin + '/auth.html?oauth=facebook',
+                scopes: 'public_profile,email'
+            }
+        });
+        if (error) throw error;
+        // Supabase redirects the browser to Facebook when OAuth starts successfully.
+    } catch (error) {
+        console.error('[Medifinder] Facebook OAuth start failed:', error);
+        window._mfFacebookOAuthBusy = false;
         try { sessionStorage.removeItem('mf_oauth_pending'); } catch (e) {}
-        showToast('Facebook sign-in error: ' + error.message, 'error');
+        buttons.forEach(function (button) {
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+            button.innerHTML = button.dataset.mfOriginalText || button.innerHTML;
+        });
+        showToast('Facebook sign-in could not start: ' + (error && error.message ? error.message : 'Please try again.'), 'error');
     }
 }
 
