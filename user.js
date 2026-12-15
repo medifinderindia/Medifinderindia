@@ -7530,7 +7530,7 @@ window.openOrderDetailModal = async function (orderId) {
             const cancelBtn = document.getElementById('od-cancel-btn');
             if (cancelBtn) cancelBtn.addEventListener('click', () => window.handleCancelOrderFlow(id, order.status));
         }
-        if (canReturnOrExchange && !existingReturn) {
+        if (canReturnOrExchange && !existingReturns.length) {
             const returnBtn = document.getElementById('od-return-btn');
             if (returnBtn) returnBtn.addEventListener('click', () => window.handleReturnOrder(id));
         }
