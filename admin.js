@@ -2101,7 +2101,7 @@ const Actions = {
     if(["pending","requested"].includes(status)) actions.push(`<button class="btn primary" data-act="return-transition" data-step="approve" data-id="${r.id}">Approve request</button><button class="btn danger" data-act="return-transition" data-step="reject" data-id="${r.id}">Reject</button>`);
     if(status==="approved") actions.push(`<button class="btn primary" data-act="return-transition" data-step="schedule" data-id="${r.id}">Save pickup & AWB</button>`);
     if(status==="pickup_scheduled"||status==="scheduled") actions.push(`<button class="btn primary" data-act="return-transition" data-step="picked_up" data-id="${r.id}">Mark picked up</button>`);
-    if(status==="picked_up"||status==="collected") actions.push(`<button class="btn primary" data-act="return-transition" data-step="inspect" data-id="${r.id}">Save inspection</button>`);
+    if(status==="picked_up"||status==="collected"||status==="inspection_pending") actions.push(`<button class="btn primary" data-act="return-transition" data-step="inspect" data-id="${r.id}">Save inspection</button>`);
     if(status==="inspected"||status==="inspection_passed"){
       if(isExchange && r.inspection_status==="resellable") actions.push(`<button class="btn primary" data-act="return-transition" data-step="exchange_dispatch" data-id="${r.id}">Dispatch replacement</button>`);
       else if(!isExchange) actions.push(`<button class="btn primary" data-act="return-transition" data-step="refund_pending" data-id="${r.id}">Approve refund transfer</button>`);
@@ -2169,6 +2169,7 @@ const Actions = {
     } else if(step==="exchange_dispatch"){
       const provider=$("#retReplacementProvider")?.value.trim(), awb=$("#retReplacementAwb")?.value.trim();
       if(r.inspection_status!=="resellable"){toast("Replacement dispatch is allowed only after the returned item is inspected and marked resellable.","danger");return;}
+      if(Number(r.exchange_delivery_fee||0)>0 && !["paid","waived"].includes(exchangeFeeStatus)){toast("Verify the exchange delivery fee as Paid or Waived before dispatching the replacement.","danger");return;}
       if(!provider||!awb){toast("Replacement courier and AWB are required.","danger");return;}
       patch.status="replacement_dispatched"; patch.replacement_provider=provider; patch.replacement_courier_name=provider; patch.replacement_awb=awb; patch.replacement_dispatched_at=now;
     } else if(step==="exchange_dispatched"){
