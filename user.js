@@ -6607,13 +6607,13 @@ function buildOrderStatusTimeline(order) {
 }
 
 async function fetchReturnForOrder(orderId) {
-    if (!supabase || !orderId) return null;
+    if (!supabase || !orderId) return [];
     try {
-        const { data, error } = await supabase.from('returns').select('*').eq('order_id', orderId).order('created_at', { ascending: false }).limit(1).maybeSingle();
-        if (error || !data) return null;
+        const { data, error } = await supabase.from('returns').select('*').eq('order_id', orderId).order('created_at', { ascending: false }).limit(50);
+        if (error || !data) return [];
         return data;
     } catch (e) {
-        return null;
+        return [];
     }
 }
 
@@ -6638,6 +6638,39 @@ function buildReturnStatusTimeline(ret) {
         { label: isEx ? (ret?.replacement_awb ? 'Replacement dispatched · AWB ' + ret.replacement_awb : 'Replacement dispatch pending') : (s === 'refund_pending_transfer' ? 'Refund approved · transfer pending' : 'Refund transferred'), idx: 5 }
     ];
     return stages.map(st => ({ label: st.label, done: currentIdx >= st.idx, active: currentIdx === st.idx }));
+}
+
+function renderReturnStatusCard(ret) {
+    const isExchange = String(ret?.request_type || '').toLowerCase() === 'exchange';
+    const timeline = buildReturnStatusTimeline(ret);
+    const timelineHtml = timeline.map((t, idx) => {
+        const dotColor = t.isCancelled ? '#D6334A' : (t.done ? '#1E9E6B' : '#ccd3da');
+        const nextDone = timeline[idx + 1] && timeline[idx + 1].done;
+        return `<div style="display:flex;align-items:flex-start;gap:10px;">
+            <div style="display:flex;flex-direction:column;align-items:center;">
+                <div style="width:13px;height:13px;border-radius:50%;background:${dotColor};flex-shrink:0;margin-top:2px;"></div>
+                ${idx < timeline.length - 1 ? `<div style="width:2px;flex:1;min-height:20px;background:${t.done && nextDone ? '#1E9E6B' : '#e2e6ea'};"></div>` : ''}
+            </div>
+            <div style="padding-bottom:12px;"><p style="margin:0;font-size:0.8rem;font-weight:${t.done ? '700' : '500'};color:${t.isCancelled ? '#D6334A' : (t.done ? '#2f3542' : '#a4b0be')};">${mfEsc(t.label)}</p></div>
+        </div>`;
+    }).join('');
+    const reasonLabels = {defective:'Defective Product',wrong_item:'Wrong Item Delivered',damaged:'Damaged in Transit',expired:'Expired Product',not_as_described:'Not as Described',quality_issue:'Quality Issue',changed_mind:'Changed Mind'};
+    const status = String(ret?.status || 'pending').replace(/_/g, ' ');
+    const amount = Number(ret?.refund_actual_amount ?? ret?.refund_amount ?? 0);
+    const returnFee = Number(ret?.return_fee_amount || 0);
+    const exchangeFee = Number(ret?.exchange_delivery_fee || 0);
+    return `<div style="background:#fff;border:1px solid #edf0f3;border-radius:14px;padding:15px;margin-bottom:12px;">
+        <h4 style="margin:0 0 4px;font-size:.86rem;color:#2f3542;">${isExchange ? 'Exchange' : 'Return / Refund'} · ${mfEsc(ret?.medicine_name || 'Item')} × ${Number(ret?.quantity || 1)}</h4>
+        <p style="margin:0 0 10px;font-size:.72rem;color:#747d8c;">Request ID: ${mfEsc(String(ret?.id || '').slice(0,8))} · ${mfEsc(reasonLabels[ret?.reason] || ret?.reason || 'Reason not specified')}</p>
+        <div style="display:inline-flex;padding:5px 10px;border-radius:999px;background:#fff1f1;color:#b71c1c;font-size:.7rem;font-weight:700;text-transform:capitalize;margin-bottom:12px;">${mfEsc(status)}</div>
+        ${timelineHtml}
+        ${!isExchange && amount > 0 ? `<p style="margin:2px 0 7px;font-size:.76rem;color:#4b5563;"><b>Refund amount:</b> ₹${amount.toFixed(2)} · ${mfEsc(ret?.refund_status || 'pending')}</p>` : ''}
+        ${returnFee > 0 ? `<p style="margin:2px 0 7px;font-size:.76rem;color:#4b5563;"><b>Return fee:</b> ₹${returnFee.toFixed(2)} · paid by ${mfEsc(ret?.return_fee_payer || 'to be confirmed')}</p>` : ''}
+        ${isExchange && exchangeFee > 0 ? `<p style="margin:2px 0 7px;font-size:.76rem;color:#4b5563;"><b>Replacement delivery fee:</b> ₹${exchangeFee.toFixed(2)} · ${mfEsc(ret?.exchange_fee_status || 'pending')}</p>` : ''}
+        ${ret?.return_awb ? `<p style="margin:2px 0 7px;font-size:.76rem;color:#4b5563;"><b>Return tracking:</b> ${mfEsc(ret.return_courier_name || ret.return_provider || 'Courier')} · AWB ${mfEsc(ret.return_awb)}</p>` : ''}
+        ${isExchange && ret?.replacement_awb ? `<p style="margin:2px 0 0;font-size:.76rem;color:#4b5563;"><b>Replacement tracking:</b> ${mfEsc(ret.replacement_courier_name || ret.replacement_provider || 'Courier')} · AWB ${mfEsc(ret.replacement_awb)}</p>` : ''}
+        ${ret?.admin_notes ? `<p style="margin:8px 0 0;font-size:.72rem;color:#6b7280;"><b>Admin update:</b> ${mfEsc(ret.admin_notes)}</p>` : ''}
+    </div>`;
 }
 
 async function fetchOrderLineItems(orderId) {
@@ -7064,10 +7097,12 @@ window.handleReturnOrder = async function (orderId) {
         const needPhoto = photoReasons.includes(reason);
         $q('#mf-rx-photo-req').textContent = needPhoto ? '(required for this reason)' : '(optional)';
         const exchangeInvalid = picked.some(k => state.sel[k].type === 'exchange') && reason !== 'changed_mind';
-        const ok = picked.length && reason && (!needPhoto || state.photos.length) && $q('#mf-rx-addr').value.trim().length > 5 && !exchangeInvalid;
+        const preferenceReturnInvalid = reason === 'changed_mind' && picked.some(k => state.sel[k].type === 'return');
+        const requestTypeInvalid = exchangeInvalid || preferenceReturnInvalid;
+        const ok = picked.length && reason && (!needPhoto || state.photos.length) && $q('#mf-rx-addr').value.trim().length > 5 && !requestTypeInvalid;
         $q('#mf-rx-submit').disabled = !ok;
         const policyNote = $q('#mf-rx-policy-note');
-        if (policyNote) policyNote.textContent = exchangeInvalid ? 'Exchange is only for preference changes. Damaged, defective, wrong or expired products must be submitted as Return & Refund.' : reason === 'changed_mind' ? 'Preference-only exchange: item must be unused, unopened and undamaged. Customer pays the disclosed reverse pickup and replacement delivery charges.' : 'If the product is damaged, defective, incorrect or expired due to a Merchant-side issue, the Merchant bears the applicable return charge.';
+        if (policyNote) policyNote.textContent = requestTypeInvalid ? (preferenceReturnInvalid ? 'Changed-mind requests can only be submitted as an exchange, not a refund. Choose Exchange or select a product issue reason.' : 'Exchange is only for preference changes. Damaged, defective, wrong or expired products must be submitted as Return & Refund.') : reason === 'changed_mind' ? 'Preference-only exchange: item must be unused, unopened and undamaged. Customer pays the disclosed reverse pickup and replacement delivery charges.' : 'If the product is damaged, defective, incorrect or expired due to a Merchant-side issue, the Merchant bears the applicable return charge.';
         const rc = picked.filter(k => state.sel[k].type === 'return').length, ex = picked.length - rc;
         $q('#mf-rx-summary').textContent = picked.length ? `${rc ? rc + ' return' : ''}${rc && ex ? ' + ' : ''}${ex ? ex + ' exchange' : ''}` : 'Select a product to continue';
     };
@@ -7272,7 +7307,7 @@ window.openOrderDetailModal = async function (orderId) {
         const returnInfo = await computeReturnEligibilityReal(order, items);
         window.__mfReturnInfo = window.__mfReturnInfo || {}; window.__mfReturnInfo[id] = { info: returnInfo, order };
         const canReturnOrExchange = returnInfo.eligible || returnInfo.exchangeEligible;
-        const existingReturn = (canReturnOrExchange || s === 'delivered') ? await fetchReturnForOrder(id) : null;
+        const existingReturns = (canReturnOrExchange || s === 'delivered') ? await fetchReturnForOrder(id) : [];
         if (!document.body.contains(modal)) return; // closed while the return lookup was in flight
 
         const custName = order.customer_name || localStorage.getItem('medi_profile_name') || 'Customer';
@@ -7336,40 +7371,12 @@ window.openOrderDetailModal = async function (orderId) {
             ${showInvoice ? `<button type="button" id="od-invoice-btn" style="flex:1;min-width:100px;background:#57606f;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-file-invoice"></i> Invoice</button>` : ''}
             ${showOtp ? `<button type="button" id="od-otp-btn" style="flex:1;min-width:100px;background:#1E9E6B;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;">View OTP</button>` : ''}
             ${canCancel ? `<button type="button" id="od-cancel-btn" style="flex:1;min-width:100px;background:#ff4d4d;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;">Cancel</button>` : ''}
-            ${canReturnOrExchange && !existingReturn ? `<button type="button" id="od-return-btn" style="flex:1;min-width:100px;background:#D6334A;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-rotate-left"></i> ${returnInfo.eligible && returnInfo.exchangeEligible ? 'Return / Exchange' : (returnInfo.eligible ? 'Return' : 'Exchange')}</button>` : ''}
+            ${canReturnOrExchange && !existingReturns.length ? `<button type="button" id="od-return-btn" style="flex:1;min-width:100px;background:#D6334A;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-rotate-left"></i> ${returnInfo.eligible && returnInfo.exchangeEligible ? 'Return / Exchange' : (returnInfo.eligible ? 'Return' : 'Exchange')}</button>` : ''}
           </div>
 
           ${s === 'cancelled' ? `<div style="background:#fff5f5;border:1px solid #ffd6d6;color:#D6334A;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:0.82rem;font-weight:600;"><i class="fa-solid fa-circle-xmark"></i> This order was cancelled.</div>` : ''}
 
-          ${existingReturn ? (() => {
-              const retTimeline = buildReturnStatusTimeline(existingReturn);
-              const retTimelineHtml = retTimeline.map((t, idx) => {
-                  const dotColor = t.isCancelled ? '#D6334A' : (t.done ? '#1E9E6B' : '#ccd3da');
-                  const nextDone = retTimeline[idx + 1] && retTimeline[idx + 1].done;
-                  return `<div style="display:flex;align-items:flex-start;gap:10px;">
-                      <div style="display:flex;flex-direction:column;align-items:center;">
-                          <div style="width:13px;height:13px;border-radius:50%;background:${dotColor};flex-shrink:0;margin-top:2px;"></div>
-                          ${idx < retTimeline.length - 1 ? `<div style="width:2px;flex:1;min-height:20px;background:${t.done && nextDone ? '#1E9E6B' : '#e2e6ea'};"></div>` : ''}
-                      </div>
-                      <div style="padding-bottom:16px;">
-                          <p style="margin:0;font-size:0.82rem;font-weight:${t.done ? '700' : '500'};color:${t.isCancelled ? '#D6334A' : (t.done ? '#2f3542' : '#a4b0be')};">${t.label}</p>
-                      </div>
-                  </div>`;
-              }).join('');
-              const reasonLabels = {defective:'Defective Product',wrong_item:'Wrong Item Delivered',damaged:'Damaged in Transit',expired:'Expired Product',not_as_described:'Not as Described',quality_issue:'Quality Issue',changed_mind:'Changed Mind'};
-              const reasonLabel = reasonLabels[existingReturn.reason] || existingReturn.reason || 'Return';
-              const statusLower = (existingReturn.status || 'pending').toLowerCase();
-              const nextStepNote = ['rejected','declined'].includes(statusLower) ? ''
-                  : (statusLower === 'refunded' || statusLower === 'completed') ? ''
-                  : existingReturn.return_pickup_date ? '' /* date already shown in the timeline label above */
-                  : `<p style="margin:10px 0 0;font-size:0.72rem;color:#a4b0be;">We'll notify you here as soon as pickup is scheduled.</p>`;
-              return `<div style="background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;">
-                  <h4 style="margin:0 0 4px;font-size:0.85rem;color:#2f3542;">${String(existingReturn.request_type || '').toLowerCase() === 'exchange' ? 'Exchange' : 'Return'} Status</h4>
-                  <p style="margin:0 0 12px;font-size:0.75rem;color:#747d8c;">Reason: ${reasonLabel}</p>
-                  ${retTimelineHtml}
-                  ${nextStepNote}
-              </div>`;
-          })() : ''}
+          ${existingReturns.length ? existingReturns.map(renderReturnStatusCard).join('') : ''}
 
           <div style="background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;">
             <h4 style="margin:0 0 10px;font-size:0.85rem;color:#2f3542;">Order Status</h4>
@@ -7529,7 +7536,7 @@ window.openOrderDetailModal = async function (orderId) {
             const cancelBtn = document.getElementById('od-cancel-btn');
             if (cancelBtn) cancelBtn.addEventListener('click', () => window.handleCancelOrderFlow(id, order.status));
         }
-        if (canReturnOrExchange && !existingReturn) {
+        if (canReturnOrExchange && !existingReturns.length) {
             const returnBtn = document.getElementById('od-return-btn');
             if (returnBtn) returnBtn.addEventListener('click', () => window.handleReturnOrder(id));
         }
