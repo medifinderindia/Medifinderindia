@@ -1452,6 +1452,34 @@ async function loginWithGoogle(roleValue) {
     if (error) showToast("Google Auth Error: " + error.message, "error");
 }
 
+// Facebook OAuth shares the existing role/profile validation and redirect flow.
+// It uses the browser redirect; the Android Google-specific bridge is not reused.
+async function loginWithFacebook(roleValue) {
+    if (!roleValue) {
+        showToast('Please select an account type first.', 'error');
+        return;
+    }
+    localStorage.setItem('selected_role', roleValue);
+    try {
+        sessionStorage.setItem('mf_oauth_role', roleValue);
+        localStorage.setItem('mf_oauth_role', roleValue);
+        sessionStorage.setItem('mf_oauth_pending', '1');
+    } catch (e) {}
+    showAuthCover();
+    const { data, error } = await supabaseClient.auth.signInWithOAuth({
+        provider: 'facebook',
+        options: {
+            redirectTo: window.location.origin + '/auth.html?oauth=facebook',
+            scopes: 'public_profile,email'
+        }
+    });
+    if (error) {
+        hideAuthCover();
+        try { sessionStorage.removeItem('mf_oauth_pending'); } catch (e) {}
+        showToast('Facebook sign-in error: ' + error.message, 'error');
+    }
+}
+
 // ---------------------------------------------------------------------------------------
 // Android APK Google login: Chrome Custom Tab + PKCE + deep link.
 // Only runs inside the APK when it exposes MFAndroid.openOAuth / consumeOAuthResult.
@@ -1729,6 +1757,31 @@ if (googleSignupBtn) {
         loginWithGoogle(roleChecked.value);
     });
 }
+
+// Facebook Login and Sign Up share one Supabase OAuth flow.
+function bindFacebookOAuth(buttonId, roleName, actionLabel) {
+    const button = document.getElementById(buttonId);
+    if (!button) return;
+    button.addEventListener('click', function (e) {
+        e.preventDefault();
+        const selected = document.querySelector('input[name="' + roleName + '"]:checked');
+        if (!selected) {
+            showToast(actionLabel + ': Please select a role first!', 'error');
+            return;
+        }
+        if (roleName === 'signup-role' && selected.value === 'service') {
+            const serviceType = getPendingServiceType();
+            if (!serviceType) {
+                showToast('Please select your service (Nurse, Ambulance Driver, or Phlebotomist).', 'error');
+                return;
+            }
+            localStorage.setItem('selected_service_type', serviceType);
+        }
+        loginWithFacebook(selected.value);
+    });
+}
+bindFacebookOAuth('facebook-btn', 'login-role', 'Login Failed');
+bindFacebookOAuth('facebook-signup-btn', 'signup-role', 'Signup Failed');
 
 const phoneAuthToggle = document.getElementById('phone-auth-toggle');
 if (phoneAuthToggle) {
