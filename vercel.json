@@ -34,7 +34,7 @@
     },
     {
       "source": "/product/:id",
-      "destination": "/user.html"
+      "destination": "/api/shop?r=product&id=:id"
     },
     {
       "source": "/category/:slug",
