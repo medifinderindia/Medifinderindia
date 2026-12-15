@@ -1,6 +1,6 @@
-const STATIC_CACHE = 'medi-static-v29';
-const DYNAMIC_CACHE = 'medi-dynamic-v29';
-const IMAGE_CACHE = 'medi-images-v29';
+const STATIC_CACHE = 'medi-static-v31';
+const DYNAMIC_CACHE = 'medi-dynamic-v30';
+const IMAGE_CACHE = 'medi-images-v30';
 
 // Each URL is cached on its own (allSettled below), so one missing file never
 // breaks the whole precache. Adjust paths here if a file lives elsewhere.
@@ -67,9 +67,9 @@ self.addEventListener('fetch', (event) => {
   // CSS / JS
   if (/\.(css|js)$/i.test(url.pathname)) {
     // versioned file (…?v=abc123): that exact URL never changes -> serve from cache instantly
-    if (url.searchParams.has('v')) { event.respondWith(networkFirstTimeout(request, STATIC_CACHE, 3000, false)); return; }
-    // unversioned file: fresh from network, but never make the user wait more than 3 s
-    event.respondWith(networkFirstTimeout(request, STATIC_CACHE, 3000, false)); return;
+    if (url.searchParams.has('v')) { event.respondWith(cacheFirstVersioned(request, STATIC_CACHE)); return; }
+    // unversioned file: fresh from network, but never make the user wait more than 2.5 s
+    event.respondWith(networkFirstTimeout(request, STATIC_CACHE, 2500, false)); return;
   }
 
   // HTML pages: fresh from network, but never wait more than 2.5 s when a saved copy exists

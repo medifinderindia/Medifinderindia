@@ -25,7 +25,7 @@
     <meta name="twitter:title" content="MediFinder India App - Order Medicines &amp; Healthcare">
     <meta name="twitter:description" content="Order medicines, lab tests, nurse and ambulance services with MediFinder India.">
     <meta name="twitter:image" content="https://medifinderindia.com/og-image.png">
-    <meta name="color-scheme" content="light only">
+    <meta name="color-scheme" content="light dark">
     <script>try{if(localStorage.getItem('mf_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
     <meta name="theme-color" content="#D6334A">
     <meta name="mobile-web-app-capable" content="yes">
@@ -49,25 +49,25 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-regular-400.woff2">
     <!-- stylesheets load without blocking first paint; the boot loader covers the page until the 2 big ones are applied -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
-    <link rel="stylesheet" href="user.min.css?v=20261212-orders-dashboard-v3" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
-    <link rel="stylesheet" href="offer.css?v=bc7fa165" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="campaign-page.css?v=20261211-brandcompact-v1">
-    <link rel="stylesheet" href="btn-loading.css?v=dddee0db" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="ux-final.css?v=lab-ui-final-20261211" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="user.min.css?v=059d664c" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
+    <link rel="stylesheet" href="offer.css?v=196242d3" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="campaign-page.css?v=9b4569ab">
+    <link rel="stylesheet" href="btn-loading.css?v=9704c951" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="ux-final.css?v=249908a1" media="print" onload="this.media='all'">
     <noscript>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-        <link rel="stylesheet" href="user.min.css?v=20261212-orders-dashboard-v3">
-        <link rel="stylesheet" href="offer.css?v=bc7fa165">
-        <link rel="stylesheet" href="btn-loading.css?v=dddee0db">
-        <link rel="stylesheet" href="ux-final.css?v=lab-ui-final-20261211">
+        <link rel="stylesheet" href="user.min.css?v=059d664c">
+        <link rel="stylesheet" href="offer.css?v=196242d3">
+        <link rel="stylesheet" href="btn-loading.css?v=9704c951">
+        <link rel="stylesheet" href="ux-final.css?v=249908a1">
     </noscript>
-    <script src="btn-loading.js?v=135bec08"></script>
+    <script src="btn-loading.js?v=3386d887"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" media="print" onload="this.media='all'">
-    <script src="permission-every.js?v=c0db5117"></script>
+    <script src="permission-every.js?v=efefec8d"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js" defer></script>
     <script src="supabase-constants.js" defer></script>
-<script src="app-env.js?v=b38a28fb"></script>
-<link rel="stylesheet" href="design-system.css?v=4a936fd9">
+<script src="app-env.js?v=3e6894c8"></script>
+<link rel="stylesheet" href="design-system.css?v=c5673466">
 </head>
 <body>
     <div id="mf-boot-loader" role="status" aria-label="Loading">
@@ -84,6 +84,37 @@
             <div class="mf-sk-nav"><i class="mf-sk mf-sk-dot"></i><i class="mf-sk mf-sk-dot"></i><i class="mf-sk mf-sk-dot"></i><i class="mf-sk mf-sk-dot"></i><i class="mf-sk mf-sk-dot"></i></div>
         </div>
     </div>
+
+    <header id="mf-user-desktop-nav" class="mf-user-desktop-bar" aria-label="Desktop navigation">
+      <div class="mf-dnav-inner">
+        <a href="#home" class="mf-dnav-brand" onclick="event.preventDefault(); navigateTo('home');">
+          <img src="favicon.png" alt="MediFinder India">
+          <span>MediFinder <b>India</b></span>
+        </a>
+        <nav class="mf-dnav-links">
+          <button type="button" class="mf-dnav-btn active" data-page="home" onclick="navigateTo('home')"><i class="fa-solid fa-house"></i> Home</button>
+          <button type="button" class="mf-dnav-btn" data-page="shops" onclick="navigateTo('shops')"><i class="fa-solid fa-shop"></i> Shops</button>
+          <button type="button" class="mf-dnav-btn" data-page="doctor-consult" onclick="navigateTo('doctor-consult')"><i class="fa-solid fa-user-doctor"></i> Doctors</button>
+          <button type="button" class="mf-dnav-btn" data-page="lab-test" onclick="navigateTo('lab-test')"><i class="fa-solid fa-flask-vial"></i> Lab Tests</button>
+          <button type="button" class="mf-dnav-btn" data-page="nurse-booking" onclick="navigateTo('nurse-booking')"><i class="fa-solid fa-user-nurse"></i> Nurse</button>
+          <button type="button" class="mf-dnav-btn" data-page="cart" onclick="navigateTo('cart')"><i class="fa-solid fa-bag-shopping"></i> Cart <span class="mf-dnav-badge" id="desktop-cart-badge" style="display:none;">0</span></button>
+          <button type="button" class="mf-dnav-btn" data-page="order" onclick="navigateTo('order')"><i class="fa-solid fa-box"></i> Orders</button>
+          <button type="button" class="mf-dnav-btn" data-page="profile" onclick="navigateTo('profile')"><i class="fa-solid fa-user"></i> Profile</button>
+        </nav>
+        <div class="mf-dnav-actions">
+          <button type="button" class="mf-dnav-coin" id="desktop-coin-pill" onclick="navigateTo('tablet-coin')" title="Tablet Coin Wallet">
+            <span>🪙</span><b id="desktop-coin-balance">0</b>
+          </button>
+          <button type="button" class="mf-dnav-icon" id="desktop-theme-btn" aria-label="Toggle Dark Mode" title="Toggle Light/Dark Mode">
+            <i class="fa-solid fa-moon" id="desktop-theme-icon"></i>
+          </button>
+          <button type="button" class="mf-dnav-icon" id="desktop-noti-btn" onclick="navigateTo('notification')" aria-label="Notifications" title="Notifications">
+            <i class="fa-solid fa-bell"></i>
+            <span class="mf-dnav-badge" id="desktop-noti-badge" style="display:none;">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
 
     <div id="page-home" class="app-page active" data-page="home">
 
@@ -128,7 +159,7 @@
                 </div>
                 <div class="truemeds-search-input-area">
                     <input type="text" id="home-medicine-search" placeholder="Search medicines, health products..." autocomplete="off">
-                    <div class="mf-search-hint" id="mf-search-hint" aria-hidden="true"><span>Search for</span><span class="mf-hint-word-wrap"><span class="mf-hint-word" id="mf-hint-word">Tablets</span></span></div>
+                    <div class="mf-search-hint" id="mf-search-hint" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i><span>Search for</span><span class="mf-hint-word-wrap"><span class="mf-hint-word" id="mf-hint-word">Medicines</span></span></div>
                     <button id="clear-search-btn" class="truemads-clear-btn" style="display: none;"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <div class="truemads-mic-btn" id="voice-search-btn">
@@ -1731,6 +1762,7 @@
       <div class="gps-status" id="lb_gpsStatus">📍 Live location is optional — add it for faster sample collection</div>
       <button type="button" class="lb-gps-btn" id="lb_gpsBtn"><i class="fa-solid fa-location-crosshairs"></i> Add my location</button>
 
+      <div class="dc-coin-earn-note" id="lb_coinEarnNote" style="margin:10px 0;"><i class="fa-solid fa-gift"></i> Earn <b>+10 Tablet Coins</b> when your lab test report is completed</div>
       <button class="confirm-btn" id="lb_confirmBtn">Submit Booking</button>
     </div>
   </div>
@@ -1963,6 +1995,7 @@
           <button class="upi-confirm-back" id="nb_upiConfirmBack" type="button"><i class="fa-solid fa-arrow-left"></i> Go Back</button>
         </div>
       </div>
+      <div class="dc-coin-earn-note" id="nb_coinEarnNote" style="margin-top:10px;"><i class="fa-solid fa-gift"></i> Earn <b>+10 Tablet Coins</b> when your nurse visit is completed</div>
     </div>
   </div>
 </div>
@@ -2235,6 +2268,211 @@
 
 </div>
 
+<div id="page-doctor-consult" class="app-page pg-lab pg-doc">
+<main class="main-content-scrollable">
+
+<div class="ribbon dc-ribbon">
+  <span class="dc-ribbon-main">Verified Chamber Doctors Near You &middot; Live Token Queue &middot; Online or Chamber Pay</span>
+  <span class="sub">Powered by MediFinder India</span>
+</div>
+
+<header>
+<div class="content-wrap">
+<div class="header-top-row">
+  <div class="brand">
+    <button type="button" class="dc-back-icon-btn" id="dc_backBtn" aria-label="Go Back"><i class="fa-solid fa-arrow-left"></i></button>
+    <h1 class="page-title">Doctor Consult</h1>
+  </div>
+  <a href="#" class="back-home-btn" onclick="event.preventDefault(); navigateTo('home');"><i class="fa-solid fa-house"></i> Home</a>
+</div>
+<div class="search-bar">
+  <span class="search-icon"><i class="fa-solid fa-magnifying-glass"></i></span>
+  <input type="text" id="dc_searchInput" placeholder="Search doctor, specialty, or chamber...">
+  <button class="mic-btn" id="dc_micBtn" type="button" title="Search by voice"><i class="fa-solid fa-microphone"></i></button>
+</div>
+<div class="cat-strip" id="dc_catStrip">
+  <a href="#" class="cat-item" data-cat="lab-test">
+    <div class="cat-icon" style="background:#6c5ce7"><i class="fa-solid fa-flask"></i></div>
+    <span>Lab Test</span>
+  </a>
+  <a href="#" class="cat-item active" data-cat="doctor-consult">
+    <div class="cat-icon" style="background:#12b886"><i class="fa-solid fa-user-doctor"></i></div>
+    <span>Doctor Consult</span>
+  </a>
+  <a href="#" class="cat-item" data-cat="nurse-booking">
+    <div class="cat-icon" style="background:#e8917a"><i class="fa-solid fa-user-nurse"></i></div>
+    <span>Nurse Booking</span>
+  </a>
+  <a href="#" class="cat-item" data-cat="body-checkup">
+    <div class="cat-icon" style="background:#f0616e"><i class="fa-solid fa-heart-pulse"></i></div>
+    <span>Body Checkup</span>
+  </a>
+  <a href="#" class="cat-item" data-cat="ambulance">
+    <div class="cat-icon" style="background:#e5383b"><i class="fa-solid fa-truck-medical"></i></div>
+    <span>Ambulance</span>
+  </a>
+  <a href="#" class="cat-item" data-cat="tablet-coin">
+    <div class="cat-icon" style="background:#ffa502"><i class="fa-solid fa-coins"></i></div>
+    <span>Tablet Coin</span>
+  </a>
+</div>
+</div>
+</header>
+
+<div class="dc-tabs-wrap">
+  <nav class="svc-tabs dc-segmented-tabs" data-svc="doc" role="tablist" aria-label="Doctor Consult Views">
+    <button type="button" class="svc-tab active" data-tab="book" role="tab" aria-selected="true"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i><span>Doctors</span></button>
+    <button type="button" class="svc-tab" data-tab="history" role="tab" aria-selected="false"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>My Bookings</span></button>
+  </nav>
+</div>
+
+<div class="content-wrap">
+  <div class="dc-hero-stats" id="dc_heroStats">
+    <span><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Verified Chamber Doctors</span>
+    <span><i class="fa-solid fa-ticket" aria-hidden="true"></i> Live Token Queue</span>
+    <span><i class="fa-solid fa-wallet" aria-hidden="true"></i> Pay Online or at Chamber</span>
+    <span><i class="fa-solid fa-coins" aria-hidden="true"></i> +10 Tablet Coins / Visit</span>
+  </div>
+  <div class="pincode-bar dc-loc-bar">
+    <div class="dc-loc-input-wrap">
+      <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+      <input type="text" id="dc_pincodeInput" placeholder="Enter 6-digit pincode for nearby chambers" inputmode="numeric" maxlength="6" autocomplete="postal-code" aria-label="6-digit pincode">
+    </div>
+    <div class="dc-loc-actions">
+      <button type="button" id="dc_pincodeBtn" class="dc-check-btn">Check</button>
+      <button type="button" class="dc-gps-pill" id="dc_gpsBtn"><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Near Me</button>
+    </div>
+    <span class="pincode-note" id="dc_locNote">Tap Near Me or enter your pincode to see nearby chamber doctors, sitting days &amp; timings.</span>
+  </div>
+
+  <div class="dc-filter-wrap">
+    <div class="dc-bms-datebar" id="dc_topDateBar" aria-label="Select appointment date">
+      <div class="dc-bms-datehead">
+        <span><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Select Appointment Date</span>
+        <small id="dc_topDateLabel">Next 30 Days &middot; Instant Token</small>
+      </div>
+      <div class="dc-bms-date-strip" id="dc_topDateStrip" role="tablist"></div>
+    </div>
+    <div class="dc-chip-row" id="dc_specialtyChips" aria-label="Filter by specialty">
+      <button type="button" class="dc-chip active" data-spec="all">All Specialties</button>
+      <button type="button" class="dc-chip" data-spec="General Physician">General Physician</button>
+      <button type="button" class="dc-chip" data-spec="Pediatrician">Child / Pediatric</button>
+      <button type="button" class="dc-chip" data-spec="Gynecologist">Gynecologist</button>
+      <button type="button" class="dc-chip" data-spec="Cardiologist">Cardiologist</button>
+      <button type="button" class="dc-chip" data-spec="Dermatologist">Skin / Derma</button>
+      <button type="button" class="dc-chip" data-spec="Orthopedic">Orthopedic</button>
+      <button type="button" class="dc-chip" data-spec="ENT">ENT</button>
+      <button type="button" class="dc-chip" data-spec="Dentist">Dentist</button>
+    </div>
+  </div>
+
+  <div class="section-title dc-section-head">
+    <div class="dc-section-heading">
+      <h2>Nearby Chamber Doctors</h2>
+      <p id="dc_resultsSub">Check specialty, visiting days, chamber timings &amp; book your token</p>
+    </div>
+    <button type="button" class="my-bookings-btn" id="dc_myBookingsBtn"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> My Bookings</button>
+  </div>
+
+  <div class="grid dc-grid" id="dc_doctorGrid"></div>
+</div>
+
+<div id="dc_histWrap">
+  <div class="section-title dc-section-head">
+    <div class="dc-section-heading">
+      <h2>My Doctor Appointments</h2>
+      <p>Your chamber tokens, schedule details &amp; payment status</p>
+    </div>
+    <button type="button" class="my-bookings-btn dc-hist-back-btn" id="dc_histBackBtn"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Doctors</button>
+  </div>
+  <div id="dc_bookingsList" class="dc-hist-list"></div>
+</div>
+
+<footer>&copy; MediFinder India &middot; Verified Chamber Doctor Network</footer>
+</main>
+
+<div class="overlay" id="dc_overlay">
+  <div class="sheet">
+    <div class="sheet-header">
+      <div class="dc-sheet-title-wrap">
+        <button type="button" class="dc-sheet-back" id="dc_sheetBackBtn" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></button>
+        <h3 id="dc_sheetTitle">Doctor Chamber Details</h3>
+      </div>
+      <button type="button" class="close-x" id="dc_closeX">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div id="dc_doctorSummary" class="dc-summary-card"></div>
+
+      <div class="field-group-title">Chamber Weekly Schedule</div>
+      <div id="dc_weeklySchedule" class="dc-week-list"></div>
+
+      <div class="field-group-title">1. Select Sitting Date</div>
+      <div id="dc_dateChips" class="dc-date-chips"></div>
+      <div class="field" style="margin-top:8px;">
+        <label for="dc_bookDate">Or pick another sitting date</label>
+        <input type="date" id="dc_bookDate">
+      </div>
+
+      <div class="field-group-title">2. Select Session &amp; Token Time Slot</div>
+      <div id="dc_sessionChips" class="dc-session-chips"></div>
+      <div id="dc_slotStatus" class="gps-status">Select a sitting date to view available tokens and time slots.</div>
+      <div class="dc-slot-legend" id="dc_slotLegend">
+        <span><i class="dc-dot avail"></i> Available</span>
+        <span><i class="dc-dot sel"></i> Selected</span>
+        <span><i class="dc-dot booked"></i> Booked / Passed</span>
+      </div>
+      <div class="dc-chamber-stage"><i class="fa-solid fa-stethoscope"></i> Chamber Queue Order · Sequential Token Slots</div>
+      <div id="dc_slotGrid" class="dc-slot-grid"></div>
+
+      <div class="field-group-title">3. Patient Details</div>
+      <div class="field"><label for="dc_patientName">Patient Full Name *</label><input type="text" id="dc_patientName" placeholder="e.g. Ramesh Das"></div>
+      <div class="row2">
+        <div class="field"><label for="dc_patientPhone">Mobile Number *</label><input type="tel" id="dc_patientPhone" maxlength="10" inputmode="numeric" placeholder="10-digit mobile"></div>
+        <div class="field"><label for="dc_patientAge">Age (optional)</label><input type="number" id="dc_patientAge" min="0" max="120" placeholder="e.g. 38"></div>
+      </div>
+      <div class="field">
+        <label>Gender (optional)</label>
+        <div class="dc-gender-row" id="dc_genderRow">
+          <button type="button" class="dc-gender-opt" data-val="Male">Male</button>
+          <button type="button" class="dc-gender-opt" data-val="Female">Female</button>
+          <button type="button" class="dc-gender-opt" data-val="Other">Other</button>
+        </div>
+      </div>
+      <div class="field"><label for="dc_symptoms">Symptoms / Visit Reason (optional)</label><textarea id="dc_symptoms" rows="2" placeholder="e.g. Fever since 2 days, follow-up checkup..."></textarea></div>
+      <div class="field">
+        <label>Old Prescription / Report (optional)</label>
+        <div class="rx-upload" id="dc_rxUploadBox"><i class="fa-solid fa-file-arrow-up"></i> Tap to attach prescription or report</div>
+        <input type="file" id="dc_rxFileInput" accept="image/*,.pdf" style="display:none;">
+      </div>
+
+      <div class="field-group-title">4. Fee &amp; Payment Choice</div>
+      <div class="dc-coin-row" id="dc_coinRow" style="display:none;">
+        <div class="dc-coin-info">
+          <b><i class="fa-solid fa-coins" style="color:#f59e0b;"></i> Tablet Coins</b>
+          <small id="dc_coinStatus">Balance: 0 coins</small>
+        </div>
+        <button type="button" class="dc-coin-btn" id="dc_coinToggleBtn">Use Coins</button>
+      </div>
+      <div class="dc-fee-box" id="dc_feeBox">
+        <div class="dc-fee-line"><span>Consultation Fee</span><b id="dc_feeConsult">₹0</b></div>
+        <div class="dc-fee-line" id="dc_feePlatRow" style="display:none;"><span>Platform / Booking Fee</span><b id="dc_feePlat">₹0</b></div>
+        <div class="dc-fee-line dc-coin-save" id="dc_feeCoinRow" style="display:none;"><span>Tablet Coin Discount</span><b id="dc_feeCoin">-₹0</b></div>
+        <div class="dc-fee-total"><span>Total Payable</span><b id="dc_feeTotal">₹0</b></div>
+        <div class="dc-coin-earn-note"><i class="fa-solid fa-gift"></i> Earn <b>+10 Tablet Coins</b> after visit completion</div>
+      </div>
+      <div class="pay-options" id="dc_payOptions" style="margin-top:10px;">
+        <div class="pay-option selected" id="dc_payOnline" data-method="online"><i class="fa-solid fa-mobile-screen-button"></i><br>Online Pay (UPI)</div>
+        <div class="pay-option" id="dc_payChamber" data-method="pay_at_chamber"><i class="fa-solid fa-hospital-user"></i><br>Pay at Chamber</div>
+      </div>
+
+      <button type="button" class="confirm-btn" id="dc_confirmBtn" style="margin-top:14px;">Book Token</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="dc_toast"></div>
+</div>
+
     <nav class="bottom-nav" id="bottom-nav" aria-label="Primary navigation">
         <button type="button" class="nav-item active" data-page="home" onclick="navigateTo('home')">
             <span class="nav-icon"><i class="fas fa-home"></i></span>
@@ -2258,13 +2496,13 @@
         </button>
     </nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
-    <script src="prod-utils.js?v=00ded7fb" defer></script>
-    <script src="user.js?v=20261212-sponsored-engagement-v2" defer></script>
+    <script src="prod-utils.js?v=620c7e39" defer></script>
+    <script src="user.js?v=48c067c0" defer></script>
     <script src="ux-final.js?v=346553eb" defer></script>
-<script src="offer.js?v=ee17ca87" defer></script>
-<script src="campaign-page.js?v=20261211-sponsored-banner-home-v2" defer></script>
-<script src="app-settings.js?v=dfe01d34" defer></script>
-<script src="push-notifications.js?v=81cb258c" defer></script>
+<script src="offer.js?v=2fa54b02" defer></script>
+<script src="campaign-page.js?v=4c1ae7d7" defer></script>
+<script src="app-settings.js?v=085c0bae" defer></script>
+<script src="push-notifications.js?v=9226bf7f" defer></script>
 
 </body>
 </html>

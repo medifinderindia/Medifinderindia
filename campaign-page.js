@@ -5,9 +5,9 @@
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var sb = function () { return window.supabaseClient || null; };
-  var PAGES = ['home', 'shops', 'cart', 'order', 'profile', 'notification', 'lab-test', 'nurse-booking', 'ambulance', 'tablet-coin', 'prescriptions'];
-  var SERVICE_PAGE = { nurse: 'nurse-booking', lab: 'lab-test', ambulance: 'ambulance' };   // existing booking flows; blood has none, so it is not rendered
-  var SERVICE_ICON = { nurse: 'fa-user-nurse', lab: 'fa-flask-vial', ambulance: 'fa-truck-medical' };
+  var PAGES = ['home', 'shops', 'cart', 'order', 'profile', 'notification', 'lab-test', 'doctor-consult', 'nurse-booking', 'ambulance', 'tablet-coin', 'prescriptions'];
+  var SERVICE_PAGE = { nurse: 'nurse-booking', lab: 'lab-test', ambulance: 'ambulance', doctor: 'doctor-consult' };   // existing booking flows; blood has none, so it is not rendered
+  var SERVICE_ICON = { nurse: 'fa-user-nurse', lab: 'fa-flask-vial', ambulance: 'fa-truck-medical', doctor: 'fa-user-doctor' };
   var TIERS = [['presented_by', 'Presented by'], ['powered_by', 'Powered by'], ['co_powered_by', 'Co-powered by'], ['associate', 'Associate sponsors']];
   var st = { ref: null, data: null, offset: 0, cat: 'all', q: '', view: 'main', ret: 'home', timer: null, token: 0, tracked: {} };
 

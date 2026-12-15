@@ -28,22 +28,23 @@
       var params=new URLSearchParams(location.search);
       var draftId=params.get("draft_id")||"";
       var serviceDraftId=params.get("service_draft_id")||"";
-      var isService=!!serviceDraftId;
-      var returnId=serviceDraftId||draftId;
+      var doctorDraftId=params.get("doctor_draft_id")||"";
+      var returnId=doctorDraftId||serviceDraftId||draftId;
+      var paramName=doctorDraftId?"doctor_draft_id":(serviceDraftId?"service_draft_id":"draft_id");
       var link=document.getElementById("return-link");
-      if(returnId) link.href="/user.html?mf_payment_return=1&"+(isService?"service_draft_id=":"draft_id=")+encodeURIComponent(returnId);
+      if(returnId) link.href="/user.html?mf_payment_return=1&"+paramName+"="+encodeURIComponent(returnId)+(doctorDraftId?"#doctor-consult":"");
       if(returnId && "BroadcastChannel" in window){
         try{
           var channel=new BroadcastChannel("mf-famgateway-return");
-          channel.postMessage({type:"payment-return",draft_id:draftId,service_draft_id:serviceDraftId});
+          channel.postMessage({type:"payment-return",draft_id:draftId,service_draft_id:serviceDraftId,doctor_draft_id:doctorDraftId});
           channel.close();
         }catch(e){}
       }
       // Return to this same MediFinder origin with the exact pending draft.
       // The checkout then performs authenticated server-side payment verification.
-      if(draftId){
+      if(draftId || doctorDraftId){
         setTimeout(function(){
-          location.replace("/user.html?mf_payment_return=1&draft_id="+encodeURIComponent(draftId));
+          location.replace("/user.html?mf_payment_return=1&"+paramName+"="+encodeURIComponent(returnId)+(doctorDraftId?"#doctor-consult":""));
         },650);
       }
     })();

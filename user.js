@@ -938,12 +938,16 @@ function timeAgoLabel(dateStr) {
 }
 
 function updateNotiBadge() {
-    const badge = document.getElementById('noti-badge');
-    if (!badge) return;
     const unreadCount = systemNotifications.filter(n => !n.is_read).length;
-    // Numeric pill: 1, 2, 3 ... 10, then "10+" for anything above 10.
-    badge.textContent = unreadCount > 10 ? '10+' : String(unreadCount);
-    badge.style.display = unreadCount > 0 ? 'flex' : 'none';
+    const text = unreadCount > 10 ? '10+' : String(unreadCount);
+    const vis = unreadCount > 0 ? 'flex' : 'none';
+    ['noti-badge', 'desktop-noti-badge'].forEach(id => {
+        const badge = document.getElementById(id);
+        if (!badge) return;
+        // Numeric pill: 1, 2, 3 ... 10, then "10+" for anything above 10.
+        badge.textContent = text;
+        badge.style.display = vis;
+    });
 }
 
 function renderNotificationDropdown(notiDropdown) {
@@ -5126,6 +5130,17 @@ function updateCartNavBadge() {
             sdBadge.style.display = 'flex';
         } else {
             sdBadge.style.display = 'none';
+        }
+    }
+
+    const desktopCartBadge = document.getElementById('desktop-cart-badge');
+    if (desktopCartBadge) {
+        if (totalQty > 0) {
+            desktopCartBadge.textContent = totalQty > 99 ? '99+' : String(totalQty);
+            desktopCartBadge.style.display = 'inline-flex';
+        } else {
+            desktopCartBadge.textContent = '';
+            desktopCartBadge.style.display = 'none';
         }
     }
 }
@@ -10796,7 +10811,7 @@ function initServicesMenu() {
                     navigateTo('nurse-booking');
                     break;
                 case 'doctor':
-                    showToast('This service is not available right now. Please try after a few days.', 'warning');
+                    navigateTo('doctor-consult');
                     break;
                 case 'checkup':
                     showToast('This service is not available right now. Please try after a few days.', 'warning');
@@ -10958,20 +10973,23 @@ async function loadMyCouponsAndOffers() {
 (function () {
     const PAGE_IDS = {
         home: 'page-home', shops: 'page-shops', order: 'page-order', cart: 'page-cart', profile: 'page-profile', notification: 'page-notification',
-        'lab-test': 'page-lab-test', 'nurse-booking': 'page-nurse-booking', 'ambulance': 'page-ambulance', 'tablet-coin': 'page-tablet-coin',
+        'lab-test': 'page-lab-test', 'doctor-consult': 'page-doctor-consult', 'nurse-booking': 'page-nurse-booking', 'ambulance': 'page-ambulance', 'tablet-coin': 'page-tablet-coin',
         'product-detail': 'page-product-detail', 'shop-detail': 'page-shop-detail',
         'prescriptions': 'page-prescriptions', 'campaign': 'page-campaign'    };
 
     function setActiveNavIcon(page) {
-        document.querySelectorAll('#bottom-nav .nav-item').forEach(function (item) {
+        document.querySelectorAll('#bottom-nav .nav-item, #mf-user-desktop-nav .mf-dnav-btn[data-page]').forEach(function (item) {
             item.classList.toggle('active', item.dataset.page === page);
         });
     }
 
-    window.navigateTo = function (page, anchorId) {
+    window.navigateTo = function (page, anchorId, opts) {
         const enteringInstrument = page === 'instrument';
         const targetPage = enteringInstrument ? 'home' : page;
         if (!PAGE_IDS[targetPage]) return;
+
+        const prevEl = document.querySelector('.app-page.active');
+        const prevId = prevEl ? prevEl.id : '';
 
         if (window.__instrumentModeActive && !enteringInstrument && typeof setInstrumentMode === 'function') {
             setInstrumentMode(false);
@@ -11017,7 +11035,16 @@ async function loadMyCouponsAndOffers() {
         if (scrollEl) scrollEl.scrollTop = 0;
 
         window.scrollTo(0, 0);
-        try { if (page === 'campaign' && window.MFCampaign) { var __cr = (location.hash.match(/^#campaign\/.+/) || [])[0]; if (__cr) history.replaceState(history.state, '', __cr); } else { history.replaceState(null, '', '#' + page); } } catch (e) {}
+        try {
+            if (page === 'campaign' && window.MFCampaign) {
+                var __cr = (location.hash.match(/^#campaign\/.+/) || [])[0];
+                if (__cr) history.replaceState(history.state, '', __cr);
+            } else if (!(opts && opts.fromPopstate) && prevId && prevId !== PAGE_IDS[targetPage]) {
+                history.pushState({ mfPage: page }, '', '#' + page);
+            } else {
+                history.replaceState({ mfPage: page }, '', '#' + page);
+            }
+        } catch (e) {}
         // Every page re-syncs with Supabase each time it is opened (SPA: nothing reloads on its own)
         try { window.dispatchEvent(new CustomEvent('mf:page-enter', { detail: { page: targetPage } })); } catch (e) {}
 
@@ -11035,10 +11062,24 @@ async function loadMyCouponsAndOffers() {
         }
     };
 
+    window.addEventListener('popstate', function (e) {
+        const dcOv = document.getElementById('dc_overlay');
+        if (dcOv && dcOv.classList.contains('active')) {
+            dcOv.classList.remove('active');
+            return;
+        }
+        const st = e && e.state ? e.state : null;
+        if (st && (st.sheet || st.detailsSheet || st.rateSheet || st.bookingsSheet)) return;
+        const h = (st && st.mfPage) || (window.location.hash || '').replace('#', '') || 'home';
+        if (PAGE_IDS[h] || h === 'instrument') {
+            window.navigateTo(h, null, { fromPopstate: true });
+        }
+    });
+
     // push notification tap / app shortcut while the app is already open: only the #hash changes
     window.addEventListener('hashchange', function () {
         const h = (window.location.hash || '').replace('#', '');
-        if (h && (PAGE_IDS[h] || h === 'instrument')) window.navigateTo(h);
+        if (h && (PAGE_IDS[h] || h === 'instrument')) window.navigateTo(h, null, { fromPopstate: true });
     });
 
     document.addEventListener('DOMContentLoaded', function () {
@@ -11052,10 +11093,9 @@ async function loadMyCouponsAndOffers() {
         if (!link) return;
         const key = link.getAttribute('data-cat');
         e.preventDefault();
-        // Doctor Consult / Body Checkup aren't built yet — same "not
-        // available" message as the matching Home quick-service tiles,
-        // instead of silently doing nothing when tapped from here.
-        if (key === 'doctor-consult' || key === 'body-checkup') {
+        // Body Checkup isn't built yet — same "not available" message as the
+        // matching Home quick-service tile, instead of silently doing nothing.
+        if (key === 'body-checkup') {
             if (typeof showToast === 'function') showToast('This service is not available right now. Please try after a few days.', 'warning');
             return;
         }
@@ -11473,8 +11513,10 @@ function getLocation(){
     { enableHighAccuracy:true, timeout:10000 }
   );
 }
-document.getElementById("lb_gpsBtnTop").addEventListener("click", getLocation);
-document.getElementById("lb_gpsBtn").addEventListener("click", getLocation);
+var _lbGpsTop = document.getElementById("lb_gpsBtnTop");
+if (_lbGpsTop) _lbGpsTop.addEventListener("click", getLocation);
+var _lbGpsBtn = document.getElementById("lb_gpsBtn");
+if (_lbGpsBtn) _lbGpsBtn.addEventListener("click", getLocation);
 
 async function uploadPrescription(file, userId){
   const ext = file.name.split('.').pop();
@@ -12914,6 +12956,9 @@ const earnTasks = [
   { id:"milestone_5",       icon:"🏆", title:"Loyalty Milestone",        desc:"One-time bonus on your 5th delivered order.",                   reward:30, auto:true },
   { id:"daily_checkin",     icon:"📅", title:"Daily Check-in",           desc:"Tap once a day to collect a small bonus.",                       reward:2,  auto:false },
   { id:"profile_complete",  icon:"✅", title:"Complete Your Profile",    desc:"One-time bonus for adding your address and verified phone.",    reward:10, auto:false },
+  { id:"doctor_consult",    icon:"\uD83E\uDE7A", title:"Doctor Chamber Visit",     desc:"Earn +10 coins after every completed doctor appointment.",       reward:10, auto:true },
+  { id:"lab_test",          icon:"\uD83E\uDDEA", title:"Lab Test Booking",         desc:"Earn +10 coins when your lab test is completed or report ready.",reward:10, auto:true },
+  { id:"nurse_booking",     icon:"\uD83D\uDC69\u200D\u2695\uFE0F", title:"Home Nurse Service",       desc:"Earn +10 coins after every completed nurse visit.",             reward:10, auto:true },
 ];
 
 const sbClient = supabase;
@@ -12947,6 +12992,8 @@ function setBalanceDisplay(v){
   _tcBalance = v;
   const el = document.getElementById("tc_balanceText");
   if(el) el.textContent = v;
+  const dCoin = document.getElementById("desktop-coin-balance");
+  if(dCoin) dCoin.textContent = v;
 }
 function getHistory(){ return _tcHistory; }
 
@@ -12980,7 +13027,7 @@ function renderEarnGrid(){
     let statusHtml, btnHtml = "";
     if(task.auto){
       const done = _tcClaimedOnceIds.has(task.id);
-      const isRepeatable = task.id.startsWith("order_"); // order-tier rules can be earned again on future orders
+      const isRepeatable = task.id.startsWith("order_") || task.id === "doctor_consult" || task.id === "lab_test" || task.id === "nurse_booking"; // order-tier and service bookings earn on every completed visit/order
       statusHtml = (done && !isRepeatable)
         ? `<span class="cooldown-note">✅ Already earned</span>`
         : `<span class="cooldown-note">🔄 Credited automatically</span>`;
@@ -13320,6 +13367,8 @@ async function mfCoinLoadBalance() {
         if (error) throw error;
         coinWalletBalance = Math.max(0, Number(data?.coins) || 0);
         coinWalletLoaded = true;
+        const dCoin = document.getElementById('desktop-coin-balance');
+        if (dCoin) dCoin.textContent = coinWalletBalance;
         if (localStorage.getItem('mf_coin_mode') === '1' && coinWalletBalance > 0) coinUseApplied = coinWalletBalance;
         if (typeof recalculateBill === 'function') recalculateBill();
     } catch (e) {
@@ -13329,7 +13378,7 @@ async function mfCoinLoadBalance() {
     }
 }
 window.addEventListener('mf:auth', () => { coinWalletLoaded = false; coinWalletBalance = 0; });
-window.addEventListener('mf:coins-changed', () => { coinWalletLoaded = 'loading'; mfCoinLoadBalance(); });
+window.addEventListener('mf:coins-changed', () => { coinWalletLoaded = 'loading'; mfCoinLoadBalance(); if (typeof tcLoadWallet === 'function') tcLoadWallet(); });
 window.addEventListener('mf:page-enter', (e) => { if (e.detail && e.detail.page === 'cart') { coinWalletLoaded = false; coinWalletBalance = 0; mfCoinLoadBalance(); } });
 function mfCoinRefreshUI(cap, applied) {
     const box = document.getElementById('coin-box');
@@ -13460,6 +13509,7 @@ async function nurseDownloadReceipt(b) {
   }
   wire('page-lab-test', 'lab');
   wire('page-nurse-booking', 'nurse');
+  wire('page-doctor-consult', 'doc');
 
   // Nurse: copy every still-running booking card into the "Live Booking" block on the main tab.
   var wrap = document.getElementById('nb_bookingsWrap');
@@ -13709,15 +13759,27 @@ window.addEventListener('resize', function () { try { mfFitSponsoredSlide(); } c
         try { localStorage.setItem('mf_theme', t); } catch (e) {}
         const cb = document.getElementById('theme-toggle-input');
         if (cb) cb.checked = (t === 'dark');
+        const dIcon = document.getElementById('desktop-theme-icon');
+        if (dIcon) dIcon.className = t === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
     }
     function initTheme() {
         const cb = document.getElementById('theme-toggle-input');
-        if (!cb) return;
         let cur = 'light'; try { cur = localStorage.getItem('mf_theme') === 'dark' ? 'dark' : 'light'; } catch (e) {}
-        cb.checked = cur === 'dark';
-        cb.addEventListener('change', () => applyTheme(cb.checked ? 'dark' : 'light'));
-        const row = document.getElementById('theme-toggle-row');
-        if (row) row.addEventListener('click', (e) => { if (!e.target.closest('.mf-theme-switch')) { cb.checked = !cb.checked; applyTheme(cb.checked ? 'dark' : 'light'); } });
+        if (cb) {
+            cb.checked = cur === 'dark';
+            cb.addEventListener('change', () => applyTheme(cb.checked ? 'dark' : 'light'));
+            const row = document.getElementById('theme-toggle-row');
+            if (row) row.addEventListener('click', (e) => { if (!e.target.closest('.mf-theme-switch')) { cb.checked = !cb.checked; applyTheme(cb.checked ? 'dark' : 'light'); } });
+        }
+        const dIcon = document.getElementById('desktop-theme-icon');
+        if (dIcon) dIcon.className = cur === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+        const dBtn = document.getElementById('desktop-theme-btn');
+        if (dBtn) {
+            dBtn.addEventListener('click', () => {
+                const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+                applyTheme(isDark ? 'light' : 'dark');
+            });
+        }
     }
 
     const TEXTY = /^(text|search|tel|email|number|password|url|date|time|)$/i;
@@ -13924,4 +13986,1283 @@ window.addEventListener("load", () => {
     finally{history.replaceState({},document.title,location.pathname+location.hash);}
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(verifyReturnedServiceDraft,500));else setTimeout(verifyReturnedServiceDraft,500);
+})();
+
+/* ===== MediFinder Nearby Chamber Doctor Discovery & Token Booking ===== */
+(function () {
+  'use strict';
+  if (window.__mfDoctorConsultBound) return;
+  window.__mfDoctorConsultBound = true;
+
+  var DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var FN_URL = 'https://rnpbglinkpsikeszcjcl.supabase.co/functions/v1/doctor-booking-payment';
+
+  var state = {
+    lat: null,
+    lng: null,
+    pincode: '',
+    specialty: 'all',
+    selectedTopDate: '',
+    search: '',
+    rawItems: [],
+    items: [],
+    loading: false,
+    loadError: '',
+    hasFetchedOnce: false,
+    activeDoc: null,
+    selectedDate: '',
+    selectedSchedule: null,
+    selectedSlot: null,
+    slotsPayload: null,
+    paymentMethod: 'online',
+    gender: '',
+    coinBalance: 0,
+    useCoins: false,
+    submitting: false,
+    pollingDraftId: null
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function money(n) {
+    var num = Number(n || 0);
+    return '₹' + (Number.isInteger(num) ? num : num.toFixed(2));
+  }
+  function getClient() {
+    if (window.supabaseClient) return window.supabaseClient;
+    try { if (typeof supabase !== 'undefined' && supabase && typeof supabase.rpc === 'function') return supabase; } catch (e) {}
+    return null;
+  }
+  function toast(msg, kind) {
+    var el = $('dc_toast');
+    if (el) {
+      el.textContent = msg;
+      el.style.background = kind === 'error' ? '#b81c2e' : (kind === 'success' ? '#0a7d3b' : '#1e293b');
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(function () { el.classList.remove('show'); }, 3200);
+    } else if (typeof window.showToast === 'function') {
+      window.showToast(msg, kind || 'info');
+    }
+  }
+  function istNow() {
+    var now = new Date();
+    var utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+    return new Date(utc + (5.5 * 3600000));
+  }
+  function isoDate(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function parseIsoDate(iso) {
+    var p = String(iso || '').split('-');
+    if (p.length !== 3) return null;
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+  function formatPrettyDate(iso) {
+    if (!iso) return '—';
+    var d = parseIsoDate(iso);
+    if (!d || isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+  }
+  function mapUrlFor(doc) {
+    if (doc.chamber_lat != null && doc.chamber_lng != null) {
+      return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(doc.chamber_lat + ',' + doc.chamber_lng);
+    }
+    var q = [doc.chamber_name, doc.chamber_address, doc.chamber_city, doc.chamber_pincode].filter(Boolean).join(', ');
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+  }
+  function renderTopDateStrip() {
+    var strip = $('dc_topDateStrip');
+    var labelEl = $('dc_topDateLabel');
+    if (!strip) return;
+    var base = istNow();
+    if (!state.selectedTopDate) state.selectedTopDate = isoDate(base);
+
+    var hasLiveDoctors = state.rawItems.length > 0;
+    var cards = ['<button type="button" class="dc-bms-date is-all' + (state.selectedTopDate === 'all' ? ' active' : '') + (!hasLiveDoctors ? ' is-neutral' : '') + '" data-top-date="all">' +
+      '<span class="dc-bms-dow">ALL</span>' +
+      '<span class="dc-bms-num"><i class="fa-regular fa-calendar" style="font-size:15px;"></i></span>' +
+      '<span class="dc-bms-mon">DATES</span>' +
+      '<span class="dc-bms-dot"></span>' +
+    '</button>'];
+
+    for (var i = 0; i < 30; i++) {
+      var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+      var iso = isoDate(d);
+      var dow = d.getDay();
+      var dowLabel = i === 0 ? 'TODAY' : (i === 1 ? 'TOM' : DAYS_SHORT[dow].toUpperCase());
+      var hasDocs = hasLiveDoctors && state.rawItems.some(function (doc) {
+        return Array.isArray(doc.schedules) && doc.schedules.some(function (s) { return Number(s.day_of_week) === dow; });
+      });
+      var cls = 'dc-bms-date' +
+        (state.selectedTopDate === iso ? ' active' : '') +
+        (!hasLiveDoctors ? ' is-neutral' : (!hasDocs ? ' is-empty' : ''));
+      cards.push('<button type="button" class="' + cls + '" data-top-date="' + esc(iso) + '" aria-pressed="' + (state.selectedTopDate === iso ? 'true' : 'false') + '">' +
+        '<span class="dc-bms-dow">' + esc(dowLabel) + '</span>' +
+        '<span class="dc-bms-num">' + esc(String(d.getDate()).padStart(2, '0')) + '</span>' +
+        '<span class="dc-bms-mon">' + esc(MONTHS_SHORT[d.getMonth()]) + '</span>' +
+        '<span class="dc-bms-dot"></span>' +
+      '</button>');
+    }
+    strip.innerHTML = cards.join('');
+
+    if (labelEl) {
+      labelEl.textContent = state.selectedTopDate === 'all'
+        ? 'Next 30 Days · All Sittings'
+        : formatPrettyDate(state.selectedTopDate);
+    }
+  }
+  function applyTopDateFilter() {
+    if (!state.selectedTopDate || state.selectedTopDate === 'all') {
+      state.items = state.rawItems.slice();
+    } else {
+      var d = parseIsoDate(state.selectedTopDate);
+      var dow = d ? d.getDay() : null;
+      state.items = dow == null ? state.rawItems.slice() : state.rawItems.filter(function (doc) {
+        return Array.isArray(doc.schedules) && doc.schedules.some(function (s) { return Number(s.day_of_week) === dow; });
+      });
+    }
+    var sub = $('dc_resultsSub');
+    if (sub) {
+      if (state.loadError) {
+        sub.textContent = 'Unable to reach chamber directory right now';
+      } else if (state.items.length) {
+        sub.textContent = state.items.length + ' verified doctor chamber' + (state.items.length === 1 ? '' : 's') +
+          (state.selectedTopDate !== 'all' ? (' sitting on ' + formatPrettyDate(state.selectedTopDate)) : ' available');
+      } else if (state.rawItems.length && state.selectedTopDate !== 'all') {
+        sub.textContent = 'No doctors sitting on ' + formatPrettyDate(state.selectedTopDate) + ' — try another date or All Dates';
+      } else {
+        sub.textContent = 'Check specialty, visiting days, chamber timings & book your token';
+      }
+    }
+    renderTopDateStrip();
+    renderDoctors();
+  }
+
+  function renderDoctorSkeletons() {
+    var one = '<article class="card dc-card dc-skel" aria-hidden="true">' +
+      '<div class="dc-skel-top">' +
+        '<div class="dc-skel-av dc-skel-shimmer"></div>' +
+        '<div class="dc-skel-lines">' +
+          '<div class="dc-skel-line dc-skel-shimmer" style="width:68%;"></div>' +
+          '<div class="dc-skel-line dc-skel-shimmer" style="width:45%;height:10px;"></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="dc-skel-line dc-skel-shimmer" style="width:100%;height:34px;border-radius:10px;"></div>' +
+      '<div class="dc-skel-line dc-skel-shimmer" style="width:85%;height:28px;border-radius:10px;"></div>' +
+    '</article>';
+    return one + one + one;
+  }
+
+  function renderDoctorErrorState(msg) {
+    return '<div class="dc-state-card is-error" role="alert">' +
+      '<div class="dc-state-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>' +
+      '<h3>Could not load chamber doctors</h3>' +
+      '<p>' + esc(msg || 'Please check your connection and try again.') + '</p>' +
+      '<div class="dc-state-actions">' +
+        '<button type="button" class="dc-state-btn primary" id="dc_retryBtn"><i class="fa-solid fa-rotate-right"></i> Retry</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderDoctorEmptyState() {
+    var hasDayMismatch = state.rawItems.length > 0 && state.selectedTopDate && state.selectedTopDate !== 'all';
+    var hasFilters = state.specialty !== 'all' || !!state.pincode || !!state.search;
+    var heading = hasDayMismatch
+      ? ('No doctors sitting on ' + formatPrettyDate(state.selectedTopDate))
+      : 'No chamber doctors found for this selection';
+    var desc = hasDayMismatch
+      ? 'Doctors are available in this area on other days of the week. Switch to All Dates or tap another day above.'
+      : (hasFilters
+        ? 'No verified chambers matched your current pincode, specialty, or search query. Try broadening your filters.'
+        : 'No verified doctor chambers are currently listed for this location yet. Check another pincode or try again shortly.');
+
+    var actions = [];
+    if (hasDayMismatch) {
+      actions.push('<button type="button" class="dc-state-btn primary" id="dc_showAllDatesBtn"><i class="fa-regular fa-calendar-check"></i> Show All Dates</button>');
+    }
+    if (hasFilters) {
+      actions.push('<button type="button" class="dc-state-btn" id="dc_resetFiltersBtn"><i class="fa-solid fa-filter-circle-xmark"></i> Reset Filters</button>');
+    }
+    actions.push('<button type="button" class="dc-state-btn" id="dc_retryBtn"><i class="fa-solid fa-rotate-right"></i> Refresh</button>');
+
+    return '<div class="dc-state-card">' +
+      '<div class="dc-state-icon"><i class="fa-solid fa-user-doctor"></i></div>' +
+      '<h3>' + esc(heading) + '</h3>' +
+      '<p>' + esc(desc) + '</p>' +
+      '<div class="dc-state-actions">' + actions.join('') + '</div>' +
+    '</div>';
+  }
+
+  function switchTab(tabName) {
+    var page = $('page-doctor-consult');
+    if (!page) return;
+    var isHist = tabName === 'history';
+    page.classList.toggle('svc-show-history', isHist);
+    page.querySelectorAll('.svc-tabs[data-svc="doc"] .svc-tab').forEach(function (b) {
+      var active = b.getAttribute('data-tab') === tabName;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    if (isHist) loadMyDoctorBookings();
+  }
+
+  async function detectLocation(silent) {
+    var note = $('dc_locNote');
+    var gpsBtn = $('dc_gpsBtn');
+    try {
+      if (typeof window.userLiveLat === 'number' && typeof window.userLiveLng === 'number') {
+        state.lat = window.userLiveLat;
+        state.lng = window.userLiveLng;
+      }
+    } catch (e) {}
+
+    if (!navigator.geolocation) {
+      if (!silent && note) { note.textContent = 'GPS is not supported on this browser. Enter your pincode instead.'; note.className = 'pincode-note err'; }
+      return false;
+    }
+    if (gpsBtn) gpsBtn.disabled = true;
+    if (!silent && note) { note.textContent = 'Detecting your current location...'; note.className = 'pincode-note'; }
+
+    return new Promise(function (resolve) {
+      navigator.geolocation.getCurrentPosition(async function (pos) {
+        if (gpsBtn) gpsBtn.disabled = false;
+        state.lat = pos.coords.latitude;
+        state.lng = pos.coords.longitude;
+        var label = 'Using live GPS location';
+        try {
+          var res = await fetch('https://nominatim.openstreetmap.org/reverse?lat=' + state.lat + '&lon=' + state.lng + '&format=json');
+          var geo = await res.json();
+          var a = geo.address || {};
+          var area = [a.suburb || a.neighbourhood || a.village, a.city || a.town || a.county, a.postcode].filter(Boolean).join(', ');
+          if (area) label = 'Showing nearby chambers around ' + area;
+          if (a.postcode && /^\d{6}$/.test(a.postcode) && $('dc_pincodeInput') && !$('dc_pincodeInput').value) {
+            $('dc_pincodeInput').value = a.postcode;
+          }
+        } catch (e) {}
+        if (note) { note.textContent = label; note.className = 'pincode-note ok'; }
+        loadDoctors();
+        resolve(true);
+      }, function () {
+        if (gpsBtn) gpsBtn.disabled = false;
+        if (!silent && note) {
+          note.textContent = 'Location permission denied. Enter your 6-digit pincode or browse all chambers.';
+          note.className = 'pincode-note err';
+        }
+        resolve(false);
+      }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 180000 });
+    });
+  }
+
+  async function loadDoctors() {
+    var grid = $('dc_doctorGrid');
+    var pinBtn = $('dc_pincodeBtn');
+    if (!grid) return;
+    var client = getClient();
+
+    state.loading = true;
+    state.loadError = '';
+    state.hasFetchedOnce = true;
+    if (pinBtn) pinBtn.disabled = true;
+    renderTopDateStrip();
+    grid.innerHTML = renderDoctorSkeletons();
+
+    try {
+      if (!client) {
+        state.rawItems = [];
+        state.loadError = 'Directory service is unavailable right now. Please refresh or retry.';
+      } else {
+        var res = await client.rpc('get_nearby_chamber_doctors', {
+          p_lat: state.lat,
+          p_lng: state.lng,
+          p_pincode: state.pincode || null,
+          p_specialty: state.specialty === 'all' ? null : state.specialty,
+          p_day: null,
+          p_search: state.search || null
+        });
+        if (res.error) throw res.error;
+        state.rawItems = Array.isArray(res.data) ? res.data : [];
+      }
+    } catch (err) {
+      console.warn('[DoctorConsult] loadDoctors error:', err);
+      state.rawItems = [];
+      var rawMsg = String((err && err.message) || '');
+      if (navigator && navigator.onLine === false) {
+        state.loadError = 'You appear to be offline. Please check your internet connection and tap Retry.';
+      } else if (/schema cache|PGRST202|Could not find the function/i.test(rawMsg)) {
+        state.loadError = 'Chamber doctor listings are currently updating. Please tap Retry in a moment.';
+      } else {
+        state.loadError = 'Unable to load nearby chamber doctors right now. Please check your connection and try again.';
+      }
+    } finally {
+      state.loading = false;
+      if (pinBtn) pinBtn.disabled = false;
+    }
+
+    applyTopDateFilter();
+  }
+
+  function renderDoctors() {
+    var grid = $('dc_doctorGrid');
+    if (!grid) return;
+    if (state.loadError) {
+      grid.innerHTML = renderDoctorErrorState(state.loadError);
+      return;
+    }
+    if (!state.items.length) {
+      grid.innerHTML = renderDoctorEmptyState();
+      return;
+    }
+
+    var selDateObj = state.selectedTopDate && state.selectedTopDate !== 'all' ? parseIsoDate(state.selectedTopDate) : null;
+    var selDow = selDateObj ? selDateObj.getDay() : null;
+
+    grid.innerHTML = state.items.map(function (doc, idx) {
+      var initials = String(doc.full_name || 'Dr').replace(/^Dr\.?\s*/i, '').trim().split(/\s+/).slice(0, 2).map(function (w) { return w[0] || ''; }).join('').toUpperCase() || 'DR';
+      var avatar = doc.photo_url
+        ? '<img src="' + esc(doc.photo_url) + '" alt="' + esc(doc.full_name) + '" loading="lazy">'
+        : esc(initials);
+      var scheds = Array.isArray(doc.schedules) ? doc.schedules : [];
+      var canOnline = scheds.some(function (s) { return s.allow_online_pay; });
+      var canChamber = scheds.some(function (s) { return s.allow_pay_at_chamber; });
+      var payText = canOnline && canChamber ? 'Online UPI / Pay at Chamber' : (canOnline ? 'Online Pay Only' : 'Pay at Chamber');
+
+      var dayScheds = selDow != null
+        ? scheds.filter(function (s) { return Number(s.day_of_week) === selDow; })
+        : [];
+      var showsHtml = '';
+      if (dayScheds.length) {
+        showsHtml = '<div class="dc-card-shows">' + dayScheds.map(function (s) {
+          return '<button type="button" class="dc-show-btn" data-doc-idx="' + idx + '" data-sched-id="' + esc(s.schedule_id) + '">' +
+            '<strong>' + esc(s.start_time_label) + ' – ' + esc(s.end_time_label) + '</strong>' +
+            '<span>' + esc(s.session_label) + ' · ' + esc(s.max_tokens) + ' tokens · ' + esc(money(s.consultation_fee)) + '</span>' +
+          '</button>';
+        }).join('') + '</div>';
+      } else {
+        showsHtml = '<div class="dc-sched-pills">' + scheds.slice(0, 4).map(function (s) {
+          return '<span class="dc-sched-pill">' + esc(DAYS_SHORT[s.day_of_week] || '') + ' · ' + esc(s.start_time_label) + '–' + esc(s.end_time_label) + '</span>';
+        }).join('') + (scheds.length > 4 ? '<span class="dc-sched-pill">+' + (scheds.length - 4) + ' more</span>' : '') + '</div>';
+      }
+
+      return '<article class="card dc-card" data-doc-idx="' + idx + '">' +
+        '<div class="dc-card-top">' +
+          '<div class="dc-avatar">' + avatar + '</div>' +
+          '<div class="dc-doc-info">' +
+            '<h3>' + esc(doc.full_name) + '</h3>' +
+            '<div class="dc-qual">' + esc(doc.qualification) + (doc.experience_years ? ' · ' + esc(doc.experience_years) + ' yrs exp' : '') + '</div>' +
+            '<div class="dc-badges">' +
+              '<span class="dc-spec-pill">' + esc(doc.specialty) + '</span>' +
+              (doc.rating ? '<span class="dc-rating-pill"><i class="fa-solid fa-star"></i> ' + esc(doc.rating) + (doc.reviews ? ' (' + esc(doc.reviews) + ')' : '') + '</span>' : '') +
+              (doc.sits_today ? '<span class="dc-today-pill">Sits Today</span>' : '') +
+              (doc.distance_km != null ? '<span class="dc-dist-pill"><i class="fa-solid fa-location-dot"></i> ' + esc(doc.distance_km) + ' km</span>' : '') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="dc-chamber-box">' +
+          '<strong><i class="fa-solid fa-clinic-medical"></i> ' + esc(doc.chamber_name) + '</strong>' +
+          esc([doc.chamber_address, doc.chamber_landmark, doc.chamber_city, doc.chamber_pincode].filter(Boolean).join(', ')) +
+        '</div>' +
+        showsHtml +
+        '<div class="dc-card-foot">' +
+          '<div>' +
+            '<span class="dc-fee-label">Consultation Fee</span>' +
+            '<span class="price-new">' + esc(money(doc.min_fee)) + '</span>' +
+            '<div class="dc-pay-modes">' + esc(payText) + '</div>' +
+            '<div class="dc-coin-mini"><i class="fa-solid fa-coins"></i> Earn +10 Tablet Coins</div>' +
+          '</div>' +
+          '<button type="button" class="buy-btn dc-open-btn" data-doc-idx="' + idx + '">Book Token</button>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+  }
+
+  function openDoctorSheet(doc, preDate, preSchedId) {
+    state.activeDoc = doc;
+    state.selectedSlot = null;
+    state.slotsPayload = null;
+    state.selectedSchedule = null;
+
+    var title = $('dc_sheetTitle');
+    if (title) title.textContent = doc.full_name || 'Doctor Chamber Details';
+
+    var langs = Array.isArray(doc.languages) && doc.languages.length ? doc.languages.join(', ') : 'English, Bengali, Hindi';
+    var summary = $('dc_doctorSummary');
+    if (summary) {
+      summary.innerHTML =
+        '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;">' +
+          '<div>' +
+            '<h3 style="margin:0 0 3px;font-size:16.5px;color:#1e2433;">' + esc(doc.full_name) + '</h3>' +
+            '<div style="font-size:12.5px;color:#667085;font-weight:600;">' + esc(doc.qualification) + ' · <b style="color:#087443;">' + esc(doc.specialty) + '</b></div>' +
+            (doc.experience_years || doc.registration_no ? '<div style="font-size:11.5px;color:#667085;margin-top:4px;">' +
+              (doc.experience_years ? esc(doc.experience_years) + ' years experience' : '') +
+              (doc.experience_years && doc.registration_no ? ' · ' : '') +
+              (doc.registration_no ? 'Reg: ' + esc(doc.registration_no) : '') +
+            '</div>' : '') +
+            '<div style="font-size:11.5px;color:#667085;margin-top:3px;">Languages: ' + esc(langs) + '</div>' +
+          '</div>' +
+          (doc.distance_km != null ? '<span class="dc-dist-pill">' + esc(doc.distance_km) + ' km away</span>' : '') +
+        '</div>' +
+        (doc.about ? '<p style="margin:8px 0 0;font-size:12.5px;color:#475569;line-height:1.5;">' + esc(doc.about) + '</p>' : '') +
+        '<div class="dc-chamber-box" style="margin-top:10px;">' +
+          '<strong>' + esc(doc.chamber_name) + '</strong>' +
+          '<div>' + esc([doc.chamber_address, doc.chamber_landmark, doc.chamber_city, doc.chamber_state, doc.chamber_pincode].filter(Boolean).join(', ')) + '</div>' +
+          '<a class="dc-map-link" href="' + esc(mapUrlFor(doc)) + '" target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right"></i> Open Chamber in Google Maps</a>' +
+        '</div>';
+    }
+
+    var scheds = Array.isArray(doc.schedules) ? doc.schedules : [];
+    var weekEl = $('dc_weeklySchedule');
+    if (weekEl) {
+      weekEl.innerHTML = scheds.map(function (s) {
+        var extra = [s.follow_up_note, s.instructions].filter(Boolean).join(' · ');
+        return '<div class="dc-week-row">' +
+          '<div>' +
+            '<b>' + esc(DAYS_FULL[s.day_of_week] || '') + ' (' + esc(s.session_label) + ')</b>' +
+            '<small>' + esc(s.start_time_label) + ' – ' + esc(s.end_time_label) + ' · ' + esc(s.slot_minutes) + ' min/token · Max ' + esc(s.max_tokens) + ' tokens</small>' +
+            (extra ? '<small style="color:#b8394a;">' + esc(extra) + '</small>' : '') +
+          '</div>' +
+          '<b style="color:#b8394a;white-space:nowrap;">' + esc(money(s.consultation_fee)) + '</b>' +
+        '</div>';
+      }).join('') || '<div class="dc-week-row">No active weekly schedule listed.</div>';
+    }
+
+    buildUpcomingDates(doc, preDate, preSchedId);
+    prefillPatientDetails();
+    state.useCoins = false;
+    dcLoadCoinBalance();
+    var ov = $('dc_overlay');
+    if (ov) {
+      ov.classList.add('active');
+      try { if (!(history.state && history.state.dcSheet)) history.pushState({ dcSheet: true }, ''); } catch (e) {}
+    }
+  }
+
+  function buildUpcomingDates(doc, preDate, preSchedId) {
+    var scheds = Array.isArray(doc.schedules) ? doc.schedules : [];
+    var exceptions = Array.isArray(doc.exceptions) ? doc.exceptions : [];
+    var sittingDows = new Set(scheds.map(function (s) { return Number(s.day_of_week); }));
+    var base = istNow();
+    var chips = [];
+    var firstValidDate = '';
+
+    for (var i = 0; i < 30; i++) {
+      var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+      var dow = d.getDay();
+      if (!sittingDows.has(dow)) continue;
+      var iso = isoDate(d);
+      var dayExcs = exceptions.filter(function (ex) { return ex.exception_date === iso; });
+      var dayScheds = scheds.filter(function (s) { return Number(s.day_of_week) === dow; });
+      var allCancelled = dayScheds.length > 0 && dayScheds.every(function (s) {
+        return dayExcs.some(function (ex) { return ex.is_cancelled && (!ex.schedule_id || ex.schedule_id === s.id); });
+      });
+      if (!firstValidDate && !allCancelled) firstValidDate = iso;
+      var label = i === 0 ? 'Today' : (i === 1 ? 'Tomorrow' : DAYS_SHORT[dow]);
+      var dateStr = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+      chips.push({ iso: iso, label: label, dateStr: dateStr, cancelled: allCancelled });
+    }
+
+    var targetDate = preDate && chips.some(function (c) { return c.iso === preDate && !c.cancelled; })
+      ? preDate
+      : firstValidDate;
+
+    var wrap = $('dc_dateChips');
+    if (wrap) {
+      wrap.innerHTML = chips.map(function (c) {
+        return '<button type="button" class="dc-date-chip" data-date="' + esc(c.iso) + '"' + (c.cancelled ? ' disabled title="Doctor unavailable on this date"' : '') + '>' +
+          '<div>' + esc(c.label) + '</div><small style="color:#667085;">' + esc(c.dateStr) + (c.cancelled ? ' (Off)' : '') + '</small>' +
+        '</button>';
+      }).join('') || '<span style="font-size:12px;color:#667085;">No upcoming sitting dates in the next 14 days.</span>';
+    }
+
+    var dateInput = $('dc_bookDate');
+    if (dateInput) {
+      dateInput.min = isoDate(base);
+      if (targetDate) dateInput.value = targetDate;
+    }
+
+    if (targetDate) selectDate(targetDate, preSchedId);
+    else {
+      if ($('dc_sessionChips')) $('dc_sessionChips').innerHTML = '';
+      if ($('dc_slotGrid')) $('dc_slotGrid').innerHTML = '';
+      if ($('dc_slotStatus')) {
+        $('dc_slotStatus').textContent = 'Doctor has no open sitting dates in the next 14 days.';
+        $('dc_slotStatus').className = 'gps-status err';
+      }
+      updateFeeAndPaymentUI(null);
+    }
+  }
+
+  function selectDate(iso, preSchedId) {
+    state.selectedDate = iso;
+    state.selectedSlot = null;
+    if ($('dc_bookDate')) $('dc_bookDate').value = iso;
+
+    document.querySelectorAll('#dc_dateChips .dc-date-chip').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-date') === iso);
+    });
+
+    if (!state.activeDoc || !iso) return;
+    var parts = iso.split('-');
+    var dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    var dow = dt.getDay();
+    var matching = (state.activeDoc.schedules || []).filter(function (s) { return Number(s.day_of_week) === dow; });
+    var sessWrap = $('dc_sessionChips');
+
+    if (!matching.length) {
+      if (sessWrap) sessWrap.innerHTML = '';
+      state.selectedSchedule = null;
+      if ($('dc_slotGrid')) $('dc_slotGrid').innerHTML = '';
+      if ($('dc_slotStatus')) {
+        $('dc_slotStatus').textContent = 'Doctor does not sit on ' + DAYS_FULL[dow] + ' at this chamber. Please pick a sitting day.';
+        $('dc_slotStatus').className = 'gps-status err';
+      }
+      updateFeeAndPaymentUI(null);
+      return;
+    }
+
+    if (sessWrap) {
+      sessWrap.innerHTML = matching.map(function (s) {
+        return '<button type="button" class="dc-session-chip" data-sched-id="' + esc(s.schedule_id) + '">' +
+          '<div>' + esc(s.session_label) + '</div><small style="color:#667085;">' + esc(s.start_time_label) + ' – ' + esc(s.end_time_label) + '</small>' +
+        '</button>';
+      }).join('');
+    }
+    var chosen = (preSchedId && matching.find(function (s) { return s.schedule_id === preSchedId; })) || matching[0];
+    selectSession(chosen);
+  }
+
+  async function selectSession(sched) {
+    state.selectedSchedule = sched;
+    state.selectedSlot = null;
+    document.querySelectorAll('#dc_sessionChips .dc-session-chip').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-sched-id') === sched.schedule_id);
+    });
+    updateFeeAndPaymentUI(sched);
+
+    var statusEl = $('dc_slotStatus');
+    var slotGrid = $('dc_slotGrid');
+    if (statusEl) { statusEl.textContent = 'Loading available tokens & time slots...'; statusEl.className = 'gps-status'; }
+    if (slotGrid) slotGrid.innerHTML = '';
+
+    try {
+      var client = getClient();
+      if (!client) throw new Error('Offline');
+      var res = await client.rpc('get_doctor_schedule_slots', {
+        p_schedule_id: sched.schedule_id,
+        p_date: state.selectedDate
+      });
+      if (res.error) throw res.error;
+      var data = res.data || {};
+      state.slotsPayload = data;
+
+      if (!data.available) {
+        if (statusEl) { statusEl.textContent = data.reason || 'Doctor is unavailable for this date.'; statusEl.className = 'gps-status err'; }
+        return;
+      }
+
+      var slots = Array.isArray(data.slots) ? data.slots : [];
+      var openCount = slots.filter(function (s) { return s.available; }).length;
+      if (statusEl) {
+        statusEl.textContent = openCount
+          ? openCount + ' of ' + slots.length + ' token slots available (' + formatPrettyDate(state.selectedDate) + ')'
+          : 'All tokens for this session are booked or have passed. Please choose another date.';
+        statusEl.className = 'gps-status ' + (openCount ? 'ok' : 'err');
+      }
+
+      if (slotGrid) {
+        slotGrid.innerHTML = slots.map(function (s) {
+          var label = s.booked ? 'Booked' : (s.past ? 'Passed' : s.slot_time);
+          return '<button type="button" class="dc-slot-btn" data-slot="' + esc(s.slot_time) + '" data-token="' + esc(s.token_number) + '"' + (s.available ? '' : ' disabled') + '>' +
+            '<b>Token #' + esc(s.token_number) + '</b>' +
+            '<span>' + esc(label) + '</span>' +
+          '</button>';
+        }).join('');
+      }
+    } catch (err) {
+      console.warn('[DoctorConsult] slots:', err);
+      if (statusEl) { statusEl.textContent = 'Could not load slots right now. Please try again.'; statusEl.className = 'gps-status err'; }
+    }
+  }
+
+  function getAppliedCoinDiscount(gross, method) {
+    if (!state.useCoins || state.coinBalance <= 0) return 0;
+    var g = Math.max(0, Number(gross || 0));
+    var maxCoins = method === 'pay_at_chamber' ? Math.floor(g) : Math.max(0, Math.floor(g - 1));
+    return Math.max(0, Math.min(Math.floor(state.coinBalance), maxCoins));
+  }
+
+  async function dcLoadCoinBalance() {
+    var row = $('dc_coinRow');
+    try {
+      var client = getClient();
+      if (!client) { state.coinBalance = 0; state.useCoins = false; if (row) row.style.display = 'none'; return; }
+      var authRes = await client.auth.getUser();
+      var user = authRes && authRes.data ? authRes.data.user : null;
+      if (!user) {
+        state.coinBalance = 0; state.useCoins = false;
+        if (row) row.style.display = 'none';
+        updateFeeAndPaymentUI(state.selectedSchedule);
+        return;
+      }
+      var prof = await client.from('profiles').select('coins').eq('id', user.id).maybeSingle();
+      var bal = Math.max(0, Math.floor(Number((prof && prof.data && prof.data.coins) || 0)));
+      state.coinBalance = bal;
+      if (bal <= 0) state.useCoins = false;
+      var dCoin = $('desktop-coin-balance');
+      if (dCoin) dCoin.textContent = bal;
+      if (row) row.style.display = bal > 0 ? 'flex' : 'none';
+      updateFeeAndPaymentUI(state.selectedSchedule);
+    } catch (e) {
+      console.warn('[DoctorConsult] coin load:', e);
+    }
+  }
+
+  function updateFeeAndPaymentUI(sched) {
+    var consultEl = $('dc_feeConsult');
+    var platRow = $('dc_feePlatRow');
+    var platEl = $('dc_feePlat');
+    var coinFeeRow = $('dc_feeCoinRow');
+    var coinFeeEl = $('dc_feeCoin');
+    var totalEl = $('dc_feeTotal');
+    var coinRow = $('dc_coinRow');
+    var coinStatusEl = $('dc_coinStatus');
+    var coinToggleBtn = $('dc_coinToggleBtn');
+    var payOnlineEl = $('dc_payOnline');
+    var payChamberEl = $('dc_payChamber');
+    var btn = $('dc_confirmBtn');
+
+    if (coinRow) coinRow.style.display = state.coinBalance > 0 ? 'flex' : 'none';
+
+    if (!sched) {
+      if (consultEl) consultEl.textContent = '₹0';
+      if (platRow) platRow.style.display = 'none';
+      if (coinFeeRow) coinFeeRow.style.display = 'none';
+      if (totalEl) totalEl.textContent = '₹0';
+      if (coinStatusEl) coinStatusEl.textContent = 'Balance: ' + state.coinBalance + ' coins (1 coin = ₹1 off)';
+      if (coinToggleBtn) {
+        coinToggleBtn.classList.toggle('active', !!state.useCoins);
+        coinToggleBtn.textContent = state.useCoins ? 'Applied' : 'Use Coins';
+      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Select a valid sitting date'; }
+      return;
+    }
+
+    var cFee = Number(sched.consultation_fee || 0);
+    var pFee = Number(sched.platform_fee || 0);
+    var gross = cFee + pFee;
+
+    var allowOn = sched.allow_online_pay !== false && gross > 0;
+    var allowCh = sched.allow_pay_at_chamber !== false;
+    if (payOnlineEl) payOnlineEl.style.display = allowOn ? '' : 'none';
+    if (payChamberEl) payChamberEl.style.display = allowCh ? '' : 'none';
+
+    if (state.paymentMethod === 'online' && !allowOn) state.paymentMethod = 'pay_at_chamber';
+    if (state.paymentMethod === 'pay_at_chamber' && !allowCh) state.paymentMethod = 'online';
+
+    var coinDiscount = getAppliedCoinDiscount(gross, state.paymentMethod);
+    var payable = Math.max(0, gross - coinDiscount);
+
+    if (consultEl) consultEl.textContent = money(cFee);
+    if (platRow) platRow.style.display = pFee > 0 ? 'flex' : 'none';
+    if (platEl) platEl.textContent = money(pFee);
+    if (coinFeeRow) coinFeeRow.style.display = coinDiscount > 0 ? 'flex' : 'none';
+    if (coinFeeEl) coinFeeEl.textContent = '-' + money(coinDiscount);
+    if (totalEl) totalEl.textContent = money(payable);
+
+    if (coinStatusEl) {
+      coinStatusEl.textContent = (state.useCoins && coinDiscount > 0)
+        ? ('Using ' + coinDiscount + ' of ' + state.coinBalance + ' coins (-' + money(coinDiscount) + ')')
+        : ('Balance: ' + state.coinBalance + ' coins (1 coin = ₹1 off' + (state.paymentMethod === 'online' ? ', min ₹1 online' : '') + ')');
+    }
+    if (coinToggleBtn) {
+      var activeCoin = state.useCoins && coinDiscount > 0;
+      coinToggleBtn.classList.toggle('active', activeCoin);
+      coinToggleBtn.textContent = activeCoin ? ('Applied (-' + money(coinDiscount) + ')') : 'Use Coins';
+    }
+
+    if (payOnlineEl) payOnlineEl.classList.toggle('selected', state.paymentMethod === 'online');
+    if (payChamberEl) payChamberEl.classList.toggle('selected', state.paymentMethod === 'pay_at_chamber');
+
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = state.paymentMethod === 'online'
+        ? 'Pay ' + money(payable) + ' Online & Book Token'
+        : 'Confirm Token (Pay ' + money(payable) + ' at Chamber)';
+    }
+  }
+
+  async function prefillPatientDetails() {
+    var nameInput = $('dc_patientName');
+    var phoneInput = $('dc_patientPhone');
+    try {
+      if (nameInput && !nameInput.value) {
+        var cachedName = localStorage.getItem('userName');
+        if (cachedName) nameInput.value = cachedName;
+      }
+      if (phoneInput && !phoneInput.value) {
+        var cachedPhone = String(localStorage.getItem('userPhone') || '').replace(/\D/g, '').slice(-10);
+        if (cachedPhone) phoneInput.value = cachedPhone;
+      }
+      var client = getClient();
+      if (!client) return;
+      var s = await client.auth.getSession();
+      var uid = s && s.data && s.data.session && s.data.session.user ? s.data.session.user.id : null;
+      if (!uid) return;
+      var prof = await client.from('profiles').select('full_name,name,phone').eq('id', uid).maybeSingle();
+      if (prof && prof.data) {
+        if (nameInput && !nameInput.value && (prof.data.full_name || prof.data.name)) {
+          nameInput.value = prof.data.full_name || prof.data.name;
+        }
+        if (phoneInput && !phoneInput.value && prof.data.phone) {
+          phoneInput.value = String(prof.data.phone).replace(/\D/g, '').slice(-10);
+        }
+      }
+    } catch (e) {}
+  }
+
+  async function uploadRxIfSelected(userId) {
+    var file = $('dc_rxFileInput') && $('dc_rxFileInput').files && $('dc_rxFileInput').files[0];
+    if (!file) return null;
+    var client = getClient();
+    var ext = (file.name.split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'jpg';
+    var path = 'doctor-prescriptions/' + userId + '/' + Date.now() + '-' + crypto.randomUUID() + '.' + ext;
+    var up = await client.storage.from('media').upload(path, file, { contentType: file.type || 'image/jpeg', upsert: false });
+    if (up.error) throw new Error('File upload failed: ' + up.error.message);
+    return client.storage.from('media').getPublicUrl(path).data.publicUrl;
+  }
+
+  async function callDoctorPayment(action, payload) {
+    var client = getClient();
+    var sess = await client.auth.getSession();
+    var token = sess && sess.data && sess.data.session ? sess.data.session.access_token : '';
+    if (!token) throw new Error('Please log in before booking.');
+    var res = await fetch(FN_URL + '?action=' + encodeURIComponent(action), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + token,
+        'apikey': (typeof SUPABASE_KEY !== 'undefined' ? SUPABASE_KEY : '')
+      },
+      body: JSON.stringify(payload || {})
+    });
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok && res.status !== 202) throw new Error(data.error || 'Doctor booking request failed (' + res.status + ')');
+    return data;
+  }
+
+  async function submitBooking() {
+    if (state.submitting) return;
+    if (!state.selectedSchedule || !state.selectedDate) {
+      toast('Please choose a valid sitting date and session.', 'error');
+      return;
+    }
+    if (!state.selectedSlot) {
+      toast('Please select a token & time slot.', 'error');
+      return;
+    }
+
+    var patientName = ($('dc_patientName') && $('dc_patientName').value || '').trim();
+    var patientPhone = String(($('dc_patientPhone') && $('dc_patientPhone').value) || '').replace(/\D/g, '').slice(-10);
+    var ageRaw = ($('dc_patientAge') && $('dc_patientAge').value || '').trim();
+    var patientAge = ageRaw === '' ? null : Number(ageRaw);
+    var symptoms = ($('dc_symptoms') && $('dc_symptoms').value || '').trim();
+
+    if (!patientName) { toast('Enter the patient full name.', 'error'); return; }
+    if (!/^[6-9][0-9]{9}$/.test(patientPhone)) { toast('Enter a valid 10-digit mobile number.', 'error'); return; }
+    if (patientAge !== null && (!Number.isInteger(patientAge) || patientAge < 0 || patientAge > 120)) {
+      toast('Enter a valid patient age (0-120).', 'error'); return;
+    }
+
+    var client = getClient();
+    if (!client) { toast('Service unavailable. Please refresh.', 'error'); return; }
+
+    var authRes = await client.auth.getUser();
+    var user = authRes && authRes.data ? authRes.data.user : null;
+    if (!user) {
+      if (typeof window.mfEnsureLoggedIn === 'function') {
+        var ok = await window.mfEnsureLoggedIn({ type: 'doctor_booking', reason: 'book a chamber doctor' });
+        if (!ok) return;
+        authRes = await client.auth.getUser();
+        user = authRes && authRes.data ? authRes.data.user : null;
+      } else {
+        window.location.href = 'auth.html?panel=login';
+        return;
+      }
+    }
+    if (!user) return;
+
+    var btn = $('dc_confirmBtn');
+    var prevText = btn ? btn.textContent : '';
+    state.submitting = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'Processing...'; }
+
+    try {
+      var rxUrl = await uploadRxIfSelected(user.id);
+      var gross = Number(state.selectedSchedule.consultation_fee || 0) + Number(state.selectedSchedule.platform_fee || 0);
+      var coinsToSpend = getAppliedCoinDiscount(gross, state.paymentMethod);
+
+      if (state.paymentMethod === 'pay_at_chamber') {
+        var rpcRes = await client.rpc('book_doctor_pay_at_chamber', {
+          p_schedule_id: state.selectedSchedule.schedule_id,
+          p_date: state.selectedDate,
+          p_slot_time: state.selectedSlot.slot_time,
+          p_patient_name: patientName,
+          p_patient_age: patientAge,
+          p_patient_gender: state.gender || null,
+          p_patient_phone: patientPhone,
+          p_symptoms: symptoms || null,
+          p_prescription_url: rxUrl,
+          p_coins_to_spend: coinsToSpend
+        });
+        if (rpcRes.error) throw rpcRes.error;
+        var bk = rpcRes.data || {};
+        if (coinsToSpend > 0) window.dispatchEvent(new CustomEvent('mf:coins-changed'));
+        toast('Token #' + bk.token_number + ' confirmed for ' + bk.slot_time + '!', 'success');
+        if ($('dc_overlay')) $('dc_overlay').classList.remove('active');
+        switchTab('history');
+        return;
+      }
+
+      if (btn) btn.textContent = 'Preparing FamGateway payment...';
+      var draft = await callDoctorPayment('draft', {
+        schedule_id: state.selectedSchedule.schedule_id,
+        appointment_date: state.selectedDate,
+        slot_time: state.selectedSlot.slot_time,
+        patient_name: patientName,
+        patient_age: patientAge,
+        patient_gender: state.gender || null,
+        patient_phone: patientPhone,
+        symptoms: symptoms,
+        prescription_url: rxUrl,
+        coins_to_spend: coinsToSpend
+      });
+      var checkout = await callDoctorPayment('create', { draft_id: draft.draft_id });
+      if (!checkout.payment_url) throw new Error(checkout.error || checkout.notice || 'FamGateway link unavailable.');
+      try { localStorage.setItem('mf_doctor_pending_draft', JSON.stringify({ draft_id: draft.draft_id, created_at: Date.now() })); } catch (e) {}
+      location.href = checkout.payment_url;
+    } catch (err) {
+      toast((err && err.message) || 'Could not complete booking.', 'error');
+    } finally {
+      state.submitting = false;
+      if (btn) { btn.disabled = false; btn.textContent = prevText || 'Book Token'; }
+    }
+  }
+
+  async function verifyDoctorDraft(draftId) {
+    if (!draftId || state.pollingDraftId === draftId) return;
+    state.pollingDraftId = draftId;
+    var client = getClient();
+    if (!client) return;
+    try {
+      var auth = await client.auth.getUser();
+      if (!auth || !auth.data || !auth.data.user) return;
+      var result = { status: 'pending' };
+      for (var i = 0; i < 30; i++) {
+        result = await callDoctorPayment('status', { draft_id: draftId });
+        if (result.status === 'booked') {
+          try { localStorage.removeItem('mf_doctor_pending_draft'); } catch (e) {}
+          window.dispatchEvent(new CustomEvent('mf:coins-changed'));
+          var bk = result.booking || {};
+          toast('Payment verified! Token #' + (bk.token_number || '') + ' confirmed.', 'success');
+          if ($('dc_overlay')) $('dc_overlay').classList.remove('active');
+          if (typeof window.navigateTo === 'function') window.navigateTo('doctor-consult');
+          switchTab('history');
+          return;
+        }
+        if (result.status === 'failed' || result.status === 'expired') {
+          try { localStorage.removeItem('mf_doctor_pending_draft'); } catch (e) {}
+          toast('Payment failed or expired. Please try booking again.', 'error');
+          return;
+        }
+        await new Promise(function (r) { setTimeout(r, 3000); });
+      }
+      toast('Payment verification is still pending. Please check My Bookings shortly.', 'info');
+    } catch (err) {
+      console.warn('[DoctorConsult] verifyDoctorDraft:', err);
+    } finally {
+      state.pollingDraftId = null;
+      try {
+        var u = new URL(location.href);
+        if (u.searchParams.has('doctor_draft_id')) {
+          u.searchParams.delete('doctor_draft_id');
+          u.searchParams.delete('mf_payment_return');
+          history.replaceState({}, document.title, u.pathname + u.search + location.hash);
+        }
+      } catch (e) {}
+    }
+  }
+
+  function renderBookingCards(rows) {
+    return rows.map(function (b) {
+      var d = b.doctors || {};
+      var c = b.chambers || {};
+      var statusCls = b.status === 'cancelled' ? 'cancelled' : (b.status === 'completed' || b.status === 'confirmed' || b.status === 'checked_in' ? 'accepted' : 'pending');
+      var payBadge = b.payment_method === 'online'
+        ? ('Online UPI · ' + (b.payment_status === 'paid' ? 'Paid' : b.payment_status))
+        : 'Pay at Chamber';
+      var canCancel = b.status !== 'cancelled' && b.status !== 'completed';
+      var mUrl = mapUrlFor({ chamber_lat: c.lat, chamber_lng: c.lng, chamber_name: c.name, chamber_address: c.address, chamber_city: c.city, chamber_pincode: c.pincode });
+
+      return '<article class="booking-row">' +
+        '<div class="booking-row-top">' +
+          '<div>' +
+            '<b>' + esc(d.full_name || 'Doctor') + '</b>' +
+            '<div style="font-size:12px;color:#667085;">' + esc(d.specialty || '') + (d.qualification ? ' · ' + esc(d.qualification) : '') + '</div>' +
+          '</div>' +
+          '<span class="status-tag ' + statusCls + '">' + esc(b.status) + '</span>' +
+        '</div>' +
+        '<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+          '<span class="dc-token-badge"><i class="fa-solid fa-ticket"></i> Token #' + esc(b.token_number) + ' · ' + esc(b.slot_time) + '</span>' +
+          '<span style="font-size:12px;font-weight:700;color:var(--pv-ink,#1e2433);">' + esc(formatPrettyDate(b.appointment_date)) + ' (' + esc(b.session_label) + ')</span>' +
+        '</div>' +
+        '<div class="booking-row-meta" style="margin-top:8px;">' +
+          '<div><b>Chamber:</b> ' + esc(c.name || '') + ' — ' + esc([c.address, c.city, c.pincode].filter(Boolean).join(', ')) + '</div>' +
+          '<div><b>Patient:</b> ' + esc(b.patient_name) + ' (' + esc(b.patient_phone) + ') · <b>Ref:</b> ' + esc(b.booking_code) + '</div>' +
+          '<div><b>Fee:</b> ' + esc(money(b.total_amount)) + ' (' + esc(payBadge) + ')</div>' +
+          '<a class="dc-map-link" href="' + esc(mUrl) + '" target="_blank" rel="noopener"><i class="fa-solid fa-location-dot"></i> Chamber Directions</a>' +
+        '</div>' +
+        (canCancel ? '<div class="booking-row-actions"><button type="button" class="cancel-btn dc-cancel-bk" data-bk-id="' + esc(b.id) + '">Cancel Appointment</button></div>' : '') +
+      '</article>';
+    }).join('');
+  }
+
+  async function loadMyDoctorBookings() {
+    var listEl = $('dc_bookingsList');
+    if (!listEl) return;
+    var client = getClient();
+    if (!client) {
+      listEl.innerHTML = '<div class="empty-msg">Please refresh to view your appointments.</div>';
+      return;
+    }
+
+    var user = null;
+    try {
+      var auth = await client.auth.getUser();
+      user = auth && auth.data ? auth.data.user : null;
+    } catch (e) {}
+
+    if (!user) {
+      listEl.innerHTML = '<div class="dc-state-card"><div class="dc-state-icon"><i class="fa-solid fa-right-to-bracket"></i></div><h3>Sign in to view your appointments</h3><p>Log in to check your booked chamber tokens, sitting timings, and queue status.</p><div class="dc-state-actions"><a href="auth.html?panel=login" class="dc-state-btn primary" style="text-decoration:none;">Log In</a></div></div>';
+      return;
+    }
+
+    listEl.innerHTML = '<div class="dc-state-card"><i class="fa-solid fa-spinner fa-spin" style="font-size:22px;color:#D6334A;"></i><p>Loading your appointments...</p></div>';
+    try {
+      var res = await client.from('doctor_bookings')
+        .select('id,booking_code,appointment_date,session_label,slot_time,token_number,patient_name,patient_phone,total_amount,payment_method,payment_status,status,doctors(full_name,qualification,specialty),chambers(name,address,city,pincode,lat,lng)')
+        .eq('user_id', user.id)
+        .order('appointment_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(30);
+      if (res.error) throw res.error;
+      var dbRows = Array.isArray(res.data) ? res.data : [];
+      if (!dbRows.length) {
+        listEl.innerHTML = '<div class="dc-state-card"><div class="dc-state-icon"><i class="fa-regular fa-calendar-check"></i></div><h3>No doctor appointments yet</h3><p>Browse nearby verified chamber doctors to check sitting timings and book your token.</p></div>';
+        return;
+      }
+      listEl.innerHTML = renderBookingCards(dbRows);
+    } catch (err) {
+      console.warn('[DoctorConsult] loadMyDoctorBookings:', err);
+      listEl.innerHTML = '<div class="dc-state-card is-error"><div class="dc-state-icon"><i class="fa-solid fa-triangle-exclamation"></i></div><h3>Could not load appointments</h3><p>Please check your connection and try again.</p><div class="dc-state-actions"><button type="button" class="dc-state-btn primary" onclick="document.querySelector(\'#page-doctor-consult .svc-tab[data-tab=history]\')?.click()">Retry</button></div></div>';
+    }
+  }
+
+  function init() {
+    var page = $('page-doctor-consult');
+    if (!page || page.dataset.dcReady === '1') return;
+    page.dataset.dcReady = '1';
+
+    renderTopDateStrip();
+
+    var searchInput = $('dc_searchInput');
+    var searchTimer = null;
+    if (searchInput) {
+      searchInput.addEventListener('input', function () {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () {
+          state.search = searchInput.value.trim();
+          loadDoctors();
+        }, 280);
+      });
+    }
+
+    var micBtn = $('dc_micBtn');
+    if (micBtn && (window.SpeechRecognition || window.webkitSpeechRecognition)) {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      micBtn.addEventListener('click', function () {
+        var rec = new SR();
+        rec.lang = 'en-IN';
+        micBtn.classList.add('listening');
+        rec.onresult = function (ev) {
+          var t = (ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript || '').trim();
+          if (t && searchInput) {
+            searchInput.value = t;
+            state.search = t;
+            loadDoctors();
+          }
+        };
+        rec.onend = function () { micBtn.classList.remove('listening'); };
+        rec.onerror = function () { micBtn.classList.remove('listening'); };
+        rec.start();
+      });
+    }
+
+    if ($('dc_pincodeBtn')) {
+      $('dc_pincodeBtn').addEventListener('click', function () {
+        var val = String(($('dc_pincodeInput') && $('dc_pincodeInput').value) || '').replace(/\D/g, '');
+        var note = $('dc_locNote');
+        if (val && !/^[1-9][0-9]{5}$/.test(val)) {
+          if (note) { note.textContent = 'Enter a valid 6-digit pincode.'; note.className = 'pincode-note err'; }
+          return;
+        }
+        state.pincode = val;
+        if (note) {
+          note.textContent = val ? 'Showing chambers for pincode ' + val : 'Showing all available chamber doctors.';
+          note.className = 'pincode-note ' + (val ? 'ok' : '');
+        }
+        loadDoctors();
+      });
+    }
+    function closeDoctorSheet() {
+      var ov = $('dc_overlay');
+      if (ov && ov.classList.contains('active')) {
+        ov.classList.remove('active');
+        try { if (history.state && history.state.dcSheet) history.back(); } catch (e) {}
+      }
+    }
+    function handleDoctorBack() {
+      var ov = $('dc_overlay');
+      if (ov && ov.classList.contains('active')) { closeDoctorSheet(); return; }
+      var pg = $('page-doctor-consult');
+      if (pg && pg.classList.contains('svc-show-history')) { switchTab('book'); return; }
+      if (typeof window.navigateTo === 'function') window.navigateTo('home');
+      else if (history.length > 1) history.back();
+    }
+    if ($('dc_backBtn')) $('dc_backBtn').addEventListener('click', handleDoctorBack);
+    if ($('dc_histBackBtn')) $('dc_histBackBtn').addEventListener('click', function () { switchTab('book'); });
+    if ($('dc_sheetBackBtn')) $('dc_sheetBackBtn').addEventListener('click', closeDoctorSheet);
+    if ($('dc_gpsBtn')) $('dc_gpsBtn').addEventListener('click', function () { detectLocation(false); });
+    if ($('dc_myBookingsBtn')) $('dc_myBookingsBtn').addEventListener('click', function () { switchTab('history'); });
+
+    if ($('dc_topDateStrip')) {
+      $('dc_topDateStrip').addEventListener('click', function (e) {
+        var btn = e.target.closest('.dc-bms-date[data-top-date]');
+        if (!btn) return;
+        state.selectedTopDate = btn.getAttribute('data-top-date') || 'all';
+        applyTopDateFilter();
+      });
+    }
+
+    if ($('dc_specialtyChips')) {
+      $('dc_specialtyChips').addEventListener('click', function (e) {
+        var btn = e.target.closest('.dc-chip[data-spec]');
+        if (!btn) return;
+        state.specialty = btn.getAttribute('data-spec') || 'all';
+        $('dc_specialtyChips').querySelectorAll('.dc-chip').forEach(function (c) { c.classList.toggle('active', c === btn); });
+        loadDoctors();
+      });
+    }
+
+    if ($('dc_doctorGrid')) {
+      $('dc_doctorGrid').addEventListener('click', function (e) {
+        if (e.target.closest('#dc_retryBtn')) {
+          loadDoctors();
+          return;
+        }
+        if (e.target.closest('#dc_showAllDatesBtn')) {
+          state.selectedTopDate = 'all';
+          applyTopDateFilter();
+          return;
+        }
+        if (e.target.closest('#dc_resetFiltersBtn')) {
+          state.specialty = 'all';
+          state.pincode = '';
+          state.search = '';
+          state.selectedTopDate = 'all';
+          if ($('dc_pincodeInput')) $('dc_pincodeInput').value = '';
+          if ($('dc_searchInput')) $('dc_searchInput').value = '';
+          if ($('dc_locNote')) {
+            $('dc_locNote').textContent = 'Showing all available chamber doctors.';
+            $('dc_locNote').className = 'pincode-note';
+          }
+          if ($('dc_specialtyChips')) {
+            $('dc_specialtyChips').querySelectorAll('.dc-chip').forEach(function (c) {
+              c.classList.toggle('active', c.getAttribute('data-spec') === 'all');
+            });
+          }
+          loadDoctors();
+          return;
+        }
+        var showBtn = e.target.closest('.dc-show-btn');
+        if (showBtn) {
+          var sIdx = Number(showBtn.getAttribute('data-doc-idx'));
+          var sid = showBtn.getAttribute('data-sched-id') || '';
+          if (Number.isInteger(sIdx) && state.items[sIdx]) {
+            openDoctorSheet(state.items[sIdx], state.selectedTopDate !== 'all' ? state.selectedTopDate : '', sid);
+          }
+          return;
+        }
+        var btn = e.target.closest('.dc-open-btn');
+        if (!btn) return;
+        var idx = Number(btn.getAttribute('data-doc-idx'));
+        if (Number.isInteger(idx) && state.items[idx]) {
+          openDoctorSheet(state.items[idx], state.selectedTopDate !== 'all' ? state.selectedTopDate : '', '');
+        }
+      });
+    }
+
+    if ($('dc_closeX')) $('dc_closeX').addEventListener('click', closeDoctorSheet);
+    if ($('dc_overlay')) {
+      $('dc_overlay').addEventListener('click', function (e) {
+        if (e.target === $('dc_overlay')) closeDoctorSheet();
+      });
+    }
+
+    if ($('dc_dateChips')) {
+      $('dc_dateChips').addEventListener('click', function (e) {
+        var btn = e.target.closest('.dc-date-chip');
+        if (!btn || btn.disabled) return;
+        selectDate(btn.getAttribute('data-date'));
+      });
+    }
+    if ($('dc_bookDate')) {
+      $('dc_bookDate').addEventListener('change', function () {
+        if ($('dc_bookDate').value) selectDate($('dc_bookDate').value);
+      });
+    }
+    if ($('dc_sessionChips')) {
+      $('dc_sessionChips').addEventListener('click', function (e) {
+        var btn = e.target.closest('.dc-session-chip');
+        if (!btn || !state.activeDoc) return;
+        var sid = btn.getAttribute('data-sched-id');
+        var sched = (state.activeDoc.schedules || []).find(function (s) { return s.schedule_id === sid; });
+        if (sched) selectSession(sched);
+      });
+    }
+    if ($('dc_slotGrid')) {
+      $('dc_slotGrid').addEventListener('click', function (e) {
+        var btn = e.target.closest('.dc-slot-btn');
+        if (!btn || btn.disabled) return;
+        state.selectedSlot = {
+          slot_time: btn.getAttribute('data-slot'),
+          token_number: Number(btn.getAttribute('data-token'))
+        };
+        $('dc_slotGrid').querySelectorAll('.dc-slot-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      });
+    }
+    if ($('dc_genderRow')) {
+      $('dc_genderRow').addEventListener('click', function (e) {
+        var btn = e.target.closest('.dc-gender-opt');
+        if (!btn) return;
+        state.gender = btn.getAttribute('data-val') || '';
+        $('dc_genderRow').querySelectorAll('.dc-gender-opt').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      });
+    }
+    if ($('dc_rxUploadBox') && $('dc_rxFileInput')) {
+      $('dc_rxUploadBox').addEventListener('click', function () { $('dc_rxFileInput').click(); });
+      $('dc_rxFileInput').addEventListener('change', function () {
+        var f = $('dc_rxFileInput').files && $('dc_rxFileInput').files[0];
+        if (f) {
+          $('dc_rxUploadBox').classList.add('has-file');
+          $('dc_rxUploadBox').innerHTML = '<i class="fa-solid fa-check-circle"></i> Attached: ' + esc(f.name);
+        }
+      });
+    }
+    if ($('dc_coinToggleBtn')) {
+      $('dc_coinToggleBtn').addEventListener('click', function () {
+        if (state.coinBalance <= 0) return;
+        state.useCoins = !state.useCoins;
+        updateFeeAndPaymentUI(state.selectedSchedule);
+      });
+    }
+    window.addEventListener('mf:coins-changed', dcLoadCoinBalance);
+    if ($('dc_payOptions')) {
+      $('dc_payOptions').addEventListener('click', function (e) {
+        var opt = e.target.closest('.pay-option[data-method]');
+        if (!opt) return;
+        state.paymentMethod = opt.getAttribute('data-method') || 'online';
+        updateFeeAndPaymentUI(state.selectedSchedule);
+      });
+    }
+    if ($('dc_confirmBtn')) $('dc_confirmBtn').addEventListener('click', submitBooking);
+
+    if ($('dc_bookingsList')) {
+      $('dc_bookingsList').addEventListener('click', async function (e) {
+        var btn = e.target.closest('.dc-cancel-bk');
+        if (!btn) return;
+        var bkId = btn.getAttribute('data-bk-id');
+        if (!bkId || !confirm('Cancel this doctor appointment?')) return;
+        btn.disabled = true; btn.textContent = 'Cancelling...';
+        try {
+          var res = await getClient().rpc('cancel_doctor_booking', { p_booking_id: bkId, p_reason: 'Cancelled by patient' });
+          if (res.error) throw res.error;
+          window.dispatchEvent(new CustomEvent('mf:coins-changed'));
+          toast('Appointment cancelled.', 'info');
+          loadMyDoctorBookings();
+        } catch (err) {
+          toast((err && err.message) || 'Could not cancel booking.', 'error');
+          btn.disabled = false; btn.textContent = 'Cancel Appointment';
+        }
+      });
+    }
+
+    var svcBar = page.querySelector('.svc-tabs[data-svc="doc"]');
+    if (svcBar) {
+      svcBar.addEventListener('click', function (e) {
+        var btn = e.target.closest('.svc-tab');
+        if (!btn) return;
+        switchTab(btn.getAttribute('data-tab') || 'book');
+      });
+    }
+  }
+
+  window.addEventListener('mf:page-enter', function (e) {
+    if (e && e.detail && e.detail.page === 'doctor-consult') {
+      init();
+      if (!state.hasFetchedOnce) {
+        detectLocation(true).then(function (gotGps) {
+          if (!gotGps) loadDoctors();
+        });
+      }
+      if ($('page-doctor-consult') && $('page-doctor-consult').classList.contains('svc-show-history')) {
+        loadMyDoctorBookings();
+      }
+    }
+  });
+
+  try {
+    if ('BroadcastChannel' in window) {
+      var dcChan = new BroadcastChannel('mf-famgateway-return');
+      dcChan.addEventListener('message', function (ev) {
+        var msg = ev && ev.data ? ev.data : {};
+        if (msg.type === 'payment-return' && msg.doctor_draft_id) {
+          verifyDoctorDraft(msg.doctor_draft_id);
+        }
+      });
+    }
+  } catch (e) {}
+
+  function checkReturnedDoctorDraft() {
+    init();
+    var params = new URLSearchParams(location.search);
+    var draftId = params.get('doctor_draft_id');
+    if (!draftId) {
+      try {
+        var saved = JSON.parse(localStorage.getItem('mf_doctor_pending_draft') || 'null');
+        if (saved && saved.draft_id && (Date.now() - Number(saved.created_at || 0)) < 3600000 && params.has('mf_payment_return')) {
+          draftId = saved.draft_id;
+        }
+      } catch (e) {}
+    }
+    if (draftId) setTimeout(function () { verifyDoctorDraft(draftId); }, 600);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkReturnedDoctorDraft);
+  else checkReturnedDoctorDraft();
 })();

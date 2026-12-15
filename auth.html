@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-    <link rel="stylesheet" href="btn-loading.css?v=dddee0db">
-    <script src="btn-loading.js?v=135bec08"></script>
+    <link rel="stylesheet" href="btn-loading.css?v=9704c951">
+    <script src="btn-loading.js?v=3386d887"></script>
     <title>Login or Sign Up | MediFinder India</title>
     <meta name="description" content="Log in or create your MediFinder India account as a customer, pharmacy, delivery partner or healthcare partner.">
     <meta name="robots" content="noindex, nofollow">
@@ -39,8 +39,8 @@
 <link rel="preconnect" href="https://rnpbglinkpsikeszcjcl.supabase.co">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<script src="session-guard.js?v=6706fd2b"></script>
-    <script src="permission-every.js?v=c0db5117"></script>
+<script src="session-guard.js?v=646867c4"></script>
+    <script src="permission-every.js?v=efefec8d"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
 <script src="supabase-constants.js"></script>
 <style>
@@ -370,34 +370,35 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
     body{background:radial-gradient(900px 500px at 8% 0,#ffe9ec 0,transparent 60%),radial-gradient(900px 600px at 100% 100%,#dbe9ff 0,transparent 60%),#eef4fd}
     .auth-view{align-items:center;padding:20px}
     .auth-shell{
-        max-width:1180px;height:min(calc(var(--vh)*100 - 40px),840px);display:grid;
+        max-width:1180px;height:auto;min-height:min(calc(var(--vh)*100 - 40px),780px);display:grid;
         grid-template-columns:1.08fr .92fr;grid-template-rows:auto 1fr auto;
-        grid-template-areas:"top card" "hero card" "trust links";
+        grid-template-areas:"top top" "hero card" "trust links";
         border-radius:34px;border:1px solid #e0eafa;box-shadow:0 30px 80px rgba(16,40,111,.16);
     }
     .mf-medical-bg{background:linear-gradient(100deg,#e2eeff 0%,#f4f9ff 54%,#fbfdff 54%,#f6faff 100%)}
     .mf-ecg{top:30%;height:110px;opacity:.38}
-    .auth-top{grid-area:top;padding:34px 48px 0;position:static}
-    .lang-pill{position:absolute;top:26px;right:34px;z-index:6}
-    .hero{grid-area:hero;padding:30px 48px 0;height:auto;min-height:0}
+    .auth-top{grid-area:top;padding:24px 44px 0;position:relative;z-index:12}
+    .lang-pill{position:relative;top:auto;right:auto;z-index:12}
+    .lang-menu{z-index:30}
+    .hero{grid-area:hero;padding:22px 48px 0;height:auto;min-height:0}
     .hero::before{right:auto;left:8%;width:70%;height:80%;top:auto;bottom:0;min-height:0}
     .hero h1{font-size:clamp(34px,3.4vw,50px);letter-spacing:-1.2px;line-height:1.1}
     .hero p{display:block;max-width:46%;font-size:17px;line-height:1.5;margin-top:16px}
-    .hero-img{height:58%;max-width:62%;right:28px;bottom:0}
+    .hero-img{height:58%;max-width:62%;right:28px;bottom:0;border-radius:22px;-webkit-mask-image:radial-gradient(ellipse 88% 92% at 50% 52%,#000 72%,transparent 100%);mask-image:radial-gradient(ellipse 88% 92% at 50% 52%,#000 72%,transparent 100%)}
     .hero h1,.hero-signup h1{max-width:none}
     .hero-signup h1{white-space:normal}
     .hero-signup .hero-img{max-width:62%}
     .hero-signup p{max-width:46%}
     .hero-signup{min-height:0}
     .hero-signup h1{font-size:clamp(32px,3.2vw,46px)}
-    .card{grid-area:card;align-self:center;margin:0 52px;padding:calc(var(--g)*2) 30px calc(var(--g)*2)}
+    .card{grid-area:card;align-self:center;margin:10px 44px 12px;padding:calc(var(--g)*1.7) 28px}
     .card-label{font-size:18px}
-    .trust{grid-area:trust;position:static;margin:0;padding:0 48px 30px}
+    .trust{grid-area:trust;position:static;margin:0;padding:0 48px 26px}
     .trust-items{display:flex}
     .trust-item{font-size:13px}
     .help-bubble{display:block}
     .help-bot{width:52px;height:52px;font-size:26px}
-    .foot-links{grid-area:links;padding:0 52px 26px;margin:0}
+    .foot-links{grid-area:links;padding:0 44px 24px;margin:0}
     .legal{margin-left:0;margin-right:0}
     #phone-section,#phone-signup-section{
         left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(420px,92vw);border-radius:24px;padding:24px;
@@ -411,8 +412,8 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
 }
 
 </style>
-<script src="app-env.js?v=b38a28fb"></script>
-<link rel="stylesheet" href="design-system.css?v=4a936fd9">
+<script src="app-env.js?v=3e6894c8"></script>
+<link rel="stylesheet" href="design-system.css?v=c5673466">
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false"><defs>
@@ -1270,9 +1271,9 @@ function mfShowAuthReason(){
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',build); else build();
 })();
 </script>
-<script src="push-notifications.js?v=81cb258c" defer></script>
-<script src="prod-utils.js?v=00ded7fb"></script>
-<script src="supabase-config.js?v=c6baf700"></script>
+<script src="push-notifications.js?v=9226bf7f" defer></script>
+<script src="prod-utils.js?v=620c7e39"></script>
+<script src="supabase-config.js?v=0292cfc9"></script>
 
 </body>
 </html>

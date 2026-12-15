@@ -38,8 +38,8 @@
         if (__mfp) sessionStorage.setItem('mf_pending_product', JSON.stringify({ id: __mfp, t: Date.now() }));
     } catch (e) {}
     </script>
-    <script src="session-guard.js?v=6706fd2b"></script>
-    <script src="permission-every.js?v=c0db5117"></script>
+    <script src="session-guard.js?v=646867c4"></script>
+    <script src="permission-every.js?v=efefec8d"></script>
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.medifinderindia.com/#org","name":"MediFinder India","url":"https://www.medifinderindia.com/home.html","logo":"https://www.medifinderindia.com/favicon.png","image":"https://www.medifinderindia.com/og-image.png","description":"MediFinder India is a technology-driven healthcare and fast-delivery platform connecting customers with participating pharmacies, healthcare service providers and delivery partners.","foundingDate":"2026","founder":{"@id":"https://www.medifinderindia.com/#rejoyan-sarkar"},"email":"support@medifinderindia.com","telephone":"+919593625498","address":{"@type":"PostalAddress","streetAddress":"Banihari, Janchi, Gangarampur","addressLocality":"Dakshin Dinajpur","addressRegion":"West Bengal","postalCode":"733140","addressCountry":"IN"},"areaServed":{"@type":"AdministrativeArea","name":"West Bengal, India"},"contactPoint":{"@type":"ContactPoint","telephone":"+919593625498","email":"support@medifinderindia.com","contactType":"customer support","areaServed":"IN","availableLanguage":["English","Bengali","Hindi"]},"sameAs":["https://www.facebook.com/profile.php?id=61590844315430","https://www.youtube.com/@medifinderindia","https://www.instagram.com/medifinderindia.com_/","https://wa.me/919382262825"],"alternateName":["MediFinder","Medifinder India","medifinderindia.com"]},{"@type":"Person","@id":"https://www.medifinderindia.com/#rejoyan-sarkar","name":"Rejoyan Sarkar","url":"https://www.medifinderindia.com/info.html#founder","jobTitle":"Founder","worksFor":{"@id":"https://www.medifinderindia.com/#org"}},{"@type":"WebSite","@id":"https://www.medifinderindia.com/#website","url":"https://www.medifinderindia.com/","name":"MediFinder India","publisher":{"@id":"https://www.medifinderindia.com/#org"},"about":{"@id":"https://www.medifinderindia.com/#org"},"alternateName":["MediFinder","Medifinder India","medifinderindia.com"]},{"@type":"ItemList","name":"MediFinder India main pages","itemListElement":[{"@type":"SiteNavigationElement","position":1,"name":"About Us","url":"https://www.medifinderindia.com/info.html#about"},{"@type":"SiteNavigationElement","position":2,"name":"Contact Us","url":"https://www.medifinderindia.com/info.html#contact"}]}]}</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -49,7 +49,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <link rel="stylesheet" href="user.min.css?v=20261211-ambulance-ui">
+    <link rel="stylesheet" href="user.min.css?v=059d664c">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
     <script src="supabase-constants.js"></script>
     <style id="mf-public-extra-css">
@@ -179,13 +179,13 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 .mf-faq-list details[open] summary{color:#D6334A}
 .mf-faq-actions{max-width:900px;margin:14px auto 0;display:flex;flex-direction:column;align-items:center;gap:4px}
 </style>
-<link rel="stylesheet" href="btn-loading.css?v=dddee0db">
-<script src="btn-loading.js?v=20261130-loadingfix"></script>
-<script src="app-env.js?v=20261130-loadingfix"></script>
-<link rel="stylesheet" href="design-system.css?v=4a936fd9">
-    <link rel="stylesheet" href="home.css?v=20261212-home-loop-v1">
-    <link rel="stylesheet" href="offer.css?v=20261211-homefix">
-    <link rel="stylesheet" href="campaign-page.css?v=20261212-hotdeals-loop-v1">
+<link rel="stylesheet" href="btn-loading.css?v=9704c951">
+<script src="btn-loading.js?v=3386d887"></script>
+<script src="app-env.js?v=3e6894c8"></script>
+<link rel="stylesheet" href="design-system.css?v=c5673466">
+    <link rel="stylesheet" href="home.css?v=71499ca2">
+    <link rel="stylesheet" href="offer.css?v=196242d3">
+    <link rel="stylesheet" href="campaign-page.css?v=9b4569ab">
 </head>
 <body>
 <script id="mf-boot-emergency-watchdog">
@@ -284,6 +284,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
                 </div>
                 <div class="truemeds-search-input-area">
                     <input type="text" id="home-medicine-search" placeholder="Search medicines, health products..." autocomplete="off">
+                    <div class="mf-search-hint" id="mf-search-hint" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i><span>Search for</span><span class="mf-hint-word-wrap"><span class="mf-hint-word" id="mf-hint-word">Medicines</span></span></div>
                     <button id="clear-search-btn" class="truemads-clear-btn" style="display: none;"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <div class="truemads-mic-btn" id="voice-search-btn">
@@ -2508,6 +2509,211 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 
 </div>
 
+<div id="page-doctor-consult" class="app-page pg-lab pg-doc">
+<main class="main-content-scrollable">
+
+<div class="ribbon dc-ribbon">
+  <span class="dc-ribbon-main">Verified Chamber Doctors Near You &middot; Live Token Queue &middot; Online or Chamber Pay</span>
+  <span class="sub">Powered by MediFinder India</span>
+</div>
+
+<header>
+<div class="content-wrap">
+<div class="header-top-row">
+  <div class="brand">
+    <button type="button" class="dc-back-icon-btn" id="dc_backBtn" aria-label="Go Back"><i class="fa-solid fa-arrow-left"></i></button>
+    <h1 class="page-title">Doctor Consult</h1>
+  </div>
+  <a href="#" class="back-home-btn" onclick="event.preventDefault(); navigateTo('home');"><i class="fa-solid fa-house"></i> Home</a>
+</div>
+<div class="search-bar">
+  <span class="search-icon"><i class="fa-solid fa-magnifying-glass"></i></span>
+  <input type="text" id="dc_searchInput" placeholder="Search doctor, specialty, or chamber...">
+  <button class="mic-btn" id="dc_micBtn" type="button" title="Search by voice"><i class="fa-solid fa-microphone"></i></button>
+</div>
+<div class="cat-strip" id="dc_catStrip">
+  <a href="#" class="cat-item" data-cat="lab-test">
+    <div class="cat-icon" style="background:#6c5ce7"><i class="fa-solid fa-flask"></i></div>
+    <span>Lab Test</span>
+  </a>
+  <a href="#" class="cat-item active" data-cat="doctor-consult">
+    <div class="cat-icon" style="background:#12b886"><i class="fa-solid fa-user-doctor"></i></div>
+    <span>Doctor Consult</span>
+  </a>
+  <a href="#" class="cat-item" data-cat="nurse-booking">
+    <div class="cat-icon" style="background:#e8917a"><i class="fa-solid fa-user-nurse"></i></div>
+    <span>Nurse Booking</span>
+  </a>
+  <a href="#" class="cat-item" data-cat="body-checkup">
+    <div class="cat-icon" style="background:#f0616e"><i class="fa-solid fa-heart-pulse"></i></div>
+    <span>Body Checkup</span>
+  </a>
+  <a href="#" class="cat-item" data-cat="ambulance">
+    <div class="cat-icon" style="background:#e5383b"><i class="fa-solid fa-truck-medical"></i></div>
+    <span>Ambulance</span>
+  </a>
+  <a href="#" class="cat-item" data-cat="tablet-coin">
+    <div class="cat-icon" style="background:#ffa502"><i class="fa-solid fa-coins"></i></div>
+    <span>Tablet Coin</span>
+  </a>
+</div>
+</div>
+</header>
+
+<div class="dc-tabs-wrap">
+  <nav class="svc-tabs dc-segmented-tabs" data-svc="doc" role="tablist" aria-label="Doctor Consult Views">
+    <button type="button" class="svc-tab active" data-tab="book" role="tab" aria-selected="true"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i><span>Doctors</span></button>
+    <button type="button" class="svc-tab" data-tab="history" role="tab" aria-selected="false"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>My Bookings</span></button>
+  </nav>
+</div>
+
+<div class="content-wrap">
+  <div class="dc-hero-stats" id="dc_heroStats">
+    <span><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Verified Chamber Doctors</span>
+    <span><i class="fa-solid fa-ticket" aria-hidden="true"></i> Live Token Queue</span>
+    <span><i class="fa-solid fa-wallet" aria-hidden="true"></i> Pay Online or at Chamber</span>
+    <span><i class="fa-solid fa-coins" aria-hidden="true"></i> +10 Tablet Coins / Visit</span>
+  </div>
+  <div class="pincode-bar dc-loc-bar">
+    <div class="dc-loc-input-wrap">
+      <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+      <input type="text" id="dc_pincodeInput" placeholder="Enter 6-digit pincode for nearby chambers" inputmode="numeric" maxlength="6" autocomplete="postal-code" aria-label="6-digit pincode">
+    </div>
+    <div class="dc-loc-actions">
+      <button type="button" id="dc_pincodeBtn" class="dc-check-btn">Check</button>
+      <button type="button" class="dc-gps-pill" id="dc_gpsBtn"><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Near Me</button>
+    </div>
+    <span class="pincode-note" id="dc_locNote">Tap Near Me or enter your pincode to see nearby chamber doctors, sitting days &amp; timings.</span>
+  </div>
+
+  <div class="dc-filter-wrap">
+    <div class="dc-bms-datebar" id="dc_topDateBar" aria-label="Select appointment date">
+      <div class="dc-bms-datehead">
+        <span><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Select Appointment Date</span>
+        <small id="dc_topDateLabel">Next 30 Days &middot; Instant Token</small>
+      </div>
+      <div class="dc-bms-date-strip" id="dc_topDateStrip" role="tablist"></div>
+    </div>
+    <div class="dc-chip-row" id="dc_specialtyChips" aria-label="Filter by specialty">
+      <button type="button" class="dc-chip active" data-spec="all">All Specialties</button>
+      <button type="button" class="dc-chip" data-spec="General Physician">General Physician</button>
+      <button type="button" class="dc-chip" data-spec="Pediatrician">Child / Pediatric</button>
+      <button type="button" class="dc-chip" data-spec="Gynecologist">Gynecologist</button>
+      <button type="button" class="dc-chip" data-spec="Cardiologist">Cardiologist</button>
+      <button type="button" class="dc-chip" data-spec="Dermatologist">Skin / Derma</button>
+      <button type="button" class="dc-chip" data-spec="Orthopedic">Orthopedic</button>
+      <button type="button" class="dc-chip" data-spec="ENT">ENT</button>
+      <button type="button" class="dc-chip" data-spec="Dentist">Dentist</button>
+    </div>
+  </div>
+
+  <div class="section-title dc-section-head">
+    <div class="dc-section-heading">
+      <h2>Nearby Chamber Doctors</h2>
+      <p id="dc_resultsSub">Check specialty, visiting days, chamber timings &amp; book your token</p>
+    </div>
+    <button type="button" class="my-bookings-btn" id="dc_myBookingsBtn"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> My Bookings</button>
+  </div>
+
+  <div class="grid dc-grid" id="dc_doctorGrid"></div>
+</div>
+
+<div id="dc_histWrap">
+  <div class="section-title dc-section-head">
+    <div class="dc-section-heading">
+      <h2>My Doctor Appointments</h2>
+      <p>Your chamber tokens, schedule details &amp; payment status</p>
+    </div>
+    <button type="button" class="my-bookings-btn dc-hist-back-btn" id="dc_histBackBtn"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Doctors</button>
+  </div>
+  <div id="dc_bookingsList" class="dc-hist-list"></div>
+</div>
+
+<footer>&copy; MediFinder India &middot; Verified Chamber Doctor Network</footer>
+</main>
+
+<div class="overlay" id="dc_overlay">
+  <div class="sheet">
+    <div class="sheet-header">
+      <div class="dc-sheet-title-wrap">
+        <button type="button" class="dc-sheet-back" id="dc_sheetBackBtn" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></button>
+        <h3 id="dc_sheetTitle">Doctor Chamber Details</h3>
+      </div>
+      <button type="button" class="close-x" id="dc_closeX">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div id="dc_doctorSummary" class="dc-summary-card"></div>
+
+      <div class="field-group-title">Chamber Weekly Schedule</div>
+      <div id="dc_weeklySchedule" class="dc-week-list"></div>
+
+      <div class="field-group-title">1. Select Sitting Date</div>
+      <div id="dc_dateChips" class="dc-date-chips"></div>
+      <div class="field" style="margin-top:8px;">
+        <label for="dc_bookDate">Or pick another sitting date</label>
+        <input type="date" id="dc_bookDate">
+      </div>
+
+      <div class="field-group-title">2. Select Session &amp; Token Time Slot</div>
+      <div id="dc_sessionChips" class="dc-session-chips"></div>
+      <div id="dc_slotStatus" class="gps-status">Select a sitting date to view available tokens and time slots.</div>
+      <div class="dc-slot-legend" id="dc_slotLegend">
+        <span><i class="dc-dot avail"></i> Available</span>
+        <span><i class="dc-dot sel"></i> Selected</span>
+        <span><i class="dc-dot booked"></i> Booked / Passed</span>
+      </div>
+      <div class="dc-chamber-stage"><i class="fa-solid fa-stethoscope"></i> Chamber Queue Order · Sequential Token Slots</div>
+      <div id="dc_slotGrid" class="dc-slot-grid"></div>
+
+      <div class="field-group-title">3. Patient Details</div>
+      <div class="field"><label for="dc_patientName">Patient Full Name *</label><input type="text" id="dc_patientName" placeholder="e.g. Ramesh Das"></div>
+      <div class="row2">
+        <div class="field"><label for="dc_patientPhone">Mobile Number *</label><input type="tel" id="dc_patientPhone" maxlength="10" inputmode="numeric" placeholder="10-digit mobile"></div>
+        <div class="field"><label for="dc_patientAge">Age (optional)</label><input type="number" id="dc_patientAge" min="0" max="120" placeholder="e.g. 38"></div>
+      </div>
+      <div class="field">
+        <label>Gender (optional)</label>
+        <div class="dc-gender-row" id="dc_genderRow">
+          <button type="button" class="dc-gender-opt" data-val="Male">Male</button>
+          <button type="button" class="dc-gender-opt" data-val="Female">Female</button>
+          <button type="button" class="dc-gender-opt" data-val="Other">Other</button>
+        </div>
+      </div>
+      <div class="field"><label for="dc_symptoms">Symptoms / Visit Reason (optional)</label><textarea id="dc_symptoms" rows="2" placeholder="e.g. Fever since 2 days, follow-up checkup..."></textarea></div>
+      <div class="field">
+        <label>Old Prescription / Report (optional)</label>
+        <div class="rx-upload" id="dc_rxUploadBox"><i class="fa-solid fa-file-arrow-up"></i> Tap to attach prescription or report</div>
+        <input type="file" id="dc_rxFileInput" accept="image/*,.pdf" style="display:none;">
+      </div>
+
+      <div class="field-group-title">4. Fee &amp; Payment Choice</div>
+      <div class="dc-coin-row" id="dc_coinRow" style="display:none;">
+        <div class="dc-coin-info">
+          <b><i class="fa-solid fa-coins" style="color:#f59e0b;"></i> Tablet Coins</b>
+          <small id="dc_coinStatus">Balance: 0 coins</small>
+        </div>
+        <button type="button" class="dc-coin-btn" id="dc_coinToggleBtn">Use Coins</button>
+      </div>
+      <div class="dc-fee-box" id="dc_feeBox">
+        <div class="dc-fee-line"><span>Consultation Fee</span><b id="dc_feeConsult">₹0</b></div>
+        <div class="dc-fee-line" id="dc_feePlatRow" style="display:none;"><span>Platform / Booking Fee</span><b id="dc_feePlat">₹0</b></div>
+        <div class="dc-fee-line dc-coin-save" id="dc_feeCoinRow" style="display:none;"><span>Tablet Coin Discount</span><b id="dc_feeCoin">-₹0</b></div>
+        <div class="dc-fee-total"><span>Total Payable</span><b id="dc_feeTotal">₹0</b></div>
+        <div class="dc-coin-earn-note"><i class="fa-solid fa-gift"></i> Earn <b>+10 Tablet Coins</b> after visit completion</div>
+      </div>
+      <div class="pay-options" id="dc_payOptions" style="margin-top:10px;">
+        <div class="pay-option selected" id="dc_payOnline" data-method="online"><i class="fa-solid fa-mobile-screen-button"></i><br>Online Pay (UPI)</div>
+        <div class="pay-option" id="dc_payChamber" data-method="pay_at_chamber"><i class="fa-solid fa-hospital-user"></i><br>Pay at Chamber</div>
+      </div>
+
+      <button type="button" class="confirm-btn" id="dc_confirmBtn" style="margin-top:14px;">Book Token</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="dc_toast"></div>
+</div>
+
     <nav class="bottom-nav" id="bottom-nav" aria-label="Primary navigation">
         <button type="button" class="nav-item active" data-page="home" onclick="navigateTo('home')">
             <span class="nav-icon"><i class="fas fa-home"></i></span>
@@ -2530,10 +2736,10 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
             <span id="lang-nav-profile">PROFILE</span>
         </button>
     </nav>
-<script src="push-notifications.js?v=81cb258c" defer></script>
+<script src="push-notifications.js?v=9226bf7f" defer></script>
     <script async src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" onload="window.dispatchEvent(new Event('mf:leaflet-ready'))"></script>
-    <script src="prod-utils.js?v=20261130-loadingfix"></script>
-    <script src="user.js?v=20261212-main-site-product-detail-v1"></script>
+    <script src="prod-utils.js?v=620c7e39"></script>
+    <script src="user.js?v=48c067c0"></script>
     <script>
     function mfScrollToSection(id) {
         var el = document.getElementById(id);
@@ -2598,7 +2804,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 
     function repairHome() {
         var home = document.getElementById("page-home");
-        if (home) home.classList.add("active");
+        if (home && !document.querySelector(".app-page.active:not(#page-home)")) home.classList.add("active");
 
         var scroller = document.getElementById("main-scroll");
         if (scroller) {
@@ -2856,8 +3062,41 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 })();
 </script>
 
-<script src="home.js?v=20261212-home-loop-v1" defer></script>
-<script src="offer.js?v=20261211-homefix" defer></script>
-<script src="campaign-page.js?v=20261212-hotdeals-loop-v1" defer></script>
+<script id="mf-home-search-hint-js">
+(function(){
+  'use strict';
+  function initHint(){
+    var input = document.getElementById('home-medicine-search');
+    var hintBox = document.getElementById('mf-search-hint');
+    var wordEl = document.getElementById('mf-hint-word');
+    if (!input || !hintBox || !wordEl || hintBox.dataset.started === '1') return;
+    hintBox.dataset.started = '1';
+    var words = ['Medicines', 'Medical Supplies', 'Personal Care', 'Daily Essentials', 'Doctor Chamber', 'Lab Tests', 'Health Devices'];
+    var idx = 0;
+    var sync = function(){ hintBox.classList.toggle('is-hidden', input.value.length > 0); };
+    input.addEventListener('input', sync);
+    input.addEventListener('change', sync);
+    sync();
+    setInterval(function(){
+      if (document.hidden || input.value.length > 0) return;
+      idx = (idx + 1) % words.length;
+      wordEl.classList.add('leave');
+      setTimeout(function(){
+        wordEl.textContent = words[idx];
+        wordEl.classList.remove('leave');
+        wordEl.classList.add('enter');
+        void wordEl.offsetWidth;
+        wordEl.classList.remove('enter');
+      }, 450);
+    }, 2600);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initHint, {once:true});
+  else initHint();
+})();
+</script>
+
+<script src="home.js?v=42b10d09" defer></script>
+<script src="offer.js?v=2fa54b02" defer></script>
+<script src="campaign-page.js?v=4c1ae7d7" defer></script>
 </body>
 </html>
