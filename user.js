@@ -7097,10 +7097,12 @@ window.handleReturnOrder = async function (orderId) {
         const needPhoto = photoReasons.includes(reason);
         $q('#mf-rx-photo-req').textContent = needPhoto ? '(required for this reason)' : '(optional)';
         const exchangeInvalid = picked.some(k => state.sel[k].type === 'exchange') && reason !== 'changed_mind';
-        const ok = picked.length && reason && (!needPhoto || state.photos.length) && $q('#mf-rx-addr').value.trim().length > 5 && !exchangeInvalid;
+        const preferenceReturnInvalid = reason === 'changed_mind' && picked.some(k => state.sel[k].type === 'return');
+        const requestTypeInvalid = exchangeInvalid || preferenceReturnInvalid;
+        const ok = picked.length && reason && (!needPhoto || state.photos.length) && $q('#mf-rx-addr').value.trim().length > 5 && !requestTypeInvalid;
         $q('#mf-rx-submit').disabled = !ok;
         const policyNote = $q('#mf-rx-policy-note');
-        if (policyNote) policyNote.textContent = exchangeInvalid ? 'Exchange is only for preference changes. Damaged, defective, wrong or expired products must be submitted as Return & Refund.' : reason === 'changed_mind' ? 'Preference-only exchange: item must be unused, unopened and undamaged. Customer pays the disclosed reverse pickup and replacement delivery charges.' : 'If the product is damaged, defective, incorrect or expired due to a Merchant-side issue, the Merchant bears the applicable return charge.';
+        if (policyNote) policyNote.textContent = requestTypeInvalid ? (preferenceReturnInvalid ? 'Changed-mind requests can only be submitted as an exchange, not a refund. Choose Exchange or select a product issue reason.' : 'Exchange is only for preference changes. Damaged, defective, wrong or expired products must be submitted as Return & Refund.') : reason === 'changed_mind' ? 'Preference-only exchange: item must be unused, unopened and undamaged. Customer pays the disclosed reverse pickup and replacement delivery charges.' : 'If the product is damaged, defective, incorrect or expired due to a Merchant-side issue, the Merchant bears the applicable return charge.';
         const rc = picked.filter(k => state.sel[k].type === 'return').length, ex = picked.length - rc;
         $q('#mf-rx-summary').textContent = picked.length ? `${rc ? rc + ' return' : ''}${rc && ex ? ' + ' : ''}${ex ? ex + ' exchange' : ''}` : 'Select a product to continue';
     };
