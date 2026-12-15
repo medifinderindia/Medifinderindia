@@ -6657,12 +6657,16 @@ function renderReturnStatusCard(ret) {
     const reasonLabels = {defective:'Defective Product',wrong_item:'Wrong Item Delivered',damaged:'Damaged in Transit',expired:'Expired Product',not_as_described:'Not as Described',quality_issue:'Quality Issue',changed_mind:'Changed Mind'};
     const status = String(ret?.status || 'pending').replace(/_/g, ' ');
     const amount = Number(ret?.refund_actual_amount ?? ret?.refund_amount ?? 0);
+    const returnFee = Number(ret?.return_fee_amount || 0);
+    const exchangeFee = Number(ret?.exchange_delivery_fee || 0);
     return `<div style="background:#fff;border:1px solid #edf0f3;border-radius:14px;padding:15px;margin-bottom:12px;">
         <h4 style="margin:0 0 4px;font-size:.86rem;color:#2f3542;">${isExchange ? 'Exchange' : 'Return / Refund'} · ${mfEsc(ret?.medicine_name || 'Item')} × ${Number(ret?.quantity || 1)}</h4>
         <p style="margin:0 0 10px;font-size:.72rem;color:#747d8c;">Request ID: ${mfEsc(String(ret?.id || '').slice(0,8))} · ${mfEsc(reasonLabels[ret?.reason] || ret?.reason || 'Reason not specified')}</p>
         <div style="display:inline-flex;padding:5px 10px;border-radius:999px;background:#fff1f1;color:#b71c1c;font-size:.7rem;font-weight:700;text-transform:capitalize;margin-bottom:12px;">${mfEsc(status)}</div>
         ${timelineHtml}
         ${!isExchange && amount > 0 ? `<p style="margin:2px 0 7px;font-size:.76rem;color:#4b5563;"><b>Refund amount:</b> ₹${amount.toFixed(2)} · ${mfEsc(ret?.refund_status || 'pending')}</p>` : ''}
+        ${returnFee > 0 ? `<p style="margin:2px 0 7px;font-size:.76rem;color:#4b5563;"><b>Return fee:</b> ₹${returnFee.toFixed(2)} · paid by ${mfEsc(ret?.return_fee_payer || 'to be confirmed')}</p>` : ''}
+        ${isExchange && exchangeFee > 0 ? `<p style="margin:2px 0 7px;font-size:.76rem;color:#4b5563;"><b>Replacement delivery fee:</b> ₹${exchangeFee.toFixed(2)} · ${mfEsc(ret?.exchange_fee_status || 'pending')}</p>` : ''}
         ${ret?.return_awb ? `<p style="margin:2px 0 7px;font-size:.76rem;color:#4b5563;"><b>Return tracking:</b> ${mfEsc(ret.return_courier_name || ret.return_provider || 'Courier')} · AWB ${mfEsc(ret.return_awb)}</p>` : ''}
         ${isExchange && ret?.replacement_awb ? `<p style="margin:2px 0 0;font-size:.76rem;color:#4b5563;"><b>Replacement tracking:</b> ${mfEsc(ret.replacement_courier_name || ret.replacement_provider || 'Courier')} · AWB ${mfEsc(ret.replacement_awb)}</p>` : ''}
         ${ret?.admin_notes ? `<p style="margin:8px 0 0;font-size:.72rem;color:#6b7280;"><b>Admin update:</b> ${mfEsc(ret.admin_notes)}</p>` : ''}
