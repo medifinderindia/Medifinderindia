@@ -438,6 +438,22 @@ async function loadRefundsFromDB(){
   }));
 }
 
+async function loadReturnsFromDB(){
+  if(!supabase) return;
+  const { data, error } = await supabase.from('returns').select('*').order('created_at', { ascending:false }).limit(300);
+  if(error){ toast("Could not load returns & exchanges: "+error.message, "danger"); return; }
+  DATA.returns = (data || []).map(r=>({
+    ...r,
+    id: String(r.id),
+    order: r.order_id || "—",
+    customer: r.customer_id || "Customer",
+    product: r.medicine_name || "Product",
+    requestLabel: String(r.request_type || "return").toLowerCase()==="exchange" ? "Exchange" : "Return / Refund",
+    status: String(r.status || "pending").toLowerCase(),
+    amount: Number(r.refund_actual_amount ?? r.refund_amount ?? 0),
+  }));
+}
+
 async function loadSampleCollectorNameMap(){
   if(!supabase) return {};
   const { data, error } = await supabase.from('sample_collectors').select('id, full_name');
@@ -707,6 +723,7 @@ async function refreshLiveData(){
   await loadMerchantPayoutsFromDB(); // needs DATA.merchants loaded first (name lookup)
   await loadRiderPayoutsFromDB();
   await loadRefundsFromDB();
+  await loadReturnsFromDB();
   await loadProductsFromDB(); // needs DATA.merchants loaded first (shop-name lookup)
   await loadCouponsFromDB();
   await loadZonesFromDB();
@@ -793,6 +810,9 @@ function subscribeLiveData(){
     .subscribe();
   supabase.channel('admin-refunds-live')
     .on('postgres_changes', { event:'*', schema:'public', table:'cancelled_orders' }, ()=>{ loadRefundsFromDB().then(renderSoft); })
+    .subscribe();
+  supabase.channel('admin-returns-live')
+    .on('postgres_changes', { event:'*', schema:'public', table:'returns' }, ()=>{ loadReturnsFromDB().then(renderSoft); })
     .subscribe();
   supabase.channel('admin-products-live')
     .on('postgres_changes', { event:'*', schema:'public', table:'medicines' }, ()=>{ loadProductsFromDB().then(renderSoft); })
@@ -889,6 +909,9 @@ const DATA = {
   ],
   refunds: [
     // Loaded live from Supabase (public.cancelled_orders) by loadRefundsFromDB() — see bottom of file.
+  ],
+  returns: [
+    // Loaded live from public.returns; status transitions are reviewed by Admin.
   ],
   coupons: [
     // Loaded live from Supabase (public.coupons) by loadCouponsFromDB() — see bottom of file.
@@ -1005,7 +1028,7 @@ const NAV = [
   ]},
   {group:"Money", items:[
     {id:"finance", icon:"₹", label:"Finance",
-      children:[{key:"transactions",label:"Transaction"},{key:"refunds",label:"Refund"},{key:"ledger",label:"Settlement Ledger"}]},
+      children:[{key:"transactions",label:"Transaction"},{key:"refunds",label:"Refund"},{key:"returns",label:"Returns & Exchanges"},{key:"ledger",label:"Settlement Ledger"}]},
     {id:"payout", icon:"⇪", label:"Pay Out",
       children:[{key:"overview",label:"Overview"},{key:"merchant",label:"Merchant"},{key:"rider",label:"Rider"},{key:"nurse",label:"Nurse"},{key:"collector",label:"Blood Collector"},{key:"ambulance",label:"Ambulance"}]},
     {id:"payment", icon:"▭", label:"Payment", count:()=>DATA.payQueue.filter(r=>r.status==="pending").length},
@@ -1418,7 +1441,7 @@ VIEWS.prescriptions = () => {
 };
 
 /* ---- Finance ---- */
-const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
+const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"returns",label:"Returns & Exchanges"},{key:"ledger",label:"Settlement Ledger"}];
 VIEWS.finance = () => {
   const state = vs("finance",{tab:"transactions"});
   const gmv = DATA.orders.reduce((s,o)=>s+o.total,0);
@@ -1467,6 +1490,19 @@ VIEWS.finance = () => {
       {key:"status",label:"Status",render:r=>statusBadge(r.status)},
       {key:"_actions",label:"",sortable:false,render:r=>r.status==="pending"?`<button class="btn sm primary" data-act="refund-process" data-id="${r.id}">Process</button>`:""},
     ], DATA.refunds);
+  } else if(state.tab==="returns"){
+    table = renderTable("finance",[
+      {key:"created_at",label:"Requested",render:r=>r.created_at?fmtDateTime(r.created_at):"—"},
+      {key:"requestLabel",label:"Type"},
+      {key:"order",label:"Order"},
+      {key:"product",label:"Product"},
+      {key:"quantity",label:"Qty"},
+      {key:"customer",label:"Customer"},
+      {key:"reason",label:"Reason"},
+      {key:"amount",label:"Refund",render:r=>r.request_type==="exchange"?"—":money(r.amount)},
+      {key:"status",label:"Status",render:r=>statusBadge(r.status)},
+      {key:"_actions",label:"",sortable:false,render:r=>`<button class="btn sm primary" data-act="return-review" data-id="${r.id}">Review</button>`},
+    ], DATA.returns, {emptyText:"No return or exchange requests yet."});
   } else {
     const ledgerRows = [
       ...DATA.transactions.map(t=>({date:t.date, ref:t.id, kind:t.type, party:t.order, amount:t.amount, status:t.status})),
@@ -2052,6 +2088,85 @@ const Actions = {
     }
     render(); toast("Marked as paid");
   },
+  "return-review": (el)=>{
+    const r=DATA.returns.find(x=>x.id===el.dataset.id); if(!r) return;
+    const isExchange=String(r.request_type||"return").toLowerCase()==="exchange";
+    const photos=Array.isArray(r.customer_photos)?r.customer_photos:[];
+    const status=String(r.status||"pending").toLowerCase();
+    const actions=[];
+    if(["pending","requested"].includes(status)) actions.push(`<button class="btn primary" data-act="return-transition" data-step="approve" data-id="${r.id}">Approve request</button><button class="btn danger" data-act="return-transition" data-step="reject" data-id="${r.id}">Reject</button>`);
+    if(status==="approved") actions.push(`<button class="btn primary" data-act="return-transition" data-step="schedule" data-id="${r.id}">Save pickup & AWB</button>`);
+    if(status==="pickup_scheduled"||status==="scheduled") actions.push(`<button class="btn primary" data-act="return-transition" data-step="picked_up" data-id="${r.id}">Mark picked up</button>`);
+    if(status==="picked_up"||status==="collected") actions.push(`<button class="btn primary" data-act="return-transition" data-step="inspect" data-id="${r.id}">Save inspection</button>`);
+    if(status==="inspected"||status==="inspection_passed"){
+      if(isExchange) actions.push(`<button class="btn primary" data-act="return-transition" data-step="exchange_dispatch" data-id="${r.id}">Dispatch replacement</button>`);
+      else actions.push(`<button class="btn primary" data-act="return-transition" data-step="refund_pending" data-id="${r.id}">Approve refund transfer</button>`);
+    }
+    if(status==="refund_pending_transfer") actions.push(`<button class="btn primary" data-act="return-transition" data-step="refund_complete" data-id="${r.id}">Confirm refund transferred</button>`);
+    if(status==="replacement_pending_dispatch"||status==="replacement_dispatching") actions.push(`<button class="btn primary" data-act="return-transition" data-step="exchange_dispatched" data-id="${r.id}">Save replacement AWB</button>`);
+    if(status==="replacement_dispatched") actions.push(`<button class="btn primary" data-act="return-transition" data-step="complete" data-id="${r.id}">Complete exchange</button>`);
+    openModal(`${isExchange?"Exchange":"Return / Refund"} · ${esc(r.order_id||"")}`,`
+      <div class="field-row"><div><div class="hint">Customer ID</div><div class="cell-strong">${esc(r.customer_id||"—")}</div></div><div><div class="hint">Product / Qty</div><div class="cell-strong">${esc(r.medicine_name||"—")} × ${Number(r.quantity||1)}</div></div></div>
+      <div class="field-row"><div><div class="hint">Reason</div><div class="cell-strong">${esc(r.reason||"—")}</div></div><div><div class="hint">Requested refund</div><div class="cell-strong">${money(r.refund_amount||0)}</div></div></div>
+      <div class="field"><div class="hint">Customer description</div><div class="cell-sub">${esc(r.description||"Not provided")}</div></div>
+      <div class="field"><div class="hint">Pickup address</div><div class="cell-sub">${esc(r.pickup_address||"—")}</div></div>
+      <div class="field"><div class="hint">Customer photos</div><div style="display:flex;gap:8px;flex-wrap:wrap">${photos.map((u,i)=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Return evidence ${i+1}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"></a>`).join("")||"No photos uploaded"}</div></div>
+      <div class="field"><label>Admin note</label><textarea id="retAdminNote" rows="2" maxlength="1000">${esc(r.admin_notes||"")}</textarea></div>
+      <div class="field-row"><div class="field"><label>Pickup date & time</label><input id="retPickupDate" type="datetime-local" value="${r.return_pickup_date?new Date(r.return_pickup_date).toISOString().slice(0,16):""}"></div><div class="field"><label>Return courier / provider</label><input id="retProvider" value="${esc(r.return_provider||r.return_courier_name||"")}" placeholder="NimbusPost / courier"></div></div>
+      <div class="field-row"><div class="field"><label>Return AWB / tracking</label><input id="retAwb" value="${esc(r.return_awb||"")}" placeholder="Reverse pickup AWB"></div><div class="field"><label>Return courier cost (₹)</label><input id="retCourierCost" type="number" min="0" step="0.01" value="${Number(r.return_courier_cost||0)}"></div></div>
+      <div class="field"><label>Inspection result</label><select id="retInspection"><option value="not_received" ${r.inspection_status==="not_received"?"selected":""}>Not received</option><option value="resellable" ${r.inspection_status==="resellable"?"selected":""}>Resellable / sealed</option><option value="damaged" ${r.inspection_status==="damaged"?"selected":""}>Damaged</option><option value="defective" ${r.inspection_status==="defective"?"selected":""}>Defective</option><option value="opened" ${r.inspection_status==="opened"?"selected":""}>Opened</option><option value="not_resellable" ${r.inspection_status==="not_resellable"?"selected":""}>Not resellable</option></select></div>
+      <div class="field"><label>Inspection notes</label><textarea id="retInspectionNotes" rows="2" maxlength="1000">${esc(r.inspection_notes||"")}</textarea></div>
+      <div class="field-row"><div class="field"><label>Actual refund amount (₹)</label><input id="retRefundAmount" type="number" min="0" step="0.01" value="${Number(r.refund_actual_amount??r.refund_amount??0)}"></div><div class="field"><label>Refund UTR / transaction reference</label><input id="retRefundRef" value="${esc(r.refund_reference||"")}" placeholder="Required after transfer"></div></div>
+      <div class="field-row"><div class="field"><label>Replacement courier</label><input id="retReplacementProvider" value="${esc(r.replacement_provider||r.replacement_courier_name||"")}" placeholder="Courier provider"></div><div class="field"><label>Replacement AWB</label><input id="retReplacementAwb" value="${esc(r.replacement_awb||"")}" placeholder="Replacement tracking"></div></div>
+      <div class="field"><div class="hint">Current status</div><div class="cell-strong">${esc(status.replace(/_/g," "))} · ${esc(r.refund_status||"refund pending")}</div></div>
+    `,`<button class="btn" data-close-modal>Close</button>${actions.join("")}`);
+  },
+  "return-transition": async (el)=>{
+    const r=DATA.returns.find(x=>x.id===el.dataset.id); if(!r) return;
+    const step=el.dataset.step, now=new Date().toISOString();
+    const note=$("#retAdminNote")?.value.trim()||null;
+    const patch={updated_at:now,admin_notes:note};
+    if(step==="approve") patch.status="approved";
+    else if(step==="reject"){ patch.status="rejected"; }
+    else if(step==="schedule"){
+      const date=$("#retPickupDate")?.value, provider=$("#retProvider")?.value.trim(), awb=$("#retAwb")?.value.trim();
+      if(!date||!provider||!awb){toast("Pickup date, courier and return AWB are required.","danger");return;}
+      patch.status="pickup_scheduled"; patch.return_pickup_date=new Date(date).toISOString();
+      patch.return_provider=provider; patch.return_courier_name=provider; patch.return_awb=awb;
+      patch.return_courier_cost=Number($("#retCourierCost")?.value||0);
+    } else if(step==="picked_up"){ patch.status="picked_up"; }
+    else if(step==="inspect"){
+      const inspection=$("#retInspection")?.value||"pending_inspection";
+      const inspectionNotes=$("#retInspectionNotes")?.value.trim()||null;
+      if(!["resellable","damaged","defective","opened","not_resellable"].includes(inspection)){toast("Choose the inspection result first.","danger");return;}
+      patch.status="inspected"; patch.inspection_status=inspection; patch.inspection_notes=inspectionNotes; patch.return_received_date=now;
+    } else if(step==="refund_pending"){
+      const amount=Number($("#retRefundAmount")?.value||0);
+      if(!(amount>0)){toast("Enter a valid refund amount.","danger");return;}
+      if(!["resellable","damaged","defective","opened","not_resellable"].includes(r.inspection_status||"")){toast("Save the return inspection before approving a refund.","danger");return;}
+      patch.status="refund_pending_transfer"; patch.refund_status="processing"; patch.refund_actual_amount=amount;
+    } else if(step==="refund_complete"){
+      const amount=Number($("#retRefundAmount")?.value||0), reference=$("#retRefundRef")?.value.trim();
+      if(!(amount>0)||!reference){toast("Enter the actual refund amount and verified UTR / transaction reference after the transfer.","danger");return;}
+      patch.status="refunded"; patch.refund_status="refunded"; patch.refund_actual_amount=amount; patch.refund_reference=reference; patch.refund_processed_at=now;
+    } else if(step==="exchange_dispatch"){
+      const provider=$("#retReplacementProvider")?.value.trim(), awb=$("#retReplacementAwb")?.value.trim();
+      if(!provider||!awb){toast("Replacement courier and AWB are required.","danger");return;}
+      patch.status="replacement_dispatched"; patch.replacement_provider=provider; patch.replacement_courier_name=provider; patch.replacement_awb=awb; patch.replacement_dispatched_at=now;
+    } else if(step==="exchange_dispatched"){
+      const provider=$("#retReplacementProvider")?.value.trim(), awb=$("#retReplacementAwb")?.value.trim();
+      if(!provider||!awb){toast("Replacement courier and AWB are required.","danger");return;}
+      patch.status="replacement_dispatched"; patch.replacement_provider=provider; patch.replacement_courier_name=provider; patch.replacement_awb=awb; patch.replacement_dispatched_at=now;
+    } else if(step==="complete"){ patch.status="completed"; }
+    const {error}=await supabase.from("returns").update(patch).eq("id",r.id);
+    if(error){toast("Could not update return: "+error.message,"danger");return;}
+    if(r.customer_id && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(r.customer_id))){
+      const labels={approve:"Your return / exchange request was approved.",reject:"Your return / exchange request was rejected after review.",schedule:"Return pickup has been scheduled.",picked_up:"Your returned item has been picked up.",inspect:"Your returned item has been inspected.",refund_pending:"Your refund is approved and transfer is pending.",refund_complete:"Your refund transfer has been recorded.",exchange_dispatch:"Your replacement has been dispatched.",exchange_dispatched:"Your replacement has been dispatched.",complete:"Your exchange is complete."};
+      await supabase.from("notifications").insert({user_id:r.customer_id,type:"return_update",title:"Return / Exchange update",message:labels[step]||"Your return / exchange status was updated.",order_id:r.order_id||null,deep_link:"user.html"});
+    }
+    closeModal(); await loadReturnsFromDB(); render(); toast("Return / exchange status updated.");
+  },
+
   "refund-process": async (el)=>{ const r=DATA.refunds.find(x=>x.id===el.dataset.id); if(!r) return;
     const { error } = await supabase.from('cancelled_orders').update({ status:'Refunded', refund_amount:r.amount, refunded_at:new Date().toISOString() }).eq('id', r.id);
     if(error){ toast("Failed: "+error.message,"danger"); return; }
