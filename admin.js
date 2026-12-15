@@ -2169,7 +2169,7 @@ const Actions = {
     } else if(step==="exchange_dispatch"){
       const provider=$("#retReplacementProvider")?.value.trim(), awb=$("#retReplacementAwb")?.value.trim();
       if(r.inspection_status!=="resellable"){toast("Replacement dispatch is allowed only after the returned item is inspected and marked resellable.","danger");return;}
-      if(Number(r.exchange_delivery_fee||0)>0 && !["paid","waived"].includes(exchangeFeeStatus)){toast("Verify the exchange delivery fee as Paid or Waived before dispatching the replacement.","danger");return;}
+      if(exchangeFee>0 && !["paid","waived"].includes(exchangeFeeStatus)){toast("Verify the exchange delivery fee as Paid or Waived before dispatching the replacement.","danger");return;}
       if(!provider||!awb){toast("Replacement courier and AWB are required.","danger");return;}
       patch.status="replacement_dispatched"; patch.replacement_provider=provider; patch.replacement_courier_name=provider; patch.replacement_awb=awb; patch.replacement_dispatched_at=now;
     } else if(step==="exchange_dispatched"){
