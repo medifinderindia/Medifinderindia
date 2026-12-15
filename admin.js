@@ -442,16 +442,18 @@ async function loadReturnsFromDB(){
   if(!supabase) return;
   const { data, error } = await supabase.from('returns').select('*').order('created_at', { ascending:false }).limit(300);
   if(error){ toast("Could not load returns & exchanges: "+error.message, "danger"); return; }
-  DATA.returns = (data || []).map(r=>({
+  DATA.returns = (data || []).map(r=>{
+    const orderRow=(DATA.orders||[]).find(o=>String(o.id)===String(r.order_id));
+    return {
     ...r,
     id: String(r.id),
     order: r.order_id || "—",
-    customer: r.customer_id || "Customer",
+    customer: orderRow?.customer || orderRow?.customerName || r.customer_id || "Customer",
     product: r.medicine_name || "Product",
     requestLabel: String(r.request_type || "return").toLowerCase()==="exchange" ? "Exchange" : "Return / Refund",
     status: String(r.status || "pending").toLowerCase(),
     amount: Number(r.refund_actual_amount ?? r.refund_amount ?? 0),
-  }));
+  };});
 }
 
 async function loadSampleCollectorNameMap(){
@@ -1027,7 +1029,7 @@ const NAV = [
     {id:"prescriptions", icon:"▦", label:"Prescription", count:()=>DATA.prescriptions.filter(p=>p.status==="pending").length},
   ]},
   {group:"Money", items:[
-    {id:"finance", icon:"₹", label:"Finance",
+    {id:"finance", icon:"₹", label:"Finance", count:()=>DATA.returns.filter(r=>["pending","requested"].includes(r.status)).length,
       children:[{key:"transactions",label:"Transaction"},{key:"refunds",label:"Refund"},{key:"returns",label:"Returns & Exchanges"},{key:"ledger",label:"Settlement Ledger"}]},
     {id:"payout", icon:"⇪", label:"Pay Out",
       children:[{key:"overview",label:"Overview"},{key:"merchant",label:"Merchant"},{key:"rider",label:"Rider"},{key:"nurse",label:"Nurse"},{key:"collector",label:"Blood Collector"},{key:"ambulance",label:"Ambulance"}]},
@@ -1075,6 +1077,7 @@ const STATUS_TONE = {
   pending:"gold", processing:"gold", Scheduled:"gold", scheduled:"gold", busy:"gold", booked:"gold", "on-route":"gold", new:"gold",
   blocked:"red", suspended:"red", rejected:"red", cancelled:"red", failed:"red", red:"red", Expired:"red", expired:"red", high:"red", open:"red",
   confirmed:"blue", out_for_delivery:"blue", refunded:"blue", medium:"blue", closed:"gray", "off-duty":"gray", hidden:"gray", shipped:"blue", picked_up:"blue", broadcasted:"gold",
+  pickup_scheduled:"blue", scheduled:"blue", inspection_pending:"gold", inspected:"blue", refund_pending_transfer:"gold", replacement_pending_dispatch:"gold", replacement_dispatching:"gold", replacement_dispatched:"blue", completed:"green",
 };
 function statusBadge(status){
   const label = String(status).replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
@@ -1527,6 +1530,7 @@ VIEWS.finance = () => {
     <div class="stat-card"><div class="lbl">Company Net</div><div class="val">${money(companyNet)}</div></div>
     <div class="stat-card"><div class="lbl">COD Collected</div><div class="val">${money(DATA.orders.filter(o=>o.payment==="COD").reduce((s,o)=>s+o.total,0))}</div></div>
     <div class="stat-card"><div class="lbl">Pending Refunds</div><div class="val">${DATA.refunds.filter(r=>r.status==="pending").length}</div></div>
+    <div class="stat-card"><div class="lbl">Open Returns / Exchanges</div><div class="val">${DATA.returns.filter(r=>!["rejected","refunded","completed"].includes(r.status)).length}</div></div>
   </div>
   ${toolbarTabs("finance", FIN_TABS)}
   ${state.tab==="ledger" ? `<div class="view-toolbar"><button class="btn" data-act="ledger-export">⬇ Export ledger</button></div>` : ""}
