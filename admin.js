@@ -2118,6 +2118,8 @@ const Actions = {
       <div class="field"><label>Admin note</label><textarea id="retAdminNote" rows="2" maxlength="1000">${esc(r.admin_notes||"")}</textarea></div>
       <div class="field-row"><div class="field"><label>Pickup date & time</label><input id="retPickupDate" type="datetime-local" value="${r.return_pickup_date?new Date(r.return_pickup_date).toISOString().slice(0,16):""}"></div><div class="field"><label>Return courier / provider</label><input id="retProvider" value="${esc(r.return_provider||r.return_courier_name||"")}" placeholder="NimbusPost / courier"></div></div>
       <div class="field-row"><div class="field"><label>Return AWB / tracking</label><input id="retAwb" value="${esc(r.return_awb||"")}" placeholder="Reverse pickup AWB"></div><div class="field"><label>Return courier cost (₹)</label><input id="retCourierCost" type="number" min="0" step="0.01" value="${Number(r.return_courier_cost||0)}"></div></div>
+      <div class="field-row"><div class="field"><label>Return fee payer</label><select id="retFeePayer"><option value="merchant" ${r.return_fee_payer==="merchant"?"selected":""}>Merchant</option><option value="customer" ${r.return_fee_payer==="customer"?"selected":""}>Customer</option><option value="platform" ${r.return_fee_payer==="platform"?"selected":""}>Platform</option><option value="courier_review" ${r.return_fee_payer==="courier_review"?"selected":""}>Courier review</option></select></div><div class="field"><label>Return fee amount (₹)</label><input id="retFeeAmount" type="number" min="0" step="0.01" value="${Number(r.return_fee_amount||0)}"></div></div>
+      <div class="field-row"><div class="field"><label>Exchange delivery fee (₹)</label><input id="retExchangeFee" type="number" min="0" step="0.01" value="${Number(r.exchange_delivery_fee||0)}"></div><div class="field"><label>Exchange fee status</label><select id="retExchangeFeeStatus"><option value="pending" ${r.exchange_fee_status==="pending"?"selected":""}>Pending</option><option value="paid" ${r.exchange_fee_status==="paid"?"selected":""}>Paid</option><option value="waived" ${r.exchange_fee_status==="waived"?"selected":""}>Waived</option><option value="failed" ${r.exchange_fee_status==="failed"?"selected":""}>Failed</option></select></div></div>
       <div class="field"><label>Inspection result</label><select id="retInspection"><option value="not_received" ${r.inspection_status==="not_received"?"selected":""}>Not received</option><option value="resellable" ${r.inspection_status==="resellable"?"selected":""}>Resellable / sealed</option><option value="damaged" ${r.inspection_status==="damaged"?"selected":""}>Damaged</option><option value="defective" ${r.inspection_status==="defective"?"selected":""}>Defective</option><option value="opened" ${r.inspection_status==="opened"?"selected":""}>Opened</option><option value="not_resellable" ${r.inspection_status==="not_resellable"?"selected":""}>Not resellable</option></select></div>
       <div class="field"><label>Inspection notes</label><textarea id="retInspectionNotes" rows="2" maxlength="1000">${esc(r.inspection_notes||"")}</textarea></div>
       <div class="field-row"><div class="field"><label>Actual refund amount (₹)</label><input id="retRefundAmount" type="number" min="0" step="0.01" value="${Number(r.refund_actual_amount??r.refund_amount??0)}"></div><div class="field"><label>Refund UTR / transaction reference</label><input id="retRefundRef" value="${esc(r.refund_reference||"")}" placeholder="Required after transfer"></div></div>
@@ -2130,6 +2132,14 @@ const Actions = {
     const step=el.dataset.step, now=new Date().toISOString();
     const note=$("#retAdminNote")?.value.trim()||null;
     const patch={updated_at:now,admin_notes:note};
+    const feePayer=$("#retFeePayer")?.value;
+    const feeAmount=Number($("#retFeeAmount")?.value||0);
+    const exchangeFee=Number($("#retExchangeFee")?.value||0);
+    const exchangeFeeStatus=$("#retExchangeFeeStatus")?.value;
+    if(feePayer) patch.return_fee_payer=feePayer;
+    if(feeAmount>=0) patch.return_fee_amount=feeAmount;
+    if(exchangeFee>=0) patch.exchange_delivery_fee=exchangeFee;
+    if(["pending","paid","waived","failed"].includes(exchangeFeeStatus)) patch.exchange_fee_status=exchangeFeeStatus;
     if(step==="approve") patch.status="approved";
     else if(step==="reject"){
       if(!note || note.length<5){toast("Add a clear rejection reason in Admin note (at least 5 characters).","danger");return;}
