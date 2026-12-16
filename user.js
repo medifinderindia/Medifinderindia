@@ -4683,6 +4683,18 @@ window.selectCartPatient = function(id) {
     renderCartPatientChips();
 };
 
+function mfGetCheckoutDestinationPin(preferredPin) {
+    const inputPin = String(document.getElementById('addr-pincode')?.value || '').replace(/\D/g, '');
+    const suppliedPin = String(preferredPin || '').replace(/\D/g, '');
+    let savedPin = '';
+    try {
+        const activeAddress = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
+        savedPin = String(activeAddress?.pincode || '').replace(/\D/g, '');
+    } catch (_) {}
+    const candidates = [inputPin, suppliedPin, savedPin];
+    return candidates.find(pin => /^[1-9]\d{5}$/.test(pin)) || '';
+}
+
 async function refreshDeliverySpeedAvailability(pincode) {
     const hint = document.getElementById('delivery-speed-hint');
     const standardCard = document.querySelector('#delivery-speed-options .speed-option-card[data-speed="manual"]');
@@ -4690,22 +4702,22 @@ async function refreshDeliverySpeedAvailability(pincode) {
     const sameDayCard = document.querySelector('#delivery-speed-options .speed-option-card[data-speed="sameday"]');
     if (!standardCard || !expressCard || !sameDayCard) return;
 
-    const pin = String(pincode || '').replace(/\\D/g, '');
-    if (!/^\\d{6}$/.test(pin)) {
+    const pin = mfGetCheckoutDestinationPin(pincode);
+    if (!pin) {
         checkoutZoneBaseFee = 0;
         standardCard.classList.add('disabled');
         expressCard.classList.add('disabled');
         sameDayCard.classList.add('disabled');
-        if (hint) hint.textContent = 'Enter a valid 6-digit PIN code to check NimbusPost delivery.';
+        if (hint) hint.textContent = 'Select or enter a valid 6-digit delivery PIN code.';
         return;
     }
 
     const zoneCheck = await checkPincodeServiceability(pin);
     checkoutZoneBaseFee = zoneCheck.available ? Number(zoneCheck.delivery_fee || 0) : 0;
 
-    // Standard 5–7 day delivery is national carrier fulfilment, not a local
-    // MediFinder service-zone service. Keep it selectable when stock is valid;
-    // the live NimbusPost quote below decides whether this destination is served.
+    // National standard delivery is checked against the Admin-verified
+    // merchant warehouse PIN -> customer destination PIN by NimbusPost.
+    // Local service zones only control MediFinder's rider-based fast services.
     standardCard.classList.toggle('disabled', !zoneCheck.stock_verified);
     expressCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.express_30m);
     sameDayCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.sameday);
@@ -4730,11 +4742,11 @@ async function refreshDeliverySpeedAvailability(pincode) {
     if (zoneCheck.sameday) available.push('Same Day');
     if (hint) {
         hint.textContent = (available.length ? available.join(' and ') + ' available locally. ' : '') +
-            'Standard 5–7 day delivery is checked live with NimbusPost across India.';
+            'Checking Standard 5–7 day delivery from the verified merchant warehouse to PIN ' + pin + ' with NimbusPost…';
     }
 
     if (selectedDeliverySpeed === 'manual') {
-        refreshNimbusPostQuoteAndBill(false);
+        await refreshNimbusPostQuoteAndBill(false);
     }
 }
 
@@ -5283,9 +5295,11 @@ async function refreshNimbusPostQuoteAndBill(force) {
         cartNimbusPostQuote = null; cartNimbusPostQuoteKey = ""; cartNimbusPostQuoteError = "";
         recalculateBill(); return true;
     }
-    const pin = String(document.getElementById("addr-pincode")?.value || "").replace(/\\D/g, "");
-    if (!supabase || !/^\\d{6}$/.test(pin) || !currentCart.length) {
-        cartNimbusPostQuote = null; cartNimbusPostQuoteKey = ""; recalculateBill(); return false;
+    const pin = mfGetCheckoutDestinationPin();
+    if (!supabase || !pin || !currentCart.length) {
+        cartNimbusPostQuote = null; cartNimbusPostQuoteKey = ""; cartNimbusPostQuoteError = "";
+        recalculateBill();
+        return false;
     }
     const key = mfNimbusQuoteKey(pin);
     if (!force && cartNimbusPostQuote && cartNimbusPostQuoteKey === key &&
@@ -5307,15 +5321,29 @@ async function refreshNimbusPostQuoteAndBill(force) {
         if (error) throw new Error(error.message || "NimbusPost quote request failed.");
         if (!data || data.success !== true || data.serviceable !== true || !data.quote_id ||
             !Number.isFinite(Number(data.rate)) || Number(data.rate) < 0) {
-            throw new Error(data?.error || "NimbusPost has no live courier quote for this PIN code.");
+            throw new Error(data?.error || "NimbusPost has no serviceable courier from the merchant warehouse to this PIN code.");
         }
-        cartNimbusPostQuote = { quote_id: String(data.quote_id), quote_name: String(data.quote_name || ""),
-            rate: Number(Number(data.rate).toFixed(2)), expires_at: data.expires_at || "" };
-        cartNimbusPostQuoteKey = key; recalculateBill(); return true;
+        cartNimbusPostQuote = {
+            quote_id: String(data.quote_id), quote_name: String(data.quote_name || ""),
+            rate: Number(Number(data.rate).toFixed(2)), expires_at: data.expires_at || "",
+            pickup_pincode: String(data.pickup_pincode || ""),
+            delivery_pincode: String(data.delivery_pincode || pin),
+            warehouse_name: String(data.warehouse_name || "")
+        };
+        cartNimbusPostQuoteKey = key;
+        const hint = document.getElementById('delivery-speed-hint');
+        if (hint) {
+            hint.textContent = 'NimbusPost confirmed: ' + (cartNimbusPostQuote.pickup_pincode || 'verified warehouse') +
+                ' → ' + cartNimbusPostQuote.delivery_pincode + ' · ₹' + cartNimbusPostQuote.rate.toFixed(2) +
+                (cartNimbusPostQuote.quote_name ? ' · ' + cartNimbusPostQuote.quote_name : '');
+        }
+        recalculateBill(); return true;
     } catch (e) {
         if (requestNo === cartNimbusPostQuoteRequest) {
             cartNimbusPostQuote = null; cartNimbusPostQuoteKey = "";
             cartNimbusPostQuoteError = String(e?.message || e); recalculateBill();
+            const hint = document.getElementById('delivery-speed-hint');
+            if (hint) hint.textContent = 'NimbusPost cannot confirm this warehouse → customer PIN route: ' + cartNimbusPostQuoteError;
             console.warn("[checkout] NimbusPost quote unavailable:", cartNimbusPostQuoteError);
         }
         return false;
