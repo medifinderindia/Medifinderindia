@@ -4281,7 +4281,10 @@ function addToCart(product) {
     } else {
         showToast(`${product.name} added to cart!`, "success");
     }
-    if (document.getElementById('cart-items-container')) renderCartPage();
+    if (document.getElementById('cart-items-container')) {
+        renderCartPage();
+        refreshNimbusPostQuoteAndBill(false);
+    }
     updateCartNavBadge();
 }
 
@@ -5098,6 +5101,7 @@ window.changeCartQty = function(id, delta) {
         item.qty = Math.max(1, item.qty + delta);
         if(__mfBuyNowCheckout){__mfBuyNowCheckout.checkoutItems=currentCart;localStorage.setItem('mf_buy_now_checkout',JSON.stringify(__mfBuyNowCheckout))}else { localStorage.setItem('medi_cart',JSON.stringify(currentCart)); mfSyncCartToServer(currentCart); }
         renderCartPage();updateCartNavBadge();
+        refreshNimbusPostQuoteAndBill(false);
     }
 };
 
@@ -5107,7 +5111,7 @@ window.changeCartQty = function(id, delta) {
 window.incrementCartItem = function(id) { window.changeCartQty(id, 1); };
 window.decrementCartItem = function(id) { window.changeCartQty(id, -1); };
 
-window.removeFromCart=function(id){if(__mfBuyNowCheckout){mfRestoreBuyNowCart();showToast('Buy Now checkout cancelled. Your saved cart is unchanged.','info')}else{currentCart=currentCart.filter(i=>String(i.id)!==String(id));localStorage.setItem('medi_cart',JSON.stringify(currentCart));mfSyncCartToServer(currentCart)}renderCartPage();updateCartNavBadge()};
+window.removeFromCart=function(id){if(__mfBuyNowCheckout){mfRestoreBuyNowCart();showToast('Buy Now checkout cancelled. Your saved cart is unchanged.','info')}else{currentCart=currentCart.filter(i=>String(i.id)!==String(id));localStorage.setItem('medi_cart',JSON.stringify(currentCart));mfSyncCartToServer(currentCart)}renderCartPage();updateCartNavBadge();refreshNimbusPostQuoteAndBill(false)};
 
 function updateCartNavBadge() {
     const cartNavItem = document.querySelector('#bottom-nav .nav-item[data-page="cart"]');
