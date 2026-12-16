@@ -1,0 +1,14 @@
+/* Customer app shell only: remove public landing-page editorial sections.
+   Keep product catalogue, offers, categories, service shortcuts and app navigation. */
+#page-home #mf-services,
+#page-home #mf-partners,
+#page-home #mf-about,
+#page-home #mf-faq,
+#page-home .mf-public-footer {
+  display: none !important;
+}
+
+/* The newsletter form is part of the public marketing footer, not the signed-in app. */
+#page-home .mf-sub {
+  display: none !important;
+}
