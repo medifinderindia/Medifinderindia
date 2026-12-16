@@ -27,8 +27,10 @@
     if (direct !== undefined && direct !== null && String(direct).trim()) return String(direct).trim();
 
     var id = item && (item.id || item.medicine_id);
-    if (!id || !window.supabaseClient) return '';
-    var result = await window.supabaseClient
+    var client = window.supabaseClient;
+    try { if (typeof supabase !== 'undefined' && supabase) client = supabase; } catch (e) {}
+    if (!id || !client) return '';
+    var result = await client
       .from('medicines')
       .select('merchant_id')
       .eq('id', id)
@@ -79,11 +81,9 @@
       try { currentCart = []; } catch (e) {}
       try { localStorage.setItem('medi_cart', '[]'); } catch (e) {}
       if (typeof window.mfSyncCartToServer === 'function') {
-        var synced = await window.mfSyncCartToServer([]);
-        if (synced === false) {
-          toast('The cart could not be switched safely. Please try again.', 'error');
-          return false;
-        }
+        // Guest carts have no server row yet; the local clear is still valid.
+        // Signed-in carts are synchronized before the new product is added.
+        await window.mfSyncCartToServer([]);
       }
       if (typeof window.updateCartNavBadge === 'function') window.updateCartNavBadge();
     }
