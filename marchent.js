@@ -5312,10 +5312,9 @@ console.log("marchent.js v15 loaded");
         <p class="field-hint">Pickup location is saved separately from the shop address. GPS coordinates can be added later when a verified warehouse map flow is available.</p>
         <label class="field"><span>Warehouse proof <span class="field-hint">(optional)</span></span><input type="file" name="warehouseProof" accept="image/*,.pdf">${fileHint(w.proof, 'warehouse')}</label>
         <div class="hint" style="margin:12px 0;padding:12px;border:1px solid var(--line,#e5e5e5);border-radius:12px">
-          <b>NimbusPost OTP verification</b>
-          <p class="field-hint" style="margin:6px 0">Add this shop name and pickup address in NimbusPost → Settings → Pickup Warehouses. NimbusPost sends an OTP to the pickup contact number. Complete that OTP, then tap Check Verification below. MediFinder will mark this warehouse Verified only after it appears in the NimbusPost account.</p>
-          <button type="button" class="btn btn-outline" id="syncNimbusWarehouse">Check NimbusPost Verification</button>
-          <div id="nimbusWarehouseStatus" class="field-hint" style="margin-top:8px"></div>
+          <b>NimbusPost pickup OTP</b>
+          <p class="field-hint" style="margin:6px 0">Save your shop name, pickup address and contact phone. MediFinder will request the NimbusPost OTP, verify it, and register this pickup address. After successful OTP verification, the warehouse becomes Verified automatically — Admin approval is not required.</p>
+          <button type="button" class="btn btn-outline" id="syncNimbusWarehouse">Verify with NimbusPost OTP</button>
         </div>`;
     }
     else if (s.key === 'address') inner = `
@@ -5618,23 +5617,14 @@ console.log("marchent.js v15 loaded");
     document.getElementById('syncNimbusWarehouse')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget;
       if (!saveStepIntoDraft(state.wizard.step, state.wizard.draft)) return;
-      const status = document.getElementById('nimbusWarehouseStatus');
-      BtnState.start(btn, 'Checking NimbusPost…');
+      BtnState.start(btn, 'Saving pickup…');
       try {
-        const result = await DB.saveWarehouse(state.wizard.draft.warehouse || {});
-        if (result.verified) {
-          if (status) status.textContent = 'Verified by NimbusPost · Warehouse ID: ' + (result.warehouse?.nimbus_warehouse_id || 'confirmed');
-          BtnState.ok(btn, 'Verified', 800);
-          showToast('NimbusPost pickup address verified successfully');
-        } else {
-          if (status) status.textContent = result.message || 'Pending — complete NimbusPost OTP, then check again.';
-          BtnState.ok(btn, 'Saved · Pending', 800);
-          showToast(result.message || 'NimbusPost OTP verification is still pending', 'error');
-        }
+        await DB.saveWarehouse(state.wizard.draft.warehouse || {});
+        await BtnState.ok(btn, 'Opening OTP…', 500);
+        openNimbusWarehouseSheet();
       } catch (err) {
-        BtnState.fail(btn, 'Check Failed — Retry');
-        if (status) status.textContent = err.message || 'Could not check NimbusPost status.';
-        showToast(err.message || 'Could not check NimbusPost status', 'error');
+        BtnState.fail(btn, 'Failed — Retry');
+        showToast(err.message || 'Could not save pickup address', 'error');
       }
     });
     syncWarehouseAddress();
