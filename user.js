@@ -5284,7 +5284,7 @@ let cartNimbusPostQuoteError = "";
 
 function mfNimbusQuoteKey(pin) {
     return JSON.stringify({
-        pin: String(pin || "").replace(/\\D/g, ""),
+        pin: String(pin || "").replace(/\D/g, ""),
         payment: selectedPaymentMethod === "COD" ? "COD" : "ONLINE",
         items: currentCart.map(i => [String(i.id), Number(i.qty)]).sort((a,b) => a[0].localeCompare(b[0]))
     });
@@ -6205,7 +6205,7 @@ async function processFinalOrderPayloadInternal() {
             const codCheckout = {
                 request_id: codRequestId,
                 items: itemsForRpc,
-                customer: { name: addr.name, phone: String(addr.phone || "").replace(/\\D/g, "").slice(-10) },
+                customer: { name: addr.name, phone: String(addr.phone || "").replace(/\D/g, "").slice(-10) },
                 address: {
                     house: addr.house || "", area: addr.area || "", landmark: addr.landmark || "",
                     city: addr.city || "", state: addr.state || "West Bengal", pincode: String(addr.pincode || "")
