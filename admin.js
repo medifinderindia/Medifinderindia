@@ -2432,7 +2432,7 @@ function kycAllRowsRaw(){
   const merchantById = {}; DATA.merchants.forEach(m=>{ merchantById[String(m.id)] = m; });
   R.merchantWarehouses.forEach(w=>{
     // Warehouse verification is owned by NimbusPost's pickup OTP flow, not by Admin review.
-    const verifiedByNimbus = String(w.nimbus_sync_status || "").toLowerCase() === "verified" && !!w.nimbus_warehouse_id;
+    const verifiedByNimbus = ["verified", "synced"].includes(String(w.nimbus_sync_status || "").toLowerCase()) && String(w.status || "").toLowerCase() === "verified" && !!w.nimbus_warehouse_id;
     const st = verifiedByNimbus ? "verified" : "pending";
     const m = merchantById[String(w.merchant_id)] || {};
     out.push({
@@ -2816,19 +2816,21 @@ Object.assign(Actions, {
   },
   "kyc-reject": (el)=>{
     const { kind, id } = el.dataset;
+    if(kind==="warehouse"){ toast("Warehouse verification is controlled automatically by NimbusPost OTP. Admin cannot reject it.","info"); return; }
     if(kind==="merchant"){ closeModal(); return Actions["merchant-reject"]({dataset:{id}}); }
     if(kind==="rider"){ closeModal(); return Actions["rider-reject"]({dataset:{id}}); }
     openModal("Reject KYC", `<div class="field"><label>Rejection reason *</label><textarea id="kycReason" placeholder="e.g. Certificate photo unclear"></textarea></div>`,
       `<button class="btn" data-close-modal>Cancel</button><button class="btn danger" data-act="kyc-reject-confirm" data-kind="${kind}" data-id="${esc(id)}">Reject</button>`);
   },
   "kyc-reject-confirm": async (el)=>{
-    const { kind, id } = el.dataset; const reason = $("#kycReason").value.trim();
+    const { kind, id } = el.dataset;
+    if(kind==="warehouse"){ toast("Warehouse verification is controlled automatically by NimbusPost OTP. Admin cannot reject it.","info"); return; }
+    const reason = $("#kycReason").value.trim();
     if(!reason){ toast("Rejection reason is required","danger"); return; }
     let q;
     if(kind==="nurse") q = supabase.from("nurse_kyc").update({status:"rejected", rejection_reason:reason}).eq("user_id", id);
     if(kind==="lab") q = supabase.from("collector_kyc").update({status:"rejected", rejection_reason:reason, reviewed_at:new Date().toISOString()}).eq("id", id);
     if(kind==="ambulance") q = supabase.from("ambulance_drivers").update({kyc_status:"rejected", is_verified:false, bank_verified:false, kyc_rejection_reason:reason}).eq("id", id);
-    if(kind==="warehouse") q = supabase.from("merchant_warehouses").update({status:"rejected", rejection_reason:reason, reviewed_at:new Date().toISOString()}).eq("id", id);
     const r = await mustUpdate(q, "KYC"); if(!r.ok){ toast("Reject failed: "+r.msg,"danger"); return; }
     if(kind==="warehouse"){ toast("Warehouse rejection is disabled. NimbusPost OTP controls pickup verification.","info"); return; }
     logAdminAction(`Rejected ${kind} KYC ${id} — ${reason}`); closeModal(); toast("KYC rejected","danger"); refreshLiveData().then(render).catch(()=>{});
