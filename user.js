@@ -1317,7 +1317,7 @@ function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFi
                             </div>
                             <div class="btn-group">
                                 <button class="order-btn immediate-order" onclick="handleQuickBuyNow(this)" ${disabledBtn}>${isOutOfStock ? 'UNAVAILABLE' : 'BUY NOW'}</button>
-                                <button class="add-to-cart-btn" onclick="handleQuickAddToCart(this)" ${disabledBtn}><i class="fas fa-shopping-cart"></i> CART</button>
+                                <button class="add-to-cart-btn" data-no-spin data-cart-action onclick="handleQuickAddToCart(this)" ${disabledBtn}><i class="fas fa-shopping-cart"></i> CART</button>
                             </div>
                         </div>
                     </div>
@@ -2371,6 +2371,12 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
         if (publicProductMatch) pid = publicProductMatch[1];
     }
     var productAction = String(params.get('action') || '').toLowerCase();
+    function getCanonicalProductPath(row, productData) {
+        var productSlug = String((productData && productData.name) || (row && row.product_name) || (row && row.name) || 'product')
+            .toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '').slice(0, 70);
+        return '/product/' + encodeURIComponent(row.id) + '-' + productSlug;
+    }
     if (!pid) {
         try {
             var sp = JSON.parse(sessionStorage.getItem('mf_pending_product') || 'null');
@@ -2392,7 +2398,8 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
     function updateProductSEO(row, productData) {
         try {
             var productName = productData.name || 'Product';
-            var canonical = location.origin + location.pathname;
+            var canonicalPath = getCanonicalProductPath(row, productData);
+            var canonical = location.origin + canonicalPath;
             var description = String(row.description || ('Buy ' + productName + ' on MediFinder India. Check current price, availability and delivery at checkout.')).replace(/\s+/g, ' ').slice(0, 300);
             var images = [row.image_url, row.image_url_2, row.image_url_3, row.image_url_4].filter(function (x) { return typeof x === 'string' && /^https?:\/\//i.test(x); });
             var price = Number(row.selling_price || row.unit_price || row.price || row.mrp || 0);
@@ -2402,6 +2409,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
                 if (node) node.setAttribute(attr, value);
             }
             setMeta('meta[name="description"]', 'content', description);
+            setMeta('meta[name="robots"]', 'content', 'index, follow, max-image-preview:large');
             setMeta('link[rel="canonical"]', 'href', canonical);
             setMeta('meta[property="og:type"]', 'content', 'product');
             setMeta('meta[property="og:url"]', 'content', canonical);
@@ -2506,7 +2514,7 @@ function pdEsc(s) { return String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt
                         }
                     }, 0);
                 }
-                try { history.replaceState(null, '', location.pathname + '?product=' + encodeURIComponent(pid) + '#product-detail'); } catch (e) {}
+                try { history.replaceState(null, '', getCanonicalProductPath(row, productData)); } catch (e) {}
                 // Guest page: other startup scripts can re-activate Home after we open the product,
                 // leaving Home + Product stacked on one screen. Re-assert "product page only" briefly.
                 var settle = function () {
@@ -4130,7 +4138,7 @@ function renderShopProducts() {
                 </div>
                 <div class="btn-group">
                     <button class="order-btn immediate-order" onclick="handleQuickBuyNow(this)" ${disabledBtn}>${isOutOfStock ? 'UNAVAILABLE' : 'BUY NOW'}</button>
-                    <button class="add-to-cart-btn" onclick="handleQuickAddToCart(this)" ${disabledBtn}><i class="fas fa-shopping-cart"></i> CART</button>
+                    <button class="add-to-cart-btn" data-no-spin data-cart-action onclick="handleQuickAddToCart(this)" ${disabledBtn}><i class="fas fa-shopping-cart"></i> CART</button>
                 </div>
             </div>
         </div>`;
@@ -4331,7 +4339,10 @@ function addToCart(product) {
     } else {
         showToast(`${product.name} added to cart!`, "success");
     }
-    if (document.getElementById('cart-items-container')) renderCartPage();
+    if (document.getElementById('cart-items-container')) {
+        renderCartPage();
+        refreshNimbusPostQuoteAndBill(false);
+    }
     updateCartNavBadge();
 }
 
@@ -4730,6 +4741,18 @@ window.selectCartPatient = function(id) {
     renderCartPatientChips();
 };
 
+function mfGetCheckoutDestinationPin(preferredPin) {
+    const inputPin = String(document.getElementById('addr-pincode')?.value || '').replace(/\D/g, '');
+    const suppliedPin = String(preferredPin || '').replace(/\D/g, '');
+    let savedPin = '';
+    try {
+        const activeAddress = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
+        savedPin = String(activeAddress?.pincode || '').replace(/\D/g, '');
+    } catch (_) {}
+    const candidates = [inputPin, suppliedPin, savedPin];
+    return candidates.find(pin => /^[1-9]\d{5}$/.test(pin)) || '';
+}
+
 async function refreshDeliverySpeedAvailability(pincode) {
     const hint = document.getElementById('delivery-speed-hint');
     const standardCard = document.querySelector('#delivery-speed-options .speed-option-card[data-speed="manual"]');
@@ -4737,36 +4760,46 @@ async function refreshDeliverySpeedAvailability(pincode) {
     const sameDayCard = document.querySelector('#delivery-speed-options .speed-option-card[data-speed="sameday"]');
     if (!standardCard || !expressCard || !sameDayCard) return;
 
-    if (!pincode) {
+    // Standard courier delivery is always offered nationally. Its final
+    // availability is confirmed by a live NimbusPost warehouse -> customer PIN quote.
+    standardCard.classList.remove('disabled');
+    standardCard.classList.add('national-standard');
+    standardCard.setAttribute('aria-disabled', 'false');
+
+    const pin = mfGetCheckoutDestinationPin(pincode);
+    if (!pin) {
         checkoutZoneBaseFee = 0;
-        [standardCard, expressCard, sameDayCard].forEach(card => card.classList.add('disabled'));
-        if (hint) hint.textContent = 'Save a delivery address to check serviceability.';
-        return;
-    }
-
-    const zoneCheck = await checkPincodeServiceability(pincode);
-    checkoutZoneBaseFee = zoneCheck.available ? Number(zoneCheck.delivery_fee || 0) : 0;
-    standardCard.classList.toggle('disabled', !zoneCheck.available);
-    expressCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.express_30m);
-    sameDayCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.sameday);
-
-    if (!zoneCheck.available) {
-        if (hint) hint.textContent = zoneCheck.reason || 'Delivery is not available for this PIN code yet.';
+        expressCard.classList.add('disabled');
+        sameDayCard.classList.add('disabled');
+        expressCard.setAttribute('aria-disabled', 'true');
+        sameDayCard.setAttribute('aria-disabled', 'true');
         if (selectedDeliverySpeed !== 'manual') {
-            document.querySelectorAll('#delivery-speed-options .speed-option-card').forEach(c => c.classList.remove('active'));
-            standardCard.classList.add('active');
             selectedDeliverySpeed = 'manual';
             selectedDeliverySpeedFee = 0;
+            document.querySelectorAll('#delivery-speed-options .speed-option-card').forEach(c => c.classList.remove('active'));
+            standardCard.classList.add('active');
             recalculateBill();
         }
+        if (hint) hint.textContent = 'Standard 5–7 day delivery is available across India. Enter a valid PIN to check 30-minute and Same Day local services.';
         return;
     }
 
-    if (selectedDeliverySpeed === 'express' && !zoneCheck.express_30m) {
+    const zoneCheck = await checkPincodeServiceability(pin);
+    checkoutZoneBaseFee = zoneCheck.available ? Number(zoneCheck.delivery_fee || 0) : 0;
+
+    // Never disable Standard because of local rider-zone or rider availability.
+    standardCard.classList.remove('disabled');
+    standardCard.setAttribute('aria-disabled', 'false');
+    expressCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.express_30m);
+    sameDayCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.sameday);
+    expressCard.setAttribute('aria-disabled', String(!(zoneCheck.available && zoneCheck.express_30m)));
+    sameDayCard.setAttribute('aria-disabled', String(!(zoneCheck.available && zoneCheck.sameday)));
+
+    if (selectedDeliverySpeed === 'express' && !(zoneCheck.available && zoneCheck.express_30m)) {
         selectedDeliverySpeed = 'manual'; selectedDeliverySpeedFee = 0;
         document.querySelectorAll('#delivery-speed-options .speed-option-card').forEach(c => c.classList.remove('active'));
         standardCard.classList.add('active'); recalculateBill();
-    } else if (selectedDeliverySpeed === 'sameday' && !zoneCheck.sameday) {
+    } else if (selectedDeliverySpeed === 'sameday' && !(zoneCheck.available && zoneCheck.sameday)) {
         selectedDeliverySpeed = 'manual'; selectedDeliverySpeedFee = 0;
         document.querySelectorAll('#delivery-speed-options .speed-option-card').forEach(c => c.classList.remove('active'));
         standardCard.classList.add('active'); recalculateBill();
@@ -4775,9 +4808,15 @@ async function refreshDeliverySpeedAvailability(pincode) {
     const available = [];
     if (zoneCheck.express_30m) available.push('30 Minutes');
     if (zoneCheck.sameday) available.push('Same Day');
-    if (hint) hint.textContent = available.length
-        ? available.join(' and ') + ' delivery currently available. Standard delivery is also available.'
-        : 'Only Standard delivery is currently available for this PIN code.';
+    if (hint) {
+        hint.textContent = 'Standard 5–7 day delivery is available across India. ' +
+            (available.length ? available.join(' and ') + ' also available locally. ' : 'Fast local delivery is not enabled for this PIN. ') +
+            'Standard orders are confirmed by a live NimbusPost warehouse → customer PIN check.';
+    }
+
+    if (selectedDeliverySpeed === 'manual' && zoneCheck.stock_verified) {
+        await refreshNimbusPostQuoteAndBill(false);
+    }
 }
 
 window.selectCartSavedAddress = async function(id) {
@@ -5148,6 +5187,7 @@ window.changeCartQty = function(id, delta) {
         item.qty = Math.max(1, item.qty + delta);
         if(__mfBuyNowCheckout){__mfBuyNowCheckout.checkoutItems=currentCart;localStorage.setItem('mf_buy_now_checkout',JSON.stringify(__mfBuyNowCheckout))}else { localStorage.setItem('medi_cart',JSON.stringify(currentCart)); mfSyncCartToServer(currentCart); }
         renderCartPage();updateCartNavBadge();
+        refreshNimbusPostQuoteAndBill(false);
     }
 };
 
@@ -5157,7 +5197,7 @@ window.changeCartQty = function(id, delta) {
 window.incrementCartItem = function(id) { window.changeCartQty(id, 1); };
 window.decrementCartItem = function(id) { window.changeCartQty(id, -1); };
 
-window.removeFromCart=function(id){if(__mfBuyNowCheckout){mfRestoreBuyNowCart();showToast('Buy Now checkout cancelled. Your saved cart is unchanged.','info')}else{currentCart=currentCart.filter(i=>String(i.id)!==String(id));localStorage.setItem('medi_cart',JSON.stringify(currentCart));mfSyncCartToServer(currentCart)}renderCartPage();updateCartNavBadge()};
+window.removeFromCart=function(id){if(__mfBuyNowCheckout){mfRestoreBuyNowCart();showToast('Buy Now checkout cancelled. Your saved cart is unchanged.','info')}else{currentCart=currentCart.filter(i=>String(i.id)!==String(id));localStorage.setItem('medi_cart',JSON.stringify(currentCart));mfSyncCartToServer(currentCart)}renderCartPage();updateCartNavBadge();refreshNimbusPostQuoteAndBill(false)};
 
 function updateCartNavBadge() {
     const cartNavItem = document.querySelector('#bottom-nav .nav-item[data-page="cart"]');
@@ -5306,97 +5346,82 @@ async function refreshDeliveryDistanceAndBill() {
     }
 }
 
-let cartShiprocketRate = null;           // cached total Standard-delivery ₹ from Shiprocket, or null when not available/applicable
-let cartShiprocketUnserviceable = false; // true only when Shiprocket explicitly reported no courier for this pincode pair
+let cartNimbusPostQuote = null;
+let cartNimbusPostQuoteKey = "";
+let cartNimbusPostQuoteRequest = 0;
+let cartNimbusPostQuoteError = "";
 
-async function fetchShiprocketRateForMerchant(pickupPincode, deliveryPincode, weightKg, isCOD) {
-    if (!supabase || !pickupPincode || !deliveryPincode) return null;
-    try {
-        const { data, error } = await supabase.functions.invoke('shiprocket', {
-            body: {
-                pickup_postcode: pickupPincode,
-                delivery_postcode: deliveryPincode,
-                weight: Math.max(0.1, weightKg || 0.5),
-                cod: isCOD ? 1 : 0
-            }
-        });
-        if (error || !data || data.success !== true) return null;
-        if (data.serviceable === false) return { unserviceable: true };
-        return { rate: Number(data.rate) || 0 };
-    } catch (e) {
-        return null;
-    }
+function mfNimbusQuoteKey(pin) {
+    return JSON.stringify({
+        pin: String(pin || "").replace(/\D/g, ""),
+        payment: selectedPaymentMethod === "COD" ? "COD" : "ONLINE",
+        items: currentCart.map(i => [String(i.id), Number(i.qty)]).sort((a,b) => a[0].localeCompare(b[0]))
+    });
 }
 
-async function refreshShiprocketRateAndBill() {
-    if (selectedDeliverySpeed !== 'manual') {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-        return;
+async function refreshNimbusPostQuoteAndBill(force) {
+    if (selectedDeliverySpeed !== "manual") {
+        cartNimbusPostQuote = null; cartNimbusPostQuoteKey = ""; cartNimbusPostQuoteError = "";
+        recalculateBill(); return true;
     }
-    const deliveryPincode = document.getElementById('addr-pincode')?.value?.trim();
-    if (!supabase || !deliveryPincode || currentCart.length === 0) {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
+    const pin = mfGetCheckoutDestinationPin();
+    if (!supabase || !pin || !currentCart.length) {
+        cartNimbusPostQuote = null; cartNimbusPostQuoteKey = ""; cartNimbusPostQuoteError = "";
         recalculateBill();
-        return;
+        return false;
     }
-
+    const key = mfNimbusQuoteKey(pin);
+    if (!force && cartNimbusPostQuote && cartNimbusPostQuoteKey === key &&
+        Date.parse(cartNimbusPostQuote.expires_at || "") > Date.now() + 15000) {
+        recalculateBill(); return true;
+    }
+    const requestNo = ++cartNimbusPostQuoteRequest;
+    cartNimbusPostQuote = null; cartNimbusPostQuoteKey = ""; cartNimbusPostQuoteError = "";
+    recalculateBill();
     try {
-        const merchantIds = [...new Set(currentCart.map(i => i.merchantId).filter(Boolean))];
-        if (merchantIds.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
-        const { data: merchants, error } = await supabase.from('merchants_public').select('id, pincode').in('id', merchantIds);
-        if (error || !merchants || merchants.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
-
-        const pincodeByMerchant = {};
-        merchants.forEach(m => { if (m.pincode) pincodeByMerchant[m.id] = m.pincode; });
-
-        const weightByMerchant = {};
-        currentCart.forEach(item => {
-            const mId = item.merchantId;
-            if (!mId) return;
-            const itemWeight = (parseFloat(item.weight) || 0.5) * (item.qty || 1);
-            weightByMerchant[mId] = (weightByMerchant[mId] || 0) + itemWeight;
+        const items = currentCart.map(item => ({ medicine_id: Number(item.id), quantity: Number(item.qty) }));
+        if (items.some(x => !Number.isSafeInteger(x.medicine_id) || x.medicine_id <= 0 ||
+            !Number.isSafeInteger(x.quantity) || x.quantity < 1)) throw new Error("Cart product details are invalid. Refresh the cart.");
+        const { data, error } = await supabase.functions.invoke("courier", {
+            body: { action: "checkout_quote_nimbus", delivery_pincode: pin,
+                payment_method: selectedPaymentMethod === "COD" ? "COD" : "ONLINE", items }
         });
-
-        const isCOD = selectedPaymentMethod === 'COD';
-        const results = await Promise.all(Object.keys(weightByMerchant).map(mId =>
-            fetchShiprocketRateForMerchant(pincodeByMerchant[mId], deliveryPincode, weightByMerchant[mId], isCOD)
-        ));
-
-        // Any merchant that couldn't be rated (missing pincode, network
-        // issue, Shiprocket error) → fail open to the distance table rather
-        // than show a broken/partial total.
-        if (results.some(r => r === null)) {
-            cartShiprocketRate = null;
-            cartShiprocketUnserviceable = false;
-            recalculateBill();
-            return;
+        if (requestNo !== cartNimbusPostQuoteRequest) return false;
+        if (error) throw new Error(error.message || "NimbusPost quote request failed.");
+        if (!data || data.success !== true || data.serviceable !== true || !data.quote_id ||
+            !Number.isFinite(Number(data.rate)) || Number(data.rate) < 0) {
+            throw new Error(data?.error || "NimbusPost has no serviceable courier from the merchant warehouse to this PIN code.");
         }
-
-        if (results.some(r => r.unserviceable)) {
-            cartShiprocketRate = null;
-            cartShiprocketUnserviceable = true;
-            recalculateBill();
-            return;
+        cartNimbusPostQuote = {
+            quote_id: String(data.quote_id), quote_name: String(data.quote_name || ""),
+            rate: Number(Number(data.rate).toFixed(2)), expires_at: data.expires_at || "",
+            pickup_pincode: String(data.pickup_pincode || ""),
+            delivery_pincode: String(data.delivery_pincode || pin),
+            warehouse_name: String(data.warehouse_name || "")
+        };
+        cartNimbusPostQuoteKey = key;
+        const hint = document.getElementById('delivery-speed-hint');
+        if (hint) {
+            hint.textContent = 'NimbusPost confirmed: ' + (cartNimbusPostQuote.pickup_pincode || 'verified warehouse') +
+                ' → ' + cartNimbusPostQuote.delivery_pincode + ' · ₹' + cartNimbusPostQuote.rate.toFixed(2) +
+                (cartNimbusPostQuote.quote_name ? ' · ' + cartNimbusPostQuote.quote_name : '');
         }
-
-        cartShiprocketRate = results.reduce((sum, r) => sum + (r.rate || 0), 0);
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
+        recalculateBill(); return true;
     } catch (e) {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
+        if (requestNo === cartNimbusPostQuoteRequest) {
+            cartNimbusPostQuote = null; cartNimbusPostQuoteKey = "";
+            cartNimbusPostQuoteError = String(e?.message || e); recalculateBill();
+            const hint = document.getElementById('delivery-speed-hint');
+            if (hint) hint.textContent = 'NimbusPost cannot confirm this warehouse → customer PIN route: ' + cartNimbusPostQuoteError;
+            console.warn("[checkout] NimbusPost quote unavailable:", cartNimbusPostQuoteError);
+        }
+        return false;
     }
 }
-
+async function refreshShiprocketRateAndBill(force) { return refreshNimbusPostQuoteAndBill(!!force); }
 function getStandardDeliveryFee(tierDeliveryFee) {
-    // The server finalizer validates the published distance/subtotal fee table.
-    // Do not substitute a client-only Shiprocket quote here: it can differ from
-    // the approved checkout fee and leave a verified payment without an order.
-    // Shiprocket remains a fulfilment/rate source, not the customer bill authority.
+    if (selectedDeliverySpeed === "manual" && cartNimbusPostQuote &&
+        Date.parse(cartNimbusPostQuote.expires_at || "") > Date.now()) return cartNimbusPostQuote.rate;
     return Number(tierDeliveryFee) || 0;
 }
 
@@ -5627,6 +5652,13 @@ async function startFamGatewayCheckout() {
     if (!currentCart.length) { showToast("Your cart is empty.", "error"); return; }
     const addr = JSON.parse(localStorage.getItem("medi_delivery_address") || "null");
     if (!addr || !addr.house || !addr.name) { showToast("Please select or save your delivery address first.", "error"); return; }
+    if (selectedDeliverySpeed === "manual") {
+        const quoteOk = await refreshNimbusPostQuoteAndBill(false);
+        if (!quoteOk || !cartNimbusPostQuote?.quote_id) {
+            showToast(cartNimbusPostQuoteError || "A live NimbusPost quote is required for standard delivery. Please check the merchant warehouse and delivery PIN.", "error");
+            return;
+        }
+    }
     const phone = String(addr.phone || "").replace(/\D/g, "").slice(-10);
     if (!/^[0-9]{10}$/.test(phone)) { showToast("Please add a valid 10-digit mobile number to your delivery address.", "error"); return; }
     const blockedRx = currentCart.find(item => (item.isRx === true || item.isRx === "true") && !item.rxVerified);
@@ -5695,7 +5727,8 @@ async function startFamGatewayCheckout() {
         patient: (cartActivePatientId && cartActivePatientId !== "self")
             ? { id: String(cartActivePatientId), name: String(patientsData.find(p => String(p.id) === String(cartActivePatientId))?.name || "") }
             : null,
-        delivery_speed: selectedDeliverySpeed || "manual"
+        delivery_speed: selectedDeliverySpeed || "manual",
+        nimbuspost_quote_id: selectedDeliverySpeed === "manual" ? (cartNimbusPostQuote?.quote_id || null) : null
     };
     const btn = document.getElementById("mf-fg-start-btn");
     const oldText = btn ? btn.innerHTML : "";
@@ -6017,6 +6050,14 @@ async function processFinalOrderPayloadInternal() {
         showToast("Please enter your delivery address first!", "error");
         return;
     }
+    if (selectedDeliverySpeed === "manual") {
+        const quoteOk = await refreshNimbusPostQuoteAndBill(false);
+        if (!quoteOk || !cartNimbusPostQuote?.quote_id) {
+            showToast(cartNimbusPostQuoteError || "A live NimbusPost quote is required for standard delivery. Please check the merchant warehouse and delivery PIN.", "error");
+            return;
+        }
+    }
+
     const unverifiedRxItem = currentCart.find(item => (item.isRx === true || item.isRx === 'true') && !item.rxVerified);
     if (unverifiedRxItem) {
         showToast(`Order blocked! Upload prescription for "${unverifiedRxItem.name}" first.`, "error");
@@ -6233,7 +6274,7 @@ async function processFinalOrderPayloadInternal() {
             const codCheckout = {
                 request_id: codRequestId,
                 items: itemsForRpc,
-                customer: { name: addr.name, phone: String(addr.phone || "").replace(/\\D/g, "").slice(-10) },
+                customer: { name: addr.name, phone: String(addr.phone || "").replace(/\D/g, "").slice(-10) },
                 address: {
                     house: addr.house || "", area: addr.area || "", landmark: addr.landmark || "",
                     city: addr.city || "", state: addr.state || "West Bengal", pincode: String(addr.pincode || "")
@@ -6248,7 +6289,8 @@ async function processFinalOrderPayloadInternal() {
                 coupon_code: appliedCouponInfo?.code || null,
                 coupon_source: appliedCouponInfo?.source || null,
                 coupon_discount: Number(discountAmount || 0),
-                coins_to_spend: Math.floor(Number(window.__mfCoinDiscount || 0))
+                coins_to_spend: Math.floor(Number(window.__mfCoinDiscount || 0)),
+                nimbuspost_quote_id: selectedDeliverySpeed === "manual" ? (cartNimbusPostQuote?.quote_id || null) : null
             };
             const { data: codResult, error: codError } = await supabase.rpc("create_customer_cod_order_v2", { p_checkout: codCheckout });
             if (codError) throw codError;

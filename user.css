@@ -3650,6 +3650,14 @@ header {
 .speed-check{margin-top:4px;color:#d8dce1;font-size:1.05rem;transition:color .18s ease}
 .speed-option-card.active .speed-check{color:#D6334A}
 .speed-option-card.disabled{opacity:.5;cursor:not-allowed;background:#f4f4f5}
+/* National Standard courier is always an enabled checkout option. */
+.speed-option-card.national-standard{border-color:#b9dfcf;background:linear-gradient(145deg,#f5fff9,#fff);box-shadow:0 5px 16px rgba(32,163,107,.09)}
+.speed-option-card.national-standard strong{color:#176b4b}
+.speed-option-card.national-standard .speed-option-icon{background:#e5f7ed;color:#168653}
+.speed-option-card.national-standard .speed-check{color:#168653}
+.speed-option-card.national-standard.active{border-color:#168653;background:linear-gradient(145deg,#edfff4,#fff);box-shadow:0 7px 20px rgba(22,134,83,.16)}
+.speed-option-card.national-standard.disabled{opacity:1;cursor:pointer;background:linear-gradient(145deg,#f5fff9,#fff)}
+
 .speed-option-card.disabled .speed-option-icon{background:#eee;color:#b0b4ba}
 .delivery-speed-hint{margin:10px 2px 0;font-size:.72rem;color:#f59f00;font-weight:600}
 .address-row input,.address-row textarea{border:1px solid #e8eaed;background:#fff;border-radius:11px}

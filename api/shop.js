@@ -146,7 +146,7 @@ const card = m => {
   const p = priceOf(m), mrp = num(m.mrp), off = mrp > p && p > 0 ? Math.round((mrp - p) / mrp * 100) : 0;
   return `<a class="card" href="${urlOf(m)}"><div class="im">${imagesOf(m)[0] ? `<img src="${esc(imagesOf(m)[0])}" alt="${esc(nameOf(m) + (m.brand_name ? ' by ' + m.brand_name : '') + (m.pack_size ? ', ' + m.pack_size : ''))}" loading="lazy">` : ''}</div><div class="bd"><h3>${esc(nameOf(m))}</h3><div class="mt">${esc([m.brand_name, m.pack_size].filter(Boolean).join(' · '))}</div><div class="pr">${money(p)}${off ? `<s>${money(mrp)}</s><span class="off">${off}% off</span>` : ''}</div></div></a>`;
 };
-const crumbLd = items => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c[0], item: SITE + c[1] })) });
+const crumbLd = items => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: String(c[0] || 'Page'), item: { '@id': SITE + (c[1] || '/') } })) });
 const cats = list => { const m = {}; list.forEach(x => { if (x.category) { const s = slug(x.category); (m[s] = m[s] || { name: x.category, slug: s, n: 0 }).n++; } }); return Object.values(m).sort((a, b) => b.n - a.n); };
 const chips = (cs, cur) => `<div class="chips"><a href="/products" class="${cur ? '' : 'on'}">All</a>${cs.map(c => `<a href="/category/${c.slug}" class="${cur === c.slug ? 'on' : ''}">${esc(c.name)} (${c.n})</a>`).join('')}</div>`;
 
@@ -164,13 +164,25 @@ function listPage(list, cs, cur) {
   return layout({ title, desc, path, body, ld, image: items[0] && items[0].image_url });
 }
 
-function productPage(m, list) {
+async function reviewSummary(id) {
+  try {
+    const rows = await q('product_reviews?select=id,rating,review_text,user_name,created_at&medicine_id=eq.' + encodeURIComponent(id) + '&reported=eq.false&order=created_at.desc&limit=100');
+    const valid = rows.filter(r => Number(r.rating) >= 1 && Number(r.rating) <= 5);
+    const count = valid.length;
+    const average = count ? valid.reduce((sum, r) => sum + Number(r.rating), 0) / count : null;
+    return { count, average, items: valid.filter(r => String(r.review_text || '').trim()).slice(0, 10) };
+  } catch (_) {
+    return { count: 0, average: null, items: [] };
+  }
+}
+
+function productPage(m, list, reviews = { count: 0, average: null, items: [] }) {
   const p = priceOf(m), mrp = num(m.mrp), off = mrp > p && p > 0 ? Math.round((mrp - p) / mrp * 100) : 0, inStock = num(m.stock_qty) > 0;
   const name = nameOf(m), path = urlOf(m), cs = slug(m.category);
   const desc = trunc(m.description, 155) || `Buy ${name}${m.pack_size ? ' (' + m.pack_size + ')' : ''} at ${money(p)} on MediFinder India from a licensed partner pharmacy in West Bengal.`;
   const rows = [['Brand', m.brand_name], ['Manufacturer', m.manufacturer], ['Generic / type', m.generic_name], ['Pack size', m.pack_size], ['Category', m.category], ['Sub-category', m.sub_category]].filter(r => r[1]);
   const ld = [crumbLd([['Home', '/'], ['Products', '/products'], ...(m.category ? [[m.category, '/category/' + cs]] : []), [name, path]]),
-  { '@context': 'https://schema.org', '@type': 'Product', name, image: imagesOf(m).length ? imagesOf(m) : undefined, description: trunc(m.description, 500) || undefined, brand: m.brand_name ? { '@type': 'Brand', name: m.brand_name } : undefined, category: m.category || undefined, sku: String(m.id), url: SITE + path, offers: p > 0 ? { '@type': 'Offer', priceCurrency: 'INR', price: p.toFixed(2), availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', itemCondition: 'https://schema.org/NewCondition', url: SITE + path } : undefined }];
+  { '@context': 'https://schema.org', '@type': 'Product', name, image: imagesOf(m).length ? imagesOf(m) : undefined, description: trunc(m.description, 500) || undefined, brand: m.brand_name ? { '@type': 'Brand', name: m.brand_name } : undefined, category: m.category || undefined, sku: String(m.id), url: SITE + path, ...(reviews.count ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: reviews.average.toFixed(2), reviewCount: reviews.count, ratingCount: reviews.count, bestRating: 5, worstRating: 1 } } : {}), ...(reviews.items.length ? { review: reviews.items.map(r => ({ '@type': 'Review', author: { '@type': 'Person', name: String(r.user_name || 'Customer') }, datePublished: r.created_at ? new Date(r.created_at).toISOString().slice(0, 10) : undefined, reviewBody: String(r.review_text).slice(0, 2000), reviewRating: { '@type': 'Rating', ratingValue: Number(r.rating), bestRating: 5, worstRating: 1 } })) } : {}), offers: p > 0 ? { '@type': 'Offer', priceCurrency: 'INR', price: p.toFixed(2), availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', itemCondition: 'https://schema.org/NewCondition', url: SITE + path } : undefined }];
 
   const appUrl = '/home.html?product=' + encodeURIComponent(m.id);
   const addUrl = appUrl + '&action=add';
@@ -202,6 +214,7 @@ function productPage(m, list) {
   <details><summary>Seller and delivery information</summary><p>Supplied by a participating seller or licensed partner pharmacy. Delivery availability, estimated time and delivery fees depend on your delivery address and are shown in the app checkout before you place an order.</p></details>
   <details><summary>Need help?</summary><p>Contact MediFinder India support at <a href="mailto:support@medifinderindia.com">support@medifinderindia.com</a> for assistance with an order or product listing.</p></details>
 </section>
+${reviews.count ? '<section class="pd-detail-sections"><details open><summary>Customer reviews (' + reviews.count + ') — ' + reviews.average.toFixed(1) + '/5</summary>' + (reviews.items.length ? reviews.items.map(r => '<p><strong>' + esc(r.user_name || 'Customer') + ' · ' + Number(r.rating).toFixed(1) + '/5</strong>' + (r.created_at ? ' · ' + esc(new Date(r.created_at).toLocaleDateString('en-IN')) : '') + '<br>' + esc(r.review_text) + '</p>').join('') : '<p>Customer ratings are available; written reviews have not been submitted yet.</p>') + '</details></section>' : ''}
 ${inStock ? '<div class="pd-mobile-sticky"><a class="pd-action secondary" href="' + addUrl + '">＋ Add to cart</a><a class="pd-action primary" href="' + buyUrl + '">⚡ Buy now</a></div>' : ''}`;
   const more = list.filter(x => x.id !== m.id && x.category === m.category).slice(0, 8);
   return layout({ title: name + (m.pack_size ? ' ' + m.pack_size : ''), desc, path, ld, image: imagesOf(m)[0], body: body + (more.length ? `<h2 style="margin:26px 0 12px">More in ${esc(m.category)}</h2><div class="grid">${more.map(card).join('')}</div>` : '') });
@@ -235,7 +248,8 @@ module.exports = async (req, res) => {
       if (!row.length) return notFound(res);
       const m = row[0], canon = urlOf(m);
       if (u.searchParams.get('id') !== canon.split('/product/')[1]) { res.statusCode = 301; res.setHeader('Location', canon); return res.end(); }
-      return res.end(productPage(m, await listAll()));
+      const [catalogue, reviews] = await Promise.all([listAll(), reviewSummary(m.id)]);
+      return res.end(productPage(m, catalogue, reviews));
     }
     return notFound(res);
   } catch (e) {

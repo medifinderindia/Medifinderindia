@@ -1,4 +1,4 @@
-/* btn-loading.js v2 — Saving… → ✓ Saved / ⚠ Failed — Retry on every button that triggers a request */
+/* btn-loading.js v3 — Saving… → ✓ Saved / ⚠ Failed — Retry on every button that triggers a request */
 (function () {
   if (window.__btnLoading) return;
   window.__btnLoading = true;
@@ -16,6 +16,10 @@
   function skipButton(b) {
     if (!b) return true;
     if (b.closest(SKIP)) return true;
+    // Product-card cart actions update the cart locally and sync through
+    // sync_customer_cart. Do not attach unrelated background fetch failures
+    // (courier quotes, analytics, GPS, etc.) to this immediate cart action.
+    if (b.matches('.add-to-cart-btn, .add-to-cart-big-btn, .pd-add-to-cart-btn, [data-cart-action]')) return true;
     var meta = [b.id, b.className, b.getAttribute('aria-label'), b.getAttribute('title'), b.getAttribute('data-page'), b.getAttribute('data-nav')].join(' ').toLowerCase();
     var label = (b.textContent || '').toLowerCase();
     return /wishlist|notification|notifications|noti-close|pd-wishlist-heart/.test(meta + ' ' + label);

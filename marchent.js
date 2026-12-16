@@ -951,7 +951,7 @@ console.log("marchent.js v15 loaded");
       const merchant = rowToMerchant(Object.assign({}, r, { phone: r.phone || profilePhone }), verifiedOn, s && s.session ? s.session.user.email : '');
       try {
         const { data: wh, error: whError } = await sb.from('merchant_warehouses')
-          .select('warehouse_name,address,city,district,state,pincode,latitude,longitude,proof_url,status')
+          .select('warehouse_name,address,city,district,state,pincode,latitude,longitude,proof_url,status,nimbus_sync_status,nimbus_warehouse_id,nimbus_sync_error,nimbus_synced_at')
           .eq('merchant_id', r.id).order('created_at', { ascending: false }).limit(1);
         if (whError) throw whError;
         const w = wh && wh[0];
@@ -959,7 +959,7 @@ console.log("marchent.js v15 loaded");
           warehouseName: w.warehouse_name || '', address: w.address || '', city: w.city || '',
           district: w.district || '', state: w.state || '', pincode: w.pincode || '',
           latitude: w.latitude == null ? '' : String(w.latitude), longitude: w.longitude == null ? '' : String(w.longitude),
-          proof: w.proof_url || '', status: w.status || 'pending'
+          proof: w.proof_url || '', status: w.status || 'pending', nimbusStatus: w.nimbus_sync_status || 'pending', nimbusWarehouseId: w.nimbus_warehouse_id || '', nimbusSyncError: w.nimbus_sync_error || '', nimbusSyncedAt: w.nimbus_synced_at || ''
         };
       } catch (e) { console.warn('Warehouse details could not be loaded', e); }
       return merchant;
@@ -1006,6 +1006,29 @@ console.log("marchent.js v15 loaded");
     changePassword: async (password) => {
       const { error } = await sb.auth.updateUser({ password });
       if (error) throw error;
+    },
+    saveWarehouse: async (w) => {
+      const payload = {
+        warehouse_name: String(w.warehouseName || '').trim(),
+        address: String(w.address || '').trim(),
+        city: String(w.city || '').trim(),
+        district: String(w.district || '').trim(),
+        state: String(w.state || '').trim(),
+        pincode: String(w.pincode || '').replace(/\D/g, ''),
+        latitude: w.latitude === '' || w.latitude == null ? null : Number(w.latitude),
+        longitude: w.longitude === '' || w.longitude == null ? null : Number(w.longitude),
+        proof_url: w.proof && w.proof !== 'pending-upload' ? w.proof : null
+      };
+      const { data, error } = await sb.functions.invoke('courier', { body: { action: 'save_warehouse', warehouse: payload } });
+      let result = data;
+      if (!result && error && error.context && typeof error.context.json === 'function') {
+        try { result = await error.context.json(); } catch (_) {}
+      }
+      if (error || !result || result.success !== true) {
+        throw new Error((result && result.error) || (error && error.message) || 'NimbusPost pickup verification could not be checked.');
+      }
+      merchantRowCache = null;
+      return result;
     },
     submitKyc: async (d, files) => {
       const mid = await requireMerchantId();
@@ -1061,16 +1084,13 @@ console.log("marchent.js v15 loaded");
         longitude: w.longitude != null && w.longitude !== '' ? Number(w.longitude) : (w.sameAsShop && shopGps ? shopGps[1] : null),
         proof_url: docs.warehouse || w.proof || null, status: 'pending', rejection_reason: null, submitted_at: new Date().toISOString(), reviewed_at: null, reviewed_by: null
       };
-      // Save the pickup location first. If warehouse validation/RLS fails, do not mark the merchant KYC submitted.
-      const { data: existingWarehouse, error: warehouseReadError } = await sb.from('merchant_warehouses').select('id').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(1);
-      if (warehouseReadError) throw warehouseReadError;
-      if (existingWarehouse && existingWarehouse.length) {
-        const { error: warehouseUpdateError } = await sb.from('merchant_warehouses').update(warehouseRow).eq('id', existingWarehouse[0].id).eq('merchant_id', mid);
-        if (warehouseUpdateError) throw warehouseUpdateError;
-      } else {
-        const { error: warehouseInsertError } = await sb.from('merchant_warehouses').insert(warehouseRow);
-        if (warehouseInsertError) throw warehouseInsertError;
-      }
+      // Save and verify the pickup location through the authenticated courier Edge Function.
+      // NimbusPost OTP completion is confirmed by the provider warehouse list; it is never admin-approved.
+      const warehouseResult = await DB.saveWarehouse({
+        warehouseName: warehouseRow.warehouse_name, address: warehouseRow.address, city: warehouseRow.city,
+        district: warehouseRow.district, state: warehouseRow.state, pincode: warehouseRow.pincode,
+        latitude: warehouseRow.latitude, longitude: warehouseRow.longitude, proof: warehouseRow.proof_url
+      });
       if (String(cur.bank_status || '').toLowerCase() !== 'verified') patch.bank_status = 'pending';
       const { error } = await sb.from('merchants').update(patch).eq('id', mid);
       if (error) throw error;
@@ -1790,7 +1810,7 @@ console.log("marchent.js v15 loaded");
   function stepComplete(key, d) {
     if (key === 'store') return sectionComplete('store', d);
     if (key === 'license') return docsComplete(d);
-    if (key === 'warehouse') { const w = d.warehouse || {}; return ['warehouseName','address','city','state','pincode'].every(k => String(w[k] || '').trim()) && /^[0-9]{6}$/.test(String(w.pincode || '')) && !!(w.proof || state.wizard.files.warehouse); }
+    if (key === 'warehouse') { const w = d.warehouse || {}; return ['warehouseName','address','city','state','pincode'].every(k => String(w[k] || '').trim()) && /^[0-9]{6}$/.test(String(w.pincode || '')); }
     if (key === 'identity') return sectionComplete('identity', d.identity) && !!(d.signature || state.wizard.files.signature);
     return sectionComplete(key, d[key]);
   }
@@ -5099,7 +5119,7 @@ console.log("marchent.js v15 loaded");
     openSheet('NimbusPost pickup setup', '<p class="cell-muted" style="font-size:13px">Checking…</p>', {
       onOpen: async (sh) => {
         const body = () => sh.el.querySelector('.sheet-body') || sh.el;
-        const done = (id) => { body().innerHTML = `<p style="font-size:14px"><b>Connected ✓</b><br><span class="cell-muted">Pickup warehouse: ${esc(id)}</span></p><div class="modal-actions"><button class="btn btn-primary" data-sheet-close>Done</button></div>`; };
+        const done = (id) => { body().innerHTML = `<p style="font-size:14px"><b>Connected ✓</b><br><span class="cell-muted">Pickup warehouse: ${esc(id)}</span><br><span class="cell-muted">NimbusPost OTP verified · No Admin approval required.</span></p><div class="modal-actions"><button class="btn btn-primary" data-sheet-close>Done</button></div>`; body().querySelector('[data-sheet-close]')?.addEventListener('click', () => { DB.getMerchant().then(updated => { state.merchant = updated; refreshMerchantChrome(); render(); }).catch(err => console.warn('Warehouse status refresh failed', err)); }); };
         try {
           const st = await nimbusWh({ action: 'status' });
           if (st.connected) return done(st.warehouse_id);
@@ -5597,7 +5617,12 @@ console.log("marchent.js v15 loaded");
           <label class="field"><span>Pickup PIN code*</span><input type="text" name="warehousePincode" value="${esc(w.pincode)}" required pattern="[0-9]{6}" inputmode="numeric" maxlength="6"></label>
         </div>
         <p class="field-hint">Pickup location is saved separately from the shop address. GPS coordinates can be added later when a verified warehouse map flow is available.</p>
-        <label class="field"><span>Warehouse proof*</span><input type="file" name="warehouseProof" accept="image/*,.pdf"${w.proof || state.wizard.files.warehouse ? '' : ' required'}>${fileHint(w.proof, 'warehouse')}</label>`;
+        <label class="field"><span>Warehouse proof <span class="field-hint">(optional)</span></span><input type="file" name="warehouseProof" accept="image/*,.pdf">${fileHint(w.proof, 'warehouse')}</label>
+        <div class="hint" style="margin:12px 0;padding:12px;border:1px solid var(--line,#e5e5e5);border-radius:12px">
+          <b>NimbusPost pickup OTP</b>
+          <p class="field-hint" style="margin:6px 0">Save your shop name, pickup address and contact phone. MediFinder will request the NimbusPost OTP, verify it, and register this pickup address. After successful OTP verification, the warehouse becomes Verified automatically — Admin approval is not required.</p>
+          <button type="button" class="btn btn-outline" id="syncNimbusWarehouse">Verify with NimbusPost OTP</button>
+        </div>`;
     }
     else if (s.key === 'address') inner = `
       <label class="field"><span>Full address*</span><input type="text" name="fullAddress" value="${esc(d.address.fullAddress)}" required></label>
@@ -5896,6 +5921,19 @@ console.log("marchent.js v15 loaded");
       });
     };
     sameShop?.addEventListener('change', syncWarehouseAddress);
+    document.getElementById('syncNimbusWarehouse')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (!saveStepIntoDraft(state.wizard.step, state.wizard.draft)) return;
+      BtnState.start(btn, 'Saving pickup…');
+      try {
+        await DB.saveWarehouse(state.wizard.draft.warehouse || {});
+        await BtnState.ok(btn, 'Opening OTP…', 500);
+        openNimbusWarehouseSheet();
+      } catch (err) {
+        BtnState.fail(btn, 'Failed — Retry');
+        showToast(err.message || 'Could not save pickup address', 'error');
+      }
+    });
     syncWarehouseAddress();
     initShopPinMap();
     document.getElementById('detectGps')?.addEventListener('click', (e) => {

@@ -532,7 +532,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
         <div class="social-group">
             <button type="button" class="btn-social btn-google" id="google-btn" aria-label="Continue with Google"><svg class="ic" aria-hidden="true"><use href="#i-google"/></svg><span class="lbl">Google</span></button>
             <button type="button" class="btn-social alt" id="apple-btn" aria-label="Continue with Apple" onclick="mfComingSoon('Apple')"><svg class="ic" aria-hidden="true"><use href="#i-apple"/></svg><span class="lbl">Apple</span></button>
-            <button type="button" class="btn-social alt" id="facebook-btn" aria-label="Continue with Facebook" onclick="mfComingSoon('Facebook')"><svg class="ic" aria-hidden="true"><use href="#i-fb"/></svg><span class="lbl">Facebook</span></button>
+            <button type="button" class="btn-social alt" id="facebook-btn" aria-label="Continue with Facebook"><svg class="ic" aria-hidden="true"><use href="#i-fb"/></svg><span class="lbl">Facebook</span></button>
         </div>
         <button type="button" class="btn-phone-otp" id="phone-auth-toggle" aria-label="Continue with phone OTP"><span class="phone-otp-icon"><svg class="ic" aria-hidden="true"><use href="#i-handset-f"/></svg></span><span class="phone-otp-label">Continue with Phone OTP</span><svg class="ic phone-otp-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
 
@@ -691,7 +691,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
         <div class="social-group">
             <button type="button" class="btn-social btn-google" id="google-signup-btn" aria-label="Continue with Google"><svg class="ic" aria-hidden="true"><use href="#i-google"/></svg><span class="lbl">Google</span></button>
             <button type="button" class="btn-social alt" id="apple-signup-btn" aria-label="Continue with Apple" onclick="mfComingSoon('Apple')"><svg class="ic" aria-hidden="true"><use href="#i-apple"/></svg><span class="lbl">Apple</span></button>
-            <button type="button" class="btn-social alt" id="facebook-signup-btn" aria-label="Continue with Facebook" onclick="mfComingSoon('Facebook')"><svg class="ic" aria-hidden="true"><use href="#i-fb"/></svg><span class="lbl">Facebook</span></button>
+            <button type="button" class="btn-social alt" id="facebook-signup-btn" aria-label="Continue with Facebook"><svg class="ic" aria-hidden="true"><use href="#i-fb"/></svg><span class="lbl">Facebook</span></button>
         </div>
         <button type="button" class="btn-phone-otp" id="phone-signup-toggle" aria-label="Continue with phone OTP"><span class="phone-otp-icon"><svg class="ic" aria-hidden="true"><use href="#i-handset-f"/></svg></span><span class="phone-otp-label">Continue with Phone OTP</span><svg class="ic phone-otp-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
 
@@ -761,7 +761,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
 })();
 </script>
 
-<!-- Helpers: Apple / Facebook placeholder + closing the phone OTP sheet -->
+<!-- Helpers: Apple placeholder + closing the phone OTP sheet -->
 <script>
 function mfComingSoon(name){
     var msg = name + ' sign-in is coming soon. Please use Google or Phone OTP for now.';
@@ -888,7 +888,8 @@ if (mfMenuToggle) {
     try {
         var params = new URLSearchParams(window.location.search);
 
-        window._mfGoogleOAuthPending = params.get('oauth') === 'google';
+        window._mfOAuthProvider = (params.get('oauth') || '').toLowerCase();
+        window._mfGoogleOAuthPending = ['google', 'facebook'].indexOf(window._mfOAuthProvider) !== -1;
 
         var partner = (params.get('partner') || '').toLowerCase();
         var VALID_PARTNERS = ['merchant', 'delivery', 'nurse', 'phlebotomist', 'ambulance_driver'];
@@ -1275,7 +1276,7 @@ function mfShowAuthReason(){
 </script>
 <script src="push-notifications.js?v=9226bf7f" defer></script>
 <script src="prod-utils.js?v=620c7e39"></script>
-<script src="supabase-config.js?v=0292cfc9"></script>
+<script src="supabase-config.js?v=facebook-oauth-fix-20261215"></script>
 
 </body>
 </html>
