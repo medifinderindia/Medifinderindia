@@ -4826,7 +4826,7 @@ console.log("marchent.js v15 loaded");
     openSheet('NimbusPost pickup setup', '<p class="cell-muted" style="font-size:13px">Checking…</p>', {
       onOpen: async (sh) => {
         const body = () => sh.el.querySelector('.sheet-body') || sh.el;
-        const done = (id) => { body().innerHTML = `<p style="font-size:14px"><b>Connected ✓</b><br><span class="cell-muted">Pickup warehouse: ${esc(id)}</span></p><div class="modal-actions"><button class="btn btn-primary" data-sheet-close>Done</button></div>`; };
+        const done = (id) => { body().innerHTML = `<p style="font-size:14px"><b>Connected ✓</b><br><span class="cell-muted">Pickup warehouse: ${esc(id)}</span><br><span class="cell-muted">NimbusPost OTP verified · No Admin approval required.</span></p><div class="modal-actions"><button class="btn btn-primary" data-sheet-close>Done</button></div>`; body().querySelector('[data-sheet-close]')?.addEventListener('click', () => { DB.getMerchant().then(updated => { state.merchant = updated; refreshMerchantChrome(); render(); }).catch(err => console.warn('Warehouse status refresh failed', err)); }); };
         try {
           const st = await nimbusWh({ action: 'status' });
           if (st.connected) return done(st.warehouse_id);
