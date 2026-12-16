@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
     <link rel="stylesheet" href="btn-loading.css?v=9704c951">
@@ -33,7 +33,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script>try{if(localStorage.getItem("mf_theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
-<link rel="stylesheet" href="marchent.css?v=fd15d988">
+<link rel="stylesheet" href="marchent.css?v=32e8411c">
 <script src="app-env.js?v=3e6894c8"></script>
 <link rel="stylesheet" href="design-system.css?v=c5673466">
 </head>
@@ -71,6 +71,15 @@
       <div class="topbar-title only-desktop" id="topbarTitle">Dashboard</div>
 
       <div class="topbar-actions">
+        <select id="topbarLangSelect" class="filter-chip" aria-label="Portal language" title="Switch portal language" style="height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--border,#dce2ea);background:var(--surface,#fff);color:var(--text,#263248);font-size:12px;font-weight:600;max-width:118px;cursor:pointer;">
+          <option value="English">English</option>
+          <option value="Bengali">&#x09AC;&#x09BE;&#x0982;&#x09B2;&#x09BE; (BN)</option>
+          <option value="Hindi">&#x0939;&#x093F;&#x0928;&#x094D;&#x0926;&#x0940; (HI)</option>
+        </select>
+        <button type="button" class="icon-btn theme-toggle" id="themeToggleBtn" title="Toggle Light / Dark Mode" aria-label="Toggle Light / Dark Mode">
+          <svg class="ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="ico-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
         <button class="rx-shortcut" data-route="prescription" title="Prescription requests">
           <svg viewBox="0 0 24 24"><path d="M9 2h6v4H9zM7 6h10v16H7z"/><path d="M9 11h6M9 15h4"/></svg>
           <span class="only-desktop">RX</span>
@@ -122,7 +131,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
 <script src="supabase-constants.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="marchent.js?v=5062ea27"></script>
+<script src="mf-language.js?v=2f660e08"></script>
+<script src="marchent.js?v=753971f0"></script>
 <script src="push-notifications.js?v=9226bf7f" defer></script>
 
 </body>

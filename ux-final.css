@@ -42,37 +42,45 @@
    ========================================================= */
 #page-lab-test{--lab-red:#e10600;--lab-deep:#b30000;--lab-ink:#202633;--lab-muted:#697386;--lab-line:#edf0f4;--lab-soft:#fff5f4;background:#f7f8fa;color:var(--lab-ink)}
 #page-lab-test .main-content-scrollable{background:#f7f8fa}
-#page-lab-test .ribbon{background:linear-gradient(110deg,#a90000,#e10600 58%,#f04438);color:#fff;padding:11px 14px 9px;box-shadow:0 5px 16px rgba(177,0,0,.13)}
+#page-lab-test .ribbon{background:linear-gradient(120deg,#b91c34,#D6334A)!important;color:#fff!important;border-bottom:0!important;padding:9px 14px!important;font-size:11.5px!important;font-weight:700!important;box-shadow:0 4px 12px rgba(177,0,0,.12)}
+#page-lab-test .ribbon .ribbon-scroll{animation:lb_ribbonScroll 24s linear infinite}
+@media(min-width:900px){#page-lab-test .ribbon .ribbon-scroll{animation:none!important;transform:none!important}}
 #page-lab-test .ribbon .sub{font-size:10px;letter-spacing:.8px;font-weight:800;opacity:.9}
-#page-lab-test header{background:rgba(255,255,255,.97);border-bottom:1px solid #f0e7e7;box-shadow:0 5px 20px rgba(25,35,50,.035)}
-#page-lab-test .content-wrap{max-width:1120px;margin-inline:auto;padding-left:16px;padding-right:16px}
-#page-lab-test .header-top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 0 14px}
-#page-lab-test .page-title{font-size:clamp(23px,5vw,29px);font-weight:900;letter-spacing:-.8px;color:#202633;margin:0}
-#page-lab-test .back-home-btn{display:inline-flex;align-items:center;gap:7px;border:1px solid #f3cccc;border-radius:999px;background:#fff7f6;color:#b30000;padding:9px 13px;font-size:12px;font-weight:800;text-decoration:none;white-space:nowrap}
-#page-lab-test .search-bar{height:52px;margin:0 0 13px;border:1.5px solid #e7eaf0;border-radius:15px;background:#f8fafc;box-shadow:inset 0 1px 2px rgba(20,30,50,.025);display:flex;align-items:center;gap:10px;padding:0 13px;transition:border-color .2s,box-shadow .2s}
-#page-lab-test .search-bar:focus-within{background:#fff;border-color:#e10600;box-shadow:0 0 0 4px rgba(225,6,0,.08)}
-#page-lab-test .search-icon{color:#e10600;font-size:16px}
-#page-lab-test .search-bar input{flex:1;min-width:0;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;font-size:14px;color:#202633}
-#page-lab-test .search-bar input::placeholder{color:#9aa3b2}
-#page-lab-test .mic-btn{width:36px;height:36px;border:0;border-radius:11px;background:#fff0ef;color:#c40000;display:grid;place-items:center}
-#page-lab-test .cat-strip{display:flex;gap:9px;overflow-x:auto;padding:4px 0 15px;scrollbar-width:none;overscroll-behavior-x:contain}
+#page-lab-test header{background:rgba(255,255,255,.97)!important;border-bottom:1px solid #eceff4!important;box-shadow:0 4px 18px rgba(25,35,50,.04)!important;position:sticky!important;top:0;z-index:20;padding:0!important}
+#page-lab-test .content-wrap{max-width:1120px!important;width:100%!important;margin-inline:auto!important;padding-left:16px!important;padding-right:16px!important;box-sizing:border-box}
+#page-lab-test .header-top-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px;padding:14px 0 12px!important}
+#page-lab-test .page-title{font-size:clamp(21px,4.6vw,26px)!important;font-weight:900!important;letter-spacing:-.6px;color:#0f172a!important;margin:0}
+#page-lab-test .back-home-btn{display:inline-flex!important;align-items:center;gap:7px;border:1px solid #fecdd3!important;border-radius:999px!important;background:#fff1f2!important;color:#b91c34!important;padding:8px 14px!important;font-size:12.5px!important;font-weight:800;text-decoration:none;white-space:nowrap}
+#page-lab-test .search-bar{height:48px!important;margin:0 0 12px!important;border:1.5px solid #e2e8f0!important;border-radius:14px!important;background:#f8fafc!important;box-shadow:inset 0 1px 2px rgba(20,30,50,.025)!important;display:flex!important;align-items:center!important;gap:10px;padding:0 8px 0 14px!important;transition:border-color .2s,box-shadow .2s}
+#page-lab-test .search-bar:focus-within{background:#fff!important;border-color:#D6334A!important;box-shadow:0 0 0 4px rgba(214,51,74,.08)!important}
+#page-lab-test .search-icon{color:#D6334A;font-size:15px;margin-right:2px!important}
+#page-lab-test .search-bar input{flex:1;min-width:0;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;font-size:14px;color:#0f172a}
+#page-lab-test .search-bar input::placeholder{color:#64748b;opacity:1}
+#page-lab-test .mic-btn{width:36px!important;height:36px!important;min-width:36px!important;border:0!important;border-radius:10px!important;background:#fff0f2!important;color:#c81e3a!important;display:inline-flex!important;align-items:center;justify-content:center;flex-shrink:0}
+#page-lab-test .cat-strip{display:flex!important;align-items:center!important;gap:8px!important;overflow-x:auto!important;overflow-y:hidden!important;padding:2px 0 14px!important;scrollbar-width:none;overscroll-behavior-x:contain}
 #page-lab-test .cat-strip::-webkit-scrollbar{display:none}
-#page-lab-test .cat-item{flex:0 0 auto;min-width:91px;padding:9px 11px;border:1px solid #edf0f4;border-radius:14px;background:#fff;display:flex;flex-direction:row;align-items:center;gap:8px;color:#566071;text-decoration:none;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 2px 8px rgba(20,30,50,.035)}
-#page-lab-test .cat-item.active{border-color:#ffc8c5;background:#fff4f3;color:#b30000;box-shadow:0 4px 12px rgba(225,6,0,.08)}
-#page-lab-test .cat-icon{width:30px;height:30px;min-width:30px;border-radius:10px!important;display:grid;place-items:center;color:#fff;font-size:13px}
-#page-lab-test .pincode-bar{margin:18px 0 21px;padding:13px;border:1px solid #f2d6d4;border-radius:16px;background:linear-gradient(110deg,#fff7f6,#fff 70%);box-shadow:0 4px 14px rgba(120,20,20,.04);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
-#page-lab-test .pincode-bar>i{color:#d71920;font-size:17px}
-#page-lab-test .pincode-bar input{min-width:0;height:40px;border:1px solid #e8eaf0;border-radius:10px;background:#fff;padding:0 11px;font-size:13px;outline:none}
-#page-lab-test .pincode-bar input:focus{border-color:#e10600;box-shadow:0 0 0 3px rgba(225,6,0,.07)}
-#page-lab-test .pincode-bar button{height:40px;padding:0 17px;border:0;border-radius:10px;background:linear-gradient(135deg,#e10600,#b30000);color:#fff;font-weight:800;font-size:12px;box-shadow:0 4px 9px rgba(179,0,0,.16)}
-#page-lab-test .pincode-note{grid-column:2/-1;font-size:10.5px;line-height:1.4;color:#7a8494}
-#page-lab-test .pincode-note.ok{color:#16834a;font-weight:700}
-#page-lab-test .pincode-note.err{color:#c62828;font-weight:700}
-#page-lab-test .section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 14px}
-#page-lab-test .section-title h2{margin:0;color:#202633;font-size:18px;font-weight:900;letter-spacing:-.35px}
-#page-lab-test .section-title p{margin:5px 0 0;color:#7b8492;font-size:11.5px;line-height:1.45}
-#page-lab-test .my-bookings-btn{flex:0 0 auto;border:1px solid #f3c7c5;border-radius:11px;background:#fff;color:#b30000;padding:10px 12px;font-size:11px;font-weight:800;box-shadow:0 2px 8px rgba(179,0,0,.045)}
-#page-lab-test .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:14px;align-items:stretch}
+#page-lab-test .cat-item{flex:0 0 auto!important;width:auto!important;min-width:0!important;height:auto!important;padding:7px 12px!important;border:1px solid #e6ebf3!important;border-radius:13px!important;background:#fff!important;display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;color:#1e293b!important;text-decoration:none!important;font-size:12px!important;font-weight:700!important;white-space:nowrap!important;box-shadow:0 1px 4px rgba(15,23,42,.035)!important}
+#page-lab-test .cat-item span{white-space:nowrap!important;font-size:12px!important;font-weight:inherit!important;color:inherit!important}
+#page-lab-test .cat-item.active{border-color:#fda4af!important;background:#fff1f2!important;color:#b91c34!important;font-weight:800!important;box-shadow:0 3px 10px rgba(214,51,74,.08)!important}
+#page-lab-test .cat-icon{width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important;border-radius:9px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;color:#fff!important;font-size:12.5px!important;border:0!important;box-shadow:none!important;flex-shrink:0}
+#page-lab-test .lb-tabs-wrap{width:100%;max-width:1120px;margin:14px auto 0;padding:0 16px;box-sizing:border-box}
+#page-lab-test .lb-segmented-tabs{position:static!important;bottom:auto!important;left:auto!important;right:auto!important;transform:none!important;z-index:auto!important;width:100%!important;max-width:420px!important;margin:0!important;display:grid!important;grid-template-columns:1fr 1fr!important;gap:4px!important;padding:4px!important;border-radius:14px!important;background:#eef1f6!important;border:1px solid #e2e8f0!important;box-shadow:none!important}
+#page-lab-test .lb-segmented-tabs .svc-tab{width:100%!important;min-height:40px!important;border-radius:11px!important;border:0!important;background:transparent!important;color:#475569!important;font-size:13px!important;font-weight:700!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;padding:8px 12px!important;margin:0!important}
+#page-lab-test .lb-segmented-tabs .svc-tab.active{background:#D6334A!important;color:#fff!important;box-shadow:0 3px 10px rgba(214,51,74,.25)!important}
+#page-lab-test .pincode-bar{margin:14px 0 18px!important;width:100%!important;max-width:none!important;padding:14px 16px!important;border:1px solid #e6ebf3!important;border-radius:16px!important;background:#fff!important;box-shadow:0 3px 12px rgba(15,23,42,.04)!important;display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;align-items:center!important;gap:10px!important;box-sizing:border-box}
+#page-lab-test .pincode-bar>i{color:#D6334A;font-size:17px}
+#page-lab-test .pincode-bar input{min-width:0!important;width:100%!important;height:42px!important;border:1.5px solid #e2e8f0!important;border-radius:11px!important;background:#f8fafc!important;padding:0 12px!important;font-size:13.5px!important;color:#0f172a!important;outline:none}
+#page-lab-test .pincode-bar input:focus{background:#fff!important;border-color:#D6334A!important;box-shadow:0 0 0 3px rgba(214,51,74,.08)}
+#page-lab-test .pincode-bar button{height:42px!important;padding:0 20px!important;border:0!important;border-radius:11px!important;background:#D6334A!important;color:#fff!important;font-weight:800!important;font-size:13px!important;box-shadow:0 4px 10px rgba(214,51,74,.2)!important;cursor:pointer}
+#page-lab-test .pincode-bar button:hover{background:#be123c!important}
+#page-lab-test .pincode-note{grid-column:2/-1;font-size:12px!important;line-height:1.4;color:#64748b!important}
+#page-lab-test .pincode-note.ok{color:#16834a!important;font-weight:700}
+#page-lab-test .pincode-note.err{color:#c62828!important;font-weight:700}
+#page-lab-test .section-title{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px;margin:20px 0 14px!important;padding:0!important}
+#page-lab-test .section-title h2{margin:0!important;color:#0f172a!important;font-size:18px!important;font-weight:900!important;letter-spacing:-.3px;border-left:3.5px solid #D6334A!important;padding-left:10px!important}
+#page-lab-test .section-title p{margin:4px 0 0 14px!important;color:#64748b!important;font-size:12px!important;line-height:1.45}
+#page-lab-test .my-bookings-btn{display:none!important}
+#page-lab-test .grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))!important;gap:14px!important;padding:0 0 28px!important;align-items:stretch}
 #page-lab-test .card.lb-pro{border:1px solid #e9edf2;border-radius:18px;box-shadow:0 5px 18px rgba(28,39,56,.055);background:#fff;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
 #page-lab-test .card.lb-pro:active{transform:scale(.985);box-shadow:0 2px 8px rgba(28,39,56,.07)}
 #page-lab-test .lb-hero{height:112px;background:radial-gradient(circle at 50% 45%,#fff 0,#fff5f4 72%,#ffedeb 100%);color:#d71920}
@@ -87,22 +95,34 @@
 #page-lab-test .card.lb-pro .buy-btn{min-height:41px;margin-top:3px;border-radius:11px;background:linear-gradient(110deg,#e10600,#bd0000);font-size:12px;font-weight:900;letter-spacing:.55px;box-shadow:0 4px 10px rgba(189,0,0,.14)}
 #page-lab-test .lb-off{top:8px;left:8px;background:#16834a;font-size:10px;box-shadow:0 2px 7px rgba(0,0,0,.1)}
 #page-lab-test .lb-share-btn{top:8px;right:8px;width:31px;height:31px;background:rgba(255,255,255,.96);color:#b30000}
-#page-lab-test .empty-msg{grid-column:1/-1;padding:30px 18px;border:1px dashed #e4e8ef;border-radius:16px;background:#fff;color:#7b8492;text-align:center;font-size:13px;line-height:1.6}
+#page-lab-test .empty-msg{grid-column:1/-1;padding:34px 20px;border:1.5px dashed #dce3ee;border-radius:16px;background:#fff;color:#475569;text-align:center;font-size:13.5px;font-weight:600;line-height:1.6}
 #page-lab-test #lb_histWrap{max-width:1120px;margin:24px auto 0;padding:0 16px}
-#page-lab-test footer{padding:22px 14px 95px;text-align:center;color:#929aa7;font-size:10.5px}
-#page-lab-test .svc-tabs{background:rgba(255,255,255,.97);border-top:1px solid #e9edf2;box-shadow:0 -5px 20px rgba(25,35,50,.045);backdrop-filter:blur(14px)}
+#page-lab-test footer{padding:22px 14px 40px;text-align:center;color:#929aa7;font-size:10.5px}
 #page-lab-test .overlay{backdrop-filter:blur(5px);background:rgba(17,24,39,.48)}
 #page-lab-test .sheet{border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(15,23,42,.18);overflow:hidden}
 #page-lab-test .sheet-header{background:#fff;border-bottom:1px solid #f0edf0}
 #page-lab-test .sheet-header h3{font-weight:900;color:#202633}
 #page-lab-test .close-x{border-radius:10px;background:#fff1f0;color:#b30000}
 @media(min-width:700px){
- #page-lab-test .content-wrap{padding-left:24px;padding-right:24px}
- #page-lab-test .pincode-bar{grid-template-columns:auto minmax(220px,1fr) auto;max-width:650px}
- #page-lab-test .grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:17px}
+ #page-lab-test .content-wrap,#page-lab-test .lb-tabs-wrap{padding-left:24px!important;padding-right:24px!important}
+ #page-lab-test .pincode-bar{grid-template-columns:auto minmax(220px,1fr) auto!important;max-width:none!important}
+ #page-lab-test .grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))!important;gap:17px!important}
  #page-lab-test .lb-hero{height:128px}
- #page-lab-test .section-title h2{font-size:20px}
+ #page-lab-test .section-title h2{font-size:20px!important}
 }
+@media(min-width:1024px){
+ #page-lab-test .main-content-scrollable{padding-bottom:48px!important}
+}
+html[data-theme="dark"] #page-lab-test{background:#0f1116!important;color:#f1f5f9!important}
+html[data-theme="dark"] #page-lab-test .main-content-scrollable{background:#0f1116!important}
+html[data-theme="dark"] #page-lab-test header{background:rgba(20,23,30,.96)!important;border-bottom-color:#2b303c!important}
+html[data-theme="dark"] #page-lab-test .page-title,html[data-theme="dark"] #page-lab-test .section-title h2{color:#f1f5f9!important}
+html[data-theme="dark"] #page-lab-test .back-home-btn{background:#2d161b!important;border-color:#5a2531!important;color:#ff9aa8!important}
+html[data-theme="dark"] #page-lab-test .search-bar,html[data-theme="dark"] #page-lab-test .cat-item,html[data-theme="dark"] #page-lab-test .pincode-bar,html[data-theme="dark"] #page-lab-test .empty-msg{background:#181b22!important;border-color:#2b303c!important;color:#e2e8f0!important}
+html[data-theme="dark"] #page-lab-test .cat-item.active{background:#2d161b!important;border-color:#D6334A!important;color:#ff9aa8!important}
+html[data-theme="dark"] #page-lab-test .pincode-bar input{background:#111318!important;border-color:#2e3442!important;color:#f1f5f9!important}
+html[data-theme="dark"] #page-lab-test .lb-segmented-tabs{background:#181b22!important;border-color:#2b303c!important}
+html[data-theme="dark"] #page-lab-test .lb-segmented-tabs .svc-tab{color:#94a3b8!important}
 @media(max-width:480px){
  #page-lab-test .content-wrap{padding-left:13px;padding-right:13px}
  #page-lab-test .header-top-row{padding-top:14px}

@@ -338,7 +338,7 @@ body.mf-cp-home #mf-offers{display:none!important}
 #page-home .mf-deal-rotator-slide{flex:0 0 100%!important;width:100%!important;min-width:100%!important;scroll-snap-align:start!important}
 #page-home .mf-deal-rotator-slide .hm-card{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;width:100%!important}
 #page-home .mf-deal-rotator-slide .hm-open{width:100%!important}
-#page-home .mf-deal-rotator-slide .hm-banner{display:block!important;width:100%!important;height:clamp(170px,36vw,330px)!important;max-width:none!important;object-fit:cover!important}
+#page-home .mf-deal-rotator-slide .hm-banner{display:block!important;width:100%!important;height:auto!important;max-height:460px!important;max-width:none!important;object-fit:contain!important;background:#f6f7f9!important}
 #page-home .mf-deal-rotator-slide .hm-sponsored{display:block!important;position:relative!important;width:100%!important;height:clamp(170px,36vw,330px)!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#f6f7f9!important;overflow:hidden!important}
 #page-home .mf-deal-rotator-slide .hm-sponsored img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;aspect-ratio:auto!important;object-fit:cover!important;border-radius:0!important;background:transparent!important}
 #page-home .mf-deal-rotator-slide .hm-sponsored-copy{position:absolute!important;left:14px!important;bottom:12px!important;z-index:2!important;padding:9px 12px!important;border-radius:10px!important;background:rgba(255,255,255,.92)!important;max-width:75%!important}
@@ -467,3 +467,61 @@ body.mf-cp-home #mf-offers{display:none!important}
 #page-campaign .cp-campaign-legal{color:#16834a!important}
 #page-campaign .cp-campaign-legal a,#page-campaign .cp-campaign-legal details summary{color:#16834a!important}
 @media(prefers-reduced-motion:reduce){#page-campaign .cp-campaign-marquee-track{animation:none!important}}
+
+/* Dark mode support for home Hot Deals / Campaigns and Campaign detail page */
+html[data-theme="dark"] .hm-title{color:#f1f5f9!important}
+html[data-theme="dark"] #page-home .mf-deal-rotator{background:#181b22!important;border:1px solid #2b303c}
+html[data-theme="dark"] .hm-card,
+html[data-theme="dark"] #mf-home-campaigns .hm-sponsored{background:#181b22!important;border-color:#2b303c!important;color:#eef2f7!important}
+html[data-theme="dark"] .hm-banner,
+html[data-theme="dark"] #page-home .mf-deal-rotator-slide .hm-banner{background:#181b22!important}
+html[data-theme="dark"] .hm-body h3,
+html[data-theme="dark"] #mf-home-campaigns .hm-sponsored-copy,
+html[data-theme="dark"] #mf-home-campaigns .hm-sponsored-copy b{color:#f1f5f9!important}
+html[data-theme="dark"] .hm-pill{background:#351920!important;color:#ff9aa8!important}
+html[data-theme="dark"] .hm-tile .pic{background:#222631!important}
+html[data-theme="dark"] .hm-tile b{color:#f1f5f9}
+html[data-theme="dark"] .hm-more{background:#351920!important;color:#ff9aa8!important}
+html[data-theme="dark"] #page-home .mf-deal-rotator-slide .hm-sponsored-copy{background:rgba(20,23,30,.92)!important}
+html[data-theme="dark"] #page-campaign{background:#0f1116!important;color:#eef2f7}
+html[data-theme="dark"] #page-campaign .cp-campaign-surface{background:linear-gradient(rgba(15,17,22,.94),rgba(15,17,22,.97))!important}
+html[data-theme="dark"] .cp-header{background:rgba(20,23,30,.94)!important;border-bottom-color:#2a2f3a!important}
+html[data-theme="dark"] .cp-brand-name,
+html[data-theme="dark"] .cp-header .cp-ib,
+html[data-theme="dark"] .cp-info h1,
+html[data-theme="dark"] .cp-category-heading h1,
+html[data-theme="dark"] .cp-sec-h h2,
+html[data-theme="dark"] .cp-themed .cp-sec-h h2,
+html[data-theme="dark"] .cp-themed .cp-tile,
+html[data-theme="dark"] .cp-tile .nm,
+html[data-theme="dark"] .cp-card .nm,
+html[data-theme="dark"] .cp-price b,
+html[data-theme="dark"] .cp-sp .cp-sec-h h2{color:#f1f5f9!important}
+html[data-theme="dark"] .cp-brand-tagline,
+html[data-theme="dark"] .cp-campaign-description,
+html[data-theme="dark"] .cp-meta,
+html[data-theme="dark"] .cp-sec-h p,
+html[data-theme="dark"] .cp-themed .cp-sec-h p,
+html[data-theme="dark"] .cp-card .sh,
+html[data-theme="dark"] .cp-partner-name{color:#a1aab8!important}
+html[data-theme="dark"] #page-campaign .cp-info,
+html[data-theme="dark"] #page-campaign .cp-info.cp-info-art,
+html[data-theme="dark"] .cp-sec,
+html[data-theme="dark"] .cp-themed,
+html[data-theme="dark"] .cp-sp,
+html[data-theme="dark"] .cp-card,
+html[data-theme="dark"] .cp-tile,
+html[data-theme="dark"] .cp-chip,
+html[data-theme="dark"] .cp-trust span,
+html[data-theme="dark"] .cp-category-back,
+html[data-theme="dark"] .cp-search,
+html[data-theme="dark"] .cp-search input{background:#181b22!important;border-color:#2b303c!important;color:#eef2f7!important}
+html[data-theme="dark"] .cp-chip.on{background:#D6334A!important;border-color:#D6334A!important;color:#fff!important}
+html[data-theme="dark"] #page-campaign .cp-info-shade{background:linear-gradient(90deg,rgba(20,23,30,.94),rgba(20,23,30,.82) 65%,rgba(20,23,30,.65))}
+html[data-theme="dark"] .cp-count,
+html[data-theme="dark"] #page-campaign .cp-count{background:#29181d!important;border-color:#4b232e!important;color:#ffbac4!important}
+html[data-theme="dark"] .cp-count b{color:#ffbac4!important}
+html[data-theme="dark"] .cp-card .pic,
+html[data-theme="dark"] .cp-tile .ph,
+html[data-theme="dark"] #page-campaign .cp-partner-logo,
+html[data-theme="dark"] .cp-img-box{background:#222631!important;border-color:#2e3442!important}

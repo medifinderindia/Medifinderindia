@@ -111,7 +111,7 @@
       ]
     },
     {
-      "source": "/(dboyt_c|marchentt_c|usert_c)\\.html",
+      "source": "/(dboyt_c|marchentt_c|usert_c|usert&c)\\.html",
       "headers": [
         {
           "key": "X-Robots-Tag",

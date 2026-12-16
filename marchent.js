@@ -19,7 +19,9 @@ console.log("marchent.js v15 loaded");
   window.addEventListener('storage', function (e) { if (e.key === KEY) paint(); });
   document.addEventListener('click', function (e) {
     var o = e.target && e.target.closest && e.target.closest('[data-theme-opt]');
-    if (o) set(o.getAttribute('data-theme-opt'));
+    if (o) { set(o.getAttribute('data-theme-opt')); return; }
+    var tg = e.target && e.target.closest && e.target.closest('.theme-toggle');
+    if (tg) set(get() === 'dark' ? 'light' : 'dark');
   });
   document.addEventListener('DOMContentLoaded', function () {
     sync();
@@ -30,6 +32,284 @@ console.log("marchent.js v15 loaded");
   });
 })();
 /* ===== end theme manager ===== */
+
+/* ===== Merchant Portal Multilingual Translator (EN / BN / HI + Google Translate) ===== */
+(function () {
+  'use strict';
+  var CODE_MAP = { english: 'en', en: 'en', bengali: 'bn', bangla: 'bn', '\u09ac\u09be\u0982\u09b2\u09be': 'bn', bn: 'bn', hindi: 'hi', '\u0939\u093f\u0928\u094d\u0926\u0940': 'hi', hi: 'hi' };
+  var LABEL_MAP = { en: 'English', bn: 'Bengali', hi: 'Hindi' };
+  var DICT = {
+    bn: {
+      'Dashboard': '\u09a1\u09cd\u09af\u09be\u09b6\u09ac\u09cb\u09b0\u09cd\u09a1',
+      'KYC Verification': '\u0995\u09c7\u0993\u09af\u09bc\u09be\u0987\u09b8\u09bf \u09af\u09be\u099a\u09be\u0987\u0995\u09b0\u09a3',
+      'Add Product': '\u09aa\u09a3\u09cd\u09af \u09af\u09cb\u0997 \u0995\u09b0\u09c1\u09a8',
+      'Add product': '\u09aa\u09a3\u09cd\u09af \u09af\u09cb\u0997 \u0995\u09b0\u09c1\u09a8',
+      'Edit product': '\u09aa\u09a3\u09cd\u09af \u09b8\u09ae\u09cd\u09aa\u09be\u09a6\u09a8\u09be',
+      'Inventory': '\u0987\u09a8\u09ad\u09c7\u09a8\u09cd\u099f\u09b0\u09bf',
+      'Products': '\u09aa\u09a3\u09cd\u09af\u09b8\u09ae\u09c2\u09b9',
+      'Orders': '\u0985\u09b0\u09cd\u09a1\u09be\u09b0\u09b8\u09ae\u09c2\u09b9',
+      'Shipping & Delivery': '\u09b6\u09bf\u09aa\u09bf\u0982 \u0993 \u09a1\u09c7\u09b2\u09bf\u09ad\u09be\u09b0\u09bf',
+      'Prescriptions': '\u09aa\u09cd\u09b0\u09c7\u09b8\u0995\u09cd\u09b0\u09bf\u09aa\u09b6\u09a8',
+      'Prescription requests': '\u09aa\u09cd\u09b0\u09c7\u09b8\u0995\u09cd\u09b0\u09bf\u09aa\u09b6\u09a8 \u0985\u09a8\u09c1\u09b0\u09cb\u09a7',
+      'Offers & Coupons': '\u0985\u09ab\u09be\u09b0 \u0993 \u0995\u09c1\u09aa\u09a8',
+      'Customers': '\u0997\u09cd\u09b0\u09be\u09b9\u0995',
+      'Returns & Refunds': '\u09b0\u09bf\u099f\u09be\u09b0\u09cd\u09a8 \u0993 \u09b0\u09bf\u09ab\u09be\u09a8\u09cd\u09a1',
+      'Payments & Earnings': '\u09aa\u09c7\u09ae\u09c7\u09a8\u09cd\u099f \u0993 \u0986\u09af\u09bc',
+      'Earnings': '\u0986\u09af\u09bc',
+      'Analytics': '\u09ac\u09bf\u09b6\u09cd\u09b2\u09c7\u09b7\u09a3',
+      'Notifications': '\u09ac\u09bf\u099c\u09cd\u099e\u09aa\u09cd\u09a4\u09bf',
+      'Settings': '\u09b8\u09c7\u099f\u09bf\u0982\u09b8',
+      'Help & Support': '\u09b8\u09be\u09b9\u09be\u09af\u09cd\u09af \u0993 \u09b8\u09b9\u09be\u09af\u09bc\u09a4\u09be',
+      'Product Categories': '\u09aa\u09a3\u09cd\u09af\u09c7\u09b0 \u09ac\u09bf\u09ad\u09be\u0997',
+      'FAQs': '\u09aa\u09cd\u09b0\u09b6\u09cd\u09a8\u09cb\u09a4\u09cd\u09a4\u09b0',
+      'Profile': '\u09aa\u09cd\u09b0\u09cb\u09ab\u09be\u0987\u09b2',
+      'Logout': '\u09b2\u0997\u0986\u0989\u099f',
+      'More': '\u0986\u09b0\u0993',
+      'Welcome back': '\u09b8\u09cd\u09ac\u09be\u0997\u09a4\u09ae',
+      "Today's orders": '\u0986\u099c\u0995\u09c7\u09b0 \u0985\u09b0\u09cd\u09a1\u09be\u09b0',
+      'New orders': '\u09a8\u09a4\u09c1\u09a8 \u0985\u09b0\u09cd\u09a1\u09be\u09b0',
+      "Today's sales": '\u0986\u099c\u0995\u09c7\u09b0 \u09ac\u09bf\u0995\u09cd\u09b0\u09bf',
+      'Pending payout': '\u09ac\u0995\u09c7\u09af\u09bc\u09be \u09aa\u09c7\u09ae\u09c7\u09a8\u09cd\u099f',
+      'Needs action': '\u09aa\u09a6\u0995\u09cd\u09b7\u09c7\u09aa \u09aa\u09cd\u09b0\u09af\u09bc\u09cb\u099c\u09a8',
+      'All caught up': '\u09b8\u09ac \u0986\u09aa\u09a1\u09c7\u099f \u0986\u099b\u09c7',
+      'Settled to your bank': '\u0986\u09aa\u09a8\u09be\u09b0 \u09ac\u09cd\u09af\u09be\u0982\u0995\u09c7 \u09aa\u09be\u09a0\u09be\u09a8\u09cb \u09b9\u09ac\u09c7',
+      'Recent orders': '\u09b8\u09be\u09ae\u09cd\u09aa\u09cd\u09b0\u09a4\u09bf\u0995 \u0985\u09b0\u09cd\u09a1\u09be\u09b0',
+      'View all': '\u09b8\u09ac \u09a6\u09c7\u0996\u09c1\u09a8',
+      'No orders yet': '\u098f\u0996\u09a8\u09cb \u0995\u09cb\u09a8\u09cb \u0985\u09b0\u09cd\u09a1\u09be\u09b0 \u09a8\u09c7\u0987',
+      'New orders from customers will appear here.': '\u0997\u09cd\u09b0\u09be\u09b9\u0995\u09a6\u09c7\u09b0 \u09a8\u09a4\u09c1\u09a8 \u0985\u09b0\u09cd\u09a1\u09be\u09b0 \u098f\u0996\u09be\u09a8\u09c7 \u09a6\u09c7\u0996\u09be \u09af\u09be\u09ac\u09c7\u0964',
+      'Sales overview \u2014 last 7 days': '\u09ac\u09bf\u0995\u09cd\u09b0\u09bf\u09b0 \u09ac\u09bf\u09ac\u09b0\u09a3 \u2014 \u09b6\u09c7\u09b7 \u09ed \u09a6\u09bf\u09a8',
+      'Quick actions': '\u09a6\u09cd\u09b0\u09c1\u09a4 \u09aa\u09a6\u0995\u09cd\u09b7\u09c7\u09aa',
+      'Add a product': '\u098f\u0995\u099f\u09bf \u09aa\u09a3\u09cd\u09af \u09af\u09cb\u0997 \u0995\u09b0\u09c1\u09a8',
+      'Create a promotion': '\u09aa\u09cd\u09b0\u09ae\u09cb\u09b6\u09a8 \u09a4\u09c8\u09b0\u09bf \u0995\u09b0\u09c1\u09a8',
+      'Low stock alerts': '\u0995\u09ae \u09b8\u09cd\u099f\u0995\u09c7\u09b0 \u09b8\u09a4\u09b0\u09cd\u0995\u09a4\u09be',
+      'Manage': '\u09aa\u09b0\u09bf\u099a\u09be\u09b2\u09a8\u09be',
+      'Stock levels look healthy': '\u09b8\u09cd\u099f\u0995 \u09aa\u09b0\u09cd\u09af\u09be\u09aa\u09cd\u09a4 \u0986\u099b\u09c7',
+      'No products are below their minimum stock alert right now.': '\u098f\u0987 \u09ae\u09c1\u09b9\u09c2\u09b0\u09cd\u09a4\u09c7 \u0995\u09cb\u09a8\u09cb \u09aa\u09a3\u09cd\u09af\u09c7\u09b0 \u09b8\u09cd\u099f\u0995 \u09a8\u09cd\u09af\u09c2\u09a8\u09a4\u09ae \u09b8\u09c0\u09ae\u09be\u09b0 \u09a8\u09bf\u099a\u09c7 \u09a8\u09c7\u0987\u0964',
+      'Order statistics': '\u0985\u09b0\u09cd\u09a1\u09be\u09b0 \u09aa\u09b0\u09bf\u09b8\u0982\u0996\u09cd\u09af\u09be\u09a8',
+      'Delivered': '\u09a1\u09c7\u09b2\u09bf\u09ad\u09be\u09b0\u09bf \u09b9\u09af\u09bc\u09c7\u099b\u09c7',
+      'Cancelled': '\u09ac\u09be\u09a4\u09bf\u09b2',
+      'Pending': '\u09ae\u09c1\u09b2\u09a4\u09c1\u09ac\u09bf',
+      'In delivery': '\u09a1\u09c7\u09b2\u09bf\u09ad\u09be\u09b0\u09bf \u099a\u09b2\u099b\u09c7',
+      'All': '\u09b8\u09ac',
+      'New': '\u09a8\u09a4\u09c1\u09a8',
+      'Accepted': '\u0997\u09c3\u09b9\u09c0\u09a4',
+      'Dispatched': '\u09aa\u09be\u09a0\u09be\u09a8\u09cb \u09b9\u09af\u09bc\u09c7\u099b\u09c7',
+      'Out for delivery': '\u09a1\u09c7\u09b2\u09bf\u09ad\u09be\u09b0\u09bf\u09b0 \u099c\u09a8\u09cd\u09af \u09ac\u09c7\u09b0\u09bf\u09af\u09bc\u09c7\u099b\u09c7',
+      'Order settings': '\u0985\u09b0\u09cd\u09a1\u09be\u09b0 \u09b8\u09c7\u099f\u09bf\u0982\u09b8',
+      'Cash on delivery': '\u0995\u09cd\u09af\u09be\u09b6 \u0985\u09a8 \u09a1\u09c7\u09b2\u09bf\u09ad\u09be\u09b0\u09bf',
+      'Allow customers to pay COD': '\u0997\u09cd\u09b0\u09be\u09b9\u0995\u09a6\u09c7\u09b0 COD \u09aa\u09c7\u09ae\u09c7\u09a8\u09cd\u099f \u0995\u09b0\u09be\u09b0 \u0985\u09a8\u09c1\u09ae\u09a4\u09bf \u09a6\u09bf\u09a8',
+      'App preferences': '\u0985\u09cd\u09af\u09be\u09aa \u09aa\u099b\u09a8\u09cd\u09a6\u09b8\u09ae\u09c2\u09b9',
+      'Language': '\u09ad\u09be\u09b7\u09be',
+      'Theme': '\u09a5\u09bf\u09ae',
+      'Light': '\u09b2\u09be\u0987\u099f',
+      'Dark': '\u09a1\u09be\u09b0\u09cd\u0995',
+      'Stock alerts': '\u09b8\u09cd\u099f\u0995 \u09b8\u09a4\u09b0\u09cd\u0995\u09a4\u09be',
+      'Payout updates': '\u09aa\u09c7\u09ae\u09c7\u09a8\u09cd\u099f \u0986\u09aa\u09a1\u09c7\u099f',
+      'Courier pickup': '\u0995\u09c1\u09b0\u09bf\u09af\u09bc\u09be\u09b0 \u09aa\u09bf\u0995\u0986\u09aa',
+      'Security': '\u09a8\u09bf\u09b0\u09be\u09aa\u09a4\u09cd\u09a4\u09be',
+      'Change password': '\u09aa\u09be\u09b8\u0993\u09af\u09bc\u09be\u09b0\u09cd\u09a1 \u09aa\u09b0\u09bf\u09ac\u09b0\u09cd\u09a4\u09a8',
+      'Delete account': '\u0985\u09cd\u09af\u09be\u0995\u09be\u0989\u09a8\u09cd\u099f \u09ae\u09c1\u099b\u09c1\u09a8',
+      'Delete Account': '\u0985\u09cd\u09af\u09be\u0995\u09be\u0989\u09a8\u09cd\u099f \u09ae\u09c1\u099b\u09c1\u09a8',
+      'Complete KYC': '\u0995\u09c7\u0993\u09af\u09bc\u09be\u0987\u09b8\u09bf \u09b8\u09ae\u09cd\u09aa\u09c2\u09b0\u09cd\u09a3 \u0995\u09b0\u09c1\u09a8',
+      'Verified Merchant': '\u09af\u09be\u099a\u09be\u0987\u0995\u09c3\u09a4 \u09ae\u09be\u09b0\u09cd\u099a\u09c7\u09a8\u09cd\u099f',
+      'Personal Information': '\u09ac\u09cd\u09af\u0995\u09cd\u09a4\u09bf\u0997\u09a4 \u09a4\u09a5\u09cd\u09af',
+      'Contact Information': '\u09af\u09cb\u0997\u09be\u09af\u09cb\u0997\u09c7\u09b0 \u09a4\u09a5\u09cd\u09af',
+      'Receipt Signature': '\u09b0\u09b8\u09bf\u09a6 \u09b8\u09cd\u09ac\u09be\u0995\u09cd\u09b7\u09b0',
+      'Opening / Closing Hours': '\u0996\u09cb\u09b2\u09be / \u09ac\u09a8\u09cd\u09a7\u09c7\u09b0 \u09b8\u09ae\u09af\u09bc',
+      'Terms & Conditions': '\u09b6\u09b0\u09cd\u09a4\u09be\u09ac\u09b2\u09c0 \u0993 \u09a8\u09bf\u09af\u09bc\u09ae\u09be\u09ac\u09b2\u09c0',
+      'Privacy Policy': '\u0997\u09cb\u09aa\u09a8\u09c0\u09af\u09bc\u09a4\u09be \u09a8\u09c0\u09a4\u09bf',
+      'ACCOUNT': '\u0985\u09cd\u09af\u09be\u0995\u09be\u0989\u09a8\u09cd\u099f',
+      'BUSINESS': '\u09ac\u09cd\u09af\u09ac\u09b8\u09be',
+      'SUPPORT': '\u09b8\u09b9\u09be\u09af\u09bc\u09a4\u09be',
+      'Save': '\u09b8\u0982\u09b0\u0995\u09cd\u09b7\u09a3 \u0995\u09b0\u09c1\u09a8',
+      'Cancel': '\u09ac\u09be\u09a4\u09bf\u09b2',
+      'Confirm': '\u09a8\u09bf\u09b6\u09cd\u099a\u09bf\u09a4 \u0995\u09b0\u09c1\u09a8'
+    },
+    hi: {
+      'Dashboard': '\u0921\u0948\u0936\u092c\u094b\u0930\u094d\u0921',
+      'KYC Verification': '\u0915\u0947\u0935\u093e\u0908\u0938\u0940 \u0938\u0924\u094d\u092f\u093e\u092a\u0928',
+      'Add Product': '\u0909\u0924\u094d\u092a\u093e\u0926 \u091c\u094b\u0921\u093c\u0947\u0902',
+      'Add product': '\u0909\u0924\u094d\u092a\u093e\u0926 \u091c\u094b\u0921\u093c\u0947\u0902',
+      'Edit product': '\u0909\u0924\u094d\u092a\u093e\u0926 \u0938\u0902\u092a\u093e\u0926\u093f\u0924 \u0915\u0930\u0947\u0902',
+      'Inventory': '\u0907\u0928\u094d\u0935\u0947\u0902\u091f\u0930\u0940',
+      'Products': '\u0909\u0924\u094d\u092a\u093e\u0926',
+      'Orders': '\u0911\u0930\u094d\u0921\u0930',
+      'Shipping & Delivery': '\u0936\u093f\u092a\u093f\u0902\u0917 \u0914\u0930 \u0921\u093f\u0932\u0940\u0935\u0930\u0940',
+      'Prescriptions': '\u092a\u094d\u0930\u093f\u0938\u094d\u0915\u094d\u0930\u093f\u092a\u094d\u0936\u0928',
+      'Prescription requests': '\u092a\u094d\u0930\u093f\u0938\u094d\u0915\u094d\u0930\u093f\u092a\u094d\u0936\u0928 \u0905\u0928\u0941\u0930\u094b\u0927',
+      'Offers & Coupons': '\u0911\u092b\u093c\u0930 \u0914\u0930 \u0915\u0942\u092a\u0928',
+      'Customers': '\u0917\u094d\u0930\u093e\u0939\u0915',
+      'Returns & Refunds': '\u0930\u093f\u091f\u0930\u094d\u0928 \u0914\u0930 \u0930\u093f\u092b\u0902\u0921',
+      'Payments & Earnings': '\u092d\u0941\u0917\u0924\u093e\u0928 \u0914\u0930 \u0915\u092e\u093e\u0908',
+      'Earnings': '\u0915\u092e\u093e\u0908',
+      'Analytics': '\u0935\u093f\u0936\u094d\u0932\u0947\u0937\u0923',
+      'Notifications': '\u0938\u0942\u091a\u0928\u093e\u090f\u0902',
+      'Settings': '\u0938\u0947\u091f\u093f\u0902\u0917\u094d\u0938',
+      'Help & Support': '\u0938\u0939\u093e\u092f\u0924\u093e \u0914\u0930 \u0938\u092e\u0930\u094d\u0925\u0928',
+      'Product Categories': '\u0909\u0924\u094d\u092a\u093e\u0926 \u0936\u094d\u0930\u0947\u0923\u093f\u092f\u093e\u0902',
+      'FAQs': '\u0938\u093e\u092e\u093e\u0928\u094d\u092f \u092a\u094d\u0930\u0936\u094d\u0928',
+      'Profile': '\u092a\u094d\u0930\u094b\u092b\u093c\u093e\u0907\u0932',
+      'Logout': '\u0932\u0949\u0917\u0906\u0909\u091f',
+      'More': '\u0905\u0927\u093f\u0915',
+      'Welcome back': '\u0935\u093e\u092a\u0938\u0940 \u092a\u0930 \u0938\u094d\u0935\u093e\u0917\u0924 \u0939\u0948',
+      "Today's orders": '\u0906\u091c \u0915\u0947 \u0911\u0930\u094d\u0921\u0930',
+      'New orders': '\u0928\u090f \u0911\u0930\u094d\u0921\u0930',
+      "Today's sales": '\u0906\u091c \u0915\u0940 \u092c\u093f\u0915\u094d\u0930\u0940',
+      'Pending payout': '\u092c\u0915\u093e\u092f\u093e \u092d\u0941\u0917\u0924\u093e\u0928',
+      'Needs action': '\u0915\u093e\u0930\u094d\u0930\u0935\u093e\u0908 \u0906\u0935\u0936\u094d\u092f\u0915',
+      'All caught up': '\u0938\u092c \u0905\u092a\u0921\u0947\u091f \u0939\u0948',
+      'Settled to your bank': '\u0906\u092a\u0915\u0947 \u092c\u0948\u0902\u0915 \u092e\u0947\u0902 \u092d\u0947\u091c\u093e \u091c\u093e\u090f\u0917\u093e',
+      'Recent orders': '\u0939\u093e\u0932 \u0915\u0947 \u0911\u0930\u094d\u0921\u0930',
+      'View all': '\u0938\u092d\u0940 \u0926\u0947\u0916\u0947\u0902',
+      'No orders yet': '\u0905\u092d\u0940 \u0915\u094b\u0908 \u0911\u0930\u094d\u0921\u0930 \u0928\u0939\u0940\u0902',
+      'New orders from customers will appear here.': '\u0917\u094d\u0930\u093e\u0939\u0915\u094b\u0902 \u0915\u0947 \u0928\u090f \u0911\u0930\u094d\u0921\u0930 \u092f\u0939\u093e\u0901 \u0926\u093f\u0916\u093e\u0908 \u0926\u0947\u0902\u0917\u0947\u0964',
+      'Sales overview \u2014 last 7 days': '\u092c\u093f\u0915\u094d\u0930\u0940 \u0905\u0935\u0932\u094b\u0915\u0928 \u2014 \u092a\u093f\u091b\u0932\u0947 7 \u0926\u093f\u0928',
+      'Quick actions': '\u0924\u094d\u0935\u0930\u093f\u0924 \u0915\u093e\u0930\u094d\u092f',
+      'Add a product': '\u090f\u0915 \u0909\u0924\u094d\u092a\u093e\u0926 \u091c\u094b\u0921\u093c\u0947\u0902',
+      'Create a promotion': '\u092a\u094d\u0930\u092e\u094b\u0936\u0928 \u092c\u0928\u093e\u090f\u0902',
+      'Low stock alerts': '\u0915\u092e \u0938\u094d\u091f\u0949\u0915 \u0905\u0932\u0930\u094d\u091f',
+      'Manage': '\u092a\u094d\u0930\u092c\u0902\u0927\u093f\u0924 \u0915\u0930\u0947\u0902',
+      'Stock levels look healthy': '\u0938\u094d\u091f\u0949\u0915 \u0938\u094d\u0924\u0930 \u092a\u0930\u094d\u092f\u093e\u092a\u094d\u0924 \u0939\u0948',
+      'No products are below their minimum stock alert right now.': '\u0905\u092d\u0940 \u0915\u094b\u0908 \u092d\u0940 \u0909\u0924\u094d\u092a\u093e\u0926 \u0928\u094d\u092f\u0942\u0928\u0924\u092e \u0938\u094d\u091f\u0949\u0915 \u0938\u0947 \u0928\u0940\u091a\u0947 \u0928\u0939\u0940\u0902 \u0939\u0948\u0964',
+      'Order statistics': '\u0911\u0930\u094d\u0921\u0930 \u0906\u0902\u0915\u0921\u093c\u0947',
+      'Delivered': '\u0921\u093f\u0932\u0940\u0935\u0930 \u0939\u094b \u0917\u092f\u093e',
+      'Cancelled': '\u0930\u0926\u094d\u0926',
+      'Pending': '\u0932\u0902\u092c\u093f\u0924',
+      'In delivery': '\u0921\u093f\u0932\u0940\u0935\u0930\u0940 \u092e\u0947\u0902',
+      'All': '\u0938\u092d\u0940',
+      'New': '\u0928\u092f\u093e',
+      'Accepted': '\u0938\u094d\u0935\u0940\u0915\u0943\u0924',
+      'Dispatched': '\u092d\u0947\u091c\u093e \u0917\u092f\u093e',
+      'Out for delivery': '\u0921\u093f\u0932\u0940\u0935\u0930\u0940 \u0915\u0947 \u0932\u093f\u090f \u0928\u093f\u0915\u0932\u093e',
+      'Order settings': '\u0911\u0930\u094d\u0921\u0930 \u0938\u0947\u091f\u093f\u0902\u0917\u094d\u0938',
+      'Cash on delivery': '\u0915\u0948\u0936 \u0911\u0928 \u0921\u093f\u0932\u0940\u0935\u0930\u0940',
+      'Allow customers to pay COD': '\u0917\u094d\u0930\u093e\u0939\u0915\u094b\u0902 \u0915\u094b COD \u092d\u0941\u0917\u0924\u093e\u0928 \u0915\u0940 \u0905\u0928\u0941\u092e\u0924\u093f \u0926\u0947\u0902',
+      'App preferences': '\u0910\u092a \u092a\u094d\u0930\u093e\u0925\u092e\u093f\u0915\u0924\u093e\u090f\u0902',
+      'Language': '\u092d\u093e\u0937\u093e',
+      'Theme': '\u0925\u0940\u092e',
+      'Light': '\u0932\u093e\u0907\u091f',
+      'Dark': '\u0921\u093e\u0930\u094d\u0915',
+      'Stock alerts': '\u0938\u094d\u091f\u0949\u0915 \u0905\u0932\u0930\u094d\u091f',
+      'Payout updates': '\u092d\u0941\u0917\u0924\u093e\u0928 \u0905\u092a\u0921\u0947\u091f',
+      'Courier pickup': '\u0915\u0942\u0930\u093f\u092f\u0930 \u092a\u093f\u0915\u0905\u092a',
+      'Security': '\u0938\u0941\u0930\u0915\u094d\u0937\u093e',
+      'Change password': '\u092a\u093e\u0938\u0935\u0930\u094d\u0921 \u092c\u0926\u0932\u0947\u0902',
+      'Delete account': '\u0916\u093e\u0924\u093e \u0939\u091f\u093e\u090f\u0902',
+      'Delete Account': '\u0916\u093e\u0924\u093e \u0939\u091f\u093e\u090f\u0902',
+      'Complete KYC': '\u0915\u0947\u0935\u093e\u0908\u0938\u0940 \u092a\u0942\u0930\u093e \u0915\u0930\u0947\u0902',
+      'Verified Merchant': '\u0938\u0924\u094d\u092f\u093e\u092a\u093f\u0924 \u092e\u0930\u094d\u091a\u0947\u0902\u091f',
+      'Personal Information': '\u0935\u094d\u092f\u0915\u094d\u0924\u093f\u0917\u0924 \u091c\u093e\u0928\u0915\u093e\u0930\u0940',
+      'Contact Information': '\u0938\u0902\u092a\u0930\u094d\u0915 \u091c\u093e\u0928\u0915\u093e\u0930\u0940',
+      'Receipt Signature': '\u0930\u0938\u0940\u0926 \u0939\u0938\u094d\u0924\u093e\u0915\u094d\u0937\u0930',
+      'Opening / Closing Hours': '\u0916\u0941\u0932\u0928\u0947 / \u092c\u0902\u0926 \u0939\u094b\u0928\u0947 \u0915\u093e \u0938\u092e\u092f',
+      'Terms & Conditions': '\u0928\u093f\u092f\u092e \u0914\u0930 \u0936\u0930\u094d\u0924\u0947\u0902',
+      'Privacy Policy': '\u0917\u094b\u092a\u0928\u0940\u092f\u0924\u093e \u0928\u0940\u0924\u093f',
+      'ACCOUNT': '\u0916\u093e\u0924\u093e',
+      'BUSINESS': '\u0935\u094d\u092f\u0935\u0938\u093e\u092f',
+      'SUPPORT': '\u0938\u0939\u093e\u092f\u0924\u093e',
+      'Save': '\u0938\u0939\u0947\u091c\u0947\u0902',
+      'Cancel': '\u0930\u0926\u094d\u0926 \u0915\u0930\u0947\u0902',
+      'Confirm': '\u092a\u0941\u0937\u094d\u091f\u093f \u0915\u0930\u0947\u0902'
+    }
+  };
+  var nodeBase = new WeakMap(), nodeTrans = new WeakMap();
+  var norm = function (s) { return String(s || '').replace(/\s+/g, ' ').trim(); };
+  var toCode = function (v) { return CODE_MAP[String(v || '').trim().toLowerCase()] || 'en'; };
+  var toLabel = function (c) { return LABEL_MAP[toCode(c)] || 'English'; };
+
+  function getSavedCode() {
+    try {
+      var s = JSON.parse(localStorage.getItem('mf_merchant_settings') || '{}') || {};
+      if (s.language) return toCode(s.language);
+      var shared = localStorage.getItem('mf_app_language') || localStorage.getItem('app_language');
+      if (shared) return toCode(shared);
+    } catch (e) {}
+    return 'en';
+  }
+
+  function translateNodesLocal(root, code) {
+    if (!root) return;
+    var dict = DICT[code] || null;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n;
+    while ((n = walker.nextNode())) {
+      var p = n.parentElement;
+      if (!p || /^(SCRIPT|STYLE|NOSCRIPT|OPTION|TEXTAREA|CODE|PRE|SVG)$/i.test(p.tagName) || p.closest('[translate="no"],[data-no-translate],input,textarea')) continue;
+      if (!norm(n.nodeValue || '')) continue;
+      list.push(n);
+    }
+    list.forEach(function (node) {
+      var curVal = node.nodeValue || '';
+      var base = nodeBase.get(node);
+      if (base === undefined) { base = curVal; nodeBase.set(node, base); }
+      else if (curVal !== nodeTrans.get(node) && curVal !== base) { base = curVal; nodeBase.set(node, base); }
+      if (code === 'en') {
+        if (nodeTrans.has(node)) { node.nodeValue = base; nodeTrans.delete(node); }
+        return;
+      }
+      if (!dict) return;
+      var key = norm(base);
+      var out = dict[key];
+      if (!out && /^Welcome back,\s*(.+)$/i.test(key)) {
+        var m = key.match(/^Welcome back,\s*(.+)$/i);
+        out = (dict['Welcome back'] || 'Welcome back') + ', ' + m[1];
+      }
+      if (out) {
+        var lead = (base.match(/^\s*/) || [''])[0], trail = (base.match(/\s*$/) || [''])[0];
+        var finalOut = lead + out + trail;
+        if (node.nodeValue !== finalOut) { node.nodeValue = finalOut; nodeTrans.set(node, finalOut); }
+      }
+    });
+  }
+
+  var _reapplyQueued = 0;
+  function apply(langOrCode) {
+    var code = toCode(langOrCode);
+    var label = toLabel(code);
+    try {
+      var s = JSON.parse(localStorage.getItem('mf_merchant_settings') || '{}') || {};
+      s.language = label;
+      localStorage.setItem('mf_merchant_settings', JSON.stringify(s));
+      localStorage.setItem('mf_app_language', code);
+      localStorage.setItem('app_language', code);
+    } catch (e) {}
+    document.documentElement.lang = code;
+    var topSel = document.getElementById('topbarLangSelect');
+    if (topSel && topSel.value !== label) topSel.value = label;
+    var pageSel = document.getElementById('langSelect');
+    if (pageSel && pageSel.value !== label) pageSel.value = label;
+    if (window.MFAppLanguage && typeof window.MFAppLanguage.set === 'function') {
+      try { window.MFAppLanguage.set(code); } catch (e) {}
+    }
+    translateNodesLocal(document.body, code);
+    return label;
+  }
+
+  function reapply() {
+    clearTimeout(_reapplyQueued);
+    _reapplyQueued = setTimeout(function () {
+      var code = getSavedCode();
+      var topSel = document.getElementById('topbarLangSelect');
+      if (topSel) topSel.value = toLabel(code);
+      if (code !== 'en' && window.MFAppLanguage && typeof window.MFAppLanguage.apply === 'function') {
+        try { window.MFAppLanguage.apply(code); } catch (e) {}
+      }
+      translateNodesLocal(document.body, code);
+    }, 20);
+  }
+
+  window.MFMerchantI18n = { apply: apply, reapply: reapply, toCode: toCode, toLabel: toLabel, getSavedCode: getSavedCode };
+  document.addEventListener('DOMContentLoaded', function () {
+    var topSel = document.getElementById('topbarLangSelect');
+    if (topSel) {
+      topSel.value = toLabel(getSavedCode());
+      topSel.addEventListener('change', function (e) { apply(e.target.value); });
+    }
+    var c = getSavedCode();
+    if (c !== 'en') apply(c);
+  });
+})();
+/* ===== end Merchant translator ===== */
 
 (function () {
   'use strict';
@@ -1575,10 +1855,17 @@ console.log("marchent.js v15 loaded");
   ROUTE_TITLE.profile = 'Profile';
 
   function badgeCount(key) { return state.badges[key] || 0; }
+  function isKycVerified() {
+    return !!(state.merchant && state.merchant.kyc && state.merchant.kyc.status === 'verified');
+  }
 
   function renderShellNav() {
+    const kycDone = isKycVerified();
+    const sideNavItems = kycDone ? NAV_FULL.filter(item => item.route !== 'kyc-wizard') : NAV_FULL;
+    const drawerItems = kycDone ? DRAWER_ROUTES.filter(r => r !== 'kyc-wizard') : DRAWER_ROUTES;
+
     // Desktop sidebar
-    document.getElementById('sidebarNav').innerHTML = NAV_FULL.map(item => {
+    document.getElementById('sidebarNav').innerHTML = sideNavItems.map(item => {
       const count = item.badge ? badgeCount(item.badge) : 0;
       return `<button class="nav-item" data-route="${item.route}">${icon(item.icon)}<span>${item.label}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
     }).join('') + `<button class="nav-item nav-logout" type="button" data-merchant-logout>${icon('logout')}<span>Logout</span></button>`;
@@ -1590,7 +1877,7 @@ console.log("marchent.js v15 loaded");
       return `<button class="bnav-item" data-route="${route}">${icon(BOTTOM_ICON_OVERRIDE[route] || item.icon)}<span>${BOTTOM_LABEL_OVERRIDE[route] || (item.label === 'Prescriptions' ? 'RX' : item.label)}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
     }).join('') + `<button class="bnav-item" id="moreBtn">${icon('more')}<span>More</span></button>`;
 
-    // Mobile drawer ("More"): Profile first, then the rest
+    // Mobile drawer ("More"): Profile first, then the rest (KYC hidden once verified)
     const m = state.merchant;
     const kycMeta = m ? (KYC_STATUS_META[m.kyc.status] || KYC_STATUS_META.not_started) : null;
     const profileCard = `<button class="drawer-profile" data-route="profile">
@@ -1598,7 +1885,7 @@ console.log("marchent.js v15 loaded");
       <span class="drawer-profile-info"><b>${esc(m && m.shopName ? m.shopName : 'My profile')}</b><small>${kycMeta ? `${kycMeta.dot} ${kycMeta.label}` : 'View profile'}</small></span>
       <span class="profile-row-chevron">${icon('chevronR')}</span>
     </button>`;
-    document.getElementById('drawerNav').innerHTML = profileCard + DRAWER_ROUTES.map(route => {
+    document.getElementById('drawerNav').innerHTML = profileCard + drawerItems.map(route => {
       const item = NAV_FULL.find(n => n.route === route);
       const count = item.badge ? badgeCount(item.badge) : 0;
       return `<button class="nav-item" data-route="${item.route}">${icon(item.icon)}<span>${item.label}</span>${count ? `<span class="nav-badge">${count}</span>` : ''}</button>`;
@@ -1619,6 +1906,9 @@ console.log("marchent.js v15 loaded");
     });
     document.getElementById('topbarTitle').textContent = route === 'add-product' ? (param ? 'Edit product' : 'Add product') : (ROUTE_TITLE[route] || 'Dashboard');
     document.getElementById('topbarShopName').textContent = state.merchant && state.merchant.shopName ? state.merchant.shopName : 'MediFinder India';
+    if (window.MFMerchantI18n && typeof window.MFMerchantI18n.reapply === 'function') {
+      window.MFMerchantI18n.reapply();
+    }
   }
 
   function refreshMerchantChrome() {
@@ -1785,6 +2075,9 @@ console.log("marchent.js v15 loaded");
       document.getElementById('signOutBtn')?.addEventListener('click', doSignOut);
     }
     renderShellNav();
+    if (window.MFMerchantI18n && typeof window.MFMerchantI18n.reapply === 'function') {
+      window.MFMerchantI18n.reapply();
+    }
   }
 
   function loginHtml() {
@@ -1874,13 +2167,13 @@ console.log("marchent.js v15 loaded");
 
     const warehouseVerified = String(m?.warehouse?.status || '').toLowerCase() === 'verified';
     const warehouseBanner = warehouseVerified ? '' : `
-      <div class="card" style="border-left:4px solid #dc2626;background:#fff5f5;margin-bottom:14px;padding:14px">
-        <b style="color:#b91c1c">⚠ Warehouse verification required</b>
+      <div class="card alert-card-danger">
+        <b>⚠ Warehouse verification required</b>
         <p class="cell-muted" style="font-size:13px;margin:5px 0 10px">Please verify your warehouse location. Confirm your saved warehouse address by OTP to enable dispatch. No separate Admin approval is needed after successful NimbusPost OTP verification.</p>
         <button class="btn btn-primary btn-sm" data-warehouse-verify>Verify warehouse location</button>
       </div>`;
     const notVerifiedBanner = (m && m.kyc.status !== 'verified') ? `
-    <div class="card" style="border-left:4px solid var(--amber-500,#f59e0b);margin-bottom:14px">
+    <div class="card alert-card-warn">
       <b>Your products are hidden from customers</b>
       <p class="cell-muted" style="font-size:13px;margin:4px 0 10px">${m.kyc.status === 'pending_review' ? 'Our team is verifying your documents. Your products appear on the home page once you are verified.' : 'Complete KYC and get verified. Until then your products do not appear on the home page.'}</p>
       ${m.kyc.status === 'pending_review' ? '' : '<button class="btn btn-primary btn-sm" data-route="profile">Complete KYC</button>'}
@@ -4749,8 +5042,8 @@ console.log("marchent.js v15 loaded");
   }
   function openDeleteAccountSheet() {
     openSheet('Delete account', `<form id="delAccForm">
-      <div class="card" style="border:1px solid #f3c1c7;background:#fff5f6;margin-bottom:12px">
-        <b style="color:var(--red-600)">This is permanent.</b>
+      <div class="card alert-card-danger">
+        <b>This is permanent.</b>
         <p class="cell-muted" style="font-size:13px;margin:6px 0 0">Your merchant account, shop profile, KYC documents, products, coupons and promotions will be deleted, and your login will stop working. We cannot bring any of it back.</p>
       </div>
       <p class="cell-muted" style="font-size:12.5px;margin:0 0 10px">You cannot delete your account while you have active orders. Finish or cancel them first.</p>
@@ -4883,7 +5176,12 @@ console.log("marchent.js v15 loaded");
       try { await DB.saveSettings({ [key]: next }); btn.classList.toggle('on', next); showToast('Preference saved'); }
       catch (err) { console.error(err); showToast('Could not save', 'error'); }
     }));
-    document.getElementById('langSelect')?.addEventListener('change', async (e) => { await DB.saveSettings({ language: e.target.value }); showToast('Language updated'); });
+    document.getElementById('langSelect')?.addEventListener('change', async (e) => {
+      const chosen = e.target.value;
+      if (window.MFMerchantI18n) window.MFMerchantI18n.apply(chosen);
+      await DB.saveSettings({ language: chosen });
+      showToast('Language updated');
+    });
     document.getElementById('logoutBtn')?.addEventListener('click', confirmLogout);
     document.getElementById('changePwBtn')?.addEventListener('click', openPasswordSheet);
     document.getElementById('deleteAccBtn')?.addEventListener('click', openDeleteAccountSheet);
@@ -4965,7 +5263,7 @@ console.log("marchent.js v15 loaded");
 
     <div class="nav-section-label">BUSINESS</div>
     <div class="profile-list">${businessRows}
-      <div class="profile-row card" data-profile-action="warehouse">${icon('store')}<span class="profile-row-label"><b>Warehouse Name</b><small style="display:block;color:var(--ink-500);font-size:11.5px;margin-top:2px">${esc(m.warehouse?.warehouseName || 'Add from KYC warehouse')}</small></span><span class="cell-muted" style="font-size:12px">${String(m.warehouse?.status || 'pending').toLowerCase() === 'verified' ? 'Verified ✓' : 'Verify now'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
+      <div class="profile-row card" data-profile-action="warehouse">${icon('store')}<span class="profile-row-label"><b>Warehouse Name</b><small style="display:block;color:var(--ink-500);font-size:11.5px;margin-top:2px">${esc(m.warehouse?.warehouseName || (m.kyc.status === 'verified' ? 'Tap to configure warehouse' : 'Add from KYC warehouse'))}</small></span><span class="cell-muted" style="font-size:12px">${String(m.warehouse?.status || 'pending').toLowerCase() === 'verified' ? 'Verified ✓' : 'Verify now'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="hours">${icon('clock')}<span class="profile-row-label">Opening / Closing Hours</span><span class="cell-muted" style="font-size:12.5px">${esc(String(m.openingTime || '09:00').slice(0,5))} – ${esc(String(m.closingTime || '21:00').slice(0,5))}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
     </div>
 
@@ -5086,7 +5384,14 @@ console.log("marchent.js v15 loaded");
   function openLanguageSheet() {
     const cur = loadSettings().language;
     openSheet('Language', `<div>${['English', 'Bengali', 'Hindi'].map(l => `<label class="radio-card"><input type="radio" name="lang" value="${l}"${l === cur ? ' checked' : ''}><span class="radio-card-body"><b>${l}</b></span></label>`).join('')}</div>`, {
-      onOpen: (sh) => sh.el.addEventListener('change', async (e) => { await DB.saveSettings({ language: e.target.value }); sh.close(); showToast('Language updated'); render(true); })
+      onOpen: (sh) => sh.el.addEventListener('change', async (e) => {
+        const chosen = e.target.value;
+        if (window.MFMerchantI18n) window.MFMerchantI18n.apply(chosen);
+        await DB.saveSettings({ language: chosen });
+        sh.close();
+        showToast('Language updated');
+        render(true);
+      })
     });
   }
   AFTER.profile = () => {
@@ -5240,7 +5545,9 @@ console.log("marchent.js v15 loaded");
     const m = await DB.getMerchant();
     if (m.kyc.status === 'verified') {
       state.wizard.draft = null; state.wizard.files = {}; state.wizard.step = 0;
-      return emptyBlock('shield-check', 'Merchant already verified', 'Ma Medical Hall is already verified. You do not need to submit KYC again. For changes to verified business or identity details, contact MediFinder Support so the admin team can review them safely.', `<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>`);
+      try { history.replaceState(history.state, '', '#/profile'); } catch (e) {}
+      setActiveNav('profile');
+      return PAGES.profile();
     }
     if (m.kyc.status === 'pending_review') return emptyBlock('lock', 'Under review', 'Your details are locked while our team reviews them.', `<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>`);
     ensureWizardDraft(m);
@@ -5732,6 +6039,7 @@ console.log("marchent.js v15 loaded");
     // a while on slow networks and the outlet would otherwise be blank. render() replaces it.
     document.getElementById('pageOutlet').innerHTML = loadingHtml(parseHash()[0]);
     try { await bootSession(); } catch (e) { console.warn('Not signed in yet or merchant not found', e && e.message); }
+    if (!state.merchant) { goHome(); return; }
     if (!location.hash) location.hash = '#/dashboard';
     else render();
   }

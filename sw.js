@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'medi-static-v31';
-const DYNAMIC_CACHE = 'medi-dynamic-v30';
+const STATIC_CACHE = 'medi-static-v36';
+const DYNAMIC_CACHE = 'medi-dynamic-v34';
 const IMAGE_CACHE = 'medi-images-v30';
 
 // Each URL is cached on its own (allSettled below), so one missing file never

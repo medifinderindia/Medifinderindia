@@ -551,7 +551,7 @@ function mfLogoutConfirm(){
 window.logoutPartner=mfLogoutConfirm;
 
 async function mfBeforeLogout(){}
-async function init(){try{const{data:{session}}=await supabaseClient.auth.getSession();if(!session){location.href='home.html?panel=login';return}currentUser=session.user;let profile=null;const p=await supabaseClient.from('profiles').select('role,service_type,full_name,phone').eq('id',currentUser.id).maybeSingle();if(p.error)handleError(p.error,'Profile load');profile=p.data;if(profile&&profile.role==='service'&&profile.service_type&&profile.service_type!=='nurse'){toast('This account is registered as '+profile.service_type+', not a nurse.');await supabaseClient.auth.signOut();setTimeout(()=>location.href='home.html?panel=login',1200);return}await loadOrCreateNurse(profile);await loadKyc();renderNurseHeader();await refreshVisits();subscribeRealtime();supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session)location.href='home.html?panel=login'})}catch(e){handleError(e,'Portal initialization')}}
+async function init(){try{const{data:{session}}=await supabaseClient.auth.getSession();if(!session){location.href='auth.html?panel=login';return}currentUser=session.user;let profile=null;const p=await supabaseClient.from('profiles').select('role,service_type,full_name,phone').eq('id',currentUser.id).maybeSingle();if(p.error)handleError(p.error,'Profile load');profile=p.data;if(profile&&profile.role==='service'&&profile.service_type&&profile.service_type!=='nurse'){toast('This account is registered as '+profile.service_type+', not a nurse.');await supabaseClient.auth.signOut();setTimeout(()=>location.href='auth.html?panel=login',1200);return}await loadOrCreateNurse(profile);await loadKyc();renderNurseHeader();await refreshVisits();subscribeRealtime();supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session)location.href='auth.html?panel=login'})}catch(e){handleError(e,'Portal initialization')}}
 let adminNotifs=[],kyc=null,wallet=null,payouts=[],kycStepView=1,kycFiles={},refreshTimer=null;
 const KYC_BUCKET='nurse-kyc',MAX_FILE=5*1024*1024;
 const ID_TYPES=['Aadhaar Card','PAN Card','Voter ID','Driving Licence','Passport'];
@@ -974,7 +974,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeS
   window.mfLogoutAll=async function(){
     if(!confirm('Logout from all devices, including this one?'))return;
     try{await supabaseClient.auth.signOut({scope:'global'})}catch(e){}
-    location.href='home.html?panel=login';
+    location.href='auth.html?panel=login';
   };
   window.mfSos=function(){if(confirm('Call emergency number 112 now?'))location.href='tel:112'};
   window.mfShareLoc=function(){

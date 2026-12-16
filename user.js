@@ -546,7 +546,11 @@ document.addEventListener("DOMContentLoaded", () => {
     runInitStep('setupCartPageModules', setupCartPageModules);
     runInitStep('setupOrdersPageModules', setupOrdersPageModules);
     runInitStep('setupProfilePageModules', setupProfilePageModules);
-    runInitStep('setupMapPageModules', () => { if (document.getElementById('map')) setupMapPageModules(); });
+    runInitStep('setupMapPageModules', () => {
+        if (!document.getElementById('map')) return;
+        if (typeof L !== 'undefined') setupMapPageModules();
+        else window.addEventListener('mf:leaflet-ready', () => { if (!window.__shopsLeafletMap && document.getElementById('map') && typeof L !== 'undefined') setupMapPageModules(); }, { once: true });
+    });
 
     runInitStep('setupGlobalCloseButtonListeners', setupGlobalCloseButtonListeners);
     runInitStep('runBackgroundPillAlarmEngine interval', () => setInterval(runBackgroundPillAlarmEngine, 10000));
@@ -879,18 +883,72 @@ async function autoFillSavedUserDataOnAuth() {
     }
 }
 
+const MF_PROFILE_MODAL_IDS = [
+    'wishlist-modal', 'edit-modal', 'address-modal', 'patient-modal',
+    'reminder-modal', 'referral-modal', 'help-modal', 'tracking-modal', 'order-detail-modal'
+];
+const MF_DYNAMIC_OVERLAY_IDS = [
+    'offers-page-modal', 'complaint-center-modal', 'delete-account-modal',
+    'delete-account-confirm-modal', 'orders-help-modal'
+];
+
+function getCurrentActiveAppPage() {
+    const active = document.querySelector('.app-page.active');
+    return (active && active.dataset && active.dataset.page) || 'home';
+}
+
+function pushOverlayHistoryState(overlayId) {
+    try {
+        const st = history.state || {};
+        if (st.mfOverlay === overlayId) return;
+        const page = getCurrentActiveAppPage();
+        history.pushState({ mfPage: page, mfOverlay: overlayId }, '', '#' + page);
+    } catch (e) {}
+}
+
+function closeModalWithHistory(modalEl) {
+    if (!modalEl) return;
+    const id = modalEl.id || '';
+    if (id && history.state && history.state.mfOverlay === id) {
+        try { history.back(); return; } catch (e) {}
+    }
+    if (MF_DYNAMIC_OVERLAY_IDS.includes(id)) {
+        modalEl.remove();
+    } else {
+        modalEl.style.display = 'none';
+        modalEl.classList.remove('active');
+    }
+}
+
+function closeAllOpenUserOverlays() {
+    MF_PROFILE_MODAL_IDS.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el && (el.classList.contains('active') || el.style.display === 'flex' || el.style.display === 'block')) {
+            el.style.display = 'none';
+            el.classList.remove('active');
+        }
+    });
+    MF_DYNAMIC_OVERLAY_IDS.forEach((id) => {
+        document.getElementById(id)?.remove();
+    });
+    const inlineEditor = document.getElementById('inline-name-editor');
+    if (inlineEditor) {
+        inlineEditor.remove();
+        const editBtn = document.getElementById('edit-profile-btn');
+        if (editBtn) editBtn.style.display = '';
+    }
+    const dcOv = document.getElementById('dc_overlay');
+    if (dcOv && dcOv.classList.contains('active')) dcOv.classList.remove('active');
+}
+
 function setupGlobalCloseButtonListeners() {
     document.addEventListener('click', (e) => {
         if (e.target.closest('.modal-close-cross') || e.target.closest('.close-btn') || e.target.closest('.close-modal-btn') || e.target.id === 'map-modal-close' || e.target.id === 'cancel-name' || e.target.id === 'close-help-modal' || e.target.id === 'close-otp-modal') {
             const openModal = e.target.closest('.modal') || e.target.closest('.modal-overlay-view') || document.querySelector('.modal.active');
-            if (openModal) {
-                openModal.style.display = "none";
-                openModal.classList.remove('active');
-            }
+            if (openModal) closeModalWithHistory(openModal);
         }
         if (e.target.classList.contains('modal') || e.target.classList.contains('modal-overlay-view')) {
-            e.target.style.display = "none";
-            e.target.classList.remove('active');
+            closeModalWithHistory(e.target);
         }
     });
 }
@@ -4292,8 +4350,8 @@ function promptRxUploadOnAdd(name) {
 async function mfStartBuyNowCheckout(product,quantity){if(!product||!product.id){showToast("This product could not be loaded. Please refresh and try again.","error");return}if(localStorage.getItem("mf_famgateway_pending")||localStorage.getItem("mf_powerpay_pending")){showToast("A payment verification is already pending. Please finish or check that payment before starting another checkout.","error");return}if(__mfBuyNowCheckout)mfRestoreBuyNowCart();const originalCart=JSON.parse(localStorage.getItem("medi_cart")||"[]"),id=String(product.id),isRx=product.isRx===true||product.isRx==="true"||product["data-is-rx"]==="true"||product.prescription_req==="Yes",existing=originalCart.find(i=>String(i.id)===id);if(isRx&&!(existing&&existing.rxVerified)){blockForMissingPrescription(product);return}const rawPrice=product.price??product.selling_price??product.unit_price??product.mrp,price=Number(String(rawPrice??"").replace(/[₹,\s]/g,"")),name=String(product.name||product.product_name||product.title||"").trim();if(!name||!Number.isFinite(price)||price<=0){showToast("Product price or details are unavailable. Please refresh the product.","error");return}const qty=Math.max(1,Math.floor(Number(quantity)||1)),item=existing&&isRx?{...existing,qty}:{id:product.id,name,price,mrp:Number(String(product.mrp??rawPrice).replace(/[₹,\s]/g,""))||price,img:product.img||product.image||product.image_url||product.product_image||"",qty,isRx,rxVerified:!isRx,merchantId:product.merchantId||product.merchant_id||product["data-merchant-id"]||"",weight:Number(product.weightKg||product.weight_kg)||.5,exempt_platform_fee:id==="p2",exempt_processing_charge:id==="p4",sponsorDiscountSlotId:product.sponsorDiscountSlotId||null};__mfBuyNowCheckout={originalCart,checkoutItems:[item],createdAt:Date.now()};localStorage.setItem("mf_buy_now_checkout",JSON.stringify(__mfBuyNowCheckout));currentCart=[item];appliedCouponInfo=null;discountAmount=0;coinUseApplied=0;window.__mfCoinDiscount=0;localStorage.removeItem("mf_coin_mode");const ci=document.getElementById("coupon-input"),cs=document.getElementById("coupon-status-msg");if(ci)ci.value="";if(cs)cs.textContent="";if(typeof window.navigateTo==="function")window.navigateTo("cart");if(typeof window.mfSetCartCheckoutStep==="function")window.mfSetCartCheckoutStep(0);renderCartPage();updateCartNavBadge()}
 
 function initCartCheckoutSteps(){
- const screen=document.querySelector('#page-cart .cart-screen'),heading=screen?.querySelector('.cart-page-heading'),items=document.getElementById('cart-items-container'),patient=document.getElementById('cart-patient-box'),address=document.getElementById('cart-address-list')?.closest('.verification-box'),speed=document.getElementById('delivery-speed-box'),coupon=document.querySelector('#page-cart .coupon-box:not(#coin-box)'),coins=document.getElementById('coin-box'),payment=document.querySelector('#page-cart .mf-payment-panel'),bill=document.querySelector('#page-cart .price-breakdown');
- if(!screen||!heading||!items||!patient||!address||!speed||!payment||!bill){console.error('[MediFinder checkout] Stepper not initialized: required section missing',{screen:!!screen,heading:!!heading,items:!!items,patient:!!patient,address:!!address,speed:!!speed,payment:!!payment,bill:!!bill});return}
+ const screen=document.querySelector('#page-cart .cart-screen'),heading=screen?.querySelector('.cart-page-heading'),items=document.getElementById('cart-items-container'),patient=document.getElementById('cart-patient-box'),address=document.getElementById('cart-address-list')?.closest('.verification-box'),speed=document.getElementById('delivery-speed-box'),coupon=document.querySelector('#page-cart .coupon-box:not(#coin-box)'),coins=document.getElementById('coin-box'),payment=document.querySelector('#page-cart .mf-payment-panel, #page-cart .payment-box'),bill=document.querySelector('#page-cart .price-breakdown');
+ if(!screen||!heading||!items||!patient||!address||!speed||!payment||!bill){return}
  let nav=screen.querySelector('#mf-cart-stepper');if(nav)nav.remove();
  const parts=[{title:'Address',nodes:[address,speed]},{title:'Order Summary',nodes:[items,patient,coupon,coins].filter(Boolean)},{title:'Payment',nodes:[payment,bill]}];
  let active=0;const original=new Map();parts.flatMap(p=>p.nodes).forEach(n=>original.set(n,n.style.display));
@@ -9116,7 +9174,8 @@ async function openComplaintCenterModal() {
             <div id="cc-history-wrap" style="margin-top:18px;"></div>
         </div>`;
     document.body.appendChild(modal);
-    document.getElementById('cc-close').onclick = () => modal.remove();
+    pushOverlayHistoryState('complaint-center-modal');
+    document.getElementById('cc-close').onclick = () => closeModalWithHistory(modal);
     document.getElementById('cc-submit').onclick = submitComplaint;
     renderComplaintHistory();
     startComplaintRealtime();
@@ -9225,7 +9284,8 @@ function openDeleteAccountModal() {
             </div>
         </div>`;
     document.body.appendChild(modal);
-    document.getElementById('da-cancel').onclick = () => modal.remove();
+    pushOverlayHistoryState('delete-account-modal');
+    document.getElementById('da-cancel').onclick = () => closeModalWithHistory(modal);
     document.getElementById('da-continue').onclick = () => {
         const reason = document.getElementById('da-reason')?.value || '';
         if (!reason) { showToast("Please select a reason.", "error"); return; }
@@ -9250,7 +9310,8 @@ function openDeleteAccountConfirmModal(reason) {
             </div>
         </div>`;
     document.body.appendChild(modal);
-    document.getElementById('da-no').onclick = () => modal.remove();
+    pushOverlayHistoryState('delete-account-confirm-modal');
+    document.getElementById('da-no').onclick = () => closeModalWithHistory(modal);
     document.getElementById('da-confirm').onclick = () => confirmDeleteAccount(reason);
 }
 
@@ -9510,8 +9571,19 @@ async function sendRxToPharmaciesWithContact(prescriptionUrl, medicines) {
 function toggleModalDisplay(modalId, makeVisible) {
     const target = document.getElementById(modalId);
     if (!target) return;
-    target.style.display = makeVisible ? "flex" : "none";
-    target.classList.toggle('active', !!makeVisible);
+    if (makeVisible) {
+        target.style.display = "flex";
+        target.classList.add('active');
+        if (MF_PROFILE_MODAL_IDS.includes(modalId)) {
+            pushOverlayHistoryState(modalId);
+        }
+    } else {
+        target.style.display = "none";
+        target.classList.remove('active');
+        if (MF_PROFILE_MODAL_IDS.includes(modalId) && history.state && history.state.mfOverlay === modalId) {
+            try { history.back(); } catch (e) {}
+        }
+    }
 }
 
 function renderPatientsListUI() {
@@ -10902,7 +10974,8 @@ function openOffersPage() {
         </div>
         <div id="offers-page-body" style="padding:6px 16px calc(40px + env(safe-area-inset-bottom,0px));max-width:640px;margin:0 auto;"><p style="text-align:center;color:#a4b0be;padding:40px 0;"><i class="fa-solid fa-spinner fa-spin"></i> Loading offers...</p></div>`;
     document.body.appendChild(page);
-    document.getElementById('offers-page-back').onclick = () => page.remove();
+    pushOverlayHistoryState('offers-page-modal');
+    document.getElementById('offers-page-back').onclick = () => closeModalWithHistory(page);
     renderOffersPageBody();
     if (supabase && !__offersRealtimeChannel) {
         try {
@@ -10988,6 +11061,10 @@ async function loadMyCouponsAndOffers() {
         const targetPage = enteringInstrument ? 'home' : page;
         if (!PAGE_IDS[targetPage]) return;
 
+        if (typeof closeAllOpenUserOverlays === 'function') {
+            closeAllOpenUserOverlays();
+        }
+
         const prevEl = document.querySelector('.app-page.active');
         const prevId = prevEl ? prevEl.id : '';
 
@@ -11068,6 +11145,9 @@ async function loadMyCouponsAndOffers() {
             dcOv.classList.remove('active');
             return;
         }
+        if (typeof closeAllOpenUserOverlays === 'function') {
+            closeAllOpenUserOverlays();
+        }
         const st = e && e.state ? e.state : null;
         if (st && (st.sheet || st.detailsSheet || st.rateSheet || st.bookingsSheet)) return;
         const h = (st && st.mfPage) || (window.location.hash || '').replace('#', '') || 'home';
@@ -11086,7 +11166,110 @@ async function loadMyCouponsAndOffers() {
         const hash = (window.location.hash || '').replace('#', '');
         if (hash === 'instrument') { window.navigateTo('instrument'); return; }
         if (PAGE_IDS[hash]) window.navigateTo(hash);
+
+        // Float search bar cleanly on scroll down while keeping top state flush inside white card
+        const mainScroll = document.getElementById('main-scroll');
+        const searchSec = document.querySelector('#page-home .truemeds-search-section');
+        if (mainScroll && searchSec) {
+            const syncSearchFloat = () => {
+                searchSec.classList.toggle('mf-search-floating', mainScroll.scrollTop > 40);
+            };
+            mainScroll.addEventListener('scroll', syncSearchFloat, { passive: true });
+            syncSearchFloat();
+        }
+
+        // Home lower slides, Partner, FAQ, and Footer interactions on user.html
+        const yr = document.getElementById('mf-public-year');
+        if (yr) yr.textContent = new Date().getFullYear();
+
+        const promos = document.querySelector('#page-home .mf-new-promos');
+        if (promos && !promos.dataset.mfBound) {
+            promos.dataset.mfBound = '1';
+            promos.addEventListener('click', function (e) {
+                const shopLink = e.target.closest('[data-promoshop]');
+                if (shopLink) {
+                    e.preventDefault();
+                    document.querySelector('#page-home .products-showcase-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    return;
+                }
+                const referral = e.target.closest('.promo-referral');
+                if (referral) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (document.getElementById('referral-modal')) {
+                        toggleModalDisplay('referral-modal', true);
+                        if (typeof loadMyReferralState === 'function') loadMyReferralState().then(() => { if (typeof loadReferralUsers === 'function') loadReferralUsers(); });
+                    }
+                    return;
+                }
+                const codeBtn = e.target.closest('[data-welcome-copy]');
+                if (codeBtn) {
+                    const val = codeBtn.getAttribute('data-welcome-copy') || 'MFIWLC26FO';
+                    const done = () => {
+                        codeBtn.classList.add('copied');
+                        codeBtn.innerHTML = 'COPIED &#x2713;';
+                        if (typeof showToast === 'function') showToast('Coupon code ' + val + ' copied!', 'success');
+                        setTimeout(() => { codeBtn.classList.remove('copied'); codeBtn.innerHTML = val + ' <i class="fa-regular fa-copy"></i>'; }, 1800);
+                    };
+                    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(val).then(done).catch(done);
+                    else done();
+                }
+            });
+        }
+
+        const subForm = document.getElementById('mf-sub-form');
+        if (subForm && !subForm.dataset.mfBound) {
+            subForm.dataset.mfBound = '1';
+            const subInput = document.getElementById('mf-sub-email');
+            const subBtn = document.getElementById('mf-sub-btn');
+            const subMsg = document.getElementById('mf-sub-msg');
+            subForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const email = (subInput?.value || '').trim().toLowerCase();
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+                    if (subMsg) { subMsg.textContent = 'Please enter a valid email ID.'; subMsg.className = 'mf-sub-msg err'; }
+                    return;
+                }
+                if (!supabase) {
+                    if (subMsg) { subMsg.textContent = 'Service unavailable. Please try again later.'; subMsg.className = 'mf-sub-msg err'; }
+                    return;
+                }
+                if (subBtn) subBtn.disabled = true;
+                if (subMsg) { subMsg.textContent = 'Subscribing...'; subMsg.className = 'mf-sub-msg'; }
+                try {
+                    const r = await supabase.from('subscribers').insert({ email, source: 'user_footer' });
+                    if (r.error && r.error.code !== '23505') throw r.error;
+                    if (subInput) subInput.value = '';
+                    if (subMsg) {
+                        subMsg.textContent = r.error ? 'You are already subscribed. Thank you!' : 'Subscribed successfully. Thank you!';
+                        subMsg.className = 'mf-sub-msg ok';
+                    }
+                } catch (err) {
+                    if (subMsg) { subMsg.textContent = 'Could not subscribe. Please try again.'; subMsg.className = 'mf-sub-msg err'; }
+                } finally {
+                    if (subBtn) subBtn.disabled = false;
+                }
+            });
+        }
     });
+    if (typeof window.mfScrollToSection !== 'function') {
+        window.mfScrollToSection = function (id) {
+            const el = document.getElementById(id);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+    }
+    if (typeof window.mfGoService !== 'function') {
+        window.mfGoService = function (view) {
+            if (typeof window.navigateTo === 'function') window.navigateTo(view);
+        };
+    }
+    if (typeof window.mfOpenPartnerSignup !== 'function') {
+        window.mfOpenPartnerSignup = function (type) {
+            const allowed = ['merchant', 'delivery', 'nurse', 'phlebotomist', 'ambulance_driver'];
+            if (allowed.indexOf(type) === -1) return;
+            window.location.href = 'auth.html?partner=' + encodeURIComponent(type);
+        };
+    }
 
     document.addEventListener('click', function (e) {
         const link = e.target.closest ? e.target.closest('.cat-item[data-cat]') : null;
@@ -12322,6 +12505,7 @@ const FARE_RULES = {
 const TYPE_LABEL = { non_ac: "Non-AC", ac: "AC / Oxygen", icu: "ICU / Advanced" };
 
 const $ = (id) => document.getElementById(id);
+if (!$("ab_searchBtn") || !$("ab_historyFab") || !$("ab_liveSection")) return;
 function escapeHtml(str){ return String(str||"").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
 function showToast(msg){ const t=$("ab_toast"); t.textContent=msg; t.classList.remove("hidden"); setTimeout(()=>t.classList.add("hidden"),2800); }
 // HTML ids are prefixed "ab_" (ab_bookingModal / ab_trackModal) – accept both forms

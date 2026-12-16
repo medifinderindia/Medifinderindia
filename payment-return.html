@@ -42,7 +42,7 @@
       }
       // Return to this same MediFinder origin with the exact pending draft.
       // The checkout then performs authenticated server-side payment verification.
-      if(draftId || doctorDraftId){
+      if(draftId || serviceDraftId || doctorDraftId){
         setTimeout(function(){
           location.replace("/user.html?mf_payment_return=1&"+paramName+"="+encodeURIComponent(returnId)+(doctorDraftId?"#doctor-consult":""));
         },650);

@@ -12,7 +12,7 @@
 .mfo-card:active{transform:scale(.985)}
 .mfo-card.upcoming{filter:saturate(.75)}
 .mfo-hero{position:relative;background:#f3f3f3;line-height:0}
-.mfo-hero img{width:100%;height:auto;display:block;max-height:340px;object-fit:cover}
+.mfo-hero img{width:100%;height:auto;display:block;max-height:460px;object-fit:contain;background:#f6f7f9}
 .mfo-hero-ph{min-height:150px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#D6334A,#ff6a3d 55%,#ffb347);color:#fff;font-weight:900;font-size:22px;padding:16px;text-align:center;line-height:1.2}
 .mfo-info{display:flex;flex-direction:column;gap:8px;padding:12px 14px 14px}
 .mfo-toprow{display:flex;gap:6px}
@@ -110,12 +110,20 @@
 .dl-sk-row i{flex:1;height:170px;display:block}
 @keyframes dlSh{to{background-position:-200% 0}}
 
+html[data-theme="dark"] #page-offer-deals{background:#0d0e11;color:#eceff4}
+html[data-theme="dark"] .mfo-head{color:#f1f5f9}
+html[data-theme="dark"] .mfo-hero{background:#181b22}
+html[data-theme="dark"] .mfo-hero img{background:#181b22}
 html[data-theme="dark"] .mfo-card,html[data-theme="dark"] .dl-sec,html[data-theme="dark"] .dl-card,html[data-theme="dark"] .dl-head{background:#1e2128;color:#eceff4;border-color:#2a2e37}
 html[data-theme="dark"] .dl-img,html[data-theme="dark"] .mfo-pv-img{background:#2a2e37}
-html[data-theme="dark"] .mfo-desc,html[data-theme="dark"] .dl-shop{color:#a0a6b2}
-html[data-theme="dark"] .dl-chips button,html[data-theme="dark"] .dl-sortbar button{background:#1e2128;color:#eceff4;border-color:#2a2e37}
-html[data-theme="dark"] .dl-chips button.on{background:#D6334A;color:#fff}
-html[data-theme="dark"] .dl-badge,html[data-theme="dark"] .mfo-badge{background:#3a1d1d;color:#ff9b9b}
+html[data-theme="dark"] .mfo-desc,html[data-theme="dark"] .dl-shop,html[data-theme="dark"] .dl-count,html[data-theme="dark"] .dl-empty p{color:#a0a6b2}
+html[data-theme="dark"] .dl-chips{background:#0d0e11}
+html[data-theme="dark"] .dl-chips button,html[data-theme="dark"] .dl-sortbar button,html[data-theme="dark"] .dl-add{background:#1e2128;color:#eceff4;border-color:#2a2e37}
+html[data-theme="dark"] .dl-add{color:#ff8a9b;border-color:#D6334A}
+html[data-theme="dark"] .dl-chips button.on,html[data-theme="dark"] .dl-sortbar button.on{background:#D6334A;color:#fff;border-color:#D6334A}
+html[data-theme="dark"] .dl-badge,html[data-theme="dark"] .mfo-badge,html[data-theme="dark"] .mfo-pv-more,html[data-theme="dark"] .dl-more{background:#3a1d1d;color:#ff9b9b;border-color:#5a2828}
+html[data-theme="dark"] .dl-back,html[data-theme="dark"] .dl-cartbtn{color:#eceff4}
+html[data-theme="dark"] .dl-sec-h h3 em{background:#2a2e37;color:#cbd5e1}
 
 @media(min-width:760px){
   .mfo-head{margin-left:0}.mfo-track{padding-left:0;overflow-x:visible;flex-wrap:wrap}

@@ -2040,11 +2040,19 @@ const Actions = {
     const arr = isMerchant ? DATA.merchantPayouts : DATA.riderPayouts;
     const p=arr.find(x=>x.id===el.dataset.id); if(!p) return;
     if(isMerchant){
-      const transferRef = window.prompt("Enter bank / UPI transfer reference (optional):", "");
-      if(transferRef === null) return;
-      const { error } = await supabase.rpc('admin_mark_merchant_payout_paid',{p_request_id:p.id,p_txn_ref:transferRef.trim()||null,p_admin_note:null});
-      if(error){ toast("Failed: "+error.message,"danger"); return; }
-      await loadMerchantPayoutsFromDB(); await loadMerchantSettlementsFromDB();
+      openModal("Confirm Merchant Payout",
+        `<div class="field"><label>Bank / UPI Transfer Reference (optional)</label><input id="payoutTxnRef" placeholder="e.g. UTR / IMPS / UPI ref no." autocomplete="off"></div>`,
+        `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" id="payoutConfirmSave">Mark as Paid</button>`);
+      $("#payoutConfirmSave").addEventListener("click", async ()=>{
+        const btn = $("#payoutConfirmSave");
+        const transferRef = ($("#payoutTxnRef")?.value || "").trim();
+        btn.disabled = true; btn.textContent = "Saving…";
+        const { error } = await supabase.rpc('admin_mark_merchant_payout_paid',{p_request_id:p.id,p_txn_ref:transferRef||null,p_admin_note:null});
+        if(error){ btn.disabled = false; btn.textContent = "Mark as Paid"; toast("Failed: "+error.message,"danger"); return; }
+        await loadMerchantPayoutsFromDB(); await loadMerchantSettlementsFromDB();
+        closeModal(); render(); toast("Marked as paid");
+      });
+      return;
     } else {
       const { error } = await supabase.from('admin_payout_requests').update({ request_status:'completed', processed_at:new Date().toISOString() }).eq('id', p.id);
       if(error){ toast("Failed: "+error.message,"danger"); return; }
@@ -4920,7 +4928,7 @@ Object.keys(Actions).forEach(k=>{
 
 const THEME_KEY = "mf_admin_theme";
 function currentTheme(){ return document.documentElement.getAttribute("data-theme") || "light"; }
-function themePref(){ try{ const v = localStorage.getItem(THEME_KEY); return (v==="dark"||v==="light") ? v : "auto"; }catch(e){ return "auto"; } }
+function themePref(){ try{ const v = localStorage.getItem(THEME_KEY) || localStorage.getItem("mf_theme"); return (v==="dark"||v==="light") ? v : "auto"; }catch(e){ return "auto"; } }
 function resolveTheme(pref){ return (pref==="dark"||pref==="light") ? pref : ((window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light"); }
 function syncThemeUI(){
   const t = currentTheme(), b = document.getElementById("themeBtn");
@@ -4928,7 +4936,10 @@ function syncThemeUI(){
   const m = document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content", t==="dark" ? "#0B1412" : "#F3F7F6");
 }
 function setTheme(pref){
-  try{ if(pref==="auto") localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, pref); }catch(e){}
+  try{
+    if(pref==="auto"){ localStorage.removeItem(THEME_KEY); localStorage.removeItem("mf_theme"); }
+    else { localStorage.setItem(THEME_KEY, pref); localStorage.setItem("mf_theme", pref); }
+  }catch(e){}
   document.documentElement.setAttribute("data-theme", resolveTheme(pref)); syncThemeUI();
 }
 Actions["theme-set"] = (el)=>{ setTheme(el.dataset.theme); render(); };

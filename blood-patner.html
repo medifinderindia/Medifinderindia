@@ -753,7 +753,7 @@ let kycState={step:'form',vals:{},files:{},accepted:false},testEditId=null,testI
 const COLLECTOR_TERMS_VERSION='sample-collector-2026-11-27-v1', COLLECTOR_PRIVACY_VERSION='sample-collector-2026-11-27-v1';
 const $=id=>document.getElementById(id);
 const esc=v=>{try{return MedUtils.escapeAttr(v??'')}catch{return String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}};
-function toast(m,t){try{MedUtils.toast(m,t||'success')}catch{alert(m)}}
+function toast(m,t){try{MedUtils.toast(m,t||'success')}catch{var el=document.getElementById('mf-bp-toast');if(!el){el=document.createElement('div');el.id='mf-bp-toast';el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:99999;box-shadow:0 6px 20px rgba(0,0,0,.22)';document.body.appendChild(el);}el.textContent=m;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(function(){el.style.display='none'},3200);}}
 function fail(e,ctx){console.error(ctx,e);try{MedUtils.handleError(e,ctx)}catch{toast((ctx?ctx+': ':'')+(e&&e.message||e),'error')}}
 const isVerified=()=>collectorRow?.kyc_status==='verified';
 function fmt(n){try{return MedUtils.formatCurrency(n)}catch{return '₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2})}}
@@ -829,23 +829,23 @@ async function mfBeforeLogout(){if(collectorRow)await sb.from('sample_collectors
 
 async function init(){
   const {data:{session}}=await sb.auth.getSession();
-  if(!session){window.location.href='home.html?panel=login';return}
+  if(!session){window.location.href='auth.html?panel=login';return}
   currentUser=session.user;
   let profile=null;
   try{
     const {data}=await sb.from('profiles').select('role,service_type,full_name,phone,email').eq('id',currentUser.id).maybeSingle();
     profile=data;
-    if(!profile||profile.role!=='service'||profile.service_type!=='phlebotomist'){toast('This account is not registered as a Blood Collector. Please sign in with your Blood Collector account.','error');await sb.auth.signOut();setTimeout(()=>window.location.href='home.html?panel=login',1200);return}
+    if(!profile||profile.role!=='service'||profile.service_type!=='phlebotomist'){toast('This account is not registered as a Blood Collector. Please sign in with your Blood Collector account.','error');await sb.auth.signOut();setTimeout(()=>window.location.href='auth.html?panel=login',1200);return}
   }catch(e){fail(e,'Profile load')}
   await loadOrCreateCollector(profile);
   if(!collectorRow){document.querySelector('.content').innerHTML='<div class="empty">Could not load your collector account. Please log out and log in again.</div>';return}
-  if(collectorRow.active===false){toast('Your Blood Collector account is inactive. Please contact MediFinder support.','error');await sb.auth.signOut();window.location.replace('home.html?panel=login');return}
+  if(collectorRow.active===false){toast('Your Blood Collector account is inactive. Please contact MediFinder support.','error');await sb.auth.signOut();window.location.replace('auth.html?panel=login');return}
   await refreshAll();
   lastDueKey=dueKey();
   subscribeRealtime();
   refreshTimer=setInterval(()=>{refreshAll(true)},60000);
   setInterval(tick,30000);
-  sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session)window.location.href='home.html?panel=login'});
+  sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session)window.location.href='auth.html?panel=login'});
 }
 async function loadOrCreateCollector(profile){
   const phone=profile?.phone||currentUser.user_metadata?.phone_number||'';

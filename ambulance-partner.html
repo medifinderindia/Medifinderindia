@@ -894,7 +894,7 @@ async function doLogout(){
   } catch (e) {
     console.error('Logout error:', e);
   } finally {
-    window.location.href = 'home.html?panel=login';
+    window.location.href = 'auth.html?panel=login';
   }
 }
 
@@ -909,7 +909,7 @@ document.addEventListener('DOMContentLoaded', init);
 
 async function init(){
   const { data: { session } } = await supabaseClient.auth.getSession();
-  if (!session) { window.location.href = 'home.html?panel=login'; return; }
+  if (!session) { window.location.href = 'auth.html?panel=login'; return; }
   currentUser = session.user;
 
   // Verify this account is actually registered as an ambulance_driver
@@ -918,7 +918,7 @@ async function init(){
     if (profile && profile.role === 'service' && profile.service_type && profile.service_type !== 'ambulance_driver') {
       MedUtils.toast('This account is registered as ' + profile.service_type + ', not an ambulance driver.', 'error');
       await supabaseClient.auth.signOut();
-      setTimeout(() => window.location.href = 'home.html?panel=login', 1500);
+      setTimeout(() => window.location.href = 'auth.html?panel=login', 1500);
       return;
     }
     await loadOrCreateDriver(profile);
@@ -932,7 +932,7 @@ async function init(){
   loadNotifications();
 
   supabaseClient.auth.onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_OUT' || !session) window.location.href = 'home.html?panel=login';
+    if (event === 'SIGNED_OUT' || !session) window.location.href = 'auth.html?panel=login';
   });
 }
 
@@ -1172,11 +1172,17 @@ function tickRequestTimers(){
 }
 
 function rejectBooking(id){
-  const reason = prompt('Reason for rejecting this request (optional):', '');
-  if (reason === null) return;
-  rejectedIds.add(id);
-  MedUtils.toast('Request skipped', 'success');
-  renderRequestsView();
+  document.getElementById('mt').textContent='Skip Request';
+  document.getElementById('mb').innerHTML='<div style="padding:8px 0"><label style="display:block;font-size:12px;font-weight:700;margin-bottom:6px">Reason for rejecting this request (optional)</label><input id="ambRejectReason" class="hub-in" placeholder="e.g. Too far, vehicle busy" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px"></div>';
+  var btn=document.getElementById('ma');
+  btn.textContent='Skip Request';
+  btn.onclick=function(){
+    rejectedIds.add(id);
+    closeModal();
+    MedUtils.toast('Request skipped','success');
+    renderRequestsView();
+  };
+  document.getElementById('overlay').style.display='block';
 }
 
 function haversineKm(lat1, lon1, lat2, lon2){
@@ -1928,14 +1934,24 @@ function renderNotifications(){
 async function deleteAccount(){
   if(myBookings.some(b=>['accepted','arriving','picked_up'].includes(b.status)))return MedUtils.toast('Finish your active trip before deleting your account','warning');
   if(!confirm('⚠️ Delete account permanently?\n\n• Your profile, KYC documents and bank details will be removed\n• You will lose access and any unsettled earnings\n• This cannot be undone'))return;
-  if((prompt('Type DELETE to confirm')||'').trim()!=='DELETE')return MedUtils.toast('Deletion cancelled','info');
-  try{
-    stopLocationWatch();
-    const paths=[...Object.values(driverRow.kyc_documents||{}),...Object.values(driverRow.vehicle_documents||{})].map(d=>d.path).filter(Boolean);
-    if(paths.length)await supabaseClient.storage.from('ambulance-kyc').remove(paths);
-    const{error}=await supabaseClient.rpc('delete_my_ambulance_account');if(error)throw error;
-    await supabaseClient.auth.signOut();window.location.href='home.html?panel=login';
-  }catch(e){MedUtils.toast('Could not delete account: '+(e.message||e),'error')}
+  document.getElementById('mt').textContent='Delete Account Permanently';
+  document.getElementById('mb').innerHTML='<div style="padding:8px 0;font-size:13px;line-height:1.5;color:var(--text)"><p style="margin-bottom:10px;color:#b91c1c;font-weight:700">Your profile, KYC documents, bank details, and unsettled earnings access will be removed permanently.</p><label style="display:block;font-size:12px;font-weight:700;margin-bottom:6px">Type <b>DELETE</b> to confirm</label><input id="ambDeleteConfirm" class="hub-in" placeholder="DELETE" autocomplete="off" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px"></div>';
+  var btn=document.getElementById('ma');
+  btn.textContent='Delete Account';
+  btn.onclick=async function(){
+    var v=(document.getElementById('ambDeleteConfirm')?.value||'').trim();
+    if(v!=='DELETE'){MedUtils.toast('Please type DELETE to confirm','warning');return;}
+    btn.disabled=true;btn.textContent='Deleting…';
+    try{
+      stopLocationWatch();
+      const paths=[...Object.values(driverRow.kyc_documents||{}),...Object.values(driverRow.vehicle_documents||{})].map(d=>d.path).filter(Boolean);
+      if(paths.length)await supabaseClient.storage.from('ambulance-kyc').remove(paths);
+      const{error}=await supabaseClient.rpc('delete_my_ambulance_account');if(error)throw error;
+      closeModal();
+      await supabaseClient.auth.signOut();window.location.href='auth.html?panel=login';
+    }catch(e){btn.disabled=false;btn.textContent='Delete Account';MedUtils.toast('Could not delete account: '+(e.message||e),'error')}
+  };
+  document.getElementById('overlay').style.display='block';
 }
 
 const photoSrc = () => driverRow.photo_url || (driverRow.kyc_documents && driverRow.kyc_documents.photo && driverRow.kyc_documents.photo.url) || '';
@@ -2232,7 +2248,7 @@ async function submitTicket(){
   window.mfLogoutAll=async function(){
     if(!confirm('Logout from all devices, including this one?'))return;
     try{await supabaseClient.auth.signOut({scope:'global'})}catch(e){}
-    location.href='home.html?panel=login';
+    location.href='auth.html?panel=login';
   };
 
   /* ---- trip receipt link in trip cards: add to My Trips via delegation ---- */

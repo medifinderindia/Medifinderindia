@@ -28,107 +28,107 @@
 
 [[redirects]]
   from = "/userhome"
-  to = "/userhome.html"
+  to = "/user.html"
   status = 200
 
 [[redirects]]
   from = "/userorder"
-  to = "/userorder.html"
+  to = "/user.html"
   status = 200
 
 [[redirects]]
   from = "/usercart"
-  to = "/usercart.html"
+  to = "/user.html"
   status = 200
 
 [[redirects]]
   from = "/merchant"
-  to = "/marchenthome.html"
+  to = "/marchent.html"
   status = 200
 
 [[redirects]]
   from = "/delivery"
-  to = "/delyvaryhome.html"
+  to = "/rider.html"
   status = 200
 
 [[redirects]]
   from = "/marchenthome"
-  to = "/marchenthome.html"
+  to = "/marchent.html"
   status = 200
 
 [[redirects]]
   from = "/marchentorders"
-  to = "/marchentorders.html"
+  to = "/marchent.html"
   status = 200
 
 [[redirects]]
   from = "/marchentadd"
-  to = "/marchentadd.html"
+  to = "/marchent.html"
   status = 200
 
 [[redirects]]
   from = "/marchentinventory"
-  to = "/marchentinventory.html"
+  to = "/marchent.html"
   status = 200
 
 [[redirects]]
   from = "/marchentprofile"
-  to = "/marchentprofile.html"
+  to = "/marchent.html"
   status = 200
 
 [[redirects]]
   from = "/delyvaryhome"
-  to = "/delyvaryhome.html"
+  to = "/rider.html"
   status = 200
 
 [[redirects]]
   from = "/delyvaryorder"
-  to = "/delyvaryorder.html"
+  to = "/rider.html"
   status = 200
 
 [[redirects]]
   from = "/delyvaryearning"
-  to = "/delyvaryearning.html"
+  to = "/rider.html"
   status = 200
 
 [[redirects]]
   from = "/delyvaryprofile"
-  to = "/delyvaryprofile.html"
+  to = "/rider.html"
   status = 200
 
 [[redirects]]
   from = "/adminuser"
-  to = "/adminuser.html"
+  to = "/admin.html"
   status = 200
 
 [[redirects]]
   from = "/admin-dashboard"
-  to = "/admin-dashboard.html"
+  to = "/admin.html"
   status = 200
 
 [[redirects]]
   from = "/admindboy"
-  to = "/admindboy.html"
+  to = "/admin.html"
   status = 200
 
 [[redirects]]
   from = "/adminmarchent"
-  to = "/adminmarchent.html"
+  to = "/admin.html"
   status = 200
 
 [[redirects]]
   from = "/adminsponsored"
-  to = "/adminsponsored.html"
+  to = "/admin.html"
   status = 200
 
 [[redirects]]
   from = "/signup"
-  to = "/signup.html"
+  to = "/auth.html"
   status = 200
 
 [[redirects]]
   from = "/product-detail"
-  to = "/product-detail.html"
+  to = "/home.html"
   status = 200
 
 [[redirects]]

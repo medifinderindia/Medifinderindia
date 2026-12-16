@@ -49,17 +49,17 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-regular-400.woff2">
     <!-- stylesheets load without blocking first paint; the boot loader covers the page until the 2 big ones are applied -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
-    <link rel="stylesheet" href="user.min.css?v=059d664c" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
-    <link rel="stylesheet" href="offer.css?v=196242d3" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="campaign-page.css?v=9b4569ab">
+    <link rel="stylesheet" href="user.min.css?v=0caf41e1" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
+    <link rel="stylesheet" href="offer.css?v=cc248a2c" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="campaign-page.css?v=7113e008">
     <link rel="stylesheet" href="btn-loading.css?v=9704c951" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="ux-final.css?v=249908a1" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="ux-final.css?v=b549bc94" media="print" onload="this.media='all'">
     <noscript>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-        <link rel="stylesheet" href="user.min.css?v=059d664c">
-        <link rel="stylesheet" href="offer.css?v=196242d3">
+        <link rel="stylesheet" href="user.min.css?v=0caf41e1">
+        <link rel="stylesheet" href="offer.css?v=cc248a2c">
         <link rel="stylesheet" href="btn-loading.css?v=9704c951">
-        <link rel="stylesheet" href="ux-final.css?v=249908a1">
+        <link rel="stylesheet" href="ux-final.css?v=b549bc94">
     </noscript>
     <script src="btn-loading.js?v=3386d887"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" media="print" onload="this.media='all'">
@@ -279,6 +279,156 @@
             </div>
         </section>
 
+        <section class="mf-new-promos" aria-label="Offers and referral promotions">
+            <div class="mf-promo-loop">
+                <article class="mf-new-promo promo-medicine"><h3>Explore <strong>Medicine Offers</strong></h3><p>Offers available on eligible items</p><a href="#main-products-grid" data-promoshop>Shop Now &rarr;</a><img src="https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=900&q=85" width="900" height="600" loading="lazy" alt="Medicine and pharmacy products"></article>
+                <article class="mf-new-promo promo-delivery"><h3>Delivery Options</h3><p>Check availability and charges at checkout</p><a href="#main-products-grid" data-promoshop>Order Now &rarr;</a><img src="https://images.unsplash.com/photo-1586880244406-556ebe35f282?auto=format&fit=crop&w=900&q=85" width="900" height="600" loading="lazy" alt="Healthcare delivery courier"></article>
+                <article class="mf-new-promo promo-referral"><h3>Invite &amp; Refer</h3><strong>Referral rewards may apply</strong><p>Invite Your Friends</p><a href="#refer-earn-btn">Refer Now &rarr;</a><img src="https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=900&q=85" width="900" height="600" loading="lazy" alt="Gift for inviting friends"></article>
+                <article class="mf-new-promo promo-welcome"><img src="https://images.unsplash.com/photo-1607082349566-187342175e2f?auto=format&fit=crop&w=1200&q=85" width="1200" height="800" loading="lazy" decoding="async" alt="Welcome gift and offer"><span class="welcome-kicker">WELCOME TO MEDIFINDER INDIA</span><h3>Welcome Offer</h3><strong>&#x20B9;100 OFF</strong><p>On your first order only</p><button type="button" class="mf-welcome-code" data-welcome-copy="MFIWLC26FO">MFIWLC26FO <i class="fa-regular fa-copy"></i></button><small class="welcome-copy-hint">Tap code to copy</small></article>
+                <article class="mf-new-promo promo-medicine" aria-hidden="true"><h3>Explore <strong>Medicine Offers</strong></h3><p>Offers available on eligible items</p><a href="#main-products-grid" data-promoshop>Shop Now &rarr;</a><img src="https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=900&q=85" width="900" height="600" loading="lazy" alt="Medicine and pharmacy products"></article>
+                <article class="mf-new-promo promo-delivery" aria-hidden="true"><h3>Delivery Options</h3><p>Check availability and charges at checkout</p><a href="#main-products-grid" data-promoshop>Order Now &rarr;</a><img src="https://images.unsplash.com/photo-1586880244406-556ebe35f282?auto=format&fit=crop&w=900&q=85" width="900" height="600" loading="lazy" alt="Healthcare delivery courier"></article>
+                <article class="mf-new-promo promo-referral" aria-hidden="true"><h3>Invite &amp; Refer</h3><strong>Referral rewards may apply</strong><p>Invite Your Friends</p><a href="#refer-earn-btn">Refer Now &rarr;</a><img src="https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=900&q=85" width="900" height="600" loading="lazy" alt="Gift for inviting friends"></article>
+                <article class="mf-new-promo promo-welcome" aria-hidden="true"><img src="https://images.unsplash.com/photo-1607082349566-187342175e2f?auto=format&fit=crop&w=1200&q=85" width="1200" height="800" loading="lazy" decoding="async" alt="Welcome gift and offer"><span class="welcome-kicker">WELCOME TO MEDIFINDER INDIA</span><h3>Welcome Offer</h3><strong>&#x20B9;100 OFF</strong><p>On your first order only</p><button type="button" class="mf-welcome-code" data-welcome-copy="MFIWLC26FO">MFIWLC26FO <i class="fa-regular fa-copy"></i></button><small class="welcome-copy-hint">Tap code to copy</small></article>
+            </div>
+        </section>
+
+        <section class="mf-services-section" id="mf-services">
+            <div class="mf-public-section-head compact">
+                <span class="mf-public-kicker"><i class="fa-solid fa-heart-pulse"></i> Healthcare Services</span>
+                <h2>More than medicines</h2>
+                <p>Explore pharmacies, chamber doctors, lab tests, medical instruments, home nurses, and ambulances in one place.</p>
+            </div>
+            <div class="mf-service-grid" id="mf-service-grid">
+                <button class="mf-service-card" type="button" onclick="mfGoService('shops')"><span class="mf-service-ico shops"><i class="fa-solid fa-shop"></i></span><b>Popular Pharmacies</b><small>See participating pharmacies and shop details.</small><span class="mf-service-go">View pharmacies <i class="fa-solid fa-arrow-right"></i></span></button>
+                <button class="mf-service-card" type="button" onclick="mfGoService('lab-test')"><span class="mf-service-ico lab"><i class="fa-solid fa-flask-vial"></i></span><b>Lab Tests</b><small>Browse tests and book home sample collection.</small><span class="mf-service-go">Browse tests <i class="fa-solid fa-arrow-right"></i></span></button>
+                <button class="mf-service-card" type="button" onclick="mfGoService('instrument')"><span class="mf-service-ico instrument"><i class="fa-solid fa-stethoscope"></i></span><b>Medical Instruments</b><small>Monitors, devices and everyday health equipment.</small><span class="mf-service-go">View instruments <i class="fa-solid fa-arrow-right"></i></span></button>
+                <button class="mf-service-card" type="button" onclick="mfGoService('nurse-booking')"><span class="mf-service-ico nurse"><i class="fa-solid fa-user-nurse"></i></span><b>Nurse Booking</b><small>Request a nurse for care at home.</small><span class="mf-service-go">View nurse services <i class="fa-solid fa-arrow-right"></i></span></button>
+                <button class="mf-service-card" type="button" onclick="mfGoService('ambulance')"><span class="mf-service-ico ambulance"><i class="fa-solid fa-truck-medical"></i></span><b>Ambulance</b><small>Find nearby ambulance drivers and estimated fares.</small><span class="mf-service-go">Find ambulance <i class="fa-solid fa-arrow-right"></i></span></button>
+                <button class="mf-service-card" type="button" onclick="mfGoService('doctor-consult')"><span class="mf-service-ico blood"><i class="fa-solid fa-user-doctor"></i></span><b>Doctor Consult</b><small>Book nearby chamber doctors with live token queue.</small><span class="mf-service-go">Book doctor <i class="fa-solid fa-arrow-right"></i></span></button>
+            </div>
+        </section>
+
+        <section class="mf-public-partner-section" id="mf-partners">
+            <div class="mf-public-section-head">
+                <span class="mf-public-kicker"><i class="fa-solid fa-handshake"></i> Partner With MediFinder India</span>
+                <h2>Build, Deliver &amp; Serve with MediFinder India</h2>
+                <p>Choose how you want to work with the MediFinder India network. Registration and verification are handled through the partner onboarding flow.</p>
+            </div>
+            <div class="mf-partner-grid">
+                <button class="mf-partner-card" type="button" onclick="mfOpenPartnerSignup('merchant')"><span class="mf-partner-icon merchant"><i class="fa-solid fa-store"></i></span><span class="mf-partner-title">Become a Merchant</span><span class="mf-partner-text">List your pharmacy, manage products and receive customer orders.</span><span class="mf-partner-cta">Join as Merchant <i class="fa-solid fa-arrow-right"></i></span></button>
+                <button class="mf-partner-card" type="button" onclick="mfOpenPartnerSignup('delivery')"><span class="mf-partner-icon rider"><i class="fa-solid fa-motorcycle"></i></span><span class="mf-partner-title">Become a Rider</span><span class="mf-partner-text">Deliver eligible orders and manage your delivery work from the rider portal.</span><span class="mf-partner-cta">Join as Rider <i class="fa-solid fa-arrow-right"></i></span></button>
+                <button class="mf-partner-card" type="button" onclick="mfOpenPartnerSignup('nurse')"><span class="mf-partner-icon nurse"><i class="fa-solid fa-user-nurse"></i></span><span class="mf-partner-title">Become a Nurse</span><span class="mf-partner-text">Receive nurse-booking requests and manage service bookings.</span><span class="mf-partner-cta">Join as Nurse <i class="fa-solid fa-arrow-right"></i></span></button>
+                <button class="mf-partner-card" type="button" onclick="mfOpenPartnerSignup('phlebotomist')"><span class="mf-partner-icon blood"><i class="fa-solid fa-droplet"></i></span><span class="mf-partner-title">Become a Blood Collector</span><span class="mf-partner-text">Handle eligible home sample-collection requests in your service area.</span><span class="mf-partner-cta">Join as Blood Collector <i class="fa-solid fa-arrow-right"></i></span></button>
+                <button class="mf-partner-card" type="button" onclick="mfOpenPartnerSignup('ambulance_driver')"><span class="mf-partner-icon ambulance"><i class="fa-solid fa-truck-medical"></i></span><span class="mf-partner-title">Become an Ambulance Driver</span><span class="mf-partner-text">Receive eligible ambulance requests and manage trips from your partner portal.</span><span class="mf-partner-cta">Join as Ambulance Driver <i class="fa-solid fa-arrow-right"></i></span></button>
+            </div>
+        </section>
+
+        <section class="mf-public-info-section" id="mf-about">
+            <div class="mf-public-info-grid">
+                <div class="mf-info-card">
+                    <div class="mf-info-icon"><i class="fa-solid fa-heart-pulse"></i></div>
+                    <h3>About MediFinder India</h3>
+                    <span class="mf-about-tag">Search &bull; Connect &bull; Care</span>
+                    <p><b>MediFinder India</b> is a technology platform that connects customers with <b>participating pharmacies</b>, <b>healthcare providers</b> and <b>delivery partners</b>. Led by Founder <b>Rejoyan Sarkar</b> and Co-Founder &amp; Technical Lead <b>Ridam Mohanta</b> (who leads the technical team and builds the MediFinder app &amp; website).</p>
+                    <a class="mf-readmore" href="info.html#about">Read more about us <i class="fa-solid fa-arrow-right"></i></a>
+                </div>
+                <div class="mf-info-card">
+                    <div class="mf-info-icon"><i class="fa-solid fa-route"></i></div>
+                    <h3>How it works</h3>
+                    <ol class="mf-how-list">
+                        <li><span>1</span> Search medicines or choose a healthcare service.</li>
+                        <li><span>2</span> View verified partner pharmacies, chambers, labs and live pricing.</li>
+                        <li><span>3</span> Add items or book a chamber/lab/nurse slot.</li>
+                        <li><span>4</span> Upload prescription cleanly if required by law.</li>
+                        <li><span>5</span> Track delivery or live chamber token status in real time.</li>
+                    </ol>
+                </div>
+            </div>
+        </section>
+
+        <section class="mf-public-faq-section" id="mf-faq">
+            <div class="mf-public-section-head compact">
+                <span class="mf-public-kicker"><i class="fa-solid fa-life-ring"></i> Help &amp; Support</span>
+                <h2>Frequently Asked Questions</h2>
+            </div>
+            <div class="mf-faq-list">
+                <details><summary>What is MediFinder India?</summary><p>MediFinder India is a technology-driven healthcare and fast-delivery platform that connects customers with licensed pharmacies, labs, nurses, ambulance providers and delivery partners in West Bengal. Tagline: Search. Connect. Care.</p></details>
+                <details><summary>Does MediFinder India sell medicines itself?</summary><p>No. MediFinder India does not run its own pharmacy or medicine shop. Medicines are supplied and dispensed by licensed partner pharmacies on the platform.</p></details>
+                <details><summary>Is MediFinder India a registered business?</summary><p>Yes. MediFinder India holds Udyam Registration No. UDYAM-WB-19-0037143 with the Ministry of MSME, Government of India (date of commencement: 13/06/2026).</p></details>
+                <details><summary>Who founded MediFinder India?</summary><p>MediFinder India was founded in 2026 by Rejoyan Sarkar with Co-Founder &amp; Technical Lead Ridam Mohanta.</p></details>
+                <details><summary>How do I order medicine?</summary><p>Search or browse a category on the home page, add items to your cart, confirm your delivery address and place the order. You can follow live order status in My Orders.</p></details>
+                <details><summary>How do I upload a prescription?</summary><p>Use Quick Order with Prescription above: tap Camera to click a photo of your prescription, or Gallery / PDF to upload an existing file.</p></details>
+                <details><summary>How fast is delivery?</summary><p>Our aim is fast delivery (Medicine in 30+ Minutes). Actual time depends on the pharmacy distance, availability and road conditions.</p></details>
+                <details><summary>Which payment methods are accepted?</summary><p>Currently, you can pay by UPI or Cash on Delivery (COD), and Pay at Chamber for eligible doctor appointments.</p></details>
+                <details><summary>What is the refund and cancellation policy?</summary><p>Orders can be cancelled before dispatch from My Orders. Eligible refunds are processed back to your original payment method, typically within 5-7 business days.</p></details>
+                <details><summary>How can I contact MediFinder India?</summary><p>Email support@medifinderindia.com, call +91 9593625498, or write to Banihari, Janchi, Gangarampur, Dakshin Dinajpur, West Bengal 733140.</p></details>
+            </div>
+            <div class="mf-faq-actions">
+                <a class="mf-readmore" href="info.html#faq">Open full FAQ page <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+        </section>
+
+        <footer class="mf-public-footer">
+            <div class="mf-sub">
+                <h4>Subscribe</h4>
+                <p>Claim your complimentary health and fitness tips subscription and stay updated on our newest promotions.</p>
+                <form class="mf-sub-form" id="mf-sub-form" novalidate>
+                    <input type="email" id="mf-sub-email" placeholder="Enter your email ID" autocomplete="email" inputmode="email" aria-label="Email ID" maxlength="120">
+                    <button type="submit" id="mf-sub-btn">Subscribe</button>
+                </form>
+                <div class="mf-sub-msg" id="mf-sub-msg" role="status" aria-live="polite"></div>
+            </div>
+            <div class="mf-footer-main">
+                <div class="mf-footer-brand">
+                    <div class="mf-footer-logo"><img src="favicon.png" alt="MediFinder India"><span>MediFinder <b>India</b></span></div>
+                    <p>India's trusted platform for medicine delivery, pharmacy partnerships, and delivery earning opportunities &mdash; all in one place.</p>
+                    <p style="color:#fff;font-weight:700;margin-bottom:2px;">24/7 Help Desk</p>
+                    <p>Our support team is here for you, any time of day.</p>
+                    <div class="mf-footer-social">
+                        <a href="https://www.facebook.com/profile.php?id=61590844315430" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+                        <a href="https://wa.me/919382262825" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+                        <a href="https://www.youtube.com/@medifinderindia" target="_blank" rel="noopener" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
+                        <a href="https://www.instagram.com/medifinderindia.com_/" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+                        <a href="mailto:support@medifinderindia.com" aria-label="Email"><i class="fa-solid fa-envelope"></i></a>
+                    </div>
+                </div>
+                <div class="mf-footer-col"><h4>Company</h4>
+                    <a href="info.html#about">About Us</a>
+                    <a href="info.html#grievance">Grievance Redressal</a>
+                    <a href="info.html#contact">Contact Us</a>
+                    <a href="mailto:support@medifinderindia.com?subject=Careers%20at%20MediFinder%20India">Careers</a>
+                </div>
+                <div class="mf-footer-col"><h4>Healthcare</h4>
+                    <a href="#main-products-grid" onclick="mfScrollToSection('main-products-grid');return false;">Medicines</a>
+                    <a href="#lab-test" onclick="mfGoService('lab-test');return false;">Lab Tests</a>
+                    <a href="#shops" onclick="mfGoService('shops');return false;">Pharmacies</a>
+                    <a href="#instrument" onclick="mfGoService('instrument');return false;">Medical Instruments</a>
+                    <a href="#nurse-booking" onclick="mfGoService('nurse-booking');return false;">Nurse Booking</a>
+                    <a href="#ambulance" onclick="mfGoService('ambulance');return false;">Ambulance</a>
+                </div>
+                <div class="mf-footer-col"><h4>Partner</h4>
+                    <button type="button" onclick="mfOpenPartnerSignup('merchant')">Become a Merchant</button>
+                    <button type="button" onclick="mfOpenPartnerSignup('delivery')">Become a Rider</button>
+                    <button type="button" onclick="mfOpenPartnerSignup('nurse')">Become Nurse</button>
+                    <button type="button" onclick="mfOpenPartnerSignup('phlebotomist')">Become Blood Collector</button>
+                    <button type="button" onclick="mfOpenPartnerSignup('ambulance_driver')">Become Ambulance Driver</button>
+                </div>
+                <div class="mf-footer-col"><h4>Support</h4>
+                    <button type="button" onclick="mfScrollToSection('mf-faq')">FAQ</button>
+                    <a href="https://wa.me/919382262825?text=Hi%20MediFinder%20India%2C%20I%20need%20help%20with%20my%20order" target="_blank" rel="noopener">Order Support</a>
+                    <button type="button" onclick="mfScrollToSection('prescription-upload-section')">Prescription Help</button>
+                </div>
+                <div class="mf-footer-col"><h4>Legal</h4>
+                    <a href="info.html#terms">Terms &amp; Conditions</a>
+                    <a href="info.html#privacy">Privacy Policy</a>
+                    <a href="info.html#refund">Refund &amp; Cancellation</a>
+                    <a href="info.html#shipping">Shipping &amp; Delivery</a>
+                </div>
+                <div class="mf-footer-col" id="mf-contact"><h4>Contact</h4><a href="mailto:support@medifinderindia.com"><i class="fa-solid fa-envelope"></i> support@medifinderindia.com</a><a href="tel:+919593625498"><i class="fa-solid fa-phone"></i> +91 9593625498</a><a href="https://wa.me/919382262825" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp 9382262825</a><span class="mf-footer-note">Banihari, Janchi, Gangarampur, Dakshin Dinajpur, West Bengal &ndash; 733140, India</span></div>
+            </div>
+            <div class="mf-footer-legal"><span>&copy; <span id="mf-public-year"></span> MediFinder India. All rights reserved.<span class="mf-reg">Udyam Reg. No. UDYAM-WB-19-0037143 &middot; www.medifinderindia.com</span></span><span><a href="info.html#terms">Terms</a> &middot; <a href="info.html#privacy">Privacy</a> &middot; <a href="info.html#refund">Refund &amp; Cancellation</a> &middot; <a href="info.html#shipping">Shipping</a> &middot; <a href="info.html#grievance">Grievance</a></span></div>
+        </footer>
+
         <div class="scroll-top-btn" id="scroll-top-btn">
             <i class="fa-solid fa-arrow-up"></i>
         </div>
@@ -293,7 +443,7 @@
             
             <div class="modal-scroll-body">
                 <div class="product-images-slider">
-                    <img id="modal-main-img" src="" alt="Main Medicine Image">
+                    <img id="modal-main-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Main Medicine Image">
                 </div>
 
                 <div class="product-main-details">
@@ -402,7 +552,7 @@
             <div id="pd-content" style="display:none;">
                 <div class="product-images-slider" id="pd-gallery">
                     <div class="pd-gallery-track" id="pd-gallery-track">
-                        <img id="pd-main-img" class="pd-gallery-img" src="" alt="Product image">
+                        <img id="pd-main-img" class="pd-gallery-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Product image">
                     </div>
                     <span class="pd-rx-badge" id="pd-rx-badge" style="display:none;"><i class="fa-solid fa-file-prescription"></i> Rx Required</span>
                     <span class="pd-img-counter" id="pd-img-counter" style="display:none;">1 / 1</span>
@@ -724,8 +874,8 @@
 
             <div id="sd-content" style="display:none;">
                 <div class="sd-banner-wrap">
-                    <img id="sd-banner-img" src="" alt="Shop banner">
-                    <div class="sd-logo-wrap"><img id="sd-logo-img" src="" alt="Shop logo"></div>
+                    <img id="sd-banner-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Shop banner">
+                    <div class="sd-logo-wrap"><img id="sd-logo-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Shop logo"></div>
                 </div>
 
                 <div class="sd-header-block">
@@ -1645,6 +1795,13 @@
 </div>
 </header>
 
+<div class="lb-tabs-wrap">
+  <nav class="svc-tabs lb-segmented-tabs" data-svc="lab" role="tablist" aria-label="Lab Test Views">
+    <button type="button" class="svc-tab active" data-tab="book" role="tab" aria-selected="true"><i class="fa-solid fa-flask" aria-hidden="true"></i><span>Book Tests</span></button>
+    <button type="button" class="svc-tab" data-tab="history" role="tab" aria-selected="false"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>My Bookings</span></button>
+  </nav>
+</div>
+
 <div class="content-wrap">
 
 <div class="pincode-bar">
@@ -1675,10 +1832,6 @@
 <footer>© MediFinder India · Home Sample Collection Network</footer>
 
 </main>
-<nav class="svc-tabs" data-svc="lab">
-  <button type="button" class="svc-tab active" data-tab="book"><i class="fa-solid fa-flask"></i><span>Book</span></button>
-  <button type="button" class="svc-tab" data-tab="history"><i class="fa-solid fa-clock-rotate-left"></i><span>History</span></button>
-</nav>
 <!-- Booking Sheet -->
 <div class="overlay" id="lb_overlay">
   <div class="sheet">
@@ -2287,7 +2440,7 @@
 </div>
 <div class="search-bar">
   <span class="search-icon"><i class="fa-solid fa-magnifying-glass"></i></span>
-  <input type="text" id="dc_searchInput" placeholder="Search doctor, specialty, or chamber...">
+  <input type="text" id="dc_searchInput" placeholder="Search doctor, specialty...">
   <button class="mic-btn" id="dc_micBtn" type="button" title="Search by voice"><i class="fa-solid fa-microphone"></i></button>
 </div>
 <div class="cat-strip" id="dc_catStrip">
@@ -2336,7 +2489,7 @@
   <div class="pincode-bar dc-loc-bar">
     <div class="dc-loc-input-wrap">
       <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
-      <input type="text" id="dc_pincodeInput" placeholder="Enter 6-digit pincode for nearby chambers" inputmode="numeric" maxlength="6" autocomplete="postal-code" aria-label="6-digit pincode">
+      <input type="text" id="dc_pincodeInput" placeholder="Enter 6-digit pincode" inputmode="numeric" maxlength="6" autocomplete="postal-code" aria-label="6-digit pincode">
     </div>
     <div class="dc-loc-actions">
       <button type="button" id="dc_pincodeBtn" class="dc-check-btn">Check</button>
@@ -2497,8 +2650,7 @@
     </nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=620c7e39" defer></script>
-    <script src="user.js?v=48c067c0" defer></script>
-    <script src="ux-final.js?v=346553eb" defer></script>
+    <script src="user.js?v=1f91e6e8" defer></script>
 <script src="offer.js?v=2fa54b02" defer></script>
 <script src="campaign-page.js?v=4c1ae7d7" defer></script>
 <script src="app-settings.js?v=085c0bae" defer></script>
