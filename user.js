@@ -5256,97 +5256,66 @@ async function refreshDeliveryDistanceAndBill() {
     }
 }
 
-let cartShiprocketRate = null;           // cached total Standard-delivery ₹ from Shiprocket, or null when not available/applicable
-let cartShiprocketUnserviceable = false; // true only when Shiprocket explicitly reported no courier for this pincode pair
+let cartNimbusPostQuote = null;
+let cartNimbusPostQuoteKey = "";
+let cartNimbusPostQuoteRequest = 0;
+let cartNimbusPostQuoteError = "";
 
-async function fetchShiprocketRateForMerchant(pickupPincode, deliveryPincode, weightKg, isCOD) {
-    if (!supabase || !pickupPincode || !deliveryPincode) return null;
-    try {
-        const { data, error } = await supabase.functions.invoke('shiprocket', {
-            body: {
-                pickup_postcode: pickupPincode,
-                delivery_postcode: deliveryPincode,
-                weight: Math.max(0.1, weightKg || 0.5),
-                cod: isCOD ? 1 : 0
-            }
-        });
-        if (error || !data || data.success !== true) return null;
-        if (data.serviceable === false) return { unserviceable: true };
-        return { rate: Number(data.rate) || 0 };
-    } catch (e) {
-        return null;
-    }
+function mfNimbusQuoteKey(pin) {
+    return JSON.stringify({
+        pin: String(pin || "").replace(/\\D/g, ""),
+        payment: selectedPaymentMethod === "COD" ? "COD" : "ONLINE",
+        items: currentCart.map(i => [String(i.id), Number(i.qty)]).sort((a,b) => a[0].localeCompare(b[0]))
+    });
 }
 
-async function refreshShiprocketRateAndBill() {
-    if (selectedDeliverySpeed !== 'manual') {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-        return;
+async function refreshNimbusPostQuoteAndBill(force) {
+    if (selectedDeliverySpeed !== "manual") {
+        cartNimbusPostQuote = null; cartNimbusPostQuoteKey = ""; cartNimbusPostQuoteError = "";
+        recalculateBill(); return true;
     }
-    const deliveryPincode = document.getElementById('addr-pincode')?.value?.trim();
-    if (!supabase || !deliveryPincode || currentCart.length === 0) {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
-        return;
+    const pin = String(document.getElementById("addr-pincode")?.value || "").replace(/\\D/g, "");
+    if (!supabase || !/^\\d{6}$/.test(pin) || !currentCart.length) {
+        cartNimbusPostQuote = null; cartNimbusPostQuoteKey = ""; recalculateBill(); return false;
     }
-
+    const key = mfNimbusQuoteKey(pin);
+    if (!force && cartNimbusPostQuote && cartNimbusPostQuoteKey === key &&
+        Date.parse(cartNimbusPostQuote.expires_at || "") > Date.now() + 15000) {
+        recalculateBill(); return true;
+    }
+    const requestNo = ++cartNimbusPostQuoteRequest;
+    cartNimbusPostQuote = null; cartNimbusPostQuoteKey = ""; cartNimbusPostQuoteError = "";
+    recalculateBill();
     try {
-        const merchantIds = [...new Set(currentCart.map(i => i.merchantId).filter(Boolean))];
-        if (merchantIds.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
-        const { data: merchants, error } = await supabase.from('merchants_public').select('id, pincode').in('id', merchantIds);
-        if (error || !merchants || merchants.length === 0) { cartShiprocketRate = null; recalculateBill(); return; }
-
-        const pincodeByMerchant = {};
-        merchants.forEach(m => { if (m.pincode) pincodeByMerchant[m.id] = m.pincode; });
-
-        const weightByMerchant = {};
-        currentCart.forEach(item => {
-            const mId = item.merchantId;
-            if (!mId) return;
-            const itemWeight = (parseFloat(item.weight) || 0.5) * (item.qty || 1);
-            weightByMerchant[mId] = (weightByMerchant[mId] || 0) + itemWeight;
+        const items = currentCart.map(item => ({ medicine_id: Number(item.id), quantity: Number(item.qty) }));
+        if (items.some(x => !Number.isSafeInteger(x.medicine_id) || x.medicine_id <= 0 ||
+            !Number.isSafeInteger(x.quantity) || x.quantity < 1)) throw new Error("Cart product details are invalid. Refresh the cart.");
+        const { data, error } = await supabase.functions.invoke("courier", {
+            body: { action: "checkout_quote_nimbus", delivery_pincode: pin,
+                payment_method: selectedPaymentMethod === "COD" ? "COD" : "ONLINE", items }
         });
-
-        const isCOD = selectedPaymentMethod === 'COD';
-        const results = await Promise.all(Object.keys(weightByMerchant).map(mId =>
-            fetchShiprocketRateForMerchant(pincodeByMerchant[mId], deliveryPincode, weightByMerchant[mId], isCOD)
-        ));
-
-        // Any merchant that couldn't be rated (missing pincode, network
-        // issue, Shiprocket error) → fail open to the distance table rather
-        // than show a broken/partial total.
-        if (results.some(r => r === null)) {
-            cartShiprocketRate = null;
-            cartShiprocketUnserviceable = false;
-            recalculateBill();
-            return;
+        if (requestNo !== cartNimbusPostQuoteRequest) return false;
+        if (error) throw new Error(error.message || "NimbusPost quote request failed.");
+        if (!data || data.success !== true || data.serviceable !== true || !data.quote_id ||
+            !Number.isFinite(Number(data.rate)) || Number(data.rate) < 0) {
+            throw new Error(data?.error || "NimbusPost has no live courier quote for this PIN code.");
         }
-
-        if (results.some(r => r.unserviceable)) {
-            cartShiprocketRate = null;
-            cartShiprocketUnserviceable = true;
-            recalculateBill();
-            return;
-        }
-
-        cartShiprocketRate = results.reduce((sum, r) => sum + (r.rate || 0), 0);
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
+        cartNimbusPostQuote = { quote_id: String(data.quote_id), quote_name: String(data.quote_name || ""),
+            rate: Number(Number(data.rate).toFixed(2)), expires_at: data.expires_at || "" };
+        cartNimbusPostQuoteKey = key; recalculateBill(); return true;
     } catch (e) {
-        cartShiprocketRate = null;
-        cartShiprocketUnserviceable = false;
-        recalculateBill();
+        if (requestNo === cartNimbusPostQuoteRequest) {
+            cartNimbusPostQuote = null; cartNimbusPostQuoteKey = "";
+            cartNimbusPostQuoteError = String(e?.message || e); recalculateBill();
+            console.warn("[checkout] NimbusPost quote unavailable:", cartNimbusPostQuoteError);
+        }
+        return false;
     }
 }
-
+async function refreshShiprocketRateAndBill(force) { return refreshNimbusPostQuoteAndBill(!!force); }
 function getStandardDeliveryFee(tierDeliveryFee) {
-    // The server finalizer validates the published distance/subtotal fee table.
-    // Do not substitute a client-only Shiprocket quote here: it can differ from
-    // the approved checkout fee and leave a verified payment without an order.
-    // Shiprocket remains a fulfilment/rate source, not the customer bill authority.
+    if (selectedDeliverySpeed === "manual" && cartNimbusPostQuote &&
+        Date.parse(cartNimbusPostQuote.expires_at || "") > Date.now()) return cartNimbusPostQuote.rate;
     return Number(tierDeliveryFee) || 0;
 }
 
@@ -5577,6 +5546,13 @@ async function startFamGatewayCheckout() {
     if (!currentCart.length) { showToast("Your cart is empty.", "error"); return; }
     const addr = JSON.parse(localStorage.getItem("medi_delivery_address") || "null");
     if (!addr || !addr.house || !addr.name) { showToast("Please select or save your delivery address first.", "error"); return; }
+    if (selectedDeliverySpeed === "manual") {
+        const quoteOk = await refreshNimbusPostQuoteAndBill(false);
+        if (!quoteOk || !cartNimbusPostQuote?.quote_id) {
+            showToast(cartNimbusPostQuoteError || "A live NimbusPost quote is required for standard delivery. Please check the merchant warehouse and delivery PIN.", "error");
+            return;
+        }
+    }
     const phone = String(addr.phone || "").replace(/\D/g, "").slice(-10);
     if (!/^[0-9]{10}$/.test(phone)) { showToast("Please add a valid 10-digit mobile number to your delivery address.", "error"); return; }
     const blockedRx = currentCart.find(item => (item.isRx === true || item.isRx === "true") && !item.rxVerified);
@@ -5645,7 +5621,8 @@ async function startFamGatewayCheckout() {
         patient: (cartActivePatientId && cartActivePatientId !== "self")
             ? { id: String(cartActivePatientId), name: String(patientsData.find(p => String(p.id) === String(cartActivePatientId))?.name || "") }
             : null,
-        delivery_speed: selectedDeliverySpeed || "manual"
+        delivery_speed: selectedDeliverySpeed || "manual",
+        nimbuspost_quote_id: selectedDeliverySpeed === "manual" ? (cartNimbusPostQuote?.quote_id || null) : null
     };
     const btn = document.getElementById("mf-fg-start-btn");
     const oldText = btn ? btn.innerHTML : "";
@@ -5967,6 +5944,14 @@ async function processFinalOrderPayloadInternal() {
         showToast("Please enter your delivery address first!", "error");
         return;
     }
+    if (selectedDeliverySpeed === "manual") {
+        const quoteOk = await refreshNimbusPostQuoteAndBill(false);
+        if (!quoteOk || !cartNimbusPostQuote?.quote_id) {
+            showToast(cartNimbusPostQuoteError || "A live NimbusPost quote is required for standard delivery. Please check the merchant warehouse and delivery PIN.", "error");
+            return;
+        }
+    }
+
     const unverifiedRxItem = currentCart.find(item => (item.isRx === true || item.isRx === 'true') && !item.rxVerified);
     if (unverifiedRxItem) {
         showToast(`Order blocked! Upload prescription for "${unverifiedRxItem.name}" first.`, "error");
@@ -6198,7 +6183,8 @@ async function processFinalOrderPayloadInternal() {
                 coupon_code: appliedCouponInfo?.code || null,
                 coupon_source: appliedCouponInfo?.source || null,
                 coupon_discount: Number(discountAmount || 0),
-                coins_to_spend: Math.floor(Number(window.__mfCoinDiscount || 0))
+                coins_to_spend: Math.floor(Number(window.__mfCoinDiscount || 0)),
+                nimbuspost_quote_id: selectedDeliverySpeed === "manual" ? (cartNimbusPostQuote?.quote_id || null) : null
             };
             const { data: codResult, error: codError } = await supabase.rpc("create_customer_cod_order_v2", { p_checkout: codCheckout });
             if (codError) throw codError;
