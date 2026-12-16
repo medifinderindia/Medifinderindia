@@ -4702,36 +4702,46 @@ async function refreshDeliverySpeedAvailability(pincode) {
     const sameDayCard = document.querySelector('#delivery-speed-options .speed-option-card[data-speed="sameday"]');
     if (!standardCard || !expressCard || !sameDayCard) return;
 
+    // Standard courier delivery is always offered nationally. Its final
+    // availability is confirmed by a live NimbusPost warehouse -> customer PIN quote.
+    standardCard.classList.remove('disabled');
+    standardCard.classList.add('national-standard');
+    standardCard.setAttribute('aria-disabled', 'false');
+
     const pin = mfGetCheckoutDestinationPin(pincode);
     if (!pin) {
         checkoutZoneBaseFee = 0;
-        standardCard.classList.add('disabled');
         expressCard.classList.add('disabled');
         sameDayCard.classList.add('disabled');
-        if (hint) hint.textContent = 'Select or enter a valid 6-digit delivery PIN code.';
+        expressCard.setAttribute('aria-disabled', 'true');
+        sameDayCard.setAttribute('aria-disabled', 'true');
+        if (selectedDeliverySpeed !== 'manual') {
+            selectedDeliverySpeed = 'manual';
+            selectedDeliverySpeedFee = 0;
+            document.querySelectorAll('#delivery-speed-options .speed-option-card').forEach(c => c.classList.remove('active'));
+            standardCard.classList.add('active');
+            recalculateBill();
+        }
+        if (hint) hint.textContent = 'Standard 5–7 day delivery is available across India. Enter a valid PIN to check 30-minute and Same Day local services.';
         return;
     }
 
     const zoneCheck = await checkPincodeServiceability(pin);
     checkoutZoneBaseFee = zoneCheck.available ? Number(zoneCheck.delivery_fee || 0) : 0;
 
-    // National standard delivery is checked against the Admin-verified
-    // merchant warehouse PIN -> customer destination PIN by NimbusPost.
-    // Local service zones only control MediFinder's rider-based fast services.
-    standardCard.classList.toggle('disabled', !zoneCheck.stock_verified);
+    // Never disable Standard because of local rider-zone or rider availability.
+    standardCard.classList.remove('disabled');
+    standardCard.setAttribute('aria-disabled', 'false');
     expressCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.express_30m);
     sameDayCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.sameday);
+    expressCard.setAttribute('aria-disabled', String(!(zoneCheck.available && zoneCheck.express_30m)));
+    sameDayCard.setAttribute('aria-disabled', String(!(zoneCheck.available && zoneCheck.sameday)));
 
-    if (!zoneCheck.stock_verified) {
-        if (hint) hint.textContent = zoneCheck.reason || 'Cart stock could not be verified. Please refresh your cart.';
-        return;
-    }
-
-    if (selectedDeliverySpeed === 'express' && !zoneCheck.express_30m) {
+    if (selectedDeliverySpeed === 'express' && !(zoneCheck.available && zoneCheck.express_30m)) {
         selectedDeliverySpeed = 'manual'; selectedDeliverySpeedFee = 0;
         document.querySelectorAll('#delivery-speed-options .speed-option-card').forEach(c => c.classList.remove('active'));
         standardCard.classList.add('active'); recalculateBill();
-    } else if (selectedDeliverySpeed === 'sameday' && !zoneCheck.sameday) {
+    } else if (selectedDeliverySpeed === 'sameday' && !(zoneCheck.available && zoneCheck.sameday)) {
         selectedDeliverySpeed = 'manual'; selectedDeliverySpeedFee = 0;
         document.querySelectorAll('#delivery-speed-options .speed-option-card').forEach(c => c.classList.remove('active'));
         standardCard.classList.add('active'); recalculateBill();
@@ -4741,11 +4751,12 @@ async function refreshDeliverySpeedAvailability(pincode) {
     if (zoneCheck.express_30m) available.push('30 Minutes');
     if (zoneCheck.sameday) available.push('Same Day');
     if (hint) {
-        hint.textContent = (available.length ? available.join(' and ') + ' available locally. ' : '') +
-            'Checking Standard 5–7 day delivery from the verified merchant warehouse to PIN ' + pin + ' with NimbusPost…';
+        hint.textContent = 'Standard 5–7 day delivery is available across India. ' +
+            (available.length ? available.join(' and ') + ' also available locally. ' : 'Fast local delivery is not enabled for this PIN. ') +
+            'Standard orders are confirmed by a live NimbusPost warehouse → customer PIN check.';
     }
 
-    if (selectedDeliverySpeed === 'manual') {
+    if (selectedDeliverySpeed === 'manual' && zoneCheck.stock_verified) {
         await refreshNimbusPostQuoteAndBill(false);
     }
 }
