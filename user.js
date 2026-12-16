@@ -4690,28 +4690,28 @@ async function refreshDeliverySpeedAvailability(pincode) {
     const sameDayCard = document.querySelector('#delivery-speed-options .speed-option-card[data-speed="sameday"]');
     if (!standardCard || !expressCard || !sameDayCard) return;
 
-    if (!pincode) {
+    const pin = String(pincode || '').replace(/\\D/g, '');
+    if (!/^\\d{6}$/.test(pin)) {
         checkoutZoneBaseFee = 0;
-        [standardCard, expressCard, sameDayCard].forEach(card => card.classList.add('disabled'));
-        if (hint) hint.textContent = 'Save a delivery address to check serviceability.';
+        standardCard.classList.add('disabled');
+        expressCard.classList.add('disabled');
+        sameDayCard.classList.add('disabled');
+        if (hint) hint.textContent = 'Enter a valid 6-digit PIN code to check NimbusPost delivery.';
         return;
     }
 
-    const zoneCheck = await checkPincodeServiceability(pincode);
+    const zoneCheck = await checkPincodeServiceability(pin);
     checkoutZoneBaseFee = zoneCheck.available ? Number(zoneCheck.delivery_fee || 0) : 0;
-    standardCard.classList.toggle('disabled', !zoneCheck.available);
+
+    // Standard 5–7 day delivery is national carrier fulfilment, not a local
+    // MediFinder service-zone service. Keep it selectable when stock is valid;
+    // the live NimbusPost quote below decides whether this destination is served.
+    standardCard.classList.toggle('disabled', !zoneCheck.stock_verified);
     expressCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.express_30m);
     sameDayCard.classList.toggle('disabled', !zoneCheck.available || !zoneCheck.sameday);
 
-    if (!zoneCheck.available) {
-        if (hint) hint.textContent = zoneCheck.reason || 'Delivery is not available for this PIN code yet.';
-        if (selectedDeliverySpeed !== 'manual') {
-            document.querySelectorAll('#delivery-speed-options .speed-option-card').forEach(c => c.classList.remove('active'));
-            standardCard.classList.add('active');
-            selectedDeliverySpeed = 'manual';
-            selectedDeliverySpeedFee = 0;
-            recalculateBill();
-        }
+    if (!zoneCheck.stock_verified) {
+        if (hint) hint.textContent = zoneCheck.reason || 'Cart stock could not be verified. Please refresh your cart.';
         return;
     }
 
@@ -4728,9 +4728,14 @@ async function refreshDeliverySpeedAvailability(pincode) {
     const available = [];
     if (zoneCheck.express_30m) available.push('30 Minutes');
     if (zoneCheck.sameday) available.push('Same Day');
-    if (hint) hint.textContent = available.length
-        ? available.join(' and ') + ' delivery currently available. Standard delivery is also available.'
-        : 'Only Standard delivery is currently available for this PIN code.';
+    if (hint) {
+        hint.textContent = (available.length ? available.join(' and ') + ' available locally. ' : '') +
+            'Standard 5–7 day delivery is checked live with NimbusPost across India.';
+    }
+
+    if (selectedDeliverySpeed === 'manual') {
+        refreshNimbusPostQuoteAndBill(false);
+    }
 }
 
 window.selectCartSavedAddress = async function(id) {
