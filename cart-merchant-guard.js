@@ -91,5 +91,55 @@
     return originalAddToCart(product);
   };
 
+
+  // Match the server-authoritative NimbusPost customer charge:
+  // under ₹499, customer pays quote minus ₹30 (minimum ₹0), or ₹60 when
+  // the actual courier quote is ₹100+; ₹499+ keeps the existing free-delivery rule.
+  var originalStandardFee = window.getStandardDeliveryFee;
+  if (typeof originalStandardFee === 'function') {
+    window.getStandardDeliveryFee = function (tierDeliveryFee) {
+      try {
+        if (selectedDeliverySpeed === 'manual' && cartNimbusPostQuote &&
+            Date.parse(cartNimbusPostQuote.expires_at || '') > Date.now()) {
+          var subtotal = currentCart.reduce(function (sum, item) {
+            return sum + (Number(item.price) * Number(item.qty));
+          }, 0);
+          var courierRate = Number(cartNimbusPostQuote.rate);
+          if (subtotal >= 499) return 0;
+          if (Number.isFinite(courierRate) && courierRate >= 0) {
+            return courierRate >= 100 ? 60 : Math.max(0, courierRate - 30);
+          }
+        }
+      } catch (e) {}
+      return originalStandardFee(tierDeliveryFee);
+    };
+  }
+
+  var originalRefreshQuote = window.refreshNimbusPostQuoteAndBill;
+  if (typeof originalRefreshQuote === 'function') {
+    window.refreshNimbusPostQuoteAndBill = async function (force) {
+      var result = await originalRefreshQuote(force);
+      try {
+        if (cartNimbusPostQuote) {
+          var subtotal = currentCart.reduce(function (sum, item) {
+            return sum + (Number(item.price) * Number(item.qty));
+          }, 0);
+          var raw = Number(cartNimbusPostQuote.rate);
+          var customerFee = subtotal >= 499 ? 0 : (raw >= 100 ? 60 : Math.max(0, raw - 30));
+          var hint = document.getElementById('delivery-speed-hint');
+          if (hint) {
+            hint.textContent = 'NimbusPost confirmed: ' +
+              (cartNimbusPostQuote.pickup_pincode || 'verified merchant warehouse') +
+              ' → ' + (cartNimbusPostQuote.delivery_pincode || '') +
+              ' · Courier ₹' + raw.toFixed(2) +
+              ' · Customer delivery ₹' + customerFee.toFixed(2) +
+              (cartNimbusPostQuote.quote_name ? ' · ' + cartNimbusPostQuote.quote_name : '');
+          }
+        }
+      } catch (e) {}
+      return result;
+    };
+  }
+
   console.info('[merchant-cart] single-merchant cart guard active');
 })();
