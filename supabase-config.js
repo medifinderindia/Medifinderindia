@@ -282,7 +282,13 @@ function checkPolicyAgreement() {
 supabaseClient.auth.onAuthStateChange(async (event, session) => {
     const path = window.location.pathname.toLowerCase();
     const isAuthPage = path.includes("auth.html");
-    const isPublicPage = isAuthPage || path.includes("home.html") || /\/(index\.html)?$/.test(path);
+    // OAuth providers may return to Supabase Site URL ("/") when a redirect URL
+    // is not in the allow-list. Treat the splash/root and public landing pages as
+    // post-login routing surfaces too; otherwise a successful login can remain
+    // stranded on the public storefront instead of opening the user's portal.
+    const isPostLoginLandingPage =
+        isAuthPage || path === "/" || path.endsWith("/index.html") || path.endsWith("/home.html");
+    const isPublicPage = isPostLoginLandingPage;
 
     const isGoogleOAuthCallback = window._mfGoogleOAuthPending === true;
 
@@ -354,7 +360,7 @@ supabaseClient.auth.onAuthStateChange(async (event, session) => {
             return;
         }
 
-        if (isAuthPage) {
+        if (isPostLoginLandingPage) {
             redirectUserBasedOnRole(session.user);
         }
     } else if (!session && !isPublicPage) {
