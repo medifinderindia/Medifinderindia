@@ -2754,10 +2754,17 @@ console.log("marchent.js v15 loaded");
     document.querySelectorAll('[data-rx-reject]').forEach(el => el.addEventListener('click', async () => {
       const ok = await confirmDialog('Reject this prescription?', 'It will disappear from your list. Other pharmacies can still accept it.');
       if (!ok) return;
-      dismissRx(await requireMerchantId(), el.dataset.rxReject);
-      showToast('Prescription rejected');
-      refreshBadges(); navigate('prescription');
-      render();
+      try {
+        const { data, error } = await sb.rpc('mf_reject_prescription_order', { p_request_id: el.dataset.rxReject });
+        if (error) throw error;
+        if (data !== true) throw new Error('This prescription is no longer assigned to your pharmacy.');
+        showToast('Prescription rejected. The next pharmacy has been notified.');
+        refreshBadges(); navigate('prescription');
+        render();
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Could not reject this prescription.', 'error');
+      }
     }));
     const active = list.find(r => r.id === state.rx.activeId);
     if (active && active.status === 'accepted') mountRxAddPanel(active);
