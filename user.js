@@ -835,7 +835,7 @@ async function autoFillSavedUserDataOnAuth() {
                 const resolvedName = (profile && profile.full_name) || metaName || '';
                 const resolvedAvatar = (profile && profile.avatar_url) || metaAvatar || '';
                 const resolvedPhone = (profile && profile.phone) || session.user.phone || meta.phone || ''; 
-                if (resolvedPhone) localStorage.setItem('medi_last_phone', String(resolvedPhone).replace(/\\D/g, '').slice(-10));
+                if (resolvedPhone) localStorage.setItem('medi_last_phone', String(resolvedPhone).replace(/\D/g, '').slice(-10));
 
                 if (resolvedName) {
                     localStorage.setItem('medi_profile_name', resolvedName);
@@ -9129,7 +9129,7 @@ function setupProfilePageModules() {
         const defaultAddr = savedAddresses.find(a => a.is_default) || savedAddresses[0];
         if (defaultAddr) {
             if (defaultAddr.phone) {
-                localStorage.setItem('medi_last_phone', String(defaultAddr.phone).replace(/\\D/g, '').slice(-10));
+                localStorage.setItem('medi_last_phone', String(defaultAddr.phone).replace(/\D/g, '').slice(-10));
                 const phoneField = document.getElementById('prof-addr-phone');
                 if (phoneField && !phoneField.value) phoneField.value = defaultAddr.phone;
             }
@@ -9149,7 +9149,7 @@ function setupProfilePageModules() {
                     const phoneField = document.getElementById('prof-addr-phone');
                     const nameField = document.getElementById('prof-addr-name');
                     if (profile?.phone) {
-                        localStorage.setItem('medi_last_phone', String(profile.phone).replace(/\\D/g, '').slice(-10));
+                        localStorage.setItem('medi_last_phone', String(profile.phone).replace(/\D/g, '').slice(-10));
                         if (phoneField && !phoneField.value) phoneField.value = profile.phone;
                     }
                     if (profile?.full_name && nameField && !nameField.value) nameField.value = profile.full_name;
@@ -9254,11 +9254,11 @@ function setupProfilePageModules() {
             const uid = await getCurrentAuthUserId();
             if (!uid) { showToast("Please log in to save an address.", "error"); return; }
 
-            if (!/^[6-9]\\d{9}$/.test(phone.replace(/\\D/g, ''))) {
+            if (!/^[6-9]\d{9}$/.test(phone.replace(/\D/g, ''))) {
                 if (statusMsg) { statusMsg.style.color = '#ff4d4d'; statusMsg.innerText = '❌ Enter a valid 10-digit Indian mobile number.'; }
                 return;
             }
-            const normalizedPhone = phone.replace(/\\D/g, '').slice(-10);
+            const normalizedPhone = phone.replace(/\D/g, '').slice(-10);
             const payload = { user_id: uid, tag, name, phone: normalizedPhone, address1: house, address2: line2 || null, landmark: landmark || null, city, state, pincode, is_default: isDefault };
 
             try {
