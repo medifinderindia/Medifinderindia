@@ -142,7 +142,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $$
 begin
   if new.request_mode = 'shop_only' and new.requested_shop_id is null then
     raise exception 'A shop must be selected for a shop-only prescription request';
@@ -150,7 +150,7 @@ begin
   perform public.mf_assign_next_prescription_merchant(new.id);
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists mf_prescription_order_queue_insert on public.prescription_orders;
 create trigger mf_prescription_order_queue_insert
@@ -201,7 +201,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $$
 declare
   v_mode text;
   v_merchant_id bigint;
@@ -235,7 +235,7 @@ begin
   end if;
   return true;
 end;
-$;
+$$;
 
 revoke all on function public.mf_reject_prescription_order(uuid) from public, anon;
 grant execute on function public.mf_reject_prescription_order(uuid) to authenticated;
