@@ -220,7 +220,7 @@ function setPrescriptionWaitingStatus(text) {
 function watchPendingPrescriptionOrder(id) {
     if (!supabase || !id) return;
     localStorage.setItem('medi_pending_rx_id', id);
-    setPrescriptionWaitingStatus('⏳ Waiting for a pharmacy to accept your prescription (5–10 min)...');
+    setPrescriptionWaitingStatus('⏳ Sending your prescription to one pharmacy at a time. Each pharmacy has 5 minutes to accept.');
     if (window._rxWatchChannel) { try { supabase.removeChannel(window._rxWatchChannel); } catch (e) {} }
     window._rxWatchChannel = supabase
         .channel('rx-order-' + id)
@@ -237,6 +237,14 @@ function watchPendingPrescriptionOrder(id) {
                     localStorage.setItem('medi_active_prescription', JSON.stringify(activePrescription));
                 }
                 renderPrescriptionWidgetState();
+            } else if (row.status === 'shop_unavailable') {
+                localStorage.removeItem('medi_pending_rx_id');
+                setPrescriptionWaitingStatus('This shop did not accept the request within 5 minutes. Please contact the shop or submit a general prescription request.');
+                showToast('This shop did not accept the prescription request.', 'warning');
+            } else if (row.status === 'awaiting_admin') {
+                setPrescriptionWaitingStatus('No eligible pharmacy is available right now. MediFinder support will review your request.');
+            } else if (row.status === 'queued') {
+                setPrescriptionWaitingStatus('Your request is being assigned to the next eligible pharmacy.');
             } else if (row.status === 'delivered') {
                 showToast("Your prescription order has been delivered!", "success");
                 localStorage.removeItem('medi_pending_rx_id');
@@ -1164,7 +1172,7 @@ async function renderShopInfoCard(m, merchantId) {
             navigateTo('home');
             setTimeout(() => {
                 document.querySelector('.prescription-upload-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                showToast(`Upload your prescription — we'll prioritize ${m.shop_name || 'this pharmacy'}.`, 'info');
+                showToast(`Upload your prescription — it will be sent only to ${m.shop_name || 'this pharmacy'}.`, 'info');
             }, 300);
         };
     }
@@ -2292,6 +2300,7 @@ async function openPrescriptionPhoneConfirmSheet(prescriptionUrl) {
         document.head.appendChild(style);
     }
     const refNo = 'RX-' + Date.now().toString().slice(-8);
+    const isShopOnlyRx = !!localStorage.getItem('medi_rx_target_merchant');
     let popup = document.createElement('div');
     popup.className = "modal active";
     popup.style.cssText = `position:fixed;top:0;left:0;width:100%;height:100vh;background:rgba(0,0,0,0.6);display:flex;justify-content:center;align-items:flex-end;z-index:10000;`;
@@ -2307,7 +2316,7 @@ async function openPrescriptionPhoneConfirmSheet(prescriptionUrl) {
             ${rxState.hasAddr ? '' : rxAddressFieldsHTML()}
             <div style="display:flex;gap:10px;margin-top:15px;">
                 <button id="cancel-presc" style="flex:1;padding:10px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer;">Cancel</button>
-                <button id="submit-presc-phone" style="flex:1;padding:10px;border-radius:8px;border:none;background:#1E9E6B;color:#fff;cursor:pointer;font-weight:600;">Send to Nearby Pharmacies</button>
+                <button id="submit-presc-phone" style="flex:1;padding:10px;border-radius:8px;border:none;background:#1E9E6B;color:#fff;cursor:pointer;font-weight:600;"\u003e${isShopOnlyRx ? 'Send to This Shop Only' : 'Send Prescription Request'}</button>
             </div>
         </div>
     `;
@@ -2338,7 +2347,7 @@ async function openPrescriptionPhoneConfirmSheet(prescriptionUrl) {
                 localStorage.setItem('medi_active_prescription', JSON.stringify(activePrescription));
             }
             watchPendingPrescriptionOrder(rxId);
-            showToast("Sent to nearby pharmacies! Waiting for acceptance (5–10 min)...", "success");
+            showToast("Prescription sent to one pharmacy at a time. Please wait for pharmacist review.", "success");
             // Refresh the order list right away if we're already on that page.
             if (document.getElementById('order-list')) refreshOrdersFromServer();
         } else {
@@ -4367,7 +4376,7 @@ function initCartCheckoutSteps(){
  const paint=()=>{parts.forEach((p,i)=>p.nodes.forEach(n=>{n.hidden=i!==active;n.style.display=i===active?(original.get(n)||''):'none'}));nav.querySelectorAll('.mf-cart-step').forEach((n,i)=>{n.classList.toggle('is-active',i===active);n.classList.toggle('is-complete',i<active);n.setAttribute('aria-current',i===active?'step':'false')});const back=nav.querySelector('#mf-cart-back'),next=nav.querySelector('#mf-cart-next');if(back)back.style.visibility=active===0?'hidden':'visible';if(next)next.textContent=active===2?'Place Order':active===1?'Continue to Payment':'Continue to Summary';if(sticky)sticky.style.display=active===2&&currentCart.length?'flex':'none';screen.dataset.checkoutStep=String(active+1)};
  window.mfSetCartCheckoutStep=step=>{active=Math.max(0,Math.min(2,Number(step)||0));paint()};
  nav.querySelector('#mf-cart-back').addEventListener('click',()=>{if(active>0){active--;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})}});
- nav.querySelector('#mf-cart-next').addEventListener('click',async()=>{if(active===0){const a=JSON.parse(localStorage.getItem('medi_delivery_address')||'null'),phone=String(a?.phone||'').replace(/\D/g,'');if(!a||!a.house||!a.name||!/^[6-9][0-9]{9}$/.test(phone)){showToast('Please select or save a complete delivery address with a valid 10-digit mobile number.','error');if(!a||!a.house)document.getElementById('cart-write-address-btn')?.click();else document.getElementById('address-form')?.scrollIntoView({behavior:'smooth',block:'center'});return}const zoneCheck=await checkPincodeServiceability(a.pincode);checkoutZoneBaseFee=zoneCheck.available?Number(zoneCheck.delivery_fee||0):0;recalculateBill();if(!zoneCheck.available){showToast(zoneCheck.reason||'Delivery is not available for this PIN code.','error');return}}else if(active===1){if(!currentCart.length){showToast('Your cart is empty.','error');return}const rx=currentCart.find(i=>(i.isRx===true||i.isRx==='true')&&!i.rxVerified);if(rx){showToast('Upload and verify the prescription for '+rx.name+' before continuing.','error');return}}else{document.getElementById('place-order-final-btn')?.click();return}active++;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})});
+ nav.querySelector('#mf-cart-next').addEventListener('click',async()=>{if(active===0){const a=JSON.parse(localStorage.getItem('medi_delivery_address')||'null'),phone=String(a?.phone||'').replace(/\D/g,'');if(!a||!a.house||!a.name||!/^[6-9][0-9]{9}$/.test(phone)){showToast('Please select or save a complete delivery address with a valid 10-digit mobile number.','error');if(!a||!a.house)document.getElementById('cart-write-address-btn')?.click();else document.getElementById('address-form')?.scrollIntoView({behavior:'smooth',block:'center'});return}const zoneCheck=await checkPincodeServiceability(a.pincode);checkoutZoneBaseFee=zoneCheck.available?Number(zoneCheck.delivery_fee||0):0;recalculateBill();if(!zoneCheck.available){showToast(zoneCheck.reason||'Delivery is not available for this PIN code.','error');return}}else if(active===1){if(!currentCart.length){showToast('Your cart is empty.','error');return}const rx=currentCart.find(i=>(i.isRx===true||i.isRx==='true')&&!i.rxVerified);if(rx){pendingRxCartItemId=String(rx.id);const input=document.getElementById('cart-rx-file-input');if(rx.rxUploaded){showToast('Your prescription is already uploaded and awaiting pharmacy approval. Checkout will unlock only after verified approval.','info')}else if(input){showToast('Upload the prescription for '+rx.name+' to continue.','info');input.click()}else{showToast('Open the cart item and use Camera or Gallery to upload its prescription.','error')}return}}else{document.getElementById('place-order-final-btn')?.click();return}active++;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})});
  const checked=document.querySelector('input[name="payment_method"]:checked');if(checked)selectedPaymentMethod=checked.value;recalculateBill();
  paint();
 }
@@ -5056,11 +5065,13 @@ function renderCartPage() {
         // other perfectly good item in the cart (see note above).
         try {
         const isRxItem = item.isRx === true || item.isRx === 'true';
-        const rxBlocked = isRxItem && !item.rxVerified;
+        const rxBlocked = isRxItem && !item.rxUploaded;
         const rxBadge = isRxItem
-            ? (rxBlocked
-                ? '<span class="cart-item-rx" style="background:#fff0f0;color:#ff4d4d;border:1px solid #ff4d4d;border-radius:6px;padding:2px 6px;font-size:0.7rem;margin-left:6px;"><i class="fa-solid fa-triangle-exclamation"></i> Rx</span>'
-                : '<span class="cart-item-rx" style="background:#f0fff5;color:#1E9E6B;border:1px solid #1E9E6B;border-radius:6px;padding:2px 6px;font-size:0.7rem;margin-left:6px;"><i class="fa-solid fa-circle-check"></i> Rx Verified</span>')
+            ? (item.rxVerified
+                ? '<span class="cart-item-rx" style="background:#f0fff5;color:#1E9E6B;border:1px solid #1E9E6B;border-radius:6px;padding:2px 6px;font-size:0.7rem;margin-left:6px;"><i class="fa-solid fa-circle-check"></i> Rx Verified</span>'
+                : item.rxUploaded
+                    ? '<span class="cart-item-rx" style="background:#fff7e6;color:#a15c00;border:1px solid #e9a23b;border-radius:6px;padding:2px 6px;font-size:0.7rem;margin-left:6px;"><i class="fa-solid fa-clock"></i> Under Review</span>'
+                    : '<span class="cart-item-rx" style="background:#fff0f0;color:#ff4d4d;border:1px solid #ff4d4d;border-radius:6px;padding:2px 6px;font-size:0.7rem;margin-left:6px;"><i class="fa-solid fa-triangle-exclamation"></i> Rx</span>')
             : '';
         const rxTick = (isRxItem && item.rxVerified) ? '<span class="cart-item-rx-tick" style="position:absolute;bottom:-4px;right:-4px;background:#1E9E6B;color:#fff;border-radius:50%;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:0.65rem;border:2px solid #fff;"><i class="fa-solid fa-check"></i></span>' : '';
         const uploadRow = rxBlocked ? `
@@ -5148,10 +5159,11 @@ async function handleCartRxUpload(file) {
     }
 
     // Only mark verified once the file is actually confirmed uploaded above.
-    item.rxVerified = true;
-    item.prescriptionUrl = prescriptionUrl; // keep the actual slip URL so it can be attached to the order later
+    item.rxUploaded = true;
+    item.rxVerified = false; // upload is not pharmacist approval; checkout stays locked until the pharmacy verifies it
+    item.prescriptionUrl = prescriptionUrl; // keep the actual slip URL so it can be attached to the prescription request
     localStorage.setItem('medi_cart', JSON.stringify(currentCart));
-    showToast(`Prescription verified for ${item.name}!`, "success");
+    showToast(`Prescription uploaded for ${item.name}. Waiting for pharmacy review.`, "success");
     renderCartPage();
 
     // Every prescription attached to an order also goes into "My Prescription".
@@ -5658,7 +5670,7 @@ async function startFamGatewayCheckout() {
     const phone = String(addr.phone || "").replace(/\D/g, "").slice(-10);
     if (!/^[0-9]{10}$/.test(phone)) { showToast("Please add a valid 10-digit mobile number to your delivery address.", "error"); return; }
     const blockedRx = currentCart.find(item => (item.isRx === true || item.isRx === "true") && !item.rxVerified);
-    if (blockedRx) { showToast("Upload and verify the prescription for " + blockedRx.name + " before payment.", "error"); return; }
+    if (blockedRx) { pendingRxCartItemId = String(blockedRx.id); const rxInput = document.getElementById('cart-rx-file-input'); if (blockedRx.rxUploaded) showToast("Your prescription is with the pharmacy for review. Payment remains locked until pharmacist approval.", "info"); else if (rxInput) { showToast("Upload the prescription for " + blockedRx.name + " to continue.", "info"); rxInput.click(); } else showToast("Upload the prescription from the cart item before payment.", "error"); return; }
     if (currentCart.some(item => item.sponsorDiscountSlotId)) {
         showToast("This sponsored discount needs pharmacy confirmation. Please choose Cash on Delivery.", "error");
         return;
@@ -7421,7 +7433,7 @@ window.openOrderDetailModal = async function (orderId) {
           <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
             ${showTrack ? `<button type="button" id="od-track-btn" style="flex:1;min-width:100px;background:#1c82aa;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;">Track</button>` : ''}
             ${(s === 'delivered' && !isRx) ? `<button type="button" id="od-reorder-btn" style="flex:1;min-width:100px;background:#D6334A;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-rotate-right"></i> Buy Again</button>` : ''}
-            ${showInvoice ? `<button type="button" id="od-invoice-btn" style="flex:1;min-width:100px;background:#57606f;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-file-invoice"></i> Invoice</button>` : ''}
+            ${order.rider_id && !order.courier_provider ? `<button type="button" id="od-call-rider-btn" style="flex:1;min-width:140px;background:#16834a;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-phone"></i> Call Delivery Partner</button>` : ''}
             ${showOtp ? `<button type="button" id="od-otp-btn" style="flex:1;min-width:100px;background:#1E9E6B;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;">View OTP</button>` : ''}
             ${canCancel ? `<button type="button" id="od-cancel-btn" style="flex:1;min-width:100px;background:#ff4d4d;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;">Cancel</button>` : ''}
             ${canReturnOrExchange && !existingReturn ? `<button type="button" id="od-return-btn" style="flex:1;min-width:100px;background:#D6334A;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-rotate-left"></i> ${returnInfo.eligible && returnInfo.exchangeEligible ? 'Return / Exchange' : (returnInfo.eligible ? 'Return' : 'Exchange')}</button>` : ''}
@@ -7605,10 +7617,15 @@ window.openOrderDetailModal = async function (orderId) {
             const reorderBtn = document.getElementById('od-reorder-btn');
             if (reorderBtn) reorderBtn.addEventListener('click', () => window.buyAgainFromOrder(id, reorderBtn));
         }
-        if (showInvoice) {
-            const invoiceBtn = document.getElementById('od-invoice-btn');
-            if (invoiceBtn) invoiceBtn.addEventListener('click', () => window.openOrderInvoice(id, order.merchant_id || ''));
-        }
+        const callRiderBtn = document.getElementById('od-call-rider-btn');
+        if (callRiderBtn) callRiderBtn.addEventListener('click', async () => {
+            try {
+                const { data: rider, error } = await supabase.from('riders').select('phone').eq('id', order.rider_id).maybeSingle();
+                const phone = String(rider?.phone || '').replace(/[^+0-9]/g, '');
+                if (error || !phone) { showToast('Delivery partner phone number is not available yet.', 'info'); return; }
+                window.location.href = 'tel:' + phone;
+            } catch (e) { showToast('Could not load delivery partner contact.', 'error'); }
+        });
         if (showOtp) {
             const otpBtn = document.getElementById('od-otp-btn');
             if (otpBtn) otpBtn.addEventListener('click', () => window.openDeliveryBoyVerificationModal(id, isRx));
@@ -7760,12 +7777,17 @@ async function renderCourierTimeline(container, order) {
     };
     await load();
     if (!supabase) return;
-    // Ask Shiprocket (via the Edge Function) for fresh scans, then re-read from Supabase
-    if (awb) {
+    // Refresh only the provider that actually owns this shipment.
+    // NimbusPost updates arrive through its courier webhook; never send a Nimbus AWB to Shiprocket.
+    const provider = String(order.courier_provider || order.delivery_partner || '').toLowerCase();
+    if (awb && provider.includes('shiprocket')) {
         try {
-            const { data: fn } = await supabase.functions.invoke('shiprocket', { body: { action: 'track', order_id: orderId } });
-            if (fn && fn.success) await load();
-        } catch (e) { console.warn('[Tracking] shiprocket refresh failed:', e); }
+            const { data: fn, error } = await supabase.functions.invoke('shiprocket', { body: { action: 'track', order_id: orderId } });
+            if (!error && fn && fn.success) await load();
+        } catch (e) { console.warn('[Tracking] Shiprocket refresh failed:', e); }
+    } else if (awb && provider.includes('nimbus')) {
+        // The NimbusPost tracking webhook writes provider scans into order_tracking_events.
+        await load();
     }
     try {
         window._trackingMapState.riderChannel = supabase.channel(`courier-track-${orderId}`)
@@ -9602,7 +9624,7 @@ async function sendRxToPharmaciesWithContact(prescriptionUrl, medicines) {
         phone = got.phone; address = got.address;
     }
     const rxId = await broadcastPrescriptionToNearbyPharmacies(prescriptionUrl, medicines || [], phone, address);
-    if (rxId) showToast("Sent to nearby pharmacies! Waiting for acceptance (5–10 min)...", "success");
+    if (rxId) showToast("Prescription request sent. Waiting for pharmacy review.", "success");
     return rxId;
 }
 
@@ -15487,4 +15509,100 @@ window.addEventListener("load", () => {
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkReturnedDoctorDraft);
   else checkReturnedDoctorDraft();
+})();
+
+
+/* Customer account: refund visibility and medicine refill shortcuts. */
+(function () {
+    'use strict';
+    function mfAccountModal(title, body) {
+        document.getElementById('mf-account-tools-modal')?.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'mf-account-tools-modal';
+        wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:10050;display:flex;align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box;';
+        wrap.innerHTML = '<section style="width:100%;max-width:560px;max-height:82vh;overflow:auto;background:#fff;border-radius:22px;padding:20px;box-sizing:border-box;color:#202633;"><header style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;"><h2 style="font-size:19px;margin:0;">' + mfEsc(title) + '</h2><button type="button" id="mf-account-tools-close" aria-label="Close" style="border:0;background:#f1f3f5;border-radius:50%;width:36px;height:36px;font-size:20px;">×</button></header><div id="mf-account-tools-body">' + body + '</div></section>';
+        document.body.appendChild(wrap);
+        wrap.querySelector('#mf-account-tools-close').onclick = () => wrap.remove();
+        wrap.addEventListener('click', e => { if (e.target === wrap) wrap.remove(); });
+        return wrap.querySelector('#mf-account-tools-body');
+    }
+    function mfBusinessDaysFrom(value, days) {
+        const d = new Date(value || Date.now());
+        if (isNaN(d.getTime())) return null;
+        let n = 0;
+        while (n < days) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) n++; }
+        return d;
+    }
+    function mfDate(value) {
+        if (!value) return 'Not available';
+        const d = new Date(value);
+        return isNaN(d.getTime()) ? 'Not available' : d.toLocaleDateString('en-IN', {day:'numeric',month:'short',year:'numeric'});
+    }
+    window.openMyRefunds = async function () {
+        const body = mfAccountModal('My Refunds', '<p style="color:#667085;">Loading your refund history…</p>');
+        try {
+            const { data: auth } = await supabase.auth.getUser();
+            if (!auth?.user?.id) throw new Error('Please sign in to view refunds.');
+            const { data, error } = await supabase.from('returns')
+                .select('id,order_id,medicine_name,quantity,status,refund_amount,refund_actual_amount,refund_status,refund_method,refund_processed_at,refund_reference,updated_at,created_at')
+                .eq('customer_id', auth.user.id)
+                .order('created_at', { ascending: false }).limit(50);
+            if (error) throw error;
+            if (!data?.length) { body.innerHTML = '<div style="text-align:center;padding:28px 8px;color:#667085;"><i class="fa-solid fa-wallet" style="font-size:32px;"></i><h3 style="color:#202633;">No refunds yet</h3><p>Your eligible return or cancellation refunds will appear here.</p></div>'; return; }
+            body.innerHTML = data.map(r => {
+                const status = String(r.refund_status || r.status || 'pending').replace(/_/g,' ');
+                const amount = Number(r.refund_actual_amount ?? r.refund_amount ?? 0);
+                const base = r.updated_at || r.created_at;
+                const estimated = /approved|processing|pending_transfer/i.test(status) && !r.refund_processed_at ? mfBusinessDaysFrom(base, 7) : null;
+                const estimateText = r.refund_processed_at ? 'Credited / processed: ' + mfDate(r.refund_processed_at) : estimated ? 'Estimated credit by: ' + mfDate(estimated) + ' (up to 7 business days; bank timing may vary)' : 'Credit date will appear after the refund is approved.';
+                return '<article style="border:1px solid #e7eaf0;border-radius:14px;padding:14px;margin:0 0 12px;"><div style="display:flex;justify-content:space-between;gap:10px;"><strong>' + mfEsc(r.medicine_name || ('Order ' + (r.order_id || ''))) + '</strong><strong>₹' + amount.toFixed(2) + '</strong></div><p style="margin:7px 0;color:#667085;font-size:13px;">Order: ' + mfEsc(r.order_id || '—') + ' · Qty: ' + Number(r.quantity || 1) + '</p><p style="margin:4px 0;text-transform:capitalize;font-weight:700;color:#b45309;">' + mfEsc(status) + '</p><p style="margin:6px 0 0;font-size:12px;color:#667085;">' + mfEsc(estimateText) + '</p>' + (r.refund_reference ? '<p style="margin:5px 0 0;font-size:12px;color:#667085;">Reference: ' + mfEsc(r.refund_reference) + '</p>' : '') + '</article>';
+            }).join('');
+        } catch (e) { body.innerHTML = '<p style="color:#b42318;">' + mfEsc(e.message || 'Could not load refunds.') + '</p>'; }
+    };
+    window.openRefillMedicines = async function () {
+        const body = mfAccountModal('Refill Medicines', '<p style="color:#667085;">Loading medicines from your previous orders…</p>');
+        try {
+            const { data: auth } = await supabase.auth.getUser();
+            if (!auth?.user?.id) throw new Error('Please sign in to view refill medicines.');
+            const uid = auth.user.id;
+            const { data: orders, error } = await supabase.from('orders')
+                .select('id,order_id,items,items_text,status,delivered_at,created_at')
+                .or('customer_id.eq.' + uid + ',user_id.eq.' + uid)
+                .in('status', ['delivered','Delivered','completed','Completed'])
+                .order('created_at', { ascending: false }).limit(30);
+            if (error) throw error;
+            const ids = new Set();
+            (orders || []).forEach(o => (Array.isArray(o.items) ? o.items : []).forEach(it => {
+                const id = Number(it.medicine_id || it.id || it.product_id);
+                if (Number.isSafeInteger(id) && id > 0) ids.add(id);
+            }));
+            if (!ids.size) { body.innerHTML = '<div style="text-align:center;padding:28px 8px;color:#667085;"><i class="fa-solid fa-prescription-bottle-medical" style="font-size:32px;"></i><h3 style="color:#202633;">No refill medicines found</h3><p>Medicines from completed orders will appear here when product details are available.</p><button type="button" onclick="document.getElementById(\'mf-account-tools-modal\')?.remove();window.navigateTo(\'home\')" style="background:#d92332;color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:700;">Browse Medicines</button></div>'; return; }
+            const { data: meds, error: medError } = await supabase.from('medicines')
+                .select('id,product_name,name,selling_price,unit_price,mrp,image_url,merchant_id,is_rx,prescription_req,stock_qty,weight_kg,status')
+                .in('id', Array.from(ids));
+            if (medError) throw medError;
+            const byId = new Map((meds || []).map(m => [Number(m.id),m]));
+            const seen = new Set();
+            const rows = [];
+            (orders || []).forEach(o => (Array.isArray(o.items) ? o.items : []).forEach(it => {
+                const id = Number(it.medicine_id || it.id || it.product_id), m = byId.get(id);
+                if (!m || seen.has(id)) return;
+                seen.add(id); rows.push(m);
+            }));
+            if (!rows.length) { body.innerHTML = '<p style="color:#667085;">Previously ordered medicines are currently unavailable or no longer listed.</p>'; return; }
+            body.innerHTML = rows.map(m => {
+                const name = m.product_name || m.name || 'Medicine';
+                const price = Number(m.selling_price ?? m.unit_price ?? m.mrp ?? 0);
+                const disabled = Number(m.stock_qty || 0) <= 0 || !['active','approved'].includes(String(m.status || '').toLowerCase());
+                return '<article style="display:flex;align-items:center;gap:12px;border:1px solid #e7eaf0;border-radius:14px;padding:12px;margin:0 0 10px;"><img src="' + mfEsc(m.image_url || 'favicon.png') + '" alt="" style="width:58px;height:58px;object-fit:contain;border-radius:10px;background:#f7f8fa;"><div style="min-width:0;flex:1;"><strong>' + mfEsc(name) + '</strong><p style="margin:5px 0;color:#667085;">₹' + price.toFixed(2) + (m.is_rx || String(m.prescription_req).toLowerCase()==='yes' ? ' · Prescription required' : '') + '</p><button type="button" data-refill-id="' + Number(m.id) + '" ' + (disabled ? 'disabled' : '') + ' style="border:0;border-radius:10px;padding:9px 13px;background:' + (disabled ? '#e5e7eb' : '#d92332') + ';color:' + (disabled ? '#667085' : '#fff') + ';font-weight:700;">' + (disabled ? 'Currently unavailable' : 'Order again') + '</button></div></article>';
+            }).join('');
+            body.querySelectorAll('[data-refill-id]').forEach(btn => btn.addEventListener('click', () => {
+                const m = byId.get(Number(btn.dataset.refillId));
+                if (!m || btn.disabled) return;
+                const item = { id:m.id, name:m.product_name || m.name || 'Medicine', price:Number(m.selling_price ?? m.unit_price ?? m.mrp ?? 0), mrp:Number(m.mrp ?? m.selling_price ?? m.unit_price ?? 0), img:m.image_url || '', merchantId:m.merchant_id, isRx:!!m.is_rx || String(m.prescription_req).toLowerCase()==='yes', weightKg:Number(m.weight_kg || 0.5) };
+                if (typeof window.addToCart === 'function') { window.addToCart(item); showToast('Medicine added to your cart.', 'success'); }
+                else showToast('Please open the medicine shop to order this item.', 'error');
+            }));
+        } catch (e) { body.innerHTML = '<p style="color:#b42318;">' + mfEsc(e.message || 'Could not load refill medicines.') + '</p>'; }
+    };
 })();

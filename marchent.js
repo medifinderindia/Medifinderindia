@@ -1259,10 +1259,10 @@ console.log("marchent.js v15 loaded");
     /* ---- prescriptions (broadcast requests; first pharmacy to accept wins) ---- */
     getPrescriptions: async () => {
       const mid = await requireMerchantId();
-      const { data, error } = await sb.from('prescription_orders').select('*').or(`status.eq.pending,accepted_by.eq.${mid}`).order('created_at', { ascending: false }).limit(100);
+      const { data, error } = await sb.from('prescription_orders').select('*').or(`assigned_merchant_id.eq.${mid},accepted_by.eq.${mid}`).order('created_at', { ascending: false }).limit(100);
       if (error) throw error;
       const dismissed = getDismissedRx(mid);
-      const rows = (data || []).filter(r => !(r.status === 'pending' && dismissed.has(r.id)));
+      const rows = (data || []).filter(r => r.accepted_by === mid || (r.assigned_merchant_id === mid && !dismissed.has(r.id)));
       const mine = rows.filter(r => r.accepted_by === mid && r.prescription_url);
       const linked = await inChunks('orders', 'id,order_id,prescription_url,status', 'prescription_url', mine.map(r => r.prescription_url), (q) => q.eq('merchant_id', mid));
       const out = rows.map(r => {
@@ -1295,10 +1295,10 @@ console.log("marchent.js v15 loaded");
     },
     acceptPrescription: async (id) => {
       const mid = await requireMerchantId();
-      const { data, error } = await sb.rpc('accept_prescription_order', { p_id: id, p_merchant_id: mid });
+      const { data, error } = await sb.rpc('mf_accept_prescription_order', { p_request_id: id });
       if (error) throw error;
-      if (!data || !data.id) throw appError('TAKEN', 'Another pharmacy accepted this prescription first.');
-      return data;
+      if (data !== true) throw appError('TAKEN', 'This request expired or is no longer assigned to your pharmacy.');
+      return { id, accepted_by: mid };
     },
     // search this merchant's own live inventory so the price is picked up automatically
     searchMedicines: async (q) => {
@@ -2754,10 +2754,17 @@ console.log("marchent.js v15 loaded");
     document.querySelectorAll('[data-rx-reject]').forEach(el => el.addEventListener('click', async () => {
       const ok = await confirmDialog('Reject this prescription?', 'It will disappear from your list. Other pharmacies can still accept it.');
       if (!ok) return;
-      dismissRx(await requireMerchantId(), el.dataset.rxReject);
-      showToast('Prescription rejected');
-      refreshBadges(); navigate('prescription');
-      render();
+      try {
+        const { data, error } = await sb.rpc('mf_reject_prescription_order', { p_request_id: el.dataset.rxReject });
+        if (error) throw error;
+        if (data !== true) throw new Error('This prescription is no longer assigned to your pharmacy.');
+        showToast('Prescription rejected. The next pharmacy has been notified.');
+        refreshBadges(); navigate('prescription');
+        render();
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Could not reject this prescription.', 'error');
+      }
     }));
     const active = list.find(r => r.id === state.rx.activeId);
     if (active && active.status === 'accepted') mountRxAddPanel(active);
