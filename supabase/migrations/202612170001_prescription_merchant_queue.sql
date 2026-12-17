@@ -195,6 +195,51 @@ using (
   or assigned_merchant_id in (select public.my_merchant_ids())
 );
 
+-- A merchant rejection releases the request immediately to the next pharmacy.
+create or replace function public.mf_reject_prescription_order(p_request_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+declare
+  v_mode text;
+  v_merchant_id bigint;
+  v_changed integer := 0;
+begin
+  select request_mode, assigned_merchant_id
+    into v_mode, v_merchant_id
+  from public.prescription_orders
+  where id = p_request_id
+  for update;
+
+  if v_merchant_id is null or not (v_merchant_id in (select public.my_merchant_ids())) then
+    return false;
+  end if;
+
+  update public.prescription_orders
+     set assignment_history = coalesce(assignment_history,'[]'::jsonb)
+           || jsonb_build_array(jsonb_build_object('merchant_id',assigned_merchant_id,'rejected_at',now())),
+         assigned_merchant_id = null,
+         assignment_expires_at = null,
+         status = case when request_mode = 'shop_only' then 'shop_unavailable' else 'queued' end
+   where id = p_request_id
+     and status = 'pending'
+     and assigned_merchant_id = v_merchant_id;
+
+  get diagnostics v_changed = row_count;
+  if v_changed <> 1 then return false; end if;
+
+  if v_mode = 'marketplace' then
+    perform public.mf_assign_next_prescription_merchant(p_request_id);
+  end if;
+  return true;
+end;
+$;
+
+revoke all on function public.mf_reject_prescription_order(uuid) from public, anon;
+grant execute on function public.mf_reject_prescription_order(uuid) to authenticated;
+
 -- The queue worker expires an unanswered assignment and advances only
 -- marketplace requests. Shop-only requests become expired, never re-routed.
 create or replace function public.mf_process_prescription_queue()
@@ -241,6 +286,7 @@ $$;
 
 revoke all on function public.mf_assign_next_prescription_merchant(uuid) from public, anon, authenticated;
 revoke all on function public.mf_process_prescription_queue() from public, anon, authenticated;
+revoke all on function public.mf_on_prescription_order_created() from public, anon, authenticated;
 revoke all on function public.mf_accept_prescription_order(uuid) from public, anon;
 grant execute on function public.mf_accept_prescription_order(uuid) to authenticated;
 
