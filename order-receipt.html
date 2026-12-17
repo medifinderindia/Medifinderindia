@@ -528,11 +528,27 @@ function renderVerifyPanel(){
 async function getSavedSignature(){
  if(!db||type!=='order')return '';
  try{
-   const s=await db.auth.getSession(),u=s&&s.data&&s.data.session?s.data.session.user:null;
-   if(!u)return '';
-   const f=['auth_user_id.eq.'+u.id];if(u.email)f.push('email.eq."'+u.email+'"');
-   const r=await db.from('merchants').select('signature_url').or(f.join(',')).order('id',{ascending:true}).limit(1);
-   return (r.data&&r.data[0]&&r.data[0].signature_url)||'';
+   const {data:sessionData,error:sessionError}=await db.auth.getSession();
+   if(sessionError)throw sessionError;
+   const u=sessionData?.session?.user;
+   if(!u?.id)return '';
+   // Match the signed-in merchant by immutable auth_user_id first. Email is only a legacy fallback.
+   let q=await db.from('merchants').select('signature_url,signature_status')
+     .eq('auth_user_id',u.id).not('signature_url','is',null).order('id',{ascending:false}).limit(1).maybeSingle();
+   if(q.error)throw q.error;
+   let row=q.data;
+   if(!row&&u.email){
+     q=await db.from('merchants').select('signature_url,signature_status')
+       .ilike('email',u.email).not('signature_url','is',null).order('id',{ascending:false}).limit(1).maybeSingle();
+     if(q.error)throw q.error;
+     row=q.data;
+   }
+   if(!row?.signature_url)return '';
+   if(String(row.signature_status||'').toLowerCase()!=='verified'){
+     console.warn('Saved receipt signature is present but has not been approved by Admin.');
+     return '';
+   }
+   return row.signature_url;
  }catch(e){console.warn('Saved signature unavailable',e);return ''}
 }
 function signatureToPng(url){
@@ -540,14 +556,25 @@ function signatureToPng(url){
    const im=new Image();im.crossOrigin='anonymous';
    im.onload=()=>{
      try{
-       const maxW=900,maxH=260,k=Math.min(maxW/im.naturalWidth,maxH/im.naturalHeight,1);
-       const w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k));
-       const c=document.createElement('canvas');c.width=w;c.height=h;
-       c.getContext('2d').drawImage(im,0,0,w,h);
-       res(c.toDataURL('image/png'));
+       // sign_invoice accepts PNG data URLs up to 200 KB. Compress by reducing pixel dimensions
+       // until the stored signature safely fits the database RPC limit.
+       let w=Math.min(720,im.naturalWidth||720),h=Math.max(1,Math.round(w*(im.naturalHeight||1)/(im.naturalWidth||1)));
+       if(h>220){w=Math.max(1,Math.round(w*220/h));h=220;}
+       let data='';
+       for(let attempt=0;attempt<8;attempt++){
+         const c=document.createElement('canvas');c.width=w;c.height=h;
+         const ctx=c.getContext('2d');
+         ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+         ctx.drawImage(im,0,0,w,h);
+         data=c.toDataURL('image/png');
+         if(data.length<=185000)break;
+         w=Math.max(120,Math.round(w*.78));h=Math.max(60,Math.round(h*.78));
+       }
+       if(!data||data.length>190000)throw new Error('Your saved signature image is too large to attach. Please upload a clearer, smaller signature image in Merchant Profile.');
+       res(data);
      }catch(e){rej(e)}
    };
-   im.onerror=()=>rej(new Error('image load failed'));
+   im.onerror=()=>rej(new Error('Saved signature image could not be loaded. Check the uploaded image URL and storage permissions.'));
    im.src=url;
  });
 }
@@ -555,7 +582,7 @@ async function offerSavedSignature(){
  const url=await getSavedSignature();
  const box=document.querySelector('#vpanel > .vbtns');
  if(!url||!box||$('vSaved'))return;
- const b=document.createElement('button');b.id='vSaved';b.className='vgo';b.type='button';b.textContent='🖼 Sign with my saved signature';
+ const b=document.createElement('button');b.id='vSaved';b.className='vgo';b.type='button';b.textContent='🖼 Use my saved KYC signature';
  box.insertBefore(b,$('vSg'));
  b.onclick=async()=>{
    if(!confirm('Sign and verify this invoice with your saved signature?'))return;
