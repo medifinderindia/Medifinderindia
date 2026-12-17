@@ -220,7 +220,7 @@ function setPrescriptionWaitingStatus(text) {
 function watchPendingPrescriptionOrder(id) {
     if (!supabase || !id) return;
     localStorage.setItem('medi_pending_rx_id', id);
-    setPrescriptionWaitingStatus('⏳ Waiting for a pharmacy to accept your prescription (5–10 min)...');
+    setPrescriptionWaitingStatus('⏳ Sending your prescription to one pharmacy at a time. Each pharmacy has 5 minutes to accept.');
     if (window._rxWatchChannel) { try { supabase.removeChannel(window._rxWatchChannel); } catch (e) {} }
     window._rxWatchChannel = supabase
         .channel('rx-order-' + id)
@@ -237,6 +237,14 @@ function watchPendingPrescriptionOrder(id) {
                     localStorage.setItem('medi_active_prescription', JSON.stringify(activePrescription));
                 }
                 renderPrescriptionWidgetState();
+            } else if (row.status === 'shop_unavailable') {
+                localStorage.removeItem('medi_pending_rx_id');
+                setPrescriptionWaitingStatus('This shop did not accept the request within 5 minutes. Please contact the shop or submit a general prescription request.');
+                showToast('This shop did not accept the prescription request.', 'warning');
+            } else if (row.status === 'awaiting_admin') {
+                setPrescriptionWaitingStatus('No eligible pharmacy is available right now. MediFinder support will review your request.');
+            } else if (row.status === 'queued') {
+                setPrescriptionWaitingStatus('Your request is being assigned to the next eligible pharmacy.');
             } else if (row.status === 'delivered') {
                 showToast("Your prescription order has been delivered!", "success");
                 localStorage.removeItem('medi_pending_rx_id');
