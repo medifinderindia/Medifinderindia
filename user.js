@@ -15697,44 +15697,74 @@ window.addEventListener("load", () => {
     window.openRefillMedicines = async function () {
         const body = mfAccountModal('Refill Medicines', '<p style="color:#667085;">Loading medicines from your previous orders…</p>');
         try {
-            const { data: auth } = await supabase.auth.getUser();
+            if (!supabase) throw new Error('Medicine service is temporarily unavailable.');
+            const { data: auth, error: authError } = await supabase.auth.getUser();
+            if (authError) throw authError;
             if (!auth?.user?.id) throw new Error('Please sign in to view refill medicines.');
             const uid = auth.user.id;
             const { data: orders, error } = await supabase.from('orders')
                 .select('id,order_id,items,items_text,status,delivered_at,created_at')
                 .or('customer_id.eq.' + uid + ',user_id.eq.' + uid)
-                .in('status', ['delivered','Delivered','completed','Completed'])
-                .order('created_at', { ascending: false }).limit(30);
+                .in('status', ['delivered','Delivered','DELIVERED','completed','Completed','COMPLETED'])
+                .order('created_at', { ascending: false }).limit(50);
             if (error) throw error;
-            const ids = new Set();
-            (orders || []).forEach(o => (Array.isArray(o.items) ? o.items : []).forEach(it => {
-                const id = Number(it.medicine_id || it.id || it.product_id);
-                if (Number.isSafeInteger(id) && id > 0) ids.add(id);
-            }));
-            if (!ids.size) { body.innerHTML = '<div style="text-align:center;padding:28px 8px;color:#667085;"><i class="fa-solid fa-prescription-bottle-medical" style="font-size:32px;"></i><h3 style="color:#202633;">No refill medicines found</h3><p>Medicines from completed orders will appear here when product details are available.</p><button type="button" onclick="document.getElementById(\'mf-account-tools-modal\')?.remove();window.navigateTo(\'home\')" style="background:#d92332;color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:700;">Browse Medicines</button></div>'; return; }
+
+            const orderIds = (orders || []).map(o => o.order_id).filter(Boolean);
+            const itemRows = [];
+            // order_items is the canonical line-item table. The JSON items fallback
+            // keeps compatibility with older orders that predate order_items.
+            if (orderIds.length) {
+                const { data: savedLines, error: lineError } = await supabase.from('order_items')
+                    .select('medicine_id,product_name,name,quantity,unit_price,price,product_image,image_url,merchant_id')
+                    .in('order_id', orderIds).limit(500);
+                if (!lineError && Array.isArray(savedLines)) itemRows.push(...savedLines);
+            }
+            (orders || []).forEach(o => {
+                let items = o.items;
+                if (typeof items === 'string') { try { items = JSON.parse(items); } catch (_) { items = []; } }
+                if (!Array.isArray(items) && items && typeof items === 'object') items = [items];
+                (Array.isArray(items) ? items : []).forEach(it => itemRows.push({
+                    medicine_id: it.medicine_id || it.product_id || it.id,
+                    product_name: it.product_name || it.name || it.title,
+                    quantity: it.quantity || it.qty || 1,
+                    unit_price: it.unit_price || it.price || it.selling_price,
+                    product_image: it.product_image || it.image_url || it.img,
+                    merchant_id: it.merchant_id || it.merchantId
+                }));
+            });
+
+            const ids = Array.from(new Set(itemRows.map(it => Number(it.medicine_id)).filter(id => Number.isSafeInteger(id) && id > 0)));
+            if (!ids.length) {
+                body.innerHTML = '<div style="text-align:center;padding:28px 8px;color:#667085;"><i class="fa-solid fa-prescription-bottle-medical" style="font-size:32px;"></i><h3 style="color:#202633;">No refill medicines found</h3><p>Medicines from delivered orders will appear here. If you recently received an order, refresh and try again.</p><button type="button" onclick="document.getElementById(\'mf-account-tools-modal\')?.remove();window.navigateTo(\'home\')" style="background:#d92332;color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:700;">Browse Medicines</button></div>';
+                return;
+            }
             const { data: meds, error: medError } = await supabase.from('medicines')
                 .select('id,product_name,name,selling_price,unit_price,mrp,image_url,merchant_id,is_rx,prescription_req,stock_qty,weight_kg,status')
-                .in('id', Array.from(ids));
+                .in('id', ids);
             if (medError) throw medError;
             const byId = new Map((meds || []).map(m => [Number(m.id),m]));
-            const seen = new Set();
-            const rows = [];
-            (orders || []).forEach(o => (Array.isArray(o.items) ? o.items : []).forEach(it => {
-                const id = Number(it.medicine_id || it.id || it.product_id), m = byId.get(id);
+            const seen = new Set(), rows = [];
+            itemRows.forEach(it => {
+                const id = Number(it.medicine_id), m = byId.get(id);
                 if (!m || seen.has(id)) return;
                 seen.add(id); rows.push(m);
-            }));
-            if (!rows.length) { body.innerHTML = '<p style="color:#667085;">Previously ordered medicines are currently unavailable or no longer listed.</p>'; return; }
+            });
+            if (!rows.length) {
+                body.innerHTML = '<p style="color:#667085;">Previously ordered medicines are currently unavailable or no longer listed.</p>';
+                return;
+            }
             body.innerHTML = rows.map(m => {
                 const name = m.product_name || m.name || 'Medicine';
                 const price = Number(m.selling_price ?? m.unit_price ?? m.mrp ?? 0);
-                const disabled = Number(m.stock_qty || 0) <= 0 || !['active','approved'].includes(String(m.status || '').toLowerCase());
-                return '<article style="display:flex;align-items:center;gap:12px;border:1px solid #e7eaf0;border-radius:14px;padding:12px;margin:0 0 10px;"><img src="' + mfEsc(m.image_url || 'favicon.png') + '" alt="" style="width:58px;height:58px;object-fit:contain;border-radius:10px;background:#f7f8fa;"><div style="min-width:0;flex:1;"><strong>' + mfEsc(name) + '</strong><p style="margin:5px 0;color:#667085;">₹' + price.toFixed(2) + (m.is_rx || String(m.prescription_req).toLowerCase()==='yes' ? ' · Prescription required' : '') + '</p><button type="button" data-refill-id="' + Number(m.id) + '" ' + (disabled ? 'disabled' : '') + ' style="border:0;border-radius:10px;padding:9px 13px;background:' + (disabled ? '#e5e7eb' : '#d92332') + ';color:' + (disabled ? '#667085' : '#fff') + ';font-weight:700;">' + (disabled ? 'Currently unavailable' : 'Order again') + '</button></div></article>';
+                const availableStatus = ['active','approved'].includes(String(m.status || '').toLowerCase());
+                const disabled = Number(m.stock_qty || 0) <= 0 || !availableStatus;
+                const isRx = !!m.is_rx || String(m.prescription_req || '').toLowerCase() === 'yes';
+                return '<article style="display:flex;align-items:center;gap:12px;border:1px solid #e7eaf0;border-radius:14px;padding:12px;margin:0 0 10px;"><img src="' + mfEsc(m.image_url || 'favicon.png') + '" alt="" style="width:58px;height:58px;object-fit:contain;border-radius:10px;background:#f7f8fa;"><div style="min-width:0;flex:1;"><strong>' + mfEsc(name) + '</strong><p style="margin:5px 0;color:#667085;">₹' + price.toFixed(2) + (isRx ? ' · Prescription required' : '') + '</p><button type="button" data-refill-id="' + Number(m.id) + '" ' + (disabled ? 'disabled' : '') + ' style="border:0;border-radius:10px;padding:9px 13px;background:' + (disabled ? '#e5e7eb' : '#d92332') + ';color:' + (disabled ? '#667085' : '#fff') + ';font-weight:700;">' + (disabled ? 'Currently unavailable' : 'Order again') + '</button></div></article>';
             }).join('');
             body.querySelectorAll('[data-refill-id]').forEach(btn => btn.addEventListener('click', () => {
                 const m = byId.get(Number(btn.dataset.refillId));
                 if (!m || btn.disabled) return;
-                const item = { id:m.id, name:m.product_name || m.name || 'Medicine', price:Number(m.selling_price ?? m.unit_price ?? m.mrp ?? 0), mrp:Number(m.mrp ?? m.selling_price ?? m.unit_price ?? 0), img:m.image_url || '', merchantId:m.merchant_id, isRx:!!m.is_rx || String(m.prescription_req).toLowerCase()==='yes', weightKg:Number(m.weight_kg || 0.5) };
+                const item = { id:m.id, name:m.product_name || m.name || 'Medicine', price:Number(m.selling_price ?? m.unit_price ?? m.mrp ?? 0), mrp:Number(m.mrp ?? m.selling_price ?? m.unit_price ?? 0), img:m.image_url || '', merchantId:m.merchant_id, isRx:!!m.is_rx || String(m.prescription_req || '').toLowerCase()==='yes', weightKg:Number(m.weight_kg || 0.5) };
                 if (typeof window.addToCart === 'function') { window.addToCart(item); showToast('Medicine added to your cart.', 'success'); }
                 else showToast('Please open the medicine shop to order this item.', 'error');
             }));
