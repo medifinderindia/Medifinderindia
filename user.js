@@ -15496,3 +15496,99 @@ window.addEventListener("load", () => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkReturnedDoctorDraft);
   else checkReturnedDoctorDraft();
 })();
+
+
+/* Customer account: refund visibility and medicine refill shortcuts. */
+(function () {
+    'use strict';
+    function mfAccountModal(title, body) {
+        document.getElementById('mf-account-tools-modal')?.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'mf-account-tools-modal';
+        wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:10050;display:flex;align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box;';
+        wrap.innerHTML = '<section style="width:100%;max-width:560px;max-height:82vh;overflow:auto;background:#fff;border-radius:22px;padding:20px;box-sizing:border-box;color:#202633;"><header style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;"><h2 style="font-size:19px;margin:0;">' + mfEsc(title) + '</h2><button type="button" id="mf-account-tools-close" aria-label="Close" style="border:0;background:#f1f3f5;border-radius:50%;width:36px;height:36px;font-size:20px;">×</button></header><div id="mf-account-tools-body">' + body + '</div></section>';
+        document.body.appendChild(wrap);
+        wrap.querySelector('#mf-account-tools-close').onclick = () => wrap.remove();
+        wrap.addEventListener('click', e => { if (e.target === wrap) wrap.remove(); });
+        return wrap.querySelector('#mf-account-tools-body');
+    }
+    function mfBusinessDaysFrom(value, days) {
+        const d = new Date(value || Date.now());
+        if (isNaN(d.getTime())) return null;
+        let n = 0;
+        while (n < days) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) n++; }
+        return d;
+    }
+    function mfDate(value) {
+        if (!value) return 'Not available';
+        const d = new Date(value);
+        return isNaN(d.getTime()) ? 'Not available' : d.toLocaleDateString('en-IN', {day:'numeric',month:'short',year:'numeric'});
+    }
+    window.openMyRefunds = async function () {
+        const body = mfAccountModal('My Refunds', '<p style="color:#667085;">Loading your refund history…</p>');
+        try {
+            const { data: auth } = await supabase.auth.getUser();
+            if (!auth?.user?.id) throw new Error('Please sign in to view refunds.');
+            const { data, error } = await supabase.from('returns')
+                .select('id,order_id,medicine_name,quantity,status,refund_amount,refund_actual_amount,refund_status,refund_method,refund_processed_at,refund_reference,updated_at,created_at')
+                .eq('customer_id', auth.user.id)
+                .order('created_at', { ascending: false }).limit(50);
+            if (error) throw error;
+            if (!data?.length) { body.innerHTML = '<div style="text-align:center;padding:28px 8px;color:#667085;"><i class="fa-solid fa-wallet" style="font-size:32px;"></i><h3 style="color:#202633;">No refunds yet</h3><p>Your eligible return or cancellation refunds will appear here.</p></div>'; return; }
+            body.innerHTML = data.map(r => {
+                const status = String(r.refund_status || r.status || 'pending').replace(/_/g,' ');
+                const amount = Number(r.refund_actual_amount ?? r.refund_amount ?? 0);
+                const base = r.updated_at || r.created_at;
+                const estimated = /approved|processing|pending_transfer/i.test(status) && !r.refund_processed_at ? mfBusinessDaysFrom(base, 7) : null;
+                const estimateText = r.refund_processed_at ? 'Credited / processed: ' + mfDate(r.refund_processed_at) : estimated ? 'Estimated credit by: ' + mfDate(estimated) + ' (up to 7 business days; bank timing may vary)' : 'Credit date will appear after the refund is approved.';
+                return '<article style="border:1px solid #e7eaf0;border-radius:14px;padding:14px;margin:0 0 12px;"><div style="display:flex;justify-content:space-between;gap:10px;"><strong>' + mfEsc(r.medicine_name || ('Order ' + (r.order_id || ''))) + '</strong><strong>₹' + amount.toFixed(2) + '</strong></div><p style="margin:7px 0;color:#667085;font-size:13px;">Order: ' + mfEsc(r.order_id || '—') + ' · Qty: ' + Number(r.quantity || 1) + '</p><p style="margin:4px 0;text-transform:capitalize;font-weight:700;color:#b45309;">' + mfEsc(status) + '</p><p style="margin:6px 0 0;font-size:12px;color:#667085;">' + mfEsc(estimateText) + '</p>' + (r.refund_reference ? '<p style="margin:5px 0 0;font-size:12px;color:#667085;">Reference: ' + mfEsc(r.refund_reference) + '</p>' : '') + '</article>';
+            }).join('');
+        } catch (e) { body.innerHTML = '<p style="color:#b42318;">' + mfEsc(e.message || 'Could not load refunds.') + '</p>'; }
+    };
+    window.openRefillMedicines = async function () {
+        const body = mfAccountModal('Refill Medicines', '<p style="color:#667085;">Loading medicines from your previous orders…</p>');
+        try {
+            const { data: auth } = await supabase.auth.getUser();
+            if (!auth?.user?.id) throw new Error('Please sign in to view refill medicines.');
+            const uid = auth.user.id;
+            const { data: orders, error } = await supabase.from('orders')
+                .select('id,order_id,items,items_text,status,delivered_at,created_at')
+                .or('customer_id.eq.' + uid + ',user_id.eq.' + uid)
+                .in('status', ['delivered','Delivered','completed','Completed'])
+                .order('created_at', { ascending: false }).limit(30);
+            if (error) throw error;
+            const ids = new Set();
+            (orders || []).forEach(o => (Array.isArray(o.items) ? o.items : []).forEach(it => {
+                const id = Number(it.medicine_id || it.id || it.product_id);
+                if (Number.isSafeInteger(id) && id > 0) ids.add(id);
+            }));
+            if (!ids.size) { body.innerHTML = '<div style="text-align:center;padding:28px 8px;color:#667085;"><i class="fa-solid fa-prescription-bottle-medical" style="font-size:32px;"></i><h3 style="color:#202633;">No refill medicines found</h3><p>Medicines from completed orders will appear here when product details are available.</p><button type="button" onclick="document.getElementById(\'mf-account-tools-modal\')?.remove();window.navigateTo(\'home\')" style="background:#d92332;color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:700;">Browse Medicines</button></div>'; return; }
+            const { data: meds, error: medError } = await supabase.from('medicines')
+                .select('id,product_name,name,selling_price,unit_price,mrp,image_url,merchant_id,is_rx,prescription_req,stock_qty,weight_kg,status')
+                .in('id', Array.from(ids));
+            if (medError) throw medError;
+            const byId = new Map((meds || []).map(m => [Number(m.id),m]));
+            const seen = new Set();
+            const rows = [];
+            (orders || []).forEach(o => (Array.isArray(o.items) ? o.items : []).forEach(it => {
+                const id = Number(it.medicine_id || it.id || it.product_id), m = byId.get(id);
+                if (!m || seen.has(id)) return;
+                seen.add(id); rows.push(m);
+            }));
+            if (!rows.length) { body.innerHTML = '<p style="color:#667085;">Previously ordered medicines are currently unavailable or no longer listed.</p>'; return; }
+            body.innerHTML = rows.map(m => {
+                const name = m.product_name || m.name || 'Medicine';
+                const price = Number(m.selling_price ?? m.unit_price ?? m.mrp ?? 0);
+                const disabled = Number(m.stock_qty || 0) <= 0 || !['active','approved'].includes(String(m.status || '').toLowerCase());
+                return '<article style="display:flex;align-items:center;gap:12px;border:1px solid #e7eaf0;border-radius:14px;padding:12px;margin:0 0 10px;"><img src="' + mfEsc(m.image_url || 'favicon.png') + '" alt="" style="width:58px;height:58px;object-fit:contain;border-radius:10px;background:#f7f8fa;"><div style="min-width:0;flex:1;"><strong>' + mfEsc(name) + '</strong><p style="margin:5px 0;color:#667085;">₹' + price.toFixed(2) + (m.is_rx || String(m.prescription_req).toLowerCase()==='yes' ? ' · Prescription required' : '') + '</p><button type="button" data-refill-id="' + Number(m.id) + '" ' + (disabled ? 'disabled' : '') + ' style="border:0;border-radius:10px;padding:9px 13px;background:' + (disabled ? '#e5e7eb' : '#d92332') + ';color:' + (disabled ? '#667085' : '#fff') + ';font-weight:700;">' + (disabled ? 'Currently unavailable' : 'Order again') + '</button></div></article>';
+            }).join('');
+            body.querySelectorAll('[data-refill-id]').forEach(btn => btn.addEventListener('click', () => {
+                const m = byId.get(Number(btn.dataset.refillId));
+                if (!m || btn.disabled) return;
+                const item = { id:m.id, name:m.product_name || m.name || 'Medicine', price:Number(m.selling_price ?? m.unit_price ?? m.mrp ?? 0), mrp:Number(m.mrp ?? m.selling_price ?? m.unit_price ?? 0), img:m.image_url || '', merchantId:m.merchant_id, isRx:!!m.is_rx || String(m.prescription_req).toLowerCase()==='yes', weightKg:Number(m.weight_kg || 0.5) };
+                if (typeof window.addToCart === 'function') { window.addToCart(item); showToast('Medicine added to your cart.', 'success'); }
+                else showToast('Please open the medicine shop to order this item.', 'error');
+            }));
+        } catch (e) { body.innerHTML = '<p style="color:#b42318;">' + mfEsc(e.message || 'Could not load refill medicines.') + '</p>'; }
+    };
+})();
