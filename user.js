@@ -1172,7 +1172,7 @@ async function renderShopInfoCard(m, merchantId) {
             navigateTo('home');
             setTimeout(() => {
                 document.querySelector('.prescription-upload-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                showToast(`Upload your prescription — we'll prioritize ${m.shop_name || 'this pharmacy'}.`, 'info');
+                showToast(`Upload your prescription — it will be sent only to ${m.shop_name || 'this pharmacy'}.`, 'info');
             }, 300);
         };
     }
@@ -2300,6 +2300,7 @@ async function openPrescriptionPhoneConfirmSheet(prescriptionUrl) {
         document.head.appendChild(style);
     }
     const refNo = 'RX-' + Date.now().toString().slice(-8);
+    const isShopOnlyRx = !!localStorage.getItem('medi_rx_target_merchant');
     let popup = document.createElement('div');
     popup.className = "modal active";
     popup.style.cssText = `position:fixed;top:0;left:0;width:100%;height:100vh;background:rgba(0,0,0,0.6);display:flex;justify-content:center;align-items:flex-end;z-index:10000;`;
@@ -2315,7 +2316,7 @@ async function openPrescriptionPhoneConfirmSheet(prescriptionUrl) {
             ${rxState.hasAddr ? '' : rxAddressFieldsHTML()}
             <div style="display:flex;gap:10px;margin-top:15px;">
                 <button id="cancel-presc" style="flex:1;padding:10px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer;">Cancel</button>
-                <button id="submit-presc-phone" style="flex:1;padding:10px;border-radius:8px;border:none;background:#1E9E6B;color:#fff;cursor:pointer;font-weight:600;">Send to Nearby Pharmacies</button>
+                <button id="submit-presc-phone" style="flex:1;padding:10px;border-radius:8px;border:none;background:#1E9E6B;color:#fff;cursor:pointer;font-weight:600;"\u003e${isShopOnlyRx ? 'Send to This Shop Only' : 'Send Prescription Request'}</button>
             </div>
         </div>
     `;
@@ -9623,7 +9624,7 @@ async function sendRxToPharmaciesWithContact(prescriptionUrl, medicines) {
         phone = got.phone; address = got.address;
     }
     const rxId = await broadcastPrescriptionToNearbyPharmacies(prescriptionUrl, medicines || [], phone, address);
-    if (rxId) showToast("Sent to nearby pharmacies! Waiting for acceptance (5–10 min)...", "success");
+    if (rxId) showToast("Prescription request sent. Waiting for pharmacy review.", "success");
     return rxId;
 }
 
