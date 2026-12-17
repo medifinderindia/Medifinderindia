@@ -5066,9 +5066,11 @@ function renderCartPage() {
         const isRxItem = item.isRx === true || item.isRx === 'true';
         const rxBlocked = isRxItem && !item.rxUploaded;
         const rxBadge = isRxItem
-            ? (rxBlocked
-                ? '<span class="cart-item-rx" style="background:#fff0f0;color:#ff4d4d;border:1px solid #ff4d4d;border-radius:6px;padding:2px 6px;font-size:0.7rem;margin-left:6px;"><i class="fa-solid fa-triangle-exclamation"></i> Rx</span>'
-                : '<span class="cart-item-rx" style="background:#f0fff5;color:#1E9E6B;border:1px solid #1E9E6B;border-radius:6px;padding:2px 6px;font-size:0.7rem;margin-left:6px;"><i class="fa-solid fa-circle-check"></i> Rx Verified</span>')
+            ? (item.rxVerified
+                ? '<span class="cart-item-rx" style="background:#f0fff5;color:#1E9E6B;border:1px solid #1E9E6B;border-radius:6px;padding:2px 6px;font-size:0.7rem;margin-left:6px;"><i class="fa-solid fa-circle-check"></i> Rx Verified</span>'
+                : item.rxUploaded
+                    ? '<span class="cart-item-rx" style="background:#fff7e6;color:#a15c00;border:1px solid #e9a23b;border-radius:6px;padding:2px 6px;font-size:0.7rem;margin-left:6px;"><i class="fa-solid fa-clock"></i> Under Review</span>'
+                    : '<span class="cart-item-rx" style="background:#fff0f0;color:#ff4d4d;border:1px solid #ff4d4d;border-radius:6px;padding:2px 6px;font-size:0.7rem;margin-left:6px;"><i class="fa-solid fa-triangle-exclamation"></i> Rx</span>')
             : '';
         const rxTick = (isRxItem && item.rxVerified) ? '<span class="cart-item-rx-tick" style="position:absolute;bottom:-4px;right:-4px;background:#1E9E6B;color:#fff;border-radius:50%;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:0.65rem;border:2px solid #fff;"><i class="fa-solid fa-check"></i></span>' : '';
         const uploadRow = rxBlocked ? `
