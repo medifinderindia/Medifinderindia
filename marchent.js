@@ -5911,6 +5911,9 @@ console.log("marchent.js v15 loaded");
       d.bank = { ...d.bank, accountNumber: fd.get('accountNumber').trim(), ifsc: fd.get('ifsc').trim().toUpperCase(), upi: fd.get('upi').trim() };
       if (file) { state.wizard.files.bank = file; d.bank.doc = d.bank.doc || 'pending-upload'; }
       if (!state.wizard.files.bank && !d.bank.doc) { showToast('Upload your bank passbook / cancelled cheque', 'error'); return false; }
+    } else if (s === 'review') {
+      d.agreementAccepted = fd.get('pharmacyAgreementAccepted') === 'on';
+      if (requiresPharmacyAgreement(d.category) && !d.agreementAccepted) { showToast('Please accept the Pharmacy Partnership Agreement to continue.', 'error'); return false; }
     }
     return true;
   }
