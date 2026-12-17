@@ -9220,24 +9220,53 @@ function setupProfilePageModules() {
             const uid = await getCurrentAuthUserId();
             if (!uid) { showToast("Please log in to save an address.", "error"); return; }
 
-            const payload = { user_id: uid, tag, name, phone, address1: house, address2: line2 || null, landmark: landmark || null, city, state, pincode, is_default: isDefault };
+            if (!/^[6-9]\\d{9}$/.test(phone.replace(/\\D/g, ''))) {
+                if (statusMsg) { statusMsg.style.color = '#ff4d4d'; statusMsg.innerText = '❌ Enter a valid 10-digit Indian mobile number.'; }
+                return;
+            }
+            const normalizedPhone = phone.replace(/\\D/g, '').slice(-10);
+            const payload = { user_id: uid, tag, name, phone: normalizedPhone, address1: house, address2: line2 || null, landmark: landmark || null, city, state, pincode, is_default: isDefault };
 
             try {
-                // Only one address can be default — clear the flag on the others first
+                // Only one address can be default — clear the flag on the others first.
                 if (isDefault) {
-                    await supabase.from('user_addresses').update({ is_default: false }).eq('user_id', uid);
+                    const { error: clearError } = await supabase.from('user_addresses').update({ is_default: false }).eq('user_id', uid);
+                    if (clearError) throw clearError;
                 }
+                let savedAddress, addressError;
                 if (editingId) {
-                    await supabase.from('user_addresses').update(payload).eq('id', editingId);
+                    const result = await supabase.from('user_addresses').update(payload).eq('id', editingId).eq('user_id', uid).select('*').single();
+                    savedAddress = result.data; addressError = result.error;
                 } else {
-                    await supabase.from('user_addresses').insert([payload]);
+                    const result = await supabase.from('user_addresses').insert([payload]).select('*').single();
+                    savedAddress = result.data; addressError = result.error;
                 }
+                if (addressError || !savedAddress) throw addressError || new Error('Address was not saved.');
+
+                // Keep one canonical customer phone/name/address on the profile as well.
+                // Auth UID is the stable key; email-only upserts can fail when profiles.id is required.
+                const { data: { user: authUser } } = await supabase.auth.getUser();
+                if (authUser?.id) {
+                    const profilePayload = {
+                        id: authUser.id,
+                        email: authUser.email || null,
+                        phone: normalizedPhone,
+                        full_name: name,
+                        address: [house, line2, landmark, city, state, pincode].filter(Boolean).join(', '),
+                        city, state, pincode,
+                        updated_at: new Date().toISOString()
+                    };
+                    const { error: profileError } = await supabase.from('profiles').upsert(profilePayload, { onConflict: 'id' });
+                    if (profileError) console.warn('[Profile] address saved, profile phone sync failed:', profileError);
+                }
+                localStorage.setItem('medi_last_phone', normalizedPhone);
+                localStorage.setItem('medi_verified_address', [house, line2, city, pincode].filter(Boolean).join(', '));
             } catch (e) {
                 showToast("Failed to save address: " + (e.message || e), "error");
                 return;
             }
 
-            if (statusMsg) { statusMsg.style.color = '#1E9E6B'; statusMsg.innerText = '✓ Address saved!'; }
+            if (statusMsg) { statusMsg.style.color = '#1E9E6B'; statusMsg.innerText = '✓ Address and customer phone saved!'; }
             resetAddressForm();
             await loadSavedAddresses();
             showToast(editingId ? "Address updated!" : "Address saved!", "success");
