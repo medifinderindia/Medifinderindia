@@ -7429,7 +7429,7 @@ window.openOrderDetailModal = async function (orderId) {
           <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
             ${showTrack ? `<button type="button" id="od-track-btn" style="flex:1;min-width:100px;background:#1c82aa;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;">Track</button>` : ''}
             ${(s === 'delivered' && !isRx) ? `<button type="button" id="od-reorder-btn" style="flex:1;min-width:100px;background:#D6334A;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-rotate-right"></i> Buy Again</button>` : ''}
-            ${showInvoice ? `<button type="button" id="od-invoice-btn" style="flex:1;min-width:100px;background:#57606f;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-file-invoice"></i> Invoice</button>` : ''}
+            ${order.rider_id && !order.courier_provider ? `<button type="button" id="od-call-rider-btn" style="flex:1;min-width:140px;background:#16834a;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-phone"></i> Call Delivery Partner</button>` : ''}
             ${showOtp ? `<button type="button" id="od-otp-btn" style="flex:1;min-width:100px;background:#1E9E6B;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;">View OTP</button>` : ''}
             ${canCancel ? `<button type="button" id="od-cancel-btn" style="flex:1;min-width:100px;background:#ff4d4d;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;">Cancel</button>` : ''}
             ${canReturnOrExchange && !existingReturn ? `<button type="button" id="od-return-btn" style="flex:1;min-width:100px;background:#D6334A;color:#fff;border:none;padding:10px;border-radius:10px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fa-solid fa-rotate-left"></i> ${returnInfo.eligible && returnInfo.exchangeEligible ? 'Return / Exchange' : (returnInfo.eligible ? 'Return' : 'Exchange')}</button>` : ''}
@@ -7613,10 +7613,15 @@ window.openOrderDetailModal = async function (orderId) {
             const reorderBtn = document.getElementById('od-reorder-btn');
             if (reorderBtn) reorderBtn.addEventListener('click', () => window.buyAgainFromOrder(id, reorderBtn));
         }
-        if (showInvoice) {
-            const invoiceBtn = document.getElementById('od-invoice-btn');
-            if (invoiceBtn) invoiceBtn.addEventListener('click', () => window.openOrderInvoice(id, order.merchant_id || ''));
-        }
+        const callRiderBtn = document.getElementById('od-call-rider-btn');
+        if (callRiderBtn) callRiderBtn.addEventListener('click', async () => {
+            try {
+                const { data: rider, error } = await supabase.from('riders').select('phone').eq('id', order.rider_id).maybeSingle();
+                const phone = String(rider?.phone || '').replace(/[^+0-9]/g, '');
+                if (error || !phone) { showToast('Delivery partner phone number is not available yet.', 'info'); return; }
+                window.location.href = 'tel:' + phone;
+            } catch (e) { showToast('Could not load delivery partner contact.', 'error'); }
+        });
         if (showOtp) {
             const otpBtn = document.getElementById('od-otp-btn');
             if (otpBtn) otpBtn.addEventListener('click', () => window.openDeliveryBoyVerificationModal(id, isRx));
