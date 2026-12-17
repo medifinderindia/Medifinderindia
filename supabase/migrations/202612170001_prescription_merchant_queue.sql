@@ -126,6 +126,28 @@ begin
 end;
 $$;
 
+-- Automatically place newly uploaded prescriptions into the merchant queue.
+-- A shop-specific request must provide requested_shop_id before insert.
+create or replace function public.mf_on_prescription_order_created()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+begin
+  if new.request_mode = 'shop_only' and new.requested_shop_id is null then
+    raise exception 'A shop must be selected for a shop-only prescription request';
+  end if;
+  perform public.mf_assign_next_prescription_merchant(new.id);
+  return new;
+end;
+$;
+
+drop trigger if exists mf_prescription_order_queue_insert on public.prescription_orders;
+create trigger mf_prescription_order_queue_insert
+after insert on public.prescription_orders
+for each row execute function public.mf_on_prescription_order_created();
+
 -- Only the currently assigned merchant may accept; a conditional update makes
 -- simultaneous acceptance attempts race-safe.
 create or replace function public.mf_accept_prescription_order(p_request_id uuid)
@@ -135,7 +157,7 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_accepted boolean := false;
+  v_accepted_count integer := 0;
 begin
   update public.prescription_orders p
      set status = 'accepted',
@@ -147,8 +169,8 @@ begin
      and p.status = 'pending'
      and p.assignment_expires_at > now();
 
-  get diagnostics v_accepted = row_count;
-  return v_accepted;
+  get diagnostics v_accepted_count = row_count;
+  return v_accepted_count = 1;
 end;
 $$;
 
