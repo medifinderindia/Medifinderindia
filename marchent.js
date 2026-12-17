@@ -1034,12 +1034,12 @@ console.log("marchent.js v15 loaded");
       const docs = {};
       const cat = catInfo(d.category);
       const pharmacyAgreementRequired = requiresPharmacyAgreement(d.category);
-      if (pharmacyAgreementRequired && !d.agreementAccepted) throw new Error('Please read and accept the Pharmacy Partnership Agreement before submitting KYC.');
+      if (pharmacyAgreementRequired && !d.agreementAccepted) throw new Error('Please read and accept the Merchant Terms & Privacy before submitting KYC.');
       let agreementAcceptedAt = cur.agreement_accepted_at || null;
       if (pharmacyAgreementRequired) {
         const { data: authData } = await sb.auth.getSession();
         const authUserId = authData && authData.session && authData.session.user ? authData.session.user.id : (cur.auth_user_id || cur.user_id);
-        if (!authUserId) throw new Error('Please sign in again to record the Pharmacy Partnership Agreement acceptance.');
+        if (!authUserId) throw new Error('Please sign in again to record the Merchant Terms & Privacy acceptance.');
         const { data: existingAcceptance, error: acceptanceReadError } = await sb.from('partner_policy_acceptances').select('id,accepted_at').eq('partner_type','merchant').eq('partner_id',String(mid)).eq('terms_version',PHARMACY_AGREEMENT_VERSION).limit(1);
         if (acceptanceReadError) throw acceptanceReadError;
         if (existingAcceptance && existingAcceptance.length) agreementAcceptedAt = existingAcceptance[0].accepted_at;
@@ -5823,7 +5823,7 @@ console.log("marchent.js v15 loaded");
       </div>
       <p style="font-size:12.5px;color:var(--ink-500)">By submitting, your business details are locked until our team completes verification.</p>
       <p style="font-size:12.5px;color:var(--ink-500);margin-top:6px">By submitting you agree to our <a href="${esc(TERMS_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Terms &amp; Conditions</a> and <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Privacy Policy</a>.</p>
-      ${requiresPharmacyAgreement(d.category) ? `<div class="review-block"><h4>Pharmacy Partnership Agreement</h4><p>Version ${PHARMACY_AGREEMENT_VERSION}</p><a href="pharmacy-partnership-agreement.html" target="_blank" rel="noopener">Read full agreement</a><label class="field checkbox-field"><input type="checkbox" name="pharmacyAgreementAccepted" ${d.agreementAccepted ? 'checked' : ''} required><span>I am authorised to accept and agree to the Pharmacy Partnership Agreement.</span></label></div>` : ''}`;
+      ${requiresPharmacyAgreement(d.category) ? `<div class="review-block"><h4>Merchant Terms & Privacy</h4><p>Version ${PHARMACY_AGREEMENT_VERSION}</p><a href="marchentt_c.html#terms" target="_blank" rel="noopener">Review Terms & Privacy above</a><label class="field checkbox-field"><input type="checkbox" name="pharmacyAgreementAccepted" ${d.agreementAccepted ? 'checked' : ''} required><span>I am authorised to accept the Merchant Terms & Conditions and Merchant Privacy Policy on behalf of this business.</span></label></div>` : ''}`;
   }
 
   function validateIdNumber(type, num) {
@@ -5915,7 +5915,7 @@ console.log("marchent.js v15 loaded");
       if (!state.wizard.files.bank && !d.bank.doc) { showToast('Upload your bank passbook / cancelled cheque', 'error'); return false; }
     } else if (s === 'review') {
       d.agreementAccepted = fd.get('pharmacyAgreementAccepted') === 'on';
-      if (requiresPharmacyAgreement(d.category) && !d.agreementAccepted) { showToast('Please accept the Pharmacy Partnership Agreement to continue.', 'error'); return false; }
+      if (requiresPharmacyAgreement(d.category) && !d.agreementAccepted) { showToast('Please accept the Merchant Terms & Privacy to continue.', 'error'); return false; }
     }
     return true;
   }
