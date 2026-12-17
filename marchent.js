@@ -617,9 +617,10 @@ console.log("marchent.js v15 loaded");
   }
 
   const TERMS_URL = 'marchentt_c.html#terms';       // Terms & Conditions (marchentt_c.html)
-  const PHARMACY_AGREEMENT_VERSION = 'pharmacy-partnership-2026-12-17-v1';
+  const PHARMACY_AGREEMENT_VERSION = 'merchant-terms-2026-12-17-v2';
   const requiresPharmacyAgreement = (category) => /pharmacy|medical store|retail pharmacy/i.test(String(category || ''));
-  const PRIVACY_URL = 'marchentt_c.html#privacy';   // Privacy Policy (same page)
+  const PRIVACY_URL = 'marchentt_c.html#privacy';   // Merchant Privacy Policy (same page)
+  const MERCHANT_PRIVACY_VERSION = 'merchant-privacy-2026-12-17-v2';
   const RATE_PER_DAY = 10;                          // ₹ per product per day — Featured / Promote
   const PROMO_FAR_END = '2099-12-31T23:59:59.000Z';   // "no end date"
   const SETTINGS_KEY = 'mf_merchant_settings';
@@ -1043,7 +1044,7 @@ console.log("marchent.js v15 loaded");
         if (acceptanceReadError) throw acceptanceReadError;
         if (existingAcceptance && existingAcceptance.length) agreementAcceptedAt = existingAcceptance[0].accepted_at;
         else {
-          const { data: insertedAcceptance, error: acceptanceInsertError } = await sb.from('partner_policy_acceptances').insert({auth_user_id:authUserId,partner_type:'merchant',partner_id:String(mid),terms_version:PHARMACY_AGREEMENT_VERSION,privacy_version:'privacy-2026-12-08',acceptance_source:'merchant_pharmacy_partnership_kyc'}).select('accepted_at').single();
+          const { data: insertedAcceptance, error: acceptanceInsertError } = await sb.from('partner_policy_acceptances').insert({auth_user_id:authUserId,partner_type:'merchant',partner_id:String(mid),terms_version:PHARMACY_AGREEMENT_VERSION,privacy_version:MERCHANT_PRIVACY_VERSION,acceptance_source:'merchant_terms_and_privacy_kyc'}).select('accepted_at').single();
           if (acceptanceInsertError) throw acceptanceInsertError;
           agreementAcceptedAt = insertedAcceptance.accepted_at;
         }
