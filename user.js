@@ -11243,7 +11243,7 @@ async function loadMyCouponsAndOffers() {
         home: 'page-home', shops: 'page-shops', order: 'page-order', cart: 'page-cart', profile: 'page-profile', notification: 'page-notification',
         'lab-test': 'page-lab-test', 'doctor-consult': 'page-doctor-consult', 'nurse-booking': 'page-nurse-booking', 'ambulance': 'page-ambulance', 'tablet-coin': 'page-tablet-coin',
         'product-detail': 'page-product-detail', 'shop-detail': 'page-shop-detail',
-        'prescriptions': 'page-prescriptions', 'campaign': 'page-campaign'    };
+        'prescriptions': 'page-prescriptions', 'campaign': 'page-campaign', 'my-refunds': 'page-my-refunds', 'refill-medicines': 'page-refill-medicines'    };
 
     function setActiveNavIcon(page) {
         document.querySelectorAll('#bottom-nav .nav-item, #mf-user-desktop-nav .mf-dnav-btn[data-page]').forEach(function (item) {
@@ -15650,16 +15650,22 @@ window.addEventListener("load", () => {
 /* Customer account: refund visibility and medicine refill shortcuts. */
 (function () {
     'use strict';
-    function mfAccountModal(title, body) {
-        document.getElementById('mf-account-tools-modal')?.remove();
-        const wrap = document.createElement('div');
-        wrap.id = 'mf-account-tools-modal';
-        wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:10050;display:flex;align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box;';
-        wrap.innerHTML = '<section style="width:100%;max-width:560px;max-height:82vh;overflow:auto;background:#fff;border-radius:22px;padding:20px;box-sizing:border-box;color:#202633;"><header style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;"><h2 style="font-size:19px;margin:0;">' + mfEsc(title) + '</h2><button type="button" id="mf-account-tools-close" aria-label="Close" style="border:0;background:#f1f3f5;border-radius:50%;width:36px;height:36px;font-size:20px;">×</button></header><div id="mf-account-tools-body">' + body + '</div></section>';
-        document.body.appendChild(wrap);
-        wrap.querySelector('#mf-account-tools-close').onclick = () => wrap.remove();
-        wrap.addEventListener('click', e => { if (e.target === wrap) wrap.remove(); });
-        return wrap.querySelector('#mf-account-tools-body');
+    function mfAccountModal(pageKey, title, body) {
+        const pageId = pageKey === 'my-refunds' ? 'page-my-refunds' : 'page-refill-medicines';
+        let page = document.getElementById(pageId);
+        if (!page) {
+            page = document.createElement('section');
+            page.id = pageId;
+            page.className = 'app-page';
+            page.setAttribute('data-page', pageKey);
+            page.innerHTML = '<main class="main-content-scrollable" style="min-height:100vh;background:#f7f8fa;padding:16px 14px 100px;box-sizing:border-box;"><header style="display:flex;align-items:center;gap:12px;padding:8px 0 18px;"><button type="button" class="mf-account-page-back" aria-label="Back" style="width:40px;height:40px;border:0;border-radius:50%;background:#fff;color:#202633;font-size:20px;">←</button><h1 class="mf-account-page-title" style="font-size:21px;margin:0;color:#202633;"></h1></header><div class="mf-account-page-body"></div></main>';
+            document.body.appendChild(page);
+            page.querySelector('.mf-account-page-back').addEventListener('click', () => window.navigateTo('profile'));
+        }
+        page.querySelector('.mf-account-page-title').textContent = title;
+        page.querySelector('.mf-account-page-body').innerHTML = body;
+        window.navigateTo(pageKey);
+        return page.querySelector('.mf-account-page-body');
     }
     function mfBusinessDaysFrom(value, days) {
         const d = new Date(value || Date.now());
@@ -15674,7 +15680,7 @@ window.addEventListener("load", () => {
         return isNaN(d.getTime()) ? 'Not available' : d.toLocaleDateString('en-IN', {day:'numeric',month:'short',year:'numeric'});
     }
     window.openMyRefunds = async function () {
-        const body = mfAccountModal('My Refunds', '<p style="color:#667085;">Loading your refund history…</p>');
+        const body = mfAccountModal('my-refunds', 'My Refunds', '<p style="color:#667085;">Loading your refund history…</p>');
         try {
             if (!supabase) throw new Error('Refund service is temporarily unavailable.');
             const { data: auth, error: authError } = await supabase.auth.getUser();
@@ -15720,7 +15726,7 @@ window.addEventListener("load", () => {
         } catch (e) { body.innerHTML = '<p style="color:#b42318;">' + mfEsc(e.message || 'Could not load refunds.') + '</p>'; }
     };
     window.openRefillMedicines = async function () {
-        const body = mfAccountModal('Refill Medicines', '<p style="color:#667085;">Loading medicines from your previous orders…</p>');
+        const body = mfAccountModal('refill-medicines', 'Refill Medicines', '<p style="color:#667085;">Loading medicines from your previous orders…</p>');
         try {
             if (!supabase) throw new Error('Medicine service is temporarily unavailable.');
             const { data: auth, error: authError } = await supabase.auth.getUser();
