@@ -1036,3 +1036,31 @@ html[data-theme="dark"] .alert-card-warn{
   .nav-logout{flex-shrink:0}
   .topbar{padding:0 24px;}
 }
+
+
+/* Agreement finance screens + compact mobile layout */
+.finance-mini-stats{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--ink-100);font-size:12px;color:var(--ink-500);}
+.finance-mini-stats strong{font-size:14px;color:var(--ink-900);font-family:var(--font-mono);}
+.merchant-finance-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+@media(max-width:899px){
+  .merchant-finance-grid{grid-template-columns:minmax(0,1fr);}
+  .topbar{gap:8px;padding-left:12px;padding-right:12px;}
+  .topbar-actions{gap:6px;min-width:0;}
+  .topbar-actions .icon-btn,.topbar-actions .rx-shortcut{flex:0 0 auto;}
+  .page-head{gap:10px;align-items:flex-start;flex-wrap:wrap;}
+  .page-head-actions{width:100%;max-width:100%;flex-wrap:wrap;}
+  .panel-head{gap:10px;align-items:flex-start;flex-wrap:wrap;}
+  .panel-head>.btn{max-width:100%;white-space:normal;}
+  .table-wrap{max-width:100%;overscroll-behavior-x:contain;}
+  .data-table{min-width:680px;}
+}
+@media(max-width:420px){
+  .topbar-shop-name{font-size:14px;}
+  .topbar-actions{gap:4px;}
+  .topbar-actions .icon-btn{width:36px;height:36px;}
+  .page-outlet{padding-left:10px;padding-right:10px;}
+  .stat-card{min-width:0;padding:12px;}
+  .stat-card .stat-value{font-size:clamp(17px,5vw,22px);overflow-wrap:anywhere;}
+  .merchant-finance-grid .card.panel{padding:12px;}
+  .finance-mini-stats{padding-left:12px;padding-right:12px;}
+}
