@@ -2041,13 +2041,14 @@ const Actions = {
     const p=arr.find(x=>x.id===el.dataset.id); if(!p) return;
     if(isMerchant){
       openModal("Confirm Merchant Payout",
-        `<div class="field"><label>Bank / UPI Transfer Reference (optional)</label><input id="payoutTxnRef" placeholder="e.g. UTR / IMPS / UPI ref no." autocomplete="off"></div>`,
+        `<div class="field"><label>Bank / UPI Transfer Reference *</label><input id="payoutTxnRef" required minlength="4" maxlength="128" placeholder="Enter UTR / IMPS / NEFT / UPI reference" autocomplete="off"><small class="hint">Required for reconciliation. Enter the actual bank transfer reference before marking this payout Paid.</small></div>`,
         `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" id="payoutConfirmSave">Mark as Paid</button>`);
       $("#payoutConfirmSave").addEventListener("click", async ()=>{
         const btn = $("#payoutConfirmSave");
         const transferRef = ($("#payoutTxnRef")?.value || "").trim();
+        if (transferRef.length < 4 || transferRef.length > 128) { toast("Enter a valid 4–128 character transfer reference.","danger"); return; }
         btn.disabled = true; btn.textContent = "Saving…";
-        const { error } = await supabase.rpc('admin_mark_merchant_payout_paid',{p_request_id:p.id,p_txn_ref:transferRef||null,p_admin_note:null});
+        const { error } = await supabase.rpc('admin_mark_merchant_payout_paid',{p_request_id:p.id,p_txn_ref:transferRef,p_admin_note:null});
         if(error){ btn.disabled = false; btn.textContent = "Mark as Paid"; toast("Failed: "+error.message,"danger"); return; }
         await loadMerchantPayoutsFromDB(); await loadMerchantSettlementsFromDB();
         closeModal(); render(); toast("Marked as paid");
