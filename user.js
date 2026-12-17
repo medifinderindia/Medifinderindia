@@ -3909,6 +3909,62 @@ function renderShopLocationMap(lat, lng, name, addr) {
     setTimeout(() => { if (__sdMap) __sdMap.invalidateSize(); }, 200);
 }
 
+async function mfBuildShopWhatsAppMessage(shop) {
+    const lines = ['🛍️ *Medifinder India — New Medicine Order Request*', ''];
+    let authUser = null, profile = null, address = null;
+    try {
+        const { data: { user } } = await supabase.auth.getUser();
+        authUser = user || null;
+        if (authUser) {
+            const { data } = await supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle();
+            profile = data || null;
+            const { data: addresses } = await supabase.from('user_addresses').select('*')
+                .eq('user_id', authUser.id).order('is_default', { ascending: false }).order('created_at', { ascending: false }).limit(1);
+            address = addresses && addresses[0] ? addresses[0] : null;
+        }
+    } catch (e) { console.warn('[Shop WhatsApp] customer profile lookup:', e); }
+    const uid = authUser?.id || currentAuthUserId || '';
+    const email = authUser?.email || currentUserEmail || '';
+    const name = address?.name || profile?.full_name || authUser?.user_metadata?.full_name || authUser?.user_metadata?.name || localStorage.getItem('medi_profile_name') || '';
+    const phone = address?.phone || profile?.phone || authUser?.phone || localStorage.getItem('medi_last_phone') || '';
+    const addr = address ? [address.address1,address.address2,address.landmark,address.city,address.state,address.pincode].filter(Boolean).join(', ')
+        : (profile?.address || localStorage.getItem('medi_verified_address') || '');
+    const cart = (() => { try { return JSON.parse(localStorage.getItem('medi_cart') || '[]'); } catch (_) { return []; } })();
+    const shopId = String(shop?.id || shop?.merchant_id || '');
+    const items = cart.filter(x => {
+        const owner = String(x.merchant_id || x.merchantId || x.shop_id || x.shopId || '');
+        return !owner || !shopId || owner === shopId;
+    });
+    lines.push('*Customer details*');
+    lines.push('Name: ' + (name || 'Please confirm'));
+    lines.push('Phone: ' + (phone || 'Please provide'));
+    lines.push('Email: ' + (email || 'Not available'));
+    lines.push('Medifinder User ID: ' + (uid || 'Guest'));
+    lines.push('');
+    lines.push('*Delivery address*');
+    lines.push(addr || 'Please share delivery address');
+    lines.push('');
+    lines.push('*Shop*');
+    lines.push((shop?.shop_name || shop?.merchant_name || 'Pharmacy') + (shopId ? ' (ID: ' + shopId + ')' : ''));
+    lines.push('');
+    lines.push('*Requested medicines*');
+    if (items.length) {
+        items.forEach((item, i) => {
+            const nm = item.product_name || item.name || item.title || 'Medicine';
+            const qty = Number(item.quantity || item.qty || 1);
+            const price = Number(item.selling_price || item.price || item.unit_price || 0);
+            lines.push((i + 1) + '. ' + nm + ' — Qty: ' + qty + (price > 0 ? ' — ₹' + price.toFixed(2) : ''));
+        });
+    } else {
+        lines.push('Please help me order medicines from your shop. I will share the medicine list / prescription here.');
+    }
+    const rx = (() => { try { return JSON.parse(localStorage.getItem('medi_active_prescription') || 'null'); } catch (_) { return null; } })();
+    if (rx?.url) lines.push('', '*Prescription document:* ' + rx.url);
+    lines.push('', 'Please confirm stock, final bill, delivery charge, prescription requirements and estimated delivery time before dispatch.');
+    lines.push('', 'I understand this WhatsApp message is an order request, not a confirmed/paid order. Please create the official Medifinder invoice/order after confirming.');
+    return lines.join('\n');
+}
+
 function renderShopDetail(m, totalOrders) {
     const shopName = m.shop_name || m.merchant_name || 'Pharmacy';
     const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
@@ -3967,7 +4023,23 @@ function renderShopDetail(m, totalOrders) {
     const callBtn = document.getElementById('sd-call-btn');
     const waBtn = document.getElementById('sd-whatsapp-btn');
     if (callBtn) { if (phone) { callBtn.href = 'tel:' + phone; callBtn.style.display = 'flex'; } else callBtn.style.display = 'none'; }
-    if (waBtn) { if (phone) { waBtn.href = 'https://wa.me/' + phone.replace(/[^0-9]/g, ''); waBtn.style.display = 'flex'; } else waBtn.style.display = 'none'; }
+    if (waBtn) {
+        if (phone) {
+            waBtn.href = 'https://wa.me/' + phone.replace(/[^0-9]/g, '');
+            waBtn.style.display = 'flex';
+            waBtn.onclick = async (event) => {
+                event.preventDefault();
+                try {
+                    const message = await mfBuildShopWhatsAppMessage(m);
+                    const url = 'https://wa.me/' + phone.replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent(message);
+                    window.open(url, '_blank', 'noopener');
+                } catch (err) {
+                    console.error('[Shop WhatsApp] message preparation failed:', err);
+                    window.open('https://wa.me/' + phone.replace(/[^0-9]/g, ''), '_blank', 'noopener');
+                }
+            };
+        } else { waBtn.style.display = 'none'; waBtn.onclick = null; }
+    }
 
     const lat = parseFloat(m.latitude), lng = parseFloat(m.longitude);
     const hasCoords = !isNaN(lat) && !isNaN(lng);
