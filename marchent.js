@@ -617,6 +617,8 @@ console.log("marchent.js v15 loaded");
   }
 
   const TERMS_URL = 'marchentt_c.html#terms';       // Terms & Conditions (marchentt_c.html)
+  const PHARMACY_AGREEMENT_VERSION = 'pharmacy-partnership-2026-12-17-v1';
+  const requiresPharmacyAgreement = (category) => /pharmacy|medical store|retail pharmacy/i.test(String(category || ''));
   const PRIVACY_URL = 'marchentt_c.html#privacy';   // Privacy Policy (same page)
   const RATE_PER_DAY = 10;                          // ₹ per product per day — Featured / Promote
   const PROMO_FAR_END = '2099-12-31T23:59:59.000Z';   // "no end date"
@@ -675,7 +677,8 @@ console.log("marchent.js v15 loaded");
       !r.phone || !r.business_proof_img || !r.id_proof_number || !r.id_proof_img || !r.bank_no || !r.ifsc_code || !r.bank_image ||
       String(r.bank_status || '').toLowerCase() !== 'verified' ||
       (cat.drug && (!r.license_id || !r.license_img || String(r.license_status || '').toLowerCase() !== 'verified')) ||
-      (cat.pharmacist && (!r.pharmacist_reg_no || !r.pharmacist_img)) ||
+      (cat.pharmacist && (!r.pharmacist_name || !r.pharmacist_reg_no || !r.pharmacist_img)) ||
+      (requiresPharmacyAgreement(r.business_category) && (!r.proprietor_pan || !r.proprietor_pan_img || !r.agreement_accepted_at)) ||
       (cat.fssai && (!r.fssai_no || !r.fssai_img));
     if (status !== 'rejected' && missing) {
       status = (['verified','approved','pending_review','pending','submitted','under_review'].includes(raw) ||
@@ -705,6 +708,9 @@ console.log("marchent.js v15 loaded");
         lat, lng
       },
       license: { number: r.license_id || '', expiry: r.license_expiry || '', doc: r.license_img || '', status: r.license_status || 'unverified' },
+      pharmacistName: r.pharmacist_name || '', proprietorPan: r.proprietor_pan || '', proprietorPanImg: r.proprietor_pan_img || '',
+      agreementAccepted: !!r.agreement_accepted_at && r.agreement_version === PHARMACY_AGREEMENT_VERSION,
+      agreementAcceptedAt: r.agreement_accepted_at || null, agreementVersion: r.agreement_version || '',
       docs: {
         business: { type: r.business_proof_type || '', doc: r.business_proof_img || '' },
         gst: { number: r.gstin || '', doc: r.gst_img || '' },
@@ -1025,6 +1031,23 @@ console.log("marchent.js v15 loaded");
       const mid = await requireMerchantId();
       const cur = await loadMerchantRow(true);
       const docs = {};
+      const cat = catInfo(d.category);
+      const pharmacyAgreementRequired = requiresPharmacyAgreement(d.category);
+      if (pharmacyAgreementRequired && !d.agreementAccepted) throw new Error('Please read and accept the Pharmacy Partnership Agreement before submitting KYC.');
+      let agreementAcceptedAt = cur.agreement_accepted_at || null;
+      if (pharmacyAgreementRequired) {
+        const { data: authData } = await sb.auth.getSession();
+        const authUserId = authData && authData.session && authData.session.user ? authData.session.user.id : (cur.auth_user_id || cur.user_id);
+        if (!authUserId) throw new Error('Please sign in again to record the Pharmacy Partnership Agreement acceptance.');
+        const { data: existingAcceptance, error: acceptanceReadError } = await sb.from('partner_policy_acceptances').select('id,accepted_at').eq('partner_type','merchant').eq('partner_id',String(mid)).eq('terms_version',PHARMACY_AGREEMENT_VERSION).limit(1);
+        if (acceptanceReadError) throw acceptanceReadError;
+        if (existingAcceptance && existingAcceptance.length) agreementAcceptedAt = existingAcceptance[0].accepted_at;
+        else {
+          const { data: insertedAcceptance, error: acceptanceInsertError } = await sb.from('partner_policy_acceptances').insert({auth_user_id:authUserId,partner_type:'merchant',partner_id:String(mid),terms_version:PHARMACY_AGREEMENT_VERSION,privacy_version:'privacy-2026-12-08',acceptance_source:'merchant_pharmacy_partnership_kyc'}).select('accepted_at').single();
+          if (acceptanceInsertError) throw acceptanceInsertError;
+          agreementAcceptedAt = insertedAcceptance.accepted_at;
+        }
+      }
       let signatureUrl = cur.signature_url || '';
       if (files && files.signature) {
         const sig = files.signature;
@@ -1036,11 +1059,11 @@ console.log("marchent.js v15 loaded");
         signatureUrl = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
       }
       if (!signatureUrl) throw new Error('Receipt signature is required before KYC submission.');
-      for (const kind of ['license', 'business', 'gst', 'trade', 'fssai', 'pharmacist', 'invoice', 'extra', 'identity', 'bank', 'warehouse']) {
+      for (const kind of ['license', 'business', 'gst', 'trade', 'fssai', 'pharmacist', 'pan', 'invoice', 'extra', 'identity', 'bank', 'warehouse']) {
         if (files && files[kind]) docs[kind] = await uploadKycDoc(kind, files[kind]);
       }
       const gps = String(d.address.gps || '').split(',').map(x => parseFloat(x));
-      const cat = catInfo(d.category), dd = d.docs || {};
+      const dd = d.docs || {};
       const hasLic = cat.drug && String(d.license.number || '').trim() !== '';
       const licenseImg = hasLic ? (docs.license || d.license.doc || '') : '';
       const bizImg = docs.business || (dd.business && dd.business.doc) || '';
@@ -1052,7 +1075,12 @@ console.log("marchent.js v15 loaded");
         address: d.address.fullAddress, resolved_address: d.address.fullAddress, city: d.address.city, district: d.address.district,
         state: d.address.state, pincode: d.address.pincode,
         license_id: hasLic ? d.license.number.trim() : '', license_img: licenseImg, license_expiry: hasLic ? (d.license.expiry || null) : null,
+        pharmacist_name: cat.pharmacist ? String(d.pharmacistName || '').trim() : null,
         pharmacist_reg_no: cat.pharmacist ? ((dd.pharmacist && dd.pharmacist.number) || null) : null, pharmacist_img: cat.pharmacist ? (docs.pharmacist || (dd.pharmacist && dd.pharmacist.doc) || '') : '',
+        proprietor_pan: pharmacyAgreementRequired ? String(d.proprietorPan || '').trim().toUpperCase() : null,
+        proprietor_pan_img: pharmacyAgreementRequired ? (docs.pan || d.proprietorPanImg || '') : null,
+        agreement_version: pharmacyAgreementRequired ? PHARMACY_AGREEMENT_VERSION : null,
+        agreement_accepted_at: pharmacyAgreementRequired ? agreementAcceptedAt : null,
         brand_info: cat.invoice ? ((dd.invoice && dd.invoice.brand) || null) : null, invoice_img: cat.invoice ? (docs.invoice || (dd.invoice && dd.invoice.doc) || '') : '',
         extra_permit_no: cat.extra ? ((dd.extra && dd.extra.number) || null) : null, extra_permit_img: cat.extra ? (docs.extra || (dd.extra && dd.extra.doc) || '') : '',
         business_proof_type: (dd.business && dd.business.type) || null, business_proof_img: bizImg,
@@ -1812,7 +1840,8 @@ console.log("marchent.js v15 loaded");
     if (!hasAll(docs.business, ['type', 'doc'])) return false;
     if (c.drugReq && !hasAll(d.license, ['number', 'expiry', 'doc'])) return false;
     if (c.drug && !c.drugReq && String((d.license || {}).number || '').trim() && !hasAll(d.license, ['expiry', 'doc'])) return false;
-    if (c.pharmacist && !hasAll(docs.pharmacist, ['number', 'doc'])) return false;
+    if (c.pharmacist && (!hasAll(docs.pharmacist, ['number', 'doc']) || (requiresPharmacyAgreement(d.category) && !String(d.pharmacistName || '').trim()))) return false;
+    if (requiresPharmacyAgreement(d.category) && (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(String(d.proprietorPan || '').trim().toUpperCase()) || !(d.proprietorPanImg || state.wizard.files.pan))) return false;
     if (c.fssai && !hasAll(docs.fssai, ['number', 'expiry', 'doc'])) return false;
     if (c.invoice && !hasAll(docs.invoice, ['brand', 'doc'])) return false;
     return true;
@@ -5588,6 +5617,7 @@ console.log("marchent.js v15 loaded");
     if (!state.wizard.draft) {
       state.wizard.draft = {
         shopName: m.shopName || '', ownerName: m.ownerName || '', phone: m.phone || '', category: m.category || '', about: m.about || '',
+        pharmacistName: m.pharmacistName || '', proprietorPan: m.proprietorPan || '', proprietorPanImg: m.proprietorPanImg || '', agreementAccepted: !!m.agreementAccepted,
         address: { ...m.address }, warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false, ...(m.warehouse || {}) }, license: { ...m.license }, docs: JSON.parse(JSON.stringify(m.docs || { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} })), identity: { ...m.identity }, bank: { ...m.bank }, signature: m.signature || ''
       };
       state.wizard.files = {};
@@ -5697,9 +5727,14 @@ console.log("marchent.js v15 loaded");
         ${c.drugReq ? '' : '<p class="cell-muted" style="font-size:12.5px">Without a verified Drug Licence you cannot list medicines.</p>'}` : `
         <p class="cell-muted" style="font-size:12.5px;margin:12px 0">This account type cannot list medicines. You can list only products of your own category.</p>`}
         ${c.pharmacist ? `
-        <h4 style="margin:14px 0 8px">Pharmacist proof</h4>
+        <h4 style="margin:14px 0 8px">Registered Pharmacist</h4>
+        ${requiresPharmacyAgreement(d.category) ? `<label class="field"><span>Registered pharmacist full name*</span><input type="text" name="pharmName" value="${esc(d.pharmacistName || '')}" required autocomplete="name"></label>` : ''}
         <label class="field"><span>Pharmacist registration number*</span><input type="text" name="pharmNo" value="${esc((dc.pharmacist || {}).number || '')}" required></label>
         ${up('Pharmacist registration certificate / ID', 'docPharm', 'pharmacist', (dc.pharmacist || {}).doc, true)}` : ''}
+        ${requiresPharmacyAgreement(d.category) ? `
+        <h4 style="margin:14px 0 8px">Proprietor PAN</h4>
+        <label class="field"><span>Proprietor PAN number*</span><input type="text" name="proprietorPan" value="${esc(d.proprietorPan || '')}" required maxlength="10" pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" style="text-transform:uppercase" placeholder="ABCDE1234F"></label>
+        ${up('Proprietor PAN card document', 'docPan', 'pan', d.proprietorPanImg, true)}` : ''}
         ${c.invoice ? `
         <h4 style="margin:14px 0 8px">Products &amp; brand</h4>
         <label class="field"><span>Brand / manufacturer details*</span><input type="text" name="brandInfo" value="${esc((dc.invoice || {}).brand || '')}" required placeholder="e.g. brands you sell, manufacturer names"></label>
@@ -5785,7 +5820,8 @@ console.log("marchent.js v15 loaded");
         <div class="review-row"><span>Account / IFSC</span><span>${esc(d.bank.accountNumber)} / ${esc(d.bank.ifsc)}</span></div>${docRow('Document', 'bank', d.bank.doc)}
       </div>
       <p style="font-size:12.5px;color:var(--ink-500)">By submitting, your business details are locked until our team completes verification.</p>
-      <p style="font-size:12.5px;color:var(--ink-500);margin-top:6px">By submitting you agree to our <a href="${esc(TERMS_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Terms &amp; Conditions</a> and <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Privacy Policy</a>.</p>`;
+      <p style="font-size:12.5px;color:var(--ink-500);margin-top:6px">By submitting you agree to our <a href="${esc(TERMS_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Terms &amp; Conditions</a> and <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Privacy Policy</a>.</p>
+      ${requiresPharmacyAgreement(d.category) ? `<div class="review-block"><h4>Pharmacy Partnership Agreement</h4><p>Version ${PHARMACY_AGREEMENT_VERSION}</p><a href="pharmacy-partnership-agreement.html" target="_blank" rel="noopener">Read full agreement</a><label class="field checkbox-field"><input type="checkbox" name="pharmacyAgreementAccepted" ${d.agreementAccepted ? 'checked' : ''} required><span>I am authorised to accept and agree to the Pharmacy Partnership Agreement.</span></label></div>` : ''}`;
   }
 
   function validateIdNumber(type, num) {
@@ -5835,8 +5871,16 @@ console.log("marchent.js v15 loaded");
         }
       }
       if (c.pharmacist) {
+        d.pharmacistName = (fd.get('pharmName') || d.pharmacistName || '').trim();
         d.docs.pharmacist = { number: (fd.get('pharmNo') || '').trim(), doc: keep('pharmacist', (d.docs.pharmacist || {}).doc, f('docPharm')) };
+        if (requiresPharmacyAgreement(d.category) && !d.pharmacistName) { showToast('Enter the registered pharmacist full name', 'error'); return false; }
         if (!state.wizard.files.pharmacist && !d.docs.pharmacist.doc) { showToast('Upload your pharmacist proof', 'error'); return false; }
+      }
+      if (requiresPharmacyAgreement(d.category)) {
+        d.proprietorPan = String(fd.get('proprietorPan') || '').trim().toUpperCase();
+        if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(d.proprietorPan)) { showToast('Enter a valid 10-character proprietor PAN', 'error'); return false; }
+        d.proprietorPanImg = keep('pan', d.proprietorPanImg, f('docPan'));
+        if (!state.wizard.files.pan && !d.proprietorPanImg) { showToast('Upload the proprietor PAN card document', 'error'); return false; }
       }
       if (c.invoice) {
         d.docs.invoice = { brand: (fd.get('brandInfo') || '').trim(), doc: keep('invoice', (d.docs.invoice || {}).doc, f('docInvoice')) };
