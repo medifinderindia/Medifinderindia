@@ -289,8 +289,6 @@ console.log("marchent.js v15 loaded");
     clearTimeout(_reapplyQueued);
     _reapplyQueued = setTimeout(function () {
       var code = getSavedCode();
-      var topSel = document.getElementById('topbarLangSelect');
-      if (topSel) topSel.value = toLabel(code);
       if (code !== 'en' && window.MFAppLanguage && typeof window.MFAppLanguage.apply === 'function') {
         try { window.MFAppLanguage.apply(code); } catch (e) {}
       }
@@ -300,11 +298,6 @@ console.log("marchent.js v15 loaded");
 
   window.MFMerchantI18n = { apply: apply, reapply: reapply, toCode: toCode, toLabel: toLabel, getSavedCode: getSavedCode };
   document.addEventListener('DOMContentLoaded', function () {
-    var topSel = document.getElementById('topbarLangSelect');
-    if (topSel) {
-      topSel.value = toLabel(getSavedCode());
-      topSel.addEventListener('change', function (e) { apply(e.target.value); });
-    }
     var c = getSavedCode();
     if (c !== 'en') apply(c);
   });
@@ -1635,11 +1628,15 @@ console.log("marchent.js v15 loaded");
       const mid = await requireMerchantId();
       const { error: refreshError } = await sb.rpc('refresh_merchant_settlements');
       if (refreshError) console.warn('[merchant] settlement refresh:', refreshError.message);
-      const [{ data: settlements, error: sErr }, { data: requests, error: rErr }, returns] = await Promise.all([
+      const [{ data: settlements, error: sErr }, { data: requests, error: rErr }, returns, featuredPayResult, bannerPayResult] = await Promise.all([
         sb.from('merchant_payouts').select('*').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(300),
         sb.from('merchant_payout_requests').select('*').eq('merchant_id', mid).order('requested_at', { ascending: false }).limit(60),
-        DB.getReturns().catch(() => [])
+        DB.getReturns().catch(() => []),
+        sb.from('featured_promotion_payments').select('id,promotion_id,amount,status,gateway_order_id,payment_url,utr,verified_at,created_at').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(100),
+        sb.from('sponsored_banner_ads').select('id,title,amount,status,gateway_order_id,payment_url,verified_at,created_at,expires_at').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(100)
       ]);
+      if (featuredPayResult.error) console.warn('[merchant] featured pay-in history:', featuredPayResult.error.message);
+      if (bannerPayResult.error) console.warn('[merchant] banner pay-in history:', bannerPayResult.error.message);
       if (sErr) throw sErr;
       if (rErr) throw rErr;
       const rows = settlements || [];
@@ -1669,8 +1666,23 @@ console.log("marchent.js v15 loaded");
         platformFees: sum(() => true, 'commission_amount'),
         payoutHistory: (requests || []).map(p => ({
           id: 'PO-' + shortId(p.id), date: p.processed_at || p.requested_at,
-          amount: num(p.amount), status: p.status || 'Requested', paid: paid(p)
+          amount: num(p.amount), status: p.status || 'Requested', paid: paid(p),
+          txnRef: p.txn_ref || '', method: p.payout_method || 'Bank / UPI'
         })),
+        payInHistory: [
+          ...((featuredPayResult.data || []).map(p => ({
+            id: 'FP-' + shortId(p.id), reference: p.gateway_order_id || p.id,
+            title: 'Sponsored product promotion', amount: num(p.amount),
+            status: p.status || 'pending', date: p.verified_at || p.created_at,
+            txnRef: p.utr || '', paymentUrl: p.payment_url || '', kind: 'Featured product'
+          }))),
+          ...((bannerPayResult.data || []).map(p => ({
+            id: 'BN-' + shortId(p.id), reference: p.gateway_order_id || p.id,
+            title: p.title || 'Sponsored banner promotion', amount: num(p.amount),
+            status: p.status || 'pending_payment', date: p.verified_at || p.created_at,
+            txnRef: p.gateway_order_id || '', paymentUrl: p.payment_url || '', kind: 'Sponsored banner'
+          })))
+        ].sort((a,b) => new Date(b.date || 0) - new Date(a.date || 0)),
         transactions: txns
       };
     },
@@ -4872,35 +4884,60 @@ console.log("marchent.js v15 loaded");
 
   PAGES.payments = async () => {
     const p = await DB.getPayments();
-    const payoutRows = p.payoutHistory.map(x => `<tr><td class="cell-mono">${x.id}</td><td class="cell-muted">${fmtDate(x.date)}</td><td class="cell-mono">${money(x.amount)}</td><td><span class="pill ${x.paid ? 'pill-green' : 'pill-amber'}">${esc(x.status)}</span></td></tr>`).join('');
+    const payoutRows = p.payoutHistory.map(x => `<tr><td class="cell-mono">${x.id}</td><td class="cell-muted">${fmtDate(x.date)}</td><td class="cell-mono">${money(x.amount)}</td><td><span class="pill ${x.paid ? 'pill-green' : 'pill-amber'}">${esc(x.status)}</span></td><td class="cell-mono">${esc(x.txnRef || '—')}</td></tr>`).join('');
+    const payInRows = p.payInHistory.map(x => {
+      const st = String(x.status || '').toLowerCase();
+      const isPaid = ['verified','active','paid','completed'].includes(st);
+      const canPay = ['gateway_opened','pending_payment'].includes(st) && /^https:\/\/famgateway\.in\/pay\.php(?:\?|$)/i.test(x.paymentUrl || '');
+      return `<tr><td class="cell-mono">${esc(x.id)}</td><td>${esc(x.title)}</td><td class="cell-muted">${fmtDate(x.date)}</td><td class="cell-mono">${money(x.amount)}</td><td><span class="pill ${isPaid ? 'pill-green' : 'pill-amber'}">${esc(x.status)}</span></td><td>${x.txnRef ? esc(x.txnRef) : '—'}</td><td>${canPay ? `<button type="button" class="btn btn-primary btn-sm" data-pay-in-url="${esc(x.paymentUrl)}">Pay now</button>` : '—'}</td></tr>`;
+    }).join('');
+    const payInPaid = p.payInHistory.filter(x => ['verified','active','paid','completed'].includes(String(x.status || '').toLowerCase())).reduce((s,x)=>s+x.amount,0);
+    const payInDue = p.payInHistory.filter(x => ['gateway_opened','pending_payment'].includes(String(x.status || '').toLowerCase())).reduce((s,x)=>s+x.amount,0);
     const txnRows = p.transactions.map(x => `<tr><td class="cell-mono">${x.id}</td><td class="cell-mono cell-muted">${esc(x.orderId)}</td><td class="cell-muted">${fmtDate(x.date)}</td><td>${esc(x.type)}</td><td class="cell-mono" style="color:${x.amount < 0 ? 'var(--red-600)' : 'inherit'}">${x.amount < 0 ? '-' : ''}${money(Math.abs(x.amount))}</td><td><span class="pill ${/Paid by admin/.test(x.status) ? 'pill-green' : /Pending/.test(x.status) ? 'pill-amber' : 'pill-gray'}">${esc(x.status)}</span></td></tr>`).join('');
     return `
-    <div class="page-head"><div><h1>Payments</h1><p class="page-sub">Earnings and payout history</p></div></div>
+    <div class="page-head"><div><h1>Payments &amp; Earnings</h1><p class="page-sub">Pay In to MediFinder and Pay Out to your verified bank / UPI account</p></div></div>
     <div class="stat-grid">
       <div class="card stat-card"><div class="stat-label">Product sales</div><div class="stat-value">${money(p.totalSales)}</div></div>
-      <div class="card stat-card"><div class="stat-label">Available balance</div><div class="stat-value">${money(p.availableAmount)}</div></div>
-      <div class="card stat-card"><div class="stat-label">On hold (return window)</div><div class="stat-value">${money(p.holdAmount)}</div></div>
+      <div class="card stat-card"><div class="stat-label">Available for payout</div><div class="stat-value">${money(p.availableAmount)}</div></div>
+      <div class="card stat-card"><div class="stat-label">On hold (delivery / return checks)</div><div class="stat-value">${money(p.holdAmount)}</div></div>
       <div class="card stat-card"><div class="stat-label">Payout requested</div><div class="stat-value">${money(p.pendingAmount)}</div></div>
       <div class="card stat-card"><div class="stat-label">Paid to you</div><div class="stat-value">${money(p.paidAmount)}</div></div>
-      <div class="card stat-card"><div class="stat-label">Company commission (2%)</div><div class="stat-value">${money(p.platformFees)}</div></div>
+      <div class="card stat-card"><div class="stat-label">Platform commission (2%)</div><div class="stat-value">${money(p.platformFees)}</div></div>
+    </div>
+    <div class="section-grid merchant-finance-grid">
+      <div class="card panel">
+        <div class="panel-head"><h3>Pay In · To MediFinder</h3><strong class="cell-mono">${money(payInPaid)}</strong></div>
+        <p class="page-sub" style="padding:0 16px 12px">Only optional sponsored product (₹10 / 24 hours) and sponsored banner (₹20 / 24 hours) payments are paid separately here. Your standard 2% commission is calculated in the order settlement and must not be paid again separately.</p>
+        <div class="finance-mini-stats"><span>Pending gateway payment</span><strong>${money(payInDue)}</strong></div>
+        ${p.payInHistory.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Reference</th><th>Purpose</th><th>Date</th><th>Amount</th><th>Status</th><th>UTR / Ref</th><th>Action</th></tr></thead><tbody>${payInRows}</tbody></table></div>
+        <div class="item-cards">${p.payInHistory.map(x => `<div class="item-card"><div class="item-card-body"><div class="item-card-title">${esc(x.title)} · ${money(x.amount)}</div><div class="item-card-sub">${esc(x.id)} · ${fmtDate(x.date)}</div><div class="item-card-sub">${esc(x.status)} · ${esc(x.txnRef || 'No UTR recorded')}</div></div><span class="pill ${['verified','active','paid','completed'].includes(String(x.status || '').toLowerCase()) ? 'pill-green' : 'pill-amber'}">${esc(x.status)}</span></div>`).join('')}</div>` : emptyBlock('wallet', 'No Pay In transactions', 'Sponsored product and banner payments will appear here after you create a promotion.') }
+      </div>
+      <div class="card panel">
+        <div class="panel-head"><h3>Pay Out · To your bank / UPI</h3><button class="btn btn-primary btn-sm" id="requestMerchantPayout" ${p.availableAmount <= 0 ? 'disabled' : ''}>Request payout · ${money(p.availableAmount)}</button></div>
+        <p class="page-sub" style="padding:0 16px 12px">Payout requests are available only from eligible delivered-order settlements after the configured return / refund hold. Target processing is 2–4 days, subject to reconciliation, customer delivery confirmation, bank processing and any lawful adjustment.</p>
+        <div class="finance-mini-stats"><span>On hold</span><strong>${money(p.holdAmount)}</strong></div>
+        <div class="finance-mini-stats"><span>Requested</span><strong>${money(p.pendingAmount)}</strong></div>
+        <div class="finance-mini-stats"><span>Already paid</span><strong>${money(p.paidAmount)}</strong></div>
+      </div>
     </div>
     <div class="card panel">
-      <div class="panel-head"><h3>Payout request</h3><button class="btn btn-primary btn-sm" id="requestMerchantPayout" ${p.availableAmount <= 0 ? 'disabled' : ''}>Request payout · ${money(p.availableAmount)}</button></div>
-      <p class="page-sub" style="padding:0 16px 12px">Delivered order earnings stay on hold until the configured return window ends. After requesting, MediFinder India processes payout within the working-day period shown in Admin settings.</p>
+      <div class="panel-head"><h3>Pay Out History</h3></div>
+      ${p.payoutHistory.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Payout ID</th><th>Date</th><th>Amount</th><th>Status</th><th>Bank / UPI Reference</th></tr></thead><tbody>${payoutRows}</tbody></table></div>
+      <div class="item-cards">${p.payoutHistory.map(x => `<div class="item-card"><div class="item-card-body"><div class="item-card-title">${money(x.amount)}</div><div class="item-card-sub">${x.id} · ${fmtDate(x.date)}</div><div class="item-card-sub">${esc(x.txnRef || 'Transfer reference pending')}</div></div><span class="pill ${x.paid ? 'pill-green' : 'pill-amber'}">${esc(x.status)}</span></div>`).join('')}</div>` : emptyBlock('wallet', 'No payouts yet', 'Eligible delivered-order earnings will appear here.')}
     </div>
     <div class="card panel">
-      <div class="panel-head"><h3>Payout history</h3></div>
-      ${p.payoutHistory.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Payout ID</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead><tbody>${payoutRows}</tbody></table></div>
-      <div class="item-cards">${p.payoutHistory.map(x => `<div class="item-card"><div class="item-card-body"><div class="item-card-title">${money(x.amount)}</div><div class="item-card-sub">${x.id} · ${fmtDate(x.date)}</div></div><span class="pill ${x.paid ? 'pill-green' : 'pill-amber'}">${esc(x.status)}</span></div>`).join('')}</div>` : emptyBlock('wallet', 'No payouts yet', 'Payouts appear here once your delivered orders are settled.')}
-    </div>
-    <div class="card panel">
-      <div class="panel-head"><h3>Transactions</h3></div>
+      <div class="panel-head"><h3>Order &amp; Refund Ledger</h3></div>
       ${p.transactions.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Txn ID</th><th>Order</th><th>Date</th><th>Type</th><th>Amount</th><th>Status</th></tr></thead><tbody>${txnRows}</tbody></table></div>
       <div class="item-cards">${p.transactions.map(x => `<div class="item-card"><div class="item-card-body"><div class="item-card-title">${esc(x.type)}</div><div class="item-card-sub">${esc(x.orderId)} · ${fmtDate(x.date)}</div><div class="item-card-sub">${esc(x.status)}</div></div><span class="cell-mono">${x.amount < 0 ? '-' : ''}${money(Math.abs(x.amount))}</span></div>`).join('')}</div>` : emptyBlock('wallet', 'No transactions yet', 'Delivered orders and refunds are listed here.')}
     </div>`;
   };
 
   AFTER.payments = () => {
+    document.querySelectorAll('[data-pay-in-url]').forEach(el => el.addEventListener('click', () => {
+      const url = String(el.dataset.payInUrl || '');
+      if (/^https:\/\/famgateway\.in\/pay\.php(?:\?|$)/i.test(url)) window.location.assign(url);
+      else showToast('Invalid payment link. Open Promotions and retry securely.', 'error');
+    }));
     const btn = document.getElementById('requestMerchantPayout');
     if (!btn) return;
     btn.addEventListener('click', async () => {
