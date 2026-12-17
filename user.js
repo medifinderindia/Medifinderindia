@@ -2346,7 +2346,7 @@ async function openPrescriptionPhoneConfirmSheet(prescriptionUrl) {
                 localStorage.setItem('medi_active_prescription', JSON.stringify(activePrescription));
             }
             watchPendingPrescriptionOrder(rxId);
-            showToast("Sent to nearby pharmacies! Waiting for acceptance (5–10 min)...", "success");
+            showToast("Prescription sent to one pharmacy at a time. Please wait for pharmacist review.", "success");
             // Refresh the order list right away if we're already on that page.
             if (document.getElementById('order-list')) refreshOrdersFromServer();
         } else {
@@ -4375,7 +4375,7 @@ function initCartCheckoutSteps(){
  const paint=()=>{parts.forEach((p,i)=>p.nodes.forEach(n=>{n.hidden=i!==active;n.style.display=i===active?(original.get(n)||''):'none'}));nav.querySelectorAll('.mf-cart-step').forEach((n,i)=>{n.classList.toggle('is-active',i===active);n.classList.toggle('is-complete',i<active);n.setAttribute('aria-current',i===active?'step':'false')});const back=nav.querySelector('#mf-cart-back'),next=nav.querySelector('#mf-cart-next');if(back)back.style.visibility=active===0?'hidden':'visible';if(next)next.textContent=active===2?'Place Order':active===1?'Continue to Payment':'Continue to Summary';if(sticky)sticky.style.display=active===2&&currentCart.length?'flex':'none';screen.dataset.checkoutStep=String(active+1)};
  window.mfSetCartCheckoutStep=step=>{active=Math.max(0,Math.min(2,Number(step)||0));paint()};
  nav.querySelector('#mf-cart-back').addEventListener('click',()=>{if(active>0){active--;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})}});
- nav.querySelector('#mf-cart-next').addEventListener('click',async()=>{if(active===0){const a=JSON.parse(localStorage.getItem('medi_delivery_address')||'null'),phone=String(a?.phone||'').replace(/\D/g,'');if(!a||!a.house||!a.name||!/^[6-9][0-9]{9}$/.test(phone)){showToast('Please select or save a complete delivery address with a valid 10-digit mobile number.','error');if(!a||!a.house)document.getElementById('cart-write-address-btn')?.click();else document.getElementById('address-form')?.scrollIntoView({behavior:'smooth',block:'center'});return}const zoneCheck=await checkPincodeServiceability(a.pincode);checkoutZoneBaseFee=zoneCheck.available?Number(zoneCheck.delivery_fee||0):0;recalculateBill();if(!zoneCheck.available){showToast(zoneCheck.reason||'Delivery is not available for this PIN code.','error');return}}else if(active===1){if(!currentCart.length){showToast('Your cart is empty.','error');return}const rx=currentCart.find(i=>(i.isRx===true||i.isRx==='true')&&!i.rxVerified);if(rx){showToast('Upload and verify the prescription for '+rx.name+' before continuing.','error');return}}else{document.getElementById('place-order-final-btn')?.click();return}active++;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})});
+ nav.querySelector('#mf-cart-next').addEventListener('click',async()=>{if(active===0){const a=JSON.parse(localStorage.getItem('medi_delivery_address')||'null'),phone=String(a?.phone||'').replace(/\D/g,'');if(!a||!a.house||!a.name||!/^[6-9][0-9]{9}$/.test(phone)){showToast('Please select or save a complete delivery address with a valid 10-digit mobile number.','error');if(!a||!a.house)document.getElementById('cart-write-address-btn')?.click();else document.getElementById('address-form')?.scrollIntoView({behavior:'smooth',block:'center'});return}const zoneCheck=await checkPincodeServiceability(a.pincode);checkoutZoneBaseFee=zoneCheck.available?Number(zoneCheck.delivery_fee||0):0;recalculateBill();if(!zoneCheck.available){showToast(zoneCheck.reason||'Delivery is not available for this PIN code.','error');return}}else if(active===1){if(!currentCart.length){showToast('Your cart is empty.','error');return}const rx=currentCart.find(i=>(i.isRx===true||i.isRx==='true')&&!i.rxVerified);if(rx){pendingRxCartItemId=String(rx.id);const input=document.getElementById('cart-rx-file-input');if(rx.rxUploaded){showToast('Your prescription is already uploaded and awaiting pharmacy approval. Checkout will unlock only after verified approval.','info')}else if(input){showToast('Upload the prescription for '+rx.name+' to continue.','info');input.click()}else{showToast('Open the cart item and use Camera or Gallery to upload its prescription.','error')}return}}else{document.getElementById('place-order-final-btn')?.click();return}active++;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})});
  const checked=document.querySelector('input[name="payment_method"]:checked');if(checked)selectedPaymentMethod=checked.value;recalculateBill();
  paint();
 }
@@ -5064,7 +5064,7 @@ function renderCartPage() {
         // other perfectly good item in the cart (see note above).
         try {
         const isRxItem = item.isRx === true || item.isRx === 'true';
-        const rxBlocked = isRxItem && !item.rxVerified;
+        const rxBlocked = isRxItem && !item.rxUploaded;
         const rxBadge = isRxItem
             ? (rxBlocked
                 ? '<span class="cart-item-rx" style="background:#fff0f0;color:#ff4d4d;border:1px solid #ff4d4d;border-radius:6px;padding:2px 6px;font-size:0.7rem;margin-left:6px;"><i class="fa-solid fa-triangle-exclamation"></i> Rx</span>'
@@ -5156,10 +5156,11 @@ async function handleCartRxUpload(file) {
     }
 
     // Only mark verified once the file is actually confirmed uploaded above.
-    item.rxVerified = true;
-    item.prescriptionUrl = prescriptionUrl; // keep the actual slip URL so it can be attached to the order later
+    item.rxUploaded = true;
+    item.rxVerified = false; // upload is not pharmacist approval; checkout stays locked until the pharmacy verifies it
+    item.prescriptionUrl = prescriptionUrl; // keep the actual slip URL so it can be attached to the prescription request
     localStorage.setItem('medi_cart', JSON.stringify(currentCart));
-    showToast(`Prescription verified for ${item.name}!`, "success");
+    showToast(`Prescription uploaded for ${item.name}. Waiting for pharmacy review.`, "success");
     renderCartPage();
 
     // Every prescription attached to an order also goes into "My Prescription".
@@ -5666,7 +5667,7 @@ async function startFamGatewayCheckout() {
     const phone = String(addr.phone || "").replace(/\D/g, "").slice(-10);
     if (!/^[0-9]{10}$/.test(phone)) { showToast("Please add a valid 10-digit mobile number to your delivery address.", "error"); return; }
     const blockedRx = currentCart.find(item => (item.isRx === true || item.isRx === "true") && !item.rxVerified);
-    if (blockedRx) { showToast("Upload and verify the prescription for " + blockedRx.name + " before payment.", "error"); return; }
+    if (blockedRx) { pendingRxCartItemId = String(blockedRx.id); const rxInput = document.getElementById('cart-rx-file-input'); if (blockedRx.rxUploaded) showToast("Your prescription is with the pharmacy for review. Payment remains locked until pharmacist approval.", "info"); else if (rxInput) { showToast("Upload the prescription for " + blockedRx.name + " to continue.", "info"); rxInput.click(); } else showToast("Upload the prescription from the cart item before payment.", "error"); return; }
     if (currentCart.some(item => item.sponsorDiscountSlotId)) {
         showToast("This sponsored discount needs pharmacy confirmation. Please choose Cash on Delivery.", "error");
         return;
