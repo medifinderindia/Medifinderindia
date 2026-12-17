@@ -1932,12 +1932,13 @@ const Actions = {
      await logAdminAction(`Suspended merchant ${m.name} — ${reason}`); closeModal(); await refreshLiveData(); render(); toast("Merchant suspended and notified","danger");
    },
 "merchant-activate": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
-    const prev = { status:m.status, license:m.license };
-    m.status="active"; m.license="verified"; render(); toast("Merchant activated");
-    const { error } = await supabase.from('merchants').update({ status:'active', partner_application_status:'approved', partner_status_reason:null, partner_status_updated_at:new Date().toISOString(), license_status:'verified' }).eq('id', m.id);
-    if(error){ Object.assign(m, prev); render(); toast("Failed: "+error.message,"danger"); }
-  },
-  "merchant-notify": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
+     const { error } = await supabase.rpc('approve_merchant_license',{merchant_id_input:m.id});
+     if(error){ toast("Reactivation blocked: "+error.message,"danger"); return; }
+     await supabase.from('merchant_notifications').insert({merchant_id:m.id,title:'Partner account reactivated',message:'Your pharmacy partner account has been reactivated after verification.',type:'success',category:'kyc'});
+     await logAdminAction(`Reactivated merchant ${m.name} after KYC validation`);
+     await refreshLiveData(); render(); toast("Merchant reactivated after verification");
+   },
+   "merchant-notify": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
     openModal(`Notify — ${m.name}`, `
       <div class="field"><label>Message</label><textarea id="mNotifyMsg" placeholder="e.g. Please update your bank settlement details"></textarea></div>`,
       `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="merchant-notify-confirm" data-id="${m.id}">Send</button>`);
