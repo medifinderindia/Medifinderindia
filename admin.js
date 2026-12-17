@@ -1902,7 +1902,7 @@ const Actions = {
     const { error } = await supabase.rpc('approve_merchant_license', { merchant_id_input: m.id });
     if(error){ Object.assign(m, prev); render(); toast("Approve failed: "+error.message,"danger"); return; }
     Promise.all([
-      supabase.from('merchants').update({ kyc_status:'approved', kyc_rejection_reason:'', signature_status: m.signature ? 'verified' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id),
+      supabase.from('merchants').update({ kyc_status:'approved', kyc_rejection_reason:'', partner_application_status:'approved', partner_status_reason:null, partner_status_updated_at:new Date().toISOString(), signature_status: m.signature ? 'verified' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id),
       supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Shop verified', message:'Your shop & drug licence have been verified. You are now live on MediFinder India.', type:'success', category:'kyc' })
     ]).catch(e=>console.warn("[admin] merchant approve follow-up", e));
   },
@@ -1913,8 +1913,8 @@ const Actions = {
       `<button class="btn" data-close-modal>Cancel</button><button class="btn danger" data-act="merchant-reject-confirm" data-id="${m.id}">Reject &amp; notify</button>`);
   },
   "merchant-reject-confirm": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
-    const reason = $("#mRejectReason").value.trim() || "Not specified";
-    const { error } = await supabase.from('merchants').update({ status:'suspended', license_status:'unverified', kyc_status:'rejected', kyc_rejection_reason:reason, signature_status: m.signature ? 'rejected' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id);
+    const reason = $("#mRejectReason").value.trim(); if(reason.length<5){toast("Enter a clear rejection reason (at least 5 characters).","danger");return;}
+    const { error } = await supabase.from('merchants').update({ status:'suspended', partner_application_status:'rejected', partner_status_reason:reason, partner_status_updated_at:new Date().toISOString(), license_status:'unverified', kyc_status:'rejected', kyc_rejection_reason:reason, signature_status: m.signature ? 'rejected' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id);
     if(error){ toast("Reject failed: "+error.message,"danger"); return; }
     await supabase.from('merchant_kyc').update({ verified:false, status:'rejected', rejection_reason:reason }).eq('merchant_id', m.id);
     await supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'KYC rejected', message:reason, type:'error', category:'kyc' });
@@ -1922,15 +1922,19 @@ const Actions = {
     await logAdminAction(`Rejected KYC for ${m.name} — ${reason}`);
     closeModal(); render(); toast("Merchant rejected & notified","danger");
   },
-  "merchant-suspend": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
-    const prev = m.status; setStatus(DATA.merchants,Number(el.dataset.id),"suspended"); toast("Merchant suspended","danger");
-    const { error } = await supabase.from('merchants').update({ status:'suspended' }).eq('id', m.id);
-    if(error){ m.status = prev; render(); toast("Failed: "+error.message,"danger"); }
-  },
-  "merchant-activate": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
+  "merchant-suspend": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
+     openModal("Suspend merchant — "+m.name, `<div class="field"><label>Suspension reason *</label><textarea id="merchantSuspendReason" minlength="5" placeholder="Explain the compliance, safety, operational or security reason"></textarea></div>`, `<button class="btn" data-close-modal>Cancel</button><button class="btn danger" data-act="merchant-suspend-confirm" data-id="${m.id}">Suspend &amp; notify</button>`);
+   },
+   "merchant-suspend-confirm": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; const reason=$("#merchantSuspendReason").value.trim(); if(reason.length<5){toast("A clear suspension reason is required.","danger");return;}
+     const { error } = await supabase.from('merchants').update({ status:'suspended', partner_application_status:'suspended', partner_status_reason:reason, partner_status_updated_at:new Date().toISOString() }).eq('id',m.id);
+     if(error){toast("Suspension failed: "+error.message,"danger");return;}
+     await supabase.from('merchant_notifications').insert({merchant_id:m.id,title:'Partner account suspended',message:reason,type:'error',category:'account'});
+     await logAdminAction(`Suspended merchant ${m.name} — ${reason}`); closeModal(); await refreshLiveData(); render(); toast("Merchant suspended and notified","danger");
+   },
+"merchant-activate": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
     const prev = { status:m.status, license:m.license };
     m.status="active"; m.license="verified"; render(); toast("Merchant activated");
-    const { error } = await supabase.from('merchants').update({ status:'active', license_status:'verified' }).eq('id', m.id);
+    const { error } = await supabase.from('merchants').update({ status:'active', partner_application_status:'approved', partner_status_reason:null, partner_status_updated_at:new Date().toISOString(), license_status:'verified' }).eq('id', m.id);
     if(error){ Object.assign(m, prev); render(); toast("Failed: "+error.message,"danger"); }
   },
   "merchant-notify": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
