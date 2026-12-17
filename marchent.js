@@ -1126,6 +1126,7 @@ console.log("marchent.js v15 loaded");
         const kycRowFull = Object.assign({}, kycRow);
         if (idT === 'Aadhaar') { kycRowFull.aadhaar_number = idN; kycRowFull.aadhaar_img = idImg; }
         if (idT === 'PAN') { kycRowFull.pan_number = idN; kycRowFull.pan_img = idImg; }
+        if (pharmacyAgreementRequired) { kycRowFull.pan_number = String(d.proprietorPan || '').trim().toUpperCase(); kycRowFull.pan_img = docs.pan || d.proprietorPanImg || ''; }
         const writeKyc = async (row) => {
           const r = (ex && ex.length)
             ? await sb.from('merchant_kyc').update(row).eq('id', ex[0].id)
