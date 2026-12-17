@@ -816,11 +816,16 @@ async function autoFillSavedUserDataOnAuth() {
                 localStorage.setItem('medi_user_uid', stableUid);
                 applyUserIdentityToUI(null, stableUid, userEmail);
 
-                const { data: profileArray, error: profileError } = await supabase
-                    .from('profiles')
-                    .select('*')
-                    .eq('email', userEmail)
-                    .limit(1);
+                // Load the canonical profile by Auth UID first. Email is only a legacy fallback.
+                let { data: profileByUid, error: profileUidError } = await supabase
+                    .from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+                let profileArray = profileByUid ? [profileByUid] : [];
+                let profileError = profileUidError;
+                if (!profileByUid) {
+                    const legacy = await supabase.from('profiles').select('*').eq('email', userEmail).limit(1);
+                    profileArray = legacy.data || [];
+                    profileError = legacy.error;
+                }
 
                 const meta = session.user.user_metadata || {};
                 const metaName = meta.full_name || meta.name || '';
@@ -829,6 +834,8 @@ async function autoFillSavedUserDataOnAuth() {
                 let profile = (!profileError && profileArray && profileArray.length > 0) ? profileArray[0] : null;
                 const resolvedName = (profile && profile.full_name) || metaName || '';
                 const resolvedAvatar = (profile && profile.avatar_url) || metaAvatar || '';
+                const resolvedPhone = (profile && profile.phone) || session.user.phone || meta.phone || ''; 
+                if (resolvedPhone) localStorage.setItem('medi_last_phone', String(resolvedPhone).replace(/\\D/g, '').slice(-10));
 
                 if (resolvedName) {
                     localStorage.setItem('medi_profile_name', resolvedName);
@@ -845,16 +852,18 @@ async function autoFillSavedUserDataOnAuth() {
 
                 // Persist the backfilled name/photo into `profiles` so this only
                 // ever has to happen once per account, not on every login.
-                const needsBackfill = (!profile && (metaName || metaAvatar)) ||
-                    (profile && ((!profile.full_name && metaName) || (!profile.avatar_url && metaAvatar)));
+                const needsBackfill = !profile || (!profile.full_name && metaName) || (!profile.avatar_url && metaAvatar) || (!profile.phone && resolvedPhone);
                 if (needsBackfill) {
                     try {
-                        await supabase.from('profiles').upsert({
-                            email: userEmail,
+                        const { error: profileSyncError } = await supabase.from('profiles').upsert({
+                            id: session.user.id,
+                            email: userEmail || null,
                             full_name: (profile && profile.full_name) || metaName || null,
-                            avatar_url: (profile && profile.avatar_url) || metaAvatar || null
-                        }, { onConflict: 'email' });
-                    } catch (e) {}
+                            avatar_url: (profile && profile.avatar_url) || metaAvatar || null,
+                            phone: (profile && profile.phone) || resolvedPhone || null
+                        }, { onConflict: 'id' });
+                        if (profileSyncError) console.warn('[Profile] Auth profile sync:', profileSyncError);
+                    } catch (e) { console.warn('[Profile] Auth profile sync failed:', e); }
                 }
 
                 const { data: uidPatients, error: uidPatientsError } = await supabase.from('patients').select('*').eq('user_id', session.user.id);
