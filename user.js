@@ -7776,12 +7776,17 @@ async function renderCourierTimeline(container, order) {
     };
     await load();
     if (!supabase) return;
-    // Ask Shiprocket (via the Edge Function) for fresh scans, then re-read from Supabase
-    if (awb) {
+    // Refresh only the provider that actually owns this shipment.
+    // NimbusPost updates arrive through its courier webhook; never send a Nimbus AWB to Shiprocket.
+    const provider = String(order.courier_provider || order.delivery_partner || '').toLowerCase();
+    if (awb && provider.includes('shiprocket')) {
         try {
-            const { data: fn } = await supabase.functions.invoke('shiprocket', { body: { action: 'track', order_id: orderId } });
-            if (fn && fn.success) await load();
-        } catch (e) { console.warn('[Tracking] shiprocket refresh failed:', e); }
+            const { data: fn, error } = await supabase.functions.invoke('shiprocket', { body: { action: 'track', order_id: orderId } });
+            if (!error && fn && fn.success) await load();
+        } catch (e) { console.warn('[Tracking] Shiprocket refresh failed:', e); }
+    } else if (awb && provider.includes('nimbus')) {
+        // The NimbusPost tracking webhook writes provider scans into order_tracking_events.
+        await load();
     }
     try {
         window._trackingMapState.riderChannel = supabase.channel(`courier-track-${orderId}`)
