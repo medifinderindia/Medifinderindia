@@ -9127,9 +9127,34 @@ function setupProfilePageModules() {
         renderSavedAddressList();
 
         const defaultAddr = savedAddresses.find(a => a.is_default) || savedAddresses[0];
-        if (defaultAddr && currentAddressText) {
-            verifiedAddress = `${defaultAddr.address1}, ${defaultAddr.city} - ${defaultAddr.pincode}`;
-            currentAddressText.innerText = `${verifiedAddress} (${defaultAddr.tag})`;
+        if (defaultAddr) {
+            if (defaultAddr.phone) {
+                localStorage.setItem('medi_last_phone', String(defaultAddr.phone).replace(/\\D/g, '').slice(-10));
+                const phoneField = document.getElementById('prof-addr-phone');
+                if (phoneField && !phoneField.value) phoneField.value = defaultAddr.phone;
+            }
+            if (defaultAddr.name) {
+                const nameField = document.getElementById('prof-addr-name');
+                if (nameField && !nameField.value) nameField.value = defaultAddr.name;
+            }
+            if (currentAddressText) {
+                verifiedAddress = [defaultAddr.address1, defaultAddr.city, defaultAddr.pincode].filter(Boolean).join(', ');
+                currentAddressText.innerText = verifiedAddress + ' (' + (defaultAddr.tag || 'Home') + ')';
+            }
+        } else {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (user) {
+                    const { data: profile } = await supabase.from('profiles').select('phone,full_name').eq('id', user.id).maybeSingle();
+                    const phoneField = document.getElementById('prof-addr-phone');
+                    const nameField = document.getElementById('prof-addr-name');
+                    if (profile?.phone) {
+                        localStorage.setItem('medi_last_phone', String(profile.phone).replace(/\\D/g, '').slice(-10));
+                        if (phoneField && !phoneField.value) phoneField.value = profile.phone;
+                    }
+                    if (profile?.full_name && nameField && !nameField.value) nameField.value = profile.full_name;
+                }
+            } catch (e) { console.warn('[Address] profile contact restore:', e); }
         }
     }
 
