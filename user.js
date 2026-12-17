@@ -2205,81 +2205,77 @@ window.refreshExpressDeliveryBadges = refreshExpressDeliveryBadges;
 async function broadcastPrescriptionToNearbyPharmacies(prescriptionUrl, selectedMedicines, customerPhone, customerAddress) {
     if (!supabase) return null;
     try {
-        const userLat = await new Promise((resolve) => {
-            if (!navigator.geolocation) return resolve(null);
-            navigator.geolocation.getCurrentPosition(
-                (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-                () => resolve(null),
-                { timeout: 6000 }
-            );
-        });
-
-        const { data: merchants, error } = await supabase
-            .from('merchants_public')
-            .select('id, latitude, longitude, shop_name, merchant_name, shop_status')
-            .in('shop_status', ['active', 'approved']);
-        if (error || !merchants) return null;
-
-        let targets = merchants;
-        if (userLat) {
-            const RADIUS_KM = 15;
-            targets = merchants
-                .filter(m => m.latitude && m.longitude)
-                .map(m => ({ ...m, _dist: haversineKm(userLat.lat, userLat.lng, parseFloat(m.latitude), parseFloat(m.longitude)) }))
-                .filter(m => m._dist <= RADIUS_KM)
-                .sort((a, b) => a._dist - b._dist);
+        const { data: userData } = await supabase.auth.getUser();
+        const user = userData?.user;
+        if (!user?.id) {
+            showToast('Please sign in before sending a prescription.', 'error');
+            return null;
         }
-        if (targets.length === 0) targets = merchants; // fallback: notify everyone if we couldn't get location
-
-        const targetedMerchantId = localStorage.getItem('medi_rx_target_merchant');
-        if (targetedMerchantId) {
-            localStorage.removeItem('medi_rx_target_merchant');
-            const onlyThisShop = merchants.filter(m => String(m.id) === String(targetedMerchantId));
-            if (onlyThisShop.length > 0) targets = onlyThisShop;
-        }
-
-
-        let userId = '', userName = '';
-        try {
-            const { data: userData } = await supabase.auth.getUser();
-            userId = userData?.user?.id || '';
-            userName = userData?.user?.user_metadata?.full_name || '';
-        } catch (e) {}
 
         const defaultAddr = (savedAddresses || []).find(a => a.is_default) || (savedAddresses || [])[0];
         const userAddress = customerAddress ? customerAddress : defaultAddr
             ? `${defaultAddr.address1 || ''}${defaultAddr.address2 ? ', ' + defaultAddr.address2 : ''}, ${defaultAddr.city || ''} - ${defaultAddr.pincode || ''}`
             : (verifiedAddress || '');
+        const phone = String(customerPhone || defaultAddr?.phone || getAutoUserPhone() || '').trim();
+        if (!phone) {
+            showToast('Add a contact phone number to continue.', 'error');
+            return null;
+        }
+
+        const targetRaw = localStorage.getItem('medi_rx_target_merchant');
+        const requestedShopId = targetRaw ? Number(targetRaw) : null;
+        if (targetRaw && (!Number.isSafeInteger(requestedShopId) || requestedShopId <= 0)) {
+            showToast('This shop could not be verified. Please reopen its shop page and try again.', 'error');
+            return null;
+        }
 
         const { data: rxOrder, error: rxErr } = await supabase.from('prescription_orders').insert([{
-            user_id: userId || null,
-            user_name: userName || defaultAddr?.name || 'Customer',
-            user_phone: customerPhone || '',
-            user_email: currentUserEmail || '',
+            user_id: user.id,
+            user_name: user.user_metadata?.full_name || defaultAddr?.name || 'Customer',
+            user_phone: phone,
+            user_email: user.email || currentUserEmail || '',
             user_address: userAddress,
             prescription_url: prescriptionUrl,
             medicines: selectedMedicines,
             status: 'pending',
+            request_mode: requestedShopId ? 'shop_only' : 'marketplace',
+            requested_shop_id: requestedShopId,
             delivery_otp: generateSecureSixDigitOTP()
-        }]).select().single();
-        if (rxErr || !rxOrder) return null;
+        }]).select('*').single();
+        if (rxErr || !rxOrder) {
+            console.error('[Prescription] request creation failed', rxErr);
+            showToast('Could not send the prescription. Please try again.', 'error');
+            return null;
+        }
 
-        const medNames = selectedMedicines.map(m => m.name).join(', ');
-        const notifMessage = medNames
-            ? `Customer needs: ${medNames}. Tap to view the prescription & accept.`
-            : `Customer uploaded a prescription. Tap to view & accept.`;
-        const notifRows = targets.map(m => ({
-            merchant_id: m.id,
-            title: '🩺 New Prescription Order Nearby',
-            message: notifMessage,
-            type: 'order',
-            related_prescription_id: rxOrder.id
-        }));
-        await supabase.from('merchant_notifications').insert(notifRows);
+        // The database trigger assigns exactly one eligible pharmacy. Never
+        // fan out the private prescription to a list of nearby merchants.
+        if (targetRaw) localStorage.removeItem('medi_rx_target_merchant');
+        if (rxOrder.assigned_merchant_id) {
+            const { data: merchant } = await supabase.from('merchants_public')
+                .select('id,shop_name,merchant_name')
+                .eq('id', rxOrder.assigned_merchant_id)
+                .maybeSingle();
+            if (merchant?.id) {
+                const medNames = (selectedMedicines || []).map(m => m.name).filter(Boolean).join(', ');
+                const notifMessage = medNames
+                    ? `Customer needs: ${medNames}. Tap to review and accept within 5 minutes.`
+                    : 'Customer uploaded a prescription. Tap to review and accept within 5 minutes.';
+                const { error: notifError } = await supabase.from('merchant_notifications').insert([{
+                    merchant_id: merchant.id,
+                    title: '🩺 New Prescription Request',
+                    message: notifMessage,
+                    type: 'order',
+                    related_prescription_id: rxOrder.id
+                }]);
+                if (notifError) console.warn('[Prescription] merchant notification failed', notifError);
+            }
+        }
 
         return rxOrder.id;
     } catch (e) {
-        return null; // Non-fatal — the medicines are already in the user's cart either way.
+        console.error('[Prescription] submit failed', e);
+        return null;
     }
 }
 
