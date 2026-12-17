@@ -274,8 +274,6 @@ console.log("marchent.js v15 loaded");
       localStorage.setItem('app_language', code);
     } catch (e) {}
     document.documentElement.lang = code;
-    var topSel = document.getElementById('topbarLangSelect');
-    if (topSel && topSel.value !== label) topSel.value = label;
     var pageSel = document.getElementById('langSelect');
     if (pageSel && pageSel.value !== label) pageSel.value = label;
     if (window.MFAppLanguage && typeof window.MFAppLanguage.set === 'function') {
