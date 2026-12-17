@@ -122,6 +122,15 @@ begin
               ))
    where id = p_request_id;
 
+  insert into public.merchant_notifications
+    (merchant_id,title,message,type,category,reference_id,reference_type,related_prescription_id,action_url)
+  values
+    (v_merchant_id,
+     'New prescription request',
+     'A customer prescription is assigned to your pharmacy. Accept within 5 minutes.',
+     'order','prescription',p_request_id,'prescription',p_request_id,'marchent.html#prescription')
+  on conflict do nothing;
+
   return v_merchant_id;
 end;
 $$;
