@@ -15676,21 +15676,46 @@ window.addEventListener("load", () => {
     window.openMyRefunds = async function () {
         const body = mfAccountModal('My Refunds', '<p style="color:#667085;">Loading your refund history…</p>');
         try {
-            const { data: auth } = await supabase.auth.getUser();
+            if (!supabase) throw new Error('Refund service is temporarily unavailable.');
+            const { data: auth, error: authError } = await supabase.auth.getUser();
+            if (authError) throw authError;
             if (!auth?.user?.id) throw new Error('Please sign in to view refunds.');
-            const { data, error } = await supabase.from('returns')
-                .select('id,order_id,medicine_name,quantity,status,refund_amount,refund_actual_amount,refund_status,refund_method,refund_processed_at,refund_reference,updated_at,created_at')
-                .eq('customer_id', auth.user.id)
-                .order('created_at', { ascending: false }).limit(50);
-            if (error) throw error;
-            if (!data?.length) { body.innerHTML = '<div style="text-align:center;padding:28px 8px;color:#667085;"><i class="fa-solid fa-wallet" style="font-size:32px;"></i><h3 style="color:#202633;">No refunds yet</h3><p>Your eligible return or cancellation refunds will appear here.</p></div>'; return; }
+            const uid = auth.user.id;
+            const results = await Promise.all([
+                supabase.from('returns')
+                    .select('id,order_id,medicine_name,quantity,status,refund_amount,refund_actual_amount,refund_status,refund_method,refund_processed_at,refund_reference,updated_at,created_at')
+                    .eq('customer_id', uid).order('created_at', { ascending: false }).limit(50),
+                supabase.from('order_refund_requests')
+                    .select('id,order_id,paid_amount,refund_amount,status,payment_method,refund_reference,refunded_at,updated_at,created_at')
+                    .eq('customer_id', uid).order('created_at', { ascending: false }).limit(50)
+            ]);
+            const returnResult = results[0], cancelResult = results[1];
+            if (returnResult.error && cancelResult.error) throw returnResult.error;
+            const returnRows = (returnResult.data || []).map(r => ({
+                id:r.id, order_id:r.order_id, medicine_name:r.medicine_name, quantity:r.quantity,
+                status:r.refund_status || r.status, refund_amount:r.refund_actual_amount ?? r.refund_amount,
+                refund_method:r.refund_method, refund_processed_at:r.refund_processed_at,
+                refund_reference:r.refund_reference, updated_at:r.updated_at, created_at:r.created_at
+            }));
+            const cancelRows = (cancelResult.data || []).map(r => ({
+                id:r.id, order_id:r.order_id, medicine_name:'Order cancellation refund', quantity:1,
+                status:r.status, refund_amount:r.refund_amount ?? r.paid_amount,
+                refund_method:r.payment_method, refund_processed_at:r.refunded_at,
+                refund_reference:r.refund_reference, updated_at:r.updated_at, created_at:r.created_at
+            }));
+            const data = returnRows.concat(cancelRows).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+            if (!data.length) {
+                body.innerHTML = '<div style="text-align:center;padding:28px 8px;color:#667085;"><i class="fa-solid fa-wallet" style="font-size:32px;"></i><h3 style="color:#202633;">No refunds yet</h3><p>Your eligible return, exchange or cancellation refunds will appear here.</p></div>';
+                return;
+            }
             body.innerHTML = data.map(r => {
-                const status = String(r.refund_status || r.status || 'pending').replace(/_/g,' ');
-                const amount = Number(r.refund_actual_amount ?? r.refund_amount ?? 0);
+                const status = String(r.status || 'pending').replace(/_/g,' ');
+                const amount = Number(r.refund_amount || 0);
                 const base = r.updated_at || r.created_at;
-                const estimated = /approved|processing|pending_transfer/i.test(status) && !r.refund_processed_at ? mfBusinessDaysFrom(base, 7) : null;
-                const estimateText = r.refund_processed_at ? 'Credited / processed: ' + mfDate(r.refund_processed_at) : estimated ? 'Estimated credit by: ' + mfDate(estimated) + ' (up to 7 business days; bank timing may vary)' : 'Credit date will appear after the refund is approved.';
-                return '<article style="border:1px solid #e7eaf0;border-radius:14px;padding:14px;margin:0 0 12px;"><div style="display:flex;justify-content:space-between;gap:10px;"><strong>' + mfEsc(r.medicine_name || ('Order ' + (r.order_id || ''))) + '</strong><strong>₹' + amount.toFixed(2) + '</strong></div><p style="margin:7px 0;color:#667085;font-size:13px;">Order: ' + mfEsc(r.order_id || '—') + ' · Qty: ' + Number(r.quantity || 1) + '</p><p style="margin:4px 0;text-transform:capitalize;font-weight:700;color:#b45309;">' + mfEsc(status) + '</p><p style="margin:6px 0 0;font-size:12px;color:#667085;">' + mfEsc(estimateText) + '</p>' + (r.refund_reference ? '<p style="margin:5px 0 0;font-size:12px;color:#667085;">Reference: ' + mfEsc(r.refund_reference) + '</p>' : '') + '</article>';
+                const done = !!r.refund_processed_at || /refunded|completed|processed/i.test(status);
+                const estimated = /approved|processing|pending.transfer|pending_transfer/i.test(status) && !done ? mfBusinessDaysFrom(base, 7) : null;
+                const estimateText = done ? 'Credited / processed: ' + mfDate(r.refund_processed_at || base) : estimated ? 'Estimated credit by: ' + mfDate(estimated) + ' (up to 7 business days; bank timing may vary)' : 'Credit date will appear after the refund is approved.';
+                return '<article style="border:1px solid #e7eaf0;border-radius:14px;padding:14px;margin:0 0 12px;"><div style="display:flex;justify-content:space-between;gap:10px;"><strong>' + mfEsc(r.medicine_name || ('Order ' + (r.order_id || ''))) + '</strong><strong>₹' + amount.toFixed(2) + '</strong></div><p style="margin:7px 0;color:#667085;font-size:13px;">Order: ' + mfEsc(r.order_id || '—') + (r.quantity ? ' · Qty: ' + Number(r.quantity) : '') + '</p><p style="margin:4px 0;text-transform:capitalize;font-weight:700;color:#b45309;">' + mfEsc(status) + '</p><p style="margin:6px 0 0;font-size:12px;color:#667085;">' + mfEsc(estimateText) + '</p>' + (r.refund_reference ? '<p style="margin:5px 0 0;font-size:12px;color:#667085;">Reference: ' + mfEsc(r.refund_reference) + '</p>' : '') + '</article>';
             }).join('');
         } catch (e) { body.innerHTML = '<p style="color:#b42318;">' + mfEsc(e.message || 'Could not load refunds.') + '</p>'; }
     };
