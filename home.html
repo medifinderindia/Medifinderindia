@@ -49,20 +49,15 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <link rel="stylesheet" href="user.min.css?v=ff5fd98d">
+    <link rel="stylesheet" href="user.min.css?v=cf86e02a">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
     <script src="supabase-constants.js"></script>
     <style id="mf-public-extra-css">
         /* ===== Public Home additions (home.html only) ===== */
-        .mf-guest-login-btn{display:inline-flex;align-items:center;gap:7px;border:0;background:#D6334A;color:#fff;font-weight:800;font-size:12px;padding:9px 14px;border-radius:999px;cursor:pointer;margin-right:10px;white-space:nowrap;font-family:inherit}
-        .mf-guest-login-btn:hover{background:#c81818}
-        .mf-guest-login-btn .mf-lbl-short{display:none}
-        @media (max-width:480px){.mf-guest-login-btn{padding:9px 12px;margin-right:6px}.mf-guest-login-btn .mf-lbl-long{display:none}.mf-guest-login-btn .mf-lbl-short{display:inline}}
-        .mf-desktop-nav{display:none}
+        @media (max-width:1023px){#bottom-nav{display:flex}}
         @media (min-width:1024px){
-            .mf-desktop-nav{display:flex;gap:2px;align-items:center;flex:1;justify-content:center;flex-wrap:wrap;padding:0 14px}
-            .mf-desktop-nav button{appearance:none;border:0;background:none;font-size:13px;font-weight:700;color:#374151;padding:8px 11px;border-radius:10px;cursor:pointer;font-family:inherit}
-            .mf-desktop-nav button:hover{background:#fff1f1;color:#D6334A}
+            .mf-desktop-nav button{appearance:none;border:0;background:none;font-size:13px;font-weight:600;color:#334155;padding:7px 11px;border-radius:10px;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:background .15s ease,color .15s ease}
+            .mf-desktop-nav button:hover{background:#fff1f2;color:#D6334A}
             #bottom-nav{display:none!important}
         }
         @media (min-width:1200px){.products-grid{grid-template-columns:repeat(5,1fr)}}
@@ -183,7 +178,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 <script src="btn-loading.js?v=3386d887"></script>
 <script src="app-env.js?v=3e6894c8"></script>
 <link rel="stylesheet" href="design-system.css?v=c5673466">
-    <link rel="stylesheet" href="home.css?v=71499ca2">
+    <link rel="stylesheet" href="home.css?v=4552aa22">
     <link rel="stylesheet" href="offer.css?v=cc248a2c">
     <link rel="stylesheet" href="campaign-page.css?v=7113e008">
 </head>
@@ -250,24 +245,89 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
     <header id="home-only-header" class="home-only-header">
         <div class="home-greeting-wrap">
             <div class="home-greeting-name" id="home-greeting-name">Hi, User</div>
-            <div class="home-greeting-time" id="home-greeting-time">Good morning</div>
+            <div class="home-greeting-time" id="home-greeting-time">Your health, our priority</div>
         </div>
-        <nav class="mf-desktop-nav" aria-label="Main navigation">
-            <button type="button" onclick="mfScrollToSection('mf-products')">Medicines</button>
-            <button type="button" onclick="mfGoService('lab-test')">Lab Tests</button>
-            <button type="button" onclick="mfGoService('shops')">Pharmacies</button>
-            <button type="button" onclick="mfScrollToSection('mf-services')">Services</button>
-            <button type="button" onclick="mfScrollToSection('mf-partners')">Partner</button>
-            <button type="button" onclick="window.location.href='info.html#about'">About</button>
-            <button type="button" onclick="mfScrollToSection('mf-faq')">FAQ</button>
-            <button type="button" onclick="window.location.href='info.html#contact'">Contact</button>
-        </nav>
-        <div class="header-actions">
-            <button type="button" class="mf-guest-login-btn" data-mf-guest-only onclick="mfOpenLogin()"><i class="fa-solid fa-user"></i><span class="mf-lbl-long">Login / Sign up</span><span class="mf-lbl-short">Login</span></button>
-            <div class="notification-container" style="position:relative;">
-                <button class="action-btn pulse-btn" id="notiBtn">
-                    <i class="fas fa-bell"></i>
+        <div class="mf-hdr-row1">
+            <a href="home.html" class="mf-hdr-brand mf-new-brand" aria-label="MediFinder India home">
+                <img class="mfbrand-logo" src="favicon.png" alt="MediFinder India">
+                <span class="mf-hdr-brand-txt">
+                    <span class="mf-hdr-brand-name">MediFinder <b>India</b></span>
+                    <small class="mf-hdr-brand-tag">SEARCH &#x2022; CONNECT &#x2022; CARE</small>
+                </span>
+            </a>
+            <span class="mf-hdr-divider" aria-hidden="true"></span>
+            <button type="button" class="mf-hdr-loc-pill" id="hdr-loc-pill" data-no-spin aria-label="Change delivery location and pincode">
+                <span class="mf-hdr-loc-dot"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span>
+                <span class="mf-hdr-loc-text">
+                    <span class="mf-hdr-loc-pin" id="hdr-loc-pin">Set PIN</span>
+                    <span class="mf-hdr-loc-area" id="hdr-loc-area">Select location</span>
+                </span>
+                <i class="fa-solid fa-caret-down mf-hdr-loc-caret" aria-hidden="true"></i>
+            </button>
+            <div class="mf-hdr-inline-search" id="hdr-inline-search" role="search">
+                <i class="fa-solid fa-magnifying-glass mf-hdr-search-ico" aria-hidden="true"></i>
+                <input type="text" id="hdr-search-input" placeholder="Search medicines, lab tests, doctors..." autocomplete="off" aria-label="Search medicines and services">
+                <button type="button" class="mf-hdr-search-clear" id="hdr-search-clear" data-no-spin aria-label="Clear search" style="display:none;"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="mf-hdr-search-mic" id="hdr-search-mic" data-no-spin aria-label="Voice search" title="Voice Search"><i class="fa-solid fa-microphone"></i></button>
+            </div>
+            <div class="header-actions mf-hdr-right">
+                <label class="mf-hdr-lang" title="Display Language">
+                    <select id="hdr-lang-select" aria-label="Select Language">
+                        <option value="en">En</option>
+                        <option value="bn">Bn</option>
+                        <option value="hi">Hi</option>
+                        <option value="or">Or</option>
+                        <option value="te">Te</option>
+                        <option value="mr">Mr</option>
+                        <option value="ta">Ta</option>
+                    </select>
+                    <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                </label>
+                <button type="button" class="mf-hdr-icon-btn mf-hdr-orders-btn" onclick="mfGoService('order')" aria-label="Orders and Prescriptions" title="Orders">
+                    <i class="fa-regular fa-clipboard" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="mf-hdr-icon-btn" onclick="mfGoService('cart')" aria-label="Shopping Cart" title="Cart">
+                    <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i>
+                    <span class="mf-dnav-badge" id="desktop-cart-badge" style="display:none;">0</span>
+                </button>
+                <button type="button" class="mf-hdr-icon-btn" id="notiBtn" aria-label="Notifications" title="Notifications">
+                    <i class="fa-regular fa-bell" aria-hidden="true"></i>
                     <span class="badge" id="noti-badge" style="display:none;">0</span>
+                </button>
+                <button type="button" class="mf-hdr-account-btn" data-mf-guest-only onclick="mfOpenLogin()" aria-label="Sign In">
+                    <span class="mf-hdr-account-avatar"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
+                    <span class="mf-hdr-account-lbl">Sign In</span>
+                </button>
+            </div>
+        </div>
+        <div class="mf-hdr-row2">
+            <div class="mf-hdr-row2-inner">
+                <nav class="mf-desktop-nav" aria-label="Main navigation">
+                    <button type="button" onclick="mfScrollToSection('page-home')">Home</button>
+                    <div class="mf-med-dd-wrap">
+                        <button type="button" id="hdr-med-btn" aria-expanded="false" aria-haspopup="true">Medicines <i class="fa-solid fa-chevron-down" style="font-size:10px" aria-hidden="true"></i></button>
+                        <div class="mf-med-dd-menu" id="hdr-med-dropdown" role="menu">
+                            <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="" data-med-cat=""><i class="fa-solid fa-pills"></i> All Medicines</button>
+                            <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Tablet"><i class="fa-solid fa-tablets"></i> Tablets</button>
+                            <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Capsule"><i class="fa-solid fa-capsules"></i> Capsules</button>
+                            <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Syrup"><i class="fa-solid fa-bottle-droplet"></i> Syrups</button>
+                            <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Injection"><i class="fa-solid fa-syringe"></i> Injections</button>
+                            <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Insulin"><i class="fa-solid fa-droplet"></i> Insulin</button>
+                            <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Cream"><i class="fa-solid fa-pump-soap"></i> Creams &amp; Ointments</button>
+                            <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Drops"><i class="fa-solid fa-eye-dropper"></i> Eye &amp; Ear Drops</button>
+                            <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="instrument" data-med-cat=""><i class="fa-solid fa-stethoscope"></i> Medical Devices</button>
+                        </div>
+                    </div>
+                    <button type="button" onclick="mfGoService('lab-test')">Lab Tests</button>
+                    <button type="button" onclick="mfGoService('doctor-consult')">Doctors</button>
+                    <button type="button" onclick="mfGoService('instrument')">Medical Devices</button>
+                    <button type="button" onclick="mfGoService('nurse-booking')">Nurse Booking</button>
+                    <button type="button" onclick="mfGoService('ambulance')">Ambulance</button>
+                    <button type="button" onclick="mfGoService('shops')">Pharmacies</button>
+                    <button type="button" onclick="mfGoService('order')">Orders</button>
+                </nav>
+                <button type="button" class="mf-hdr-app-btn" id="mf-get-app-btn">
+                    <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Get the App
                 </button>
             </div>
         </div>
@@ -275,24 +335,34 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 
 
         <section class="truemeds-search-section">
-            <div class="truemeds-search-bar">
-                <div class="truemeds-avatar-wrapper">
-                    <div class="truemeds-avatar">
-                        <img src="favicon.png" alt="MediFinder India">
+            <p class="mf-hero-kicker">Genuine medicines from licensed pharmacy</p>
+            <div class="mf-hero-search-row">
+                <div class="truemeds-search-bar">
+                    <div class="truemeds-avatar-wrapper">
+                        <div class="truemeds-avatar">
+                            <img src="favicon.png" alt="MediFinder India">
+                        </div>
+                        <span class="truemads-verified-badge"><i class="fa-solid fa-check"></i></span>
                     </div>
-                    <span class="truemads-verified-badge"><i class="fa-solid fa-check"></i></span>
+                    <div class="truemeds-search-input-area">
+                        <input type="text" id="home-medicine-search" placeholder="Search medicines, health products..." autocomplete="off">
+                        <div class="mf-search-hint" id="mf-search-hint" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i><span>Search for</span><span class="mf-hint-word-wrap"><span class="mf-hint-word" id="mf-hint-word">Medicines</span></span></div>
+                        <button id="clear-search-btn" class="truemads-clear-btn" style="display: none;"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div class="truemads-mic-btn" id="voice-search-btn">
+                        <i class="fa-solid fa-microphone"></i>
+                    </div>
+                    <button type="button" class="truemads-mic-btn truemads-search-icon-btn" id="header-search-btn" style="display:none;">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </button>
                 </div>
-                <div class="truemeds-search-input-area">
-                    <input type="text" id="home-medicine-search" placeholder="Search medicines, health products..." autocomplete="off">
-                    <div class="mf-search-hint" id="mf-search-hint" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i><span>Search for</span><span class="mf-hint-word-wrap"><span class="mf-hint-word" id="mf-hint-word">Medicines</span></span></div>
-                    <button id="clear-search-btn" class="truemads-clear-btn" style="display: none;"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <div class="truemads-mic-btn" id="voice-search-btn">
-                    <i class="fa-solid fa-microphone"></i>
-                </div>
-                <button type="button" class="truemads-mic-btn truemads-search-icon-btn" id="header-search-btn" style="display:none;">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                </button>
+                <label for="presc-file-input" class="mf-hero-rx-cta" data-no-spin>
+                    <span class="mf-rx-copy">
+                        <span class="mf-rx-title"><i class="fa-solid fa-camera" aria-hidden="true"></i> Upload Prescription</span>
+                        <span class="mf-rx-sub">Find the medicines you need</span>
+                    </span>
+                    <span class="mf-rx-bolt" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>
+                </label>
             </div>
         </section>
 
@@ -326,6 +396,44 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
                     <div class="service-icon-wrapper coins"><i class="fa-solid fa-coins"></i></div>
                     <span>Get Tablet Coin</span>
                 </div>
+            </div>
+            <label for="presc-file-input" class="mf-mob-rx-banner" data-no-spin>
+                <span class="mf-mob-rx-ico"><i class="fa-solid fa-file-medical" aria-hidden="true"></i></span>
+                <span class="mf-mob-rx-txt">
+                    <b>Upload Prescription</b>
+                    <small>Find the medicines you need</small>
+                </span>
+                <span class="mf-mob-rx-pill"><i class="fa-solid fa-bolt" aria-hidden="true"></i><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></span>
+            </label>
+            <div class="mf-hero-feature-grid" aria-label="MediFinder India highlights">
+                <button type="button" class="mf-hero-fcard" data-no-spin onclick="mfScrollToSection('mf-products')">
+                    <span class="mf-fcard-ico meds"><i class="fa-solid fa-capsules" aria-hidden="true"></i></span>
+                    <span class="mf-fcard-txt">
+                        <b>Get Genuine Medicines</b>
+                        <small>From licensed shop</small>
+                    </span>
+                </button>
+                <button type="button" class="mf-hero-fcard" data-no-spin onclick="mfGoService('doctor-consult')">
+                    <span class="mf-fcard-ico doc"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i></span>
+                    <span class="mf-fcard-txt">
+                        <b>Book Doctor Appointment</b>
+                        <small>Nearby verified chamber doctors</small>
+                    </span>
+                </button>
+                <button type="button" class="mf-hero-fcard" data-no-spin onclick="mfGoService('lab-test')">
+                    <span class="mf-fcard-ico lab"><i class="fa-solid fa-flask-vial" aria-hidden="true"></i></span>
+                    <span class="mf-fcard-txt">
+                        <b>Lab Test</b>
+                        <small>Book diagnostic tests near you</small>
+                    </span>
+                </button>
+                <button type="button" class="mf-hero-fcard" data-no-spin onclick="mfGoService('shops')">
+                    <span class="mf-fcard-ico trust"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+                    <span class="mf-fcard-txt">
+                        <b>Trusted Quality</b>
+                        <small>Verified pharmacies &amp; genuine care</small>
+                    </span>
+                </button>
             </div>
         </section>
 
@@ -2723,13 +2831,13 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
             <span class="nav-icon"><i class="fas fa-shop"></i></span>
             <span id="lang-nav-map">SHOPS</span>
         </button>
+        <button type="button" class="nav-item emergency-nav-item" data-page="ambulance" onclick="navigateTo('ambulance')" aria-label="Emergency Ambulance Booking">
+            <span class="nav-icon"><i class="fa-solid fa-truck-medical"></i></span>
+            <span id="lang-nav-emergency">EMERGENCY</span>
+        </button>
         <button type="button" class="nav-item cart-nav-item" data-page="cart" onclick="navigateTo('cart')">
             <span class="nav-icon"><i class="fas fa-shopping-bag"></i><span class="nav-badge" id="bottom-cart-badge" style="display:none;">0</span></span>
             <span id="lang-nav-cart">CART</span>
-        </button>
-        <button type="button" class="nav-item" data-page="order" onclick="navigateTo('order')">
-            <span class="nav-icon"><i class="fa-solid fa-box"></i></span>
-            <span id="lang-nav-order">ORDERS</span>
         </button>
         <button type="button" class="nav-item" data-page="profile" onclick="navigateTo('profile')">
             <span class="nav-icon"><i class="fas fa-user"></i></span>
@@ -2739,7 +2847,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 <script src="push-notifications.js?v=9226bf7f" defer></script>
     <script async src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" onload="window.dispatchEvent(new Event('mf:leaflet-ready'))"></script>
     <script src="prod-utils.js?v=620c7e39"></script>
-    <script src="user.js?v=2eb1ae25"></script>
+    <script src="user.js?v=a480fb7c"></script>
     <script>
     function mfScrollToSection(id) {
         var el = document.getElementById(id);
@@ -3094,6 +3202,37 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
   else initHint();
 })();
 </script>
+
+<div class="mf-hdr-modal-backdrop" id="mf-hdr-loc-modal" role="dialog" aria-modal="true" aria-labelledby="mf-hdr-loc-title">
+    <div class="mf-hdr-modal-card">
+        <div class="mf-hdr-modal-head">
+            <h3 id="mf-hdr-loc-title"><i class="fa-solid fa-location-dot" style="color:#1E9E6B;margin-right:6px;"></i>Delivery Location</h3>
+            <button type="button" class="mf-hdr-modal-close" id="mf-hdr-loc-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <p style="margin:0;font-size:0.84rem;color:#64748b;">Enter your 6-digit pincode to check nearby pharmacies, chamber doctors &amp; lab test availability.</p>
+        <form class="mf-hdr-modal-form" id="mf-hdr-loc-form">
+            <input type="text" id="mf-hdr-pin-input" placeholder="e.g. 700001" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" aria-label="6-digit pincode">
+            <button type="submit" class="mf-hdr-modal-save">Apply</button>
+        </form>
+        <button type="button" class="mf-hdr-modal-gps" id="mf-hdr-gps-btn"><i class="fa-solid fa-location-crosshairs"></i> Use Current Location (GPS)</button>
+        <p id="mf-hdr-loc-status" style="margin:8px 0 0;font-size:0.78rem;color:#64748b;min-height:18px;"></p>
+    </div>
+</div>
+
+<div class="mf-hdr-modal-backdrop" id="mf-get-app-modal" role="dialog" aria-modal="true" aria-labelledby="mf-get-app-title">
+    <div class="mf-hdr-modal-card">
+        <div class="mf-hdr-modal-head">
+            <h3 id="mf-get-app-title"><i class="fa-solid fa-mobile-screen-button" style="color:#D6334A;margin-right:6px;"></i>Get the MediFinder India App</h3>
+            <button type="button" class="mf-hdr-modal-close" id="mf-get-app-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <p style="margin:0 0 12px;font-size:0.84rem;color:#64748b;line-height:1.5;">Install MediFinder India on your phone or desktop for 1-tap medicine orders, live tracking &amp; doctor token alerts.</p>
+        <div style="display:grid;gap:8px;font-size:0.82rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;color:#334155;">
+            <div><strong>Android / Chrome / Edge:</strong> Tap the browser menu (&#x22EE;) &rarr; <em>Install App</em> or <em>Add to Home screen</em>.</div>
+            <div><strong>iPhone / iPad (Safari):</strong> Tap <em>Share</em> &rarr; <em>Add to Home Screen</em>.</div>
+        </div>
+        <button type="button" class="mf-hdr-modal-save" id="mf-get-app-install-trigger" style="width:100%;margin-top:12px;display:none;">Install App Now</button>
+    </div>
+</div>
 
 <script src="home.js?v=136a1851" defer></script>
 <script src="offer.js?v=2fa54b02" defer></script>

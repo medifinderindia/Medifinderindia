@@ -740,7 +740,23 @@ function applyUserIdentityToUI(name, uid, email, avatarUrl) {
     });
     // Keep the Home-only "Hi, [Name]" header greeting in sync too, the moment
     // a real name becomes available (cache, then again once Supabase resolves).
-    if (name) renderHomeHeaderGreeting();
+    if (name) {
+        renderHomeHeaderGreeting();
+        const dUserName = document.getElementById('desktop-user-name');
+        if (dUserName) {
+            const first = String(name).trim().split(/\s+/)[0] || 'Profile';
+            dUserName.textContent = first.length > 14 ? first.slice(0, 14) + '..' : first;
+        }
+        const initial = String(name).trim().charAt(0).toUpperCase();
+        const dAvatar = document.getElementById('desktop-user-avatar');
+        if (dAvatar && !dAvatar.querySelector('img') && initial) {
+            dAvatar.textContent = initial;
+        }
+        const mAvatar = document.getElementById('mob-user-avatar');
+        if (mAvatar && !mAvatar.querySelector('img') && initial) {
+            mAvatar.textContent = initial;
+        }
+    }
     if (uid) {
         const uidDisplay = document.getElementById('user-uid-display');
         if (uidDisplay) uidDisplay.innerText = "User ID: " + uid;
@@ -751,6 +767,23 @@ function applyUserIdentityToUI(name, uid, email, avatarUrl) {
     }
     if (avatarUrl) {
         document.querySelectorAll('#profile-pic').forEach(img => { img.src = avatarUrl; });
+        ['desktop-user-avatar', 'mob-user-avatar'].forEach(id => {
+            const box = document.getElementById(id);
+            if (!box) return;
+            const img = document.createElement('img');
+            img.src = avatarUrl;
+            img.alt = 'Profile';
+            img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;';
+            img.onerror = () => {
+                img.remove();
+                const cached = localStorage.getItem('medi_profile_name') || '';
+                const ch = String(cached).trim().charAt(0).toUpperCase();
+                if (ch) box.textContent = ch;
+                else box.innerHTML = '<i class="fa-solid fa-user" aria-hidden="true"></i>';
+            };
+            box.innerHTML = '';
+            box.appendChild(img);
+        });
     }
 }
 
@@ -767,15 +800,15 @@ function getTimeBasedGreeting() {
 
 function renderHomeHeaderGreeting() {
     const name = localStorage.getItem('medi_profile_name') || 'there';
-    const greeting = getTimeBasedGreeting();
+    const first = String(name).trim().split(/\s+/)[0] || 'there';
 
     const nameEl = document.getElementById('home-greeting-name');
     const timeEl = document.getElementById('home-greeting-time');
     const combinedEl = document.getElementById('home-greeting-text');
 
-    if (nameEl) nameEl.textContent = `Hi, ${name}`;
-    if (timeEl) timeEl.textContent = greeting;
-    if (!nameEl && !timeEl && combinedEl) combinedEl.textContent = `Hi, ${name}`;
+    if (nameEl) nameEl.textContent = `Hello, ${first}! \uD83D\uDC4B`;
+    if (timeEl) timeEl.textContent = 'Your health, our priority';
+    if (!nameEl && !timeEl && combinedEl) combinedEl.textContent = `Hello, ${first}!`;
 }
 
 function updateHomeHeaderVisibility(page) {
@@ -8826,16 +8859,28 @@ function setupProfilePageModules() {
     loadMyReferralState().then(loadReferralUsers);
 
     const languageSelectNode = document.getElementById('language-select');
+    const hdrLangSelectNode = document.getElementById('hdr-lang-select');
     const activeAppLanguageEnv = localStorage.getItem('medi_active_language_env') || 'en';
+    const applyAppLangChoice = (targetLocale) => {
+        if (!targetLocale) return;
+        localStorage.setItem('medi_active_language_env', targetLocale);
+        if (languageSelectNode && languageSelectNode.value !== targetLocale) languageSelectNode.value = targetLocale;
+        if (hdrLangSelectNode && Array.from(hdrLangSelectNode.options).some(o => o.value === targetLocale)) {
+            hdrLangSelectNode.value = targetLocale;
+        }
+        triggerGlobalAppLanguageTranslation(targetLocale);
+        updateSearchPlaceholder(targetLocale);
+    };
     if (languageSelectNode) {
         languageSelectNode.value = activeAppLanguageEnv;
         triggerGlobalAppLanguageTranslation(activeAppLanguageEnv);
-        languageSelectNode.addEventListener('change', (event) => {
-            const targetLocale = event.target.value;
-            localStorage.setItem('medi_active_language_env', targetLocale);
-            triggerGlobalAppLanguageTranslation(targetLocale);
-            updateSearchPlaceholder(targetLocale);
-        });
+        languageSelectNode.addEventListener('change', (event) => applyAppLangChoice(event.target.value));
+    }
+    if (hdrLangSelectNode) {
+        if (Array.from(hdrLangSelectNode.options).some(o => o.value === activeAppLanguageEnv)) {
+            hdrLangSelectNode.value = activeAppLanguageEnv;
+        }
+        hdrLangSelectNode.addEventListener('change', (event) => applyAppLangChoice(event.target.value));
     }
 
     const targetPatientTrigger = document.getElementById('manage-patients-trigger');
@@ -15740,4 +15785,322 @@ window.addEventListener("load", () => {
             }));
         } catch (e) { body.innerHTML = '<p style="color:#b42318;">' + mfEsc(e.message || 'Could not load refill medicines.') + '</p>'; }
     };
+})();
+
+(function initTwoTierHeader() {
+    'use strict';
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const trigger = document.getElementById('mf-get-app-install-trigger');
+        if (trigger) trigger.style.display = 'inline-flex';
+    });
+
+    function setHeaderLocationUI(pin, area) {
+        const pinEl = document.getElementById('hdr-loc-pin');
+        const areaEl = document.getElementById('hdr-loc-area');
+        if (pinEl) pinEl.textContent = pin || 'Set PIN';
+        if (areaEl) areaEl.textContent = area || (pin ? 'Delivery Area' : 'Select location');
+    }
+
+    function syncHeaderLocationToInputs(pin) {
+        if (!/^\d{6}$/.test(String(pin || ''))) return;
+        const dcPin = document.getElementById('dc_pincodeInput');
+        if (dcPin && !dcPin.value) dcPin.value = pin;
+        const lbPin = document.getElementById('lb_gatePincode');
+        if (lbPin && !lbPin.value) lbPin.value = pin;
+        try {
+            if (!localStorage.getItem('labGatePincode')) localStorage.setItem('labGatePincode', pin);
+        } catch (e) {}
+    }
+
+    function loadSavedHeaderLocation() {
+        try {
+            const saved = JSON.parse(localStorage.getItem('mf_header_location') || 'null');
+            if (saved && saved.pin) {
+                setHeaderLocationUI(saved.pin, saved.area || 'Delivery Area');
+                syncHeaderLocationToInputs(saved.pin);
+                return;
+            }
+            const addr = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
+            if (addr && addr.pincode) {
+                const area = [addr.locality || addr.area, addr.city || addr.state].filter(Boolean).join(', ');
+                setHeaderLocationUI(addr.pincode, area || 'Saved Address');
+                syncHeaderLocationToInputs(addr.pincode);
+                return;
+            }
+            const labPin = localStorage.getItem('labGatePincode');
+            if (labPin && /^\d{6}$/.test(labPin)) {
+                setHeaderLocationUI(labPin, 'Saved Pincode');
+                return;
+            }
+        } catch (e) {}
+        setHeaderLocationUI('', '');
+    }
+
+    async function lookupPincodeArea(pin) {
+        try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 4500);
+            const res = await fetch('https://api.postalpincode.in/pincode/' + encodeURIComponent(pin), { signal: ctrl.signal });
+            clearTimeout(t);
+            const json = await res.json();
+            const po = Array.isArray(json) && json[0] && Array.isArray(json[0].PostOffice) ? json[0].PostOffice[0] : null;
+            if (po) {
+                const place = po.Block && po.Block !== 'NA' ? po.Block : po.Name;
+                const city = po.District || po.State || '';
+                return city ? `${place} (${city})` : place;
+            }
+        } catch (e) {}
+        return 'Delivery Area';
+    }
+
+    function saveHeaderLocation(pin, area) {
+        const cleanPin = String(pin || '').replace(/\D/g, '').slice(0, 6);
+        const cleanArea = String(area || '').trim() || 'Delivery Area';
+        if (!/^\d{6}$/.test(cleanPin)) return false;
+        try {
+            localStorage.setItem('mf_header_location', JSON.stringify({ pin: cleanPin, area: cleanArea }));
+        } catch (e) {}
+        setHeaderLocationUI(cleanPin, cleanArea);
+        syncHeaderLocationToInputs(cleanPin);
+        return true;
+    }
+
+    window.mfSelectHeaderCategory = function (type, cat) {
+        const dd = document.getElementById('hdr-med-dropdown');
+        const btn = document.getElementById('hdr-med-btn');
+        if (dd) dd.classList.remove('open');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+
+        if (typeof window.navigateTo === 'function') {
+            const homePage = document.getElementById('page-home');
+            if (!homePage || !homePage.classList.contains('active')) {
+                window.navigateTo('home');
+            }
+        }
+        setTimeout(() => {
+            if (typeof window.mfApplyHomeCategory === 'function') {
+                const sel = (type || cat) ? { type: type || 'medicine', cat: cat || '' } : null;
+                window.mfApplyHomeCategory(sel);
+            }
+            const target = document.getElementById('mf-products') || document.getElementById('main-products-grid');
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
+    };
+
+    function bindHeaderUI() {
+        loadSavedHeaderLocation();
+
+        const locPill = document.getElementById('hdr-loc-pill');
+        const locModal = document.getElementById('mf-hdr-loc-modal');
+        const locClose = document.getElementById('mf-hdr-loc-close');
+        const locForm = document.getElementById('mf-hdr-loc-form');
+        const pinInput = document.getElementById('mf-hdr-pin-input');
+        const locStatus = document.getElementById('mf-hdr-loc-status');
+        const gpsBtn = document.getElementById('mf-hdr-gps-btn');
+
+        const openLocModal = () => {
+            if (!locModal) return;
+            try {
+                const saved = JSON.parse(localStorage.getItem('mf_header_location') || 'null');
+                if (pinInput) pinInput.value = (saved && saved.pin) ? saved.pin : '';
+            } catch (e) {}
+            if (locStatus) locStatus.textContent = '';
+            locModal.classList.add('open');
+            if (pinInput) setTimeout(() => pinInput.focus(), 50);
+        };
+        const closeLocModal = () => locModal && locModal.classList.remove('open');
+
+        if (locPill) locPill.addEventListener('click', openLocModal);
+        if (locClose) locClose.addEventListener('click', closeLocModal);
+        if (locModal) locModal.addEventListener('click', (e) => { if (e.target === locModal) closeLocModal(); });
+
+        if (locForm) {
+            locForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const pin = (pinInput ? pinInput.value : '').replace(/\D/g, '').slice(0, 6);
+                if (!/^\d{6}$/.test(pin)) {
+                    if (locStatus) { locStatus.style.color = '#dc2626'; locStatus.textContent = 'Please enter a valid 6-digit pincode.'; }
+                    return;
+                }
+                if (locStatus) { locStatus.style.color = '#64748b'; locStatus.textContent = 'Checking area...'; }
+                const area = await lookupPincodeArea(pin);
+                saveHeaderLocation(pin, area);
+                if (typeof showToast === 'function') showToast(`Location updated to ${pin} (${area})`, 'success');
+                closeLocModal();
+            });
+        }
+
+        if (gpsBtn) {
+            gpsBtn.addEventListener('click', () => {
+                if (!navigator.geolocation) {
+                    if (locStatus) { locStatus.style.color = '#dc2626'; locStatus.textContent = 'Geolocation is not supported in this browser.'; }
+                    return;
+                }
+                if (locStatus) { locStatus.style.color = '#64748b'; locStatus.textContent = 'Detecting your current location...'; }
+                gpsBtn.disabled = true;
+                navigator.geolocation.getCurrentPosition(async (pos) => {
+                    try {
+                        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
+                        const data = await res.json();
+                        const addr = data && data.address ? data.address : {};
+                        const pin = String(addr.postcode || '').replace(/\D/g, '').slice(0, 6);
+                        const locality = addr.suburb || addr.neighbourhood || addr.town || addr.village || addr.city_district || '';
+                        const city = addr.city || addr.state_district || addr.state || '';
+                        const area = locality && city ? `${locality} (${city})` : (locality || city || 'Current Location');
+                        if (/^\d{6}$/.test(pin)) {
+                            if (pinInput) pinInput.value = pin;
+                            saveHeaderLocation(pin, area);
+                            if (typeof showToast === 'function') showToast(`Location set to ${pin} (${area})`, 'success');
+                            closeLocModal();
+                        } else {
+                            if (locStatus) { locStatus.style.color = '#b45309'; locStatus.textContent = 'Detected area, please enter your 6-digit pincode manually.'; }
+                        }
+                    } catch (err) {
+                        if (locStatus) { locStatus.style.color = '#dc2626'; locStatus.textContent = 'Could not resolve GPS address. Please enter pincode.'; }
+                    } finally {
+                        gpsBtn.disabled = false;
+                    }
+                }, () => {
+                    gpsBtn.disabled = false;
+                    if (locStatus) { locStatus.style.color = '#dc2626'; locStatus.textContent = 'Location permission denied. Enter pincode manually.'; }
+                }, { enableHighAccuracy: false, timeout: 8000 });
+            });
+        }
+
+        const medBtn = document.getElementById('hdr-med-btn');
+        const medMenu = document.getElementById('hdr-med-dropdown');
+        if (medBtn && medMenu) {
+            medBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isOpen = medMenu.classList.toggle('open');
+                medBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+            medMenu.querySelectorAll('.mf-med-dd-item').forEach((item) => {
+                item.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    window.mfSelectHeaderCategory(item.getAttribute('data-med-type') || '', item.getAttribute('data-med-cat') || '');
+                });
+            });
+            document.addEventListener('click', (e) => {
+                if (!medMenu.contains(e.target) && e.target !== medBtn) {
+                    medMenu.classList.remove('open');
+                    medBtn.setAttribute('aria-expanded', 'false');
+                }
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    medMenu.classList.remove('open');
+                    medBtn.setAttribute('aria-expanded', 'false');
+                    closeLocModal();
+                    const appM = document.getElementById('mf-get-app-modal');
+                    if (appM) appM.classList.remove('open');
+                }
+            });
+        }
+
+        const appBtn = document.getElementById('mf-get-app-btn');
+        const appModal = document.getElementById('mf-get-app-modal');
+        const appClose = document.getElementById('mf-get-app-close');
+        const appTrigger = document.getElementById('mf-get-app-install-trigger');
+        if (appBtn) {
+            appBtn.addEventListener('click', async () => {
+                if (deferredInstallPrompt) {
+                    try {
+                        deferredInstallPrompt.prompt();
+                        await deferredInstallPrompt.userChoice;
+                    } catch (e) {}
+                    deferredInstallPrompt = null;
+                    if (appTrigger) appTrigger.style.display = 'none';
+                    return;
+                }
+                if (appModal) appModal.classList.add('open');
+            });
+        }
+        if (appClose) appClose.addEventListener('click', () => appModal && appModal.classList.remove('open'));
+        if (appModal) appModal.addEventListener('click', (e) => { if (e.target === appModal) appModal.classList.remove('open'); });
+        if (appTrigger) {
+            appTrigger.addEventListener('click', async () => {
+                if (!deferredInstallPrompt) return;
+                deferredInstallPrompt.prompt();
+                await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+                appTrigger.style.display = 'none';
+                if (appModal) appModal.classList.remove('open');
+            });
+        }
+
+        const hdrSearchIn = document.getElementById('hdr-search-input');
+        const hdrSearchClr = document.getElementById('hdr-search-clear');
+        const hdrSearchMic = document.getElementById('hdr-search-mic');
+        const mainMedSearch = document.getElementById('home-medicine-search');
+        const mainVoiceBtn = document.getElementById('voice-search-btn');
+        const mainScrollEl = document.getElementById('main-scroll');
+        const desktopHeaderEl = document.getElementById('mf-user-desktop-nav');
+        const homeHeaderEl = document.getElementById('home-only-header');
+
+        const syncScrollDock = () => {
+            if (!mainScrollEl) return;
+            const docked = mainScrollEl.scrollTop > 110;
+            if (desktopHeaderEl) desktopHeaderEl.classList.toggle('mf-hdr-scrolled', docked);
+            if (homeHeaderEl) homeHeaderEl.classList.toggle('mf-hdr-scrolled', docked);
+        };
+        if (mainScrollEl) {
+            mainScrollEl.addEventListener('scroll', syncScrollDock, { passive: true });
+            syncScrollDock();
+        }
+
+        if (hdrSearchIn) {
+            const syncClear = () => {
+                if (hdrSearchClr) hdrSearchClr.style.display = hdrSearchIn.value.length > 0 ? 'inline-flex' : 'none';
+            };
+            hdrSearchIn.addEventListener('input', () => {
+                syncClear();
+                if (typeof window.navigateTo === 'function') {
+                    const homePg = document.getElementById('page-home');
+                    if (homePg && !homePg.classList.contains('active')) window.navigateTo('home');
+                }
+                if (mainMedSearch && mainMedSearch.value !== hdrSearchIn.value) {
+                    mainMedSearch.value = hdrSearchIn.value;
+                    mainMedSearch.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+            });
+            hdrSearchIn.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const grid = document.getElementById('mf-products') || document.getElementById('main-products-grid');
+                    if (grid) grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+            if (mainMedSearch) {
+                mainMedSearch.addEventListener('input', () => {
+                    if (hdrSearchIn.value !== mainMedSearch.value) {
+                        hdrSearchIn.value = mainMedSearch.value;
+                        syncClear();
+                    }
+                });
+            }
+            if (hdrSearchClr) {
+                hdrSearchClr.addEventListener('click', () => {
+                    hdrSearchIn.value = '';
+                    syncClear();
+                    if (mainMedSearch) {
+                        mainMedSearch.value = '';
+                        mainMedSearch.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                    hdrSearchIn.focus();
+                });
+            }
+            if (hdrSearchMic) {
+                hdrSearchMic.addEventListener('click', () => {
+                    if (mainVoiceBtn) mainVoiceBtn.click();
+                });
+            }
+        }
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindHeaderUI);
+    else bindHeaderUI();
 })();

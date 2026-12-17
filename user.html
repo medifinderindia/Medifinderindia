@@ -50,14 +50,14 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-regular-400.woff2">
     <!-- stylesheets load without blocking first paint; the boot loader covers the page until the 2 big ones are applied -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
-    <link rel="stylesheet" href="user.min.css?v=ff5fd98d" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
+    <link rel="stylesheet" href="user.min.css?v=cf86e02a" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
     <link rel="stylesheet" href="offer.css?v=cc248a2c" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="campaign-page.css?v=7113e008">
     <link rel="stylesheet" href="btn-loading.css?v=9704c951" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="ux-final.css?v=b549bc94" media="print" onload="this.media='all'">
     <noscript>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-        <link rel="stylesheet" href="user.min.css?v=ff5fd98d">
+        <link rel="stylesheet" href="user.min.css?v=cf86e02a">
         <link rel="stylesheet" href="offer.css?v=cc248a2c">
         <link rel="stylesheet" href="btn-loading.css?v=9704c951">
         <link rel="stylesheet" href="ux-final.css?v=b549bc94">
@@ -88,31 +88,93 @@
     </div>
 
     <header id="mf-user-desktop-nav" class="mf-user-desktop-bar" aria-label="Desktop navigation">
-      <div class="mf-dnav-inner">
-        <a href="#home" class="mf-dnav-brand" onclick="event.preventDefault(); navigateTo('home');">
+      <div class="mf-dnav-row1">
+        <a href="#home" class="mf-hdr-brand" onclick="event.preventDefault(); navigateTo('home');">
           <img src="favicon.png" alt="MediFinder India">
-          <span>MediFinder <b>India</b></span>
+          <span class="mf-hdr-brand-txt">
+            <span class="mf-hdr-brand-name">MediFinder <b>India</b></span>
+            <small class="mf-hdr-brand-tag">SEARCH &#x2022; CONNECT &#x2022; CARE</small>
+          </span>
         </a>
-        <nav class="mf-dnav-links">
-          <button type="button" class="mf-dnav-btn active" data-page="home" onclick="navigateTo('home')"><i class="fa-solid fa-house"></i> Home</button>
-          <button type="button" class="mf-dnav-btn" data-page="shops" onclick="navigateTo('shops')"><i class="fa-solid fa-shop"></i> Shops</button>
-          <button type="button" class="mf-dnav-btn" data-page="doctor-consult" onclick="navigateTo('doctor-consult')"><i class="fa-solid fa-user-doctor"></i> Doctors</button>
-          <button type="button" class="mf-dnav-btn" data-page="lab-test" onclick="navigateTo('lab-test')"><i class="fa-solid fa-flask-vial"></i> Lab Tests</button>
-          <button type="button" class="mf-dnav-btn" data-page="nurse-booking" onclick="navigateTo('nurse-booking')"><i class="fa-solid fa-user-nurse"></i> Nurse</button>
-          <button type="button" class="mf-dnav-btn" data-page="cart" onclick="navigateTo('cart')"><i class="fa-solid fa-bag-shopping"></i> Cart <span class="mf-dnav-badge" id="desktop-cart-badge" style="display:none;">0</span></button>
-          <button type="button" class="mf-dnav-btn" data-page="order" onclick="navigateTo('order')"><i class="fa-solid fa-box"></i> Orders</button>
-          <button type="button" class="mf-dnav-btn" data-page="profile" onclick="navigateTo('profile')"><i class="fa-solid fa-user"></i> Profile</button>
-        </nav>
-        <div class="mf-dnav-actions">
+        <span class="mf-hdr-divider" aria-hidden="true"></span>
+        <button type="button" class="mf-hdr-loc-pill" id="hdr-loc-pill" data-no-spin aria-label="Change delivery location and pincode">
+          <span class="mf-hdr-loc-dot"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span>
+          <span class="mf-hdr-loc-text">
+            <span class="mf-hdr-loc-pin" id="hdr-loc-pin">Set PIN</span>
+            <span class="mf-hdr-loc-area" id="hdr-loc-area">Select location</span>
+          </span>
+          <i class="fa-solid fa-caret-down mf-hdr-loc-caret" aria-hidden="true"></i>
+        </button>
+        <div class="mf-hdr-inline-search" id="hdr-inline-search" role="search">
+          <i class="fa-solid fa-magnifying-glass mf-hdr-search-ico" aria-hidden="true"></i>
+          <input type="text" id="hdr-search-input" placeholder="Search medicines, lab tests, doctors..." autocomplete="off" aria-label="Search medicines and services">
+          <button type="button" class="mf-hdr-search-clear" id="hdr-search-clear" data-no-spin aria-label="Clear search" style="display:none;"><i class="fa-solid fa-xmark"></i></button>
+          <button type="button" class="mf-hdr-search-mic" id="hdr-search-mic" data-no-spin aria-label="Voice search" title="Voice Search"><i class="fa-solid fa-microphone"></i></button>
+        </div>
+        <div class="mf-dnav-actions mf-hdr-right">
+          <label class="mf-hdr-lang" title="Display Language">
+            <select id="hdr-lang-select" aria-label="Select Language">
+              <option value="en">En</option>
+              <option value="bn">Bn</option>
+              <option value="hi">Hi</option>
+              <option value="or">Or</option>
+              <option value="te">Te</option>
+              <option value="mr">Mr</option>
+              <option value="ta">Ta</option>
+            </select>
+            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+          </label>
+          <button type="button" class="mf-hdr-icon-btn mf-hdr-orders-btn" onclick="navigateTo('order')" aria-label="Orders" title="Orders">
+            <i class="fa-regular fa-clipboard" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="mf-hdr-icon-btn" onclick="navigateTo('cart')" aria-label="Cart" title="Cart">
+            <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i>
+            <span class="mf-dnav-badge" id="desktop-cart-badge" style="display:none;">0</span>
+          </button>
+          <button type="button" class="mf-hdr-icon-btn" id="desktop-noti-btn" onclick="navigateTo('notification')" aria-label="Notifications" title="Notifications">
+            <i class="fa-regular fa-bell" aria-hidden="true"></i>
+            <span class="mf-dnav-badge" id="desktop-noti-badge" style="display:none;">0</span>
+          </button>
           <button type="button" class="mf-dnav-coin" id="desktop-coin-pill" onclick="navigateTo('tablet-coin')" title="Tablet Coin Wallet">
-            <span>🪙</span><b id="desktop-coin-balance">0</b>
+            <span>&#x1FA99;</span><b id="desktop-coin-balance">0</b>
           </button>
           <button type="button" class="mf-dnav-icon" id="desktop-theme-btn" aria-label="Toggle Dark Mode" title="Toggle Light/Dark Mode">
             <i class="fa-solid fa-moon" id="desktop-theme-icon"></i>
           </button>
-          <button type="button" class="mf-dnav-icon" id="desktop-noti-btn" onclick="navigateTo('notification')" aria-label="Notifications" title="Notifications">
-            <i class="fa-solid fa-bell"></i>
-            <span class="mf-dnav-badge" id="desktop-noti-badge" style="display:none;">0</span>
+          <button type="button" class="mf-hdr-account-btn" data-page="profile" onclick="navigateTo('profile')" aria-label="My Profile">
+            <span class="mf-hdr-account-avatar" id="desktop-user-avatar"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
+            <span class="mf-hdr-account-lbl" id="desktop-user-name">Profile</span>
+          </button>
+        </div>
+      </div>
+      <div class="mf-hdr-row2">
+        <div class="mf-hdr-row2-inner">
+          <nav class="mf-dnav-links" aria-label="Primary categories and services">
+            <button type="button" class="mf-dnav-btn active" data-page="home" onclick="navigateTo('home')">Home</button>
+            <div class="mf-med-dd-wrap">
+              <button type="button" class="mf-dnav-btn" id="hdr-med-btn" aria-expanded="false" aria-haspopup="true">Medicines <i class="fa-solid fa-chevron-down" style="font-size:10px" aria-hidden="true"></i></button>
+              <div class="mf-med-dd-menu" id="hdr-med-dropdown" role="menu">
+                <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="" data-med-cat=""><i class="fa-solid fa-pills"></i> All Medicines</button>
+                <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Tablet"><i class="fa-solid fa-tablets"></i> Tablets</button>
+                <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Capsule"><i class="fa-solid fa-capsules"></i> Capsules</button>
+                <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Syrup"><i class="fa-solid fa-bottle-droplet"></i> Syrups</button>
+                <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Injection"><i class="fa-solid fa-syringe"></i> Injections</button>
+                <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Insulin"><i class="fa-solid fa-droplet"></i> Insulin</button>
+                <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Cream"><i class="fa-solid fa-pump-soap"></i> Creams &amp; Ointments</button>
+                <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="medicine" data-med-cat="Drops"><i class="fa-solid fa-eye-dropper"></i> Eye &amp; Ear Drops</button>
+                <button type="button" class="mf-med-dd-item" role="menuitem" data-med-type="instrument" data-med-cat=""><i class="fa-solid fa-stethoscope"></i> Medical Devices</button>
+              </div>
+            </div>
+            <button type="button" class="mf-dnav-btn" data-page="lab-test" onclick="navigateTo('lab-test')">Lab Tests</button>
+            <button type="button" class="mf-dnav-btn" data-page="doctor-consult" onclick="navigateTo('doctor-consult')">Doctors</button>
+            <button type="button" class="mf-dnav-btn" data-page="instrument" onclick="window.mfSelectHeaderCategory ? window.mfSelectHeaderCategory('instrument','') : navigateTo('instrument')">Medical Devices</button>
+            <button type="button" class="mf-dnav-btn" data-page="nurse-booking" onclick="navigateTo('nurse-booking')">Nurse Booking</button>
+            <button type="button" class="mf-dnav-btn" data-page="ambulance" onclick="navigateTo('ambulance')">Ambulance</button>
+            <button type="button" class="mf-dnav-btn" data-page="shops" onclick="navigateTo('shops')">Pharmacies</button>
+            <button type="button" class="mf-dnav-btn" data-page="order" onclick="navigateTo('order')">Orders</button>
+          </nav>
+          <button type="button" class="mf-hdr-app-btn" id="mf-get-app-btn">
+            <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Get the App
           </button>
         </div>
       </div>
@@ -136,40 +198,62 @@
     <div id="user-app-banner" style="display: none; background: #ff4d4d; color: #fff; text-align: center; padding: 10px; font-weight: bold; font-size: 0.9rem;"></div>
 
     <header id="home-only-header" class="home-only-header">
-        <div class="home-greeting-wrap">
-            <div class="home-greeting-name" id="home-greeting-name">Hi, there</div>
-            <div class="home-greeting-time" id="home-greeting-time">Good morning</div>
-        </div>
-        <div class="header-actions">
-            <div class="notification-container" style="position:relative;">
-                <button class="action-btn pulse-btn" id="notiBtn">
-                    <i class="fas fa-bell"></i>
-                    <span class="badge" id="noti-badge" style="display:none;">0</span>
+        <div class="mf-mob-toprow">
+            <a href="#home" class="mf-mob-brand" onclick="event.preventDefault(); navigateTo('home');" aria-label="MediFinder India home">
+                <span class="mf-mob-logo-ring"><img src="favicon.png" alt="MediFinder India"></span>
+                <span class="mf-mob-brand-txt">
+                    <span class="mf-mob-brand-name">MediFinder <b>India</b></span>
+                    <small class="mf-mob-brand-tag">SEARCH &#x2022; CONNECT &#x2022; CARE</small>
+                </span>
+            </a>
+            <div class="header-actions">
+                <div class="notification-container" style="position:relative;">
+                    <button class="action-btn pulse-btn" id="notiBtn">
+                        <i class="fas fa-bell"></i>
+                        <span class="badge" id="noti-badge" style="display:none;">0</span>
+                    </button>
+                </div>
+                <button type="button" class="mf-mob-avatar" id="mob-user-avatar" data-no-spin onclick="navigateTo('profile')" aria-label="Profile">
+                    <i class="fa-solid fa-user" aria-hidden="true"></i>
                 </button>
             </div>
+        </div>
+        <div class="home-greeting-wrap">
+            <div class="home-greeting-name" id="home-greeting-name">Hi, there</div>
+            <div class="home-greeting-time" id="home-greeting-time">Your health, our priority</div>
         </div>
     </header>
 
 
         <section class="truemeds-search-section">
-            <div class="truemeds-search-bar">
-                <div class="truemeds-avatar-wrapper">
-                    <div class="truemeds-avatar">
-                        <img src="favicon.png" alt="MediFinder India">
+            <p class="mf-hero-kicker">Genuine medicines from licensed pharmacy</p>
+            <div class="mf-hero-search-row">
+                <div class="truemeds-search-bar">
+                    <div class="truemeds-avatar-wrapper">
+                        <div class="truemeds-avatar">
+                            <img src="favicon.png" alt="MediFinder India">
+                        </div>
+                        <span class="truemads-verified-badge"><i class="fa-solid fa-check"></i></span>
                     </div>
-                    <span class="truemads-verified-badge"><i class="fa-solid fa-check"></i></span>
+                    <div class="truemeds-search-input-area">
+                        <input type="text" id="home-medicine-search" placeholder="Search medicines, health products..." autocomplete="off">
+                        <div class="mf-search-hint" id="mf-search-hint" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i><span>Search for</span><span class="mf-hint-word-wrap"><span class="mf-hint-word" id="mf-hint-word">Medicines</span></span></div>
+                        <button id="clear-search-btn" class="truemads-clear-btn" style="display: none;"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div class="truemads-mic-btn" id="voice-search-btn">
+                        <i class="fa-solid fa-microphone"></i>
+                    </div>
+                    <button type="button" class="truemads-mic-btn truemads-search-icon-btn" id="header-search-btn" style="display:none;">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </button>
                 </div>
-                <div class="truemeds-search-input-area">
-                    <input type="text" id="home-medicine-search" placeholder="Search medicines, health products..." autocomplete="off">
-                    <div class="mf-search-hint" id="mf-search-hint" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i><span>Search for</span><span class="mf-hint-word-wrap"><span class="mf-hint-word" id="mf-hint-word">Medicines</span></span></div>
-                    <button id="clear-search-btn" class="truemads-clear-btn" style="display: none;"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <div class="truemads-mic-btn" id="voice-search-btn">
-                    <i class="fa-solid fa-microphone"></i>
-                </div>
-                <button type="button" class="truemads-mic-btn truemads-search-icon-btn" id="header-search-btn" style="display:none;">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                </button>
+                <label for="presc-file-input" class="mf-hero-rx-cta" data-no-spin>
+                    <span class="mf-rx-copy">
+                        <span class="mf-rx-title"><i class="fa-solid fa-camera" aria-hidden="true"></i> Upload Prescription</span>
+                        <span class="mf-rx-sub">Find the medicines you need</span>
+                    </span>
+                    <span class="mf-rx-bolt" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>
+                </label>
             </div>
         </section>
 
@@ -203,6 +287,44 @@
                     <div class="service-icon-wrapper coins"><i class="fa-solid fa-coins"></i></div>
                     <span>Get Tablet Coin</span>
                 </div>
+            </div>
+            <label for="presc-file-input" class="mf-mob-rx-banner" data-no-spin>
+                <span class="mf-mob-rx-ico"><i class="fa-solid fa-file-medical" aria-hidden="true"></i></span>
+                <span class="mf-mob-rx-txt">
+                    <b>Upload Prescription</b>
+                    <small>Find the medicines you need</small>
+                </span>
+                <span class="mf-mob-rx-pill"><i class="fa-solid fa-bolt" aria-hidden="true"></i><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></span>
+            </label>
+            <div class="mf-hero-feature-grid" aria-label="MediFinder India highlights">
+                <button type="button" class="mf-hero-fcard" data-no-spin onclick="mfScrollToSection('mf-products')">
+                    <span class="mf-fcard-ico meds"><i class="fa-solid fa-capsules" aria-hidden="true"></i></span>
+                    <span class="mf-fcard-txt">
+                        <b>Get Genuine Medicines</b>
+                        <small>From licensed shop</small>
+                    </span>
+                </button>
+                <button type="button" class="mf-hero-fcard" data-no-spin onclick="navigateTo('doctor-consult')">
+                    <span class="mf-fcard-ico doc"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i></span>
+                    <span class="mf-fcard-txt">
+                        <b>Book Doctor Appointment</b>
+                        <small>Nearby verified chamber doctors</small>
+                    </span>
+                </button>
+                <button type="button" class="mf-hero-fcard" data-no-spin onclick="navigateTo('lab-test')">
+                    <span class="mf-fcard-ico lab"><i class="fa-solid fa-flask-vial" aria-hidden="true"></i></span>
+                    <span class="mf-fcard-txt">
+                        <b>Lab Test</b>
+                        <small>Book diagnostic tests near you</small>
+                    </span>
+                </button>
+                <button type="button" class="mf-hero-fcard" data-no-spin onclick="navigateTo('shops')">
+                    <span class="mf-fcard-ico trust"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+                    <span class="mf-fcard-txt">
+                        <b>Trusted Quality</b>
+                        <small>Verified pharmacies &amp; genuine care</small>
+                    </span>
+                </button>
             </div>
         </section>
 
@@ -2649,22 +2771,53 @@
             <span class="nav-icon"><i class="fas fa-shop"></i></span>
             <span id="lang-nav-map">SHOPS</span>
         </button>
+        <button type="button" class="nav-item emergency-nav-item" data-page="ambulance" onclick="navigateTo('ambulance')" aria-label="Emergency Ambulance Booking">
+            <span class="nav-icon"><i class="fa-solid fa-truck-medical"></i></span>
+            <span id="lang-nav-emergency">EMERGENCY</span>
+        </button>
         <button type="button" class="nav-item cart-nav-item" data-page="cart" onclick="navigateTo('cart')">
             <span class="nav-icon"><i class="fas fa-shopping-bag"></i><span class="nav-badge" id="bottom-cart-badge" style="display:none;">0</span></span>
             <span id="lang-nav-cart">CART</span>
-        </button>
-        <button type="button" class="nav-item" data-page="order" onclick="navigateTo('order')">
-            <span class="nav-icon"><i class="fa-solid fa-box"></i></span>
-            <span id="lang-nav-order">ORDERS</span>
         </button>
         <button type="button" class="nav-item" data-page="profile" onclick="navigateTo('profile')">
             <span class="nav-icon"><i class="fas fa-user"></i></span>
             <span id="lang-nav-profile">PROFILE</span>
         </button>
     </nav>
+<div class="mf-hdr-modal-backdrop" id="mf-hdr-loc-modal" role="dialog" aria-modal="true" aria-labelledby="mf-hdr-loc-title">
+    <div class="mf-hdr-modal-card">
+        <div class="mf-hdr-modal-head">
+            <h3 id="mf-hdr-loc-title"><i class="fa-solid fa-location-dot" style="color:#1E9E6B;margin-right:6px;"></i>Delivery Location</h3>
+            <button type="button" class="mf-hdr-modal-close" id="mf-hdr-loc-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <p style="margin:0;font-size:0.84rem;color:#64748b;">Enter your 6-digit pincode to check nearby pharmacies, chamber doctors &amp; lab test availability.</p>
+        <form class="mf-hdr-modal-form" id="mf-hdr-loc-form">
+            <input type="text" id="mf-hdr-pin-input" placeholder="e.g. 700001" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" aria-label="6-digit pincode">
+            <button type="submit" class="mf-hdr-modal-save">Apply</button>
+        </form>
+        <button type="button" class="mf-hdr-modal-gps" id="mf-hdr-gps-btn"><i class="fa-solid fa-location-crosshairs"></i> Use Current Location (GPS)</button>
+        <p id="mf-hdr-loc-status" style="margin:8px 0 0;font-size:0.78rem;color:#64748b;min-height:18px;"></p>
+    </div>
+</div>
+
+<div class="mf-hdr-modal-backdrop" id="mf-get-app-modal" role="dialog" aria-modal="true" aria-labelledby="mf-get-app-title">
+    <div class="mf-hdr-modal-card">
+        <div class="mf-hdr-modal-head">
+            <h3 id="mf-get-app-title"><i class="fa-solid fa-mobile-screen-button" style="color:#D6334A;margin-right:6px;"></i>Get the MediFinder India App</h3>
+            <button type="button" class="mf-hdr-modal-close" id="mf-get-app-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <p style="margin:0 0 12px;font-size:0.84rem;color:#64748b;line-height:1.5;">Install MediFinder India on your phone or desktop for 1-tap medicine orders, live tracking &amp; doctor token alerts.</p>
+        <div style="display:grid;gap:8px;font-size:0.82rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;color:#334155;">
+            <div><strong>Android / Chrome / Edge:</strong> Tap the browser menu (&#x22EE;) &rarr; <em>Install App</em> or <em>Add to Home screen</em>.</div>
+            <div><strong>iPhone / iPad (Safari):</strong> Tap <em>Share</em> &rarr; <em>Add to Home Screen</em>.</div>
+        </div>
+        <button type="button" class="mf-hdr-modal-save" id="mf-get-app-install-trigger" style="width:100%;margin-top:12px;display:none;">Install App Now</button>
+    </div>
+</div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=620c7e39" defer></script>
-    <script src="user.js?v=2eb1ae25" defer></script>
+    <script src="user.js?v=a480fb7c" defer></script>
     <script src="cart-merchant-guard.js?v=20261216-singlemerchant" defer></script>
 <script src="offer.js?v=2fa54b02" defer></script>
 <script src="campaign-page.js?v=4c1ae7d7" defer></script>
