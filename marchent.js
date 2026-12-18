@@ -437,13 +437,18 @@ console.log("marchent.js v15 loaded");
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
     nodes.forEach(node => {
-      const raw = node.nodeValue, key = raw.trim();
-      if (dict[key]) node.nodeValue = raw.replace(key, dict[key]);
+      if (node.__mfSourceText == null) node.__mfSourceText = node.nodeValue;
+      const source = node.__mfSourceText, key = source.trim();
+      const translated = dict[key] ? source.replace(key, dict[key]) : source;
+      if (node.nodeValue !== translated) node.nodeValue = translated;
     });
     document.querySelectorAll('input[placeholder],textarea[placeholder],button[aria-label],input[aria-label],select[aria-label], [title]').forEach(el => {
       ['placeholder','aria-label','title'].forEach(attr => {
-        const v = el.getAttribute(attr);
-        if (v && dict[v]) el.setAttribute(attr, dict[v]);
+        const originalKey = '__mfOriginal' + attr.charAt(0).toUpperCase() + attr.slice(1);
+        if (el.dataset[originalKey] == null) el.dataset[originalKey] = el.getAttribute(attr) || '';
+        const source = el.dataset[originalKey];
+        const translated = dict[source] || source;
+        if (el.hasAttribute(attr) && el.getAttribute(attr) !== translated) el.setAttribute(attr, translated);
       });
     });
   }
