@@ -5604,12 +5604,16 @@ console.log("marchent.js v15 loaded");
     draft.email = String(draft.email || u.email || '').trim().toLowerCase();
     const emailTarget = String(draft.email || '').trim().toLowerCase();
     const phoneTarget = '+91' + String(draft.phone || '').replace(/\D/g, '').slice(-10);
+    const prevEmail = state.wizard.verification.email || {};
+    const prevPhone = state.wizard.verification.phone || {};
     state.wizard.verification.email = {
-      sent: false, verified: !!(u.email_confirmed_at && String(u.email || '').toLowerCase() === emailTarget),
-      target: emailTarget, otpType: 'email_change'
+      sent: prevEmail.target === emailTarget && !!prevEmail.sent,
+      verified: !!(u.email_confirmed_at && String(u.email || '').toLowerCase() === emailTarget),
+      target: emailTarget, otpType: prevEmail.target === emailTarget ? (prevEmail.otpType || 'email_change') : 'email_change'
     };
     state.wizard.verification.phone = {
-      sent: false, verified: !!(u.phone_confirmed_at && String(u.phone || '') === phoneTarget),
+      sent: prevPhone.target === phoneTarget && !!prevPhone.sent,
+      verified: !!(u.phone_confirmed_at && String(u.phone || '') === phoneTarget),
       target: phoneTarget, otpType: 'phone_change'
     };
   }
@@ -5849,7 +5853,7 @@ console.log("marchent.js v15 loaded");
         if (el.name === 'idNumber') {
           const kind = kycForm.querySelector('[name="idType"]')?.value;
           el.value = kind === 'Aadhaar' ? el.value.replace(/\D/g, '').slice(0, 12) : el.value.replace(/\s+/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, kind === 'Voter ID' || kind === 'PAN' ? 10 : 8);
-        } else if (['gstin','ifsc','tradeNo','pharmNo'].includes(el.name)) el.value = el.value.toUpperCase().replace(/\s+/g, '').slice(0, el.name === 'gstin' ? 15 : el.name === 'ifsc' ? 11 : 40);
+        } else if (['gstin','ifsc','tradeNo','pharmNo'].includes(el.name)) el.value = el.value.toUpperCase().replace(/\s+/g, '').replace(/[^A-Z0-9]/g, '').slice(0, el.name === 'gstin' ? 15 : el.name === 'ifsc' ? 11 : 40);
         else if (el.name === 'fssaiNo') el.value = el.value.replace(/\D/g, '').slice(0, 14);
         else if (el.name === 'phone') el.value = el.value.replace(/\D/g, '').slice(-10);
         else if (el.name === 'email') el.value = el.value.trim().toLowerCase();
