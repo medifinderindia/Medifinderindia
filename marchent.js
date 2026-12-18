@@ -5499,11 +5499,11 @@ console.log("marchent.js v15 loaded");
         ${up('Approval document', 'docExtra', 'extra', (dc.extra || {}).doc, false)}` : ''}
         ${c.fssai ? `
         <h4 style="margin:14px 0 8px">FSSAI</h4>
-        <label class="field"><span>FSSAI registration / licence number*</span><input type="text" name="fssaiNo" value="${esc(dc.fssai.number || '')}" required inputmode="numeric" pattern="[0-9]{14}" maxlength="14" title="14 digits"></label>
+        <label class="field"><span>FSSAI registration / licence number*</span><input type="text" name="fssaiNo" value="${esc(dc.fssai.number || '')}" required inputmode="numeric" pattern="[0-9]{14}" minlength="14" maxlength="14" title="14 digits"></label>
         <label class="field"><span>FSSAI expiry date*</span><input type="date" name="fssaiExpiry" required value="${dc.fssai.expiry ? String(dc.fssai.expiry).slice(0, 10) : ''}"></label>
         ${up('FSSAI certificate', 'docFssai', 'fssai', dc.fssai.doc, true)}` : ''}
         <h4 style="margin:14px 0 8px">GST &amp; Trade Licence <span class="field-hint">(if applicable)</span></h4>
-        <label class="field"><span>GSTIN <span class="field-hint">(optional)</span></span><input type="text" name="gstin" value="${esc(dc.gst.number || '')}" maxlength="15" style="text-transform:uppercase" pattern="[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z]Z[0-9A-Za-z]" title="15-character GSTIN"></label>
+        <label class="field"><span>GSTIN <span class="field-hint">(optional)</span></span><input type="text" name="gstin" value="${esc(dc.gst.number || '')}" maxlength="15" minlength="15" autocomplete="off" spellcheck="false" style="text-transform:uppercase" pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]" title="Valid 15-character GSTIN, e.g. 22ABCDE1234F1Z5"></label>
         ${up('GST certificate', 'docGst', 'gst', dc.gst.doc, false)}
         <label class="field"><span>Trade licence number <span class="field-hint">(optional)</span></span><input type="text" name="tradeNo" value="${esc(dc.trade.number || '')}"></label>
         ${up('Trade licence document', 'docTrade', 'trade', dc.trade.doc, false)}`;
@@ -5600,7 +5600,8 @@ console.log("marchent.js v15 loaded");
     const u = data && data.user;
     if (!u) throw new Error('Please sign in again before completing KYC.');
     if (!draft.email) draft.email = String(u.email || '').toLowerCase();
-    if (!draft.phone) draft.phone = String((u.phone || '').replace(/^\+91/, '').replace(/\D/g, '') || '');
+    draft.phone = String(draft.phone || u.phone || '').replace(/\D/g, '').slice(-10);
+    draft.email = String(draft.email || u.email || '').trim().toLowerCase();
     const emailTarget = String(draft.email || '').trim().toLowerCase();
     const phoneTarget = '+91' + String(draft.phone || '').replace(/\D/g, '').slice(-10);
     state.wizard.verification.email = {
