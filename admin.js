@@ -5387,6 +5387,7 @@ Actions["refund-record"] = async (el)=>{
   if(ref.length<4 || ref.length>128){toast("Enter the actual UTR/reference (4–128 characters).","danger");return;}
   const {data,error}=await supabase.from("order_refund_requests").update({status:"refunded",refund_reference:ref,admin_note:note||null}).eq("id",id).eq("status","refund_processing").select("id");
   if(error || !data?.length){toast("Refund record failed: "+(error?.message||"No row updated; refresh and verify the current status."),"danger");return;}
+  // The database sync trigger updates orders.payment_status and the legacy cancellation ledger.
   await logAdminAction(`Manual refund ${id} recorded with bank/UPI reference ${ref}`);
   await loadRefundsFromDB();closeModal();render();toast("Refund reference recorded. Keep the bank/UPI receipt for reconciliation.");
 };
