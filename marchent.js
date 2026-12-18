@@ -425,10 +425,11 @@ console.log("marchent.js v15 loaded");
       (cat.drug && (!r.license_id || !r.license_img || String(r.license_status || '').toLowerCase() !== 'verified')) ||
       (cat.pharmacist && (!r.pharmacist_reg_no || !r.pharmacist_img)) ||
       (cat.fssai && (!r.fssai_no || !r.fssai_img));
-    if (status !== 'rejected' && missing) {
-      status = (['verified','approved','pending_review','pending','submitted','under_review'].includes(raw) ||
-        String(r.license_status || '').toLowerCase() === 'verified') ? 'pending_review' : 'in_progress';
-    } else if (status !== 'rejected' && status !== 'pending_review' &&
+    // A status flag alone is never proof of KYC completion. Partial/empty fields
+    // keep the merchant unverified, even when a legacy row says pending or verified.
+    if (!r.kyc_submitted_at && !raw) status = 'not_started';
+    else if (status !== 'rejected' && missing) status = 'in_progress';
+    else if (status !== 'rejected' && status !== 'pending_review' &&
       String(r.license_status || '').toLowerCase() === 'verified') status = 'verified';
     return status;
   }
@@ -700,6 +701,9 @@ console.log("marchent.js v15 loaded");
           latitude: w.latitude == null ? '' : String(w.latitude), longitude: w.longitude == null ? '' : String(w.longitude),
           proof: w.proof_url || '', status: w.status || 'pending'
         };
+      const wh = merchant.warehouse || {};
+      const whDetailsReady = ['warehouseName','address','city','state','pincode'].every(k => String(wh[k] || '').trim()) && /^[0-9]{6}$/.test(String(wh.pincode || ''));
+      if (merchant.kyc && merchant.kyc.status === 'verified' && !whDetailsReady) merchant.kyc.status = 'in_progress';
       } catch (e) { console.warn('Warehouse details could not be loaded', e); }
       return merchant;
     },
@@ -913,6 +917,13 @@ console.log("marchent.js v15 loaded");
     },
     // partner: 'medifinder' -> MediFinder India riders pick it up | 'courier' -> a third-party courier company delivers it
     dispatchOrder: async (order, partner, courierName, tracking) => {
+      if (partner === 'medifinder') {
+        const merchant = await DB.getMerchant(), wh = merchant && merchant.warehouse;
+        const ready = wh && String(wh.status || '').toLowerCase() === 'verified' &&
+          ['warehouseName','address','city','state','pincode'].every(k => String(wh[k] || '').trim()) &&
+          /^[0-9]{6}$/.test(String(wh.pincode || ''));
+        if (!ready) throw new Error('Please verify your warehouse first. Hyperlocal delivery cannot be dispatched until the warehouse is verified. All-India courier orders may continue where serviceable.');
+      }
       const patch = { status: 'shipped', delivery_partner: partner };
       if (partner === 'courier') { patch.courier_name = courierName || 'Courier'; patch.courier_tracking = tracking || ''; }
       await DB.updateOrder(order.id, patch);
@@ -1950,8 +1961,13 @@ console.log("marchent.js v15 loaded");
       <p class="cell-muted" style="font-size:13px;margin:4px 0 10px">${m.kyc.status === 'pending_review' ? 'Our team is verifying your documents. Your products appear on the home page once you are verified.' : 'Complete KYC and get verified. Until then your products do not appear on the home page.'}</p>
       ${m.kyc.status === 'pending_review' ? '' : '<button class="btn btn-primary btn-sm" data-route="profile">Complete KYC</button>'}
     </div>` : '';
+    const wh = m && m.warehouse || {};
+    const warehouseReady = String(wh.status || '').toLowerCase() === 'verified' &&
+      ['warehouseName','address','city','state','pincode'].every(k => String(wh[k] || '').trim()) && /^[0-9]{6}$/.test(String(wh.pincode || ''));
+    const warehouseBanner = !warehouseReady ? '<div class="card warehouse-alert"><b>Warehouse verification required for hyperlocal delivery</b><p>Please verify your warehouse before dispatching hyperlocal orders. Until then, hyperlocal delivery is disabled. All-India courier orders may continue where courier service is available.</p><button class="btn btn-outline btn-sm" data-route="profile">Verify warehouse</button></div>' : '';
     return `
     ${notVerifiedBanner}
+    ${warehouseBanner}
     <div class="page-head">
       <div><h1>Dashboard</h1><p class="page-sub">Welcome back${m && m.ownerName ? ', ' + esc(m.ownerName.split(' ')[0]) : ''}</p></div>
       <div class="page-head-actions">
@@ -2180,8 +2196,8 @@ console.log("marchent.js v15 loaded");
       <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · first review and download the invoice, then choose delivery.</p>
       <form id="dispatchForm">
       <div class="card" style="padding:12px;margin-bottom:12px"><b>Step 1 · Verify invoice</b><p class="cell-muted" style="font-size:12px;margin:6px 0 10px">Open the invoice. On the invoice page tap “Verify invoice” or “Sign manually” until it shows e-Verified, then download / print it.</p><button type="button" class="btn btn-outline" id="openDispatchInvoice">Open invoice · Verify &amp; download</button><label style="display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:13px"><input type="checkbox" name="invoiceConfirm" style="margin-top:3px"> The invoice shows e-Verified and I have downloaded / printed it.</label></div>
-        <label class="radio-card"><input type="radio" name="partner" value="medifinder">
-          <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
+        <label class="radio-card${state.merchant && state.merchant.warehouse && String(state.merchant.warehouse.status).toLowerCase() === 'verified' ? '' : ' radio-disabled'}"><input type="radio" name="partner" value="medifinder"${state.merchant && state.merchant.warehouse && String(state.merchant.warehouse.status).toLowerCase() === 'verified' ? '' : ' disabled'}>
+          <span class="radio-card-body"><b>Hyperlocal — MediFinder India delivery</b><small>${state.merchant && state.merchant.warehouse && String(state.merchant.warehouse.status).toLowerCase() === 'verified' ? 'Our own riders pick up from your verified warehouse.' : 'Unavailable until your warehouse is verified.'}</small></span></label>
         <label class="radio-card"><input type="radio" name="partner" value="courier" checked>
           <span class="radio-card-body"><b>Automatic Courier Booking</b><small>Choose Auto for the lowest available price, or prefer NimbusPost / Shiprocket. If your preferred courier is unavailable or booking fails, the other provider is tried automatically. AWB and tracking are saved automatically.</small></span></label>
         <label class="field"><span>Courier preference</span><select name="courierPreference"><option value="auto">Automatic — lowest available price</option><option value="nimbuspost">Prefer NimbusPost</option><option value="shiprocket">Prefer Shiprocket</option></select><small class="cell-muted">If your preferred courier is unavailable or booking fails, the other available courier will be tried automatically.</small></label>
@@ -5000,7 +5016,7 @@ console.log("marchent.js v15 loaded");
   }
 
   const KYC_STATUS_META = {
-    not_started: { dot: '🔴', label: 'Verification Required' },
+    not_started: { dot: '🔴', label: 'Unverified' },
     in_progress: { dot: '🟠', label: 'Verification In Progress' },
     pending_review: { dot: '🟠', label: 'Verification Pending' },
     verified: { dot: '🟢', label: 'Verified Merchant' },
@@ -5325,10 +5341,29 @@ console.log("marchent.js v15 loaded");
 
   PAGES['profile-kyc-review'] = async () => {
     const m = await DB.getMerchant();
-    if (m.kyc.status === 'pending_review' && hasKycSubmission(m)) {
-      return emptyBlock('lock', 'Verification in progress', 'We have received your KYC application. Your submitted details and documents are kept private while our team verifies them. You will be notified when a decision is made.', '<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>');
+    if (!hasKycSubmission(m)) {
+      return emptyBlock('lock', 'Unverified — no complete submission', 'Your KYC is not submitted or required information is missing. Complete every required field and upload every required document before verification can begin.', '<button class="btn btn-primary btn-sm" data-route="kyc-wizard">Complete KYC</button>');
     }
-    return emptyBlock('lock', 'No submitted KYC', 'Complete all required fields and upload the required documents before submitting your verification application.', '<button class="btn btn-primary btn-sm" data-route="kyc-wizard">Complete KYC</button>');
+    const statusLabel = (KYC_STATUS_META[m.kyc.status] || KYC_STATUS_META.not_started).label;
+    const doc = (url, label) => url ? '<a class="kyc-doc-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label || 'View document') + '</a>' : '<span class="cell-muted">Not uploaded</span>';
+    const rows = [
+      ['Shop name',m.shopName],['Owner name',m.ownerName],['Email',m.email],['Mobile',m.phone],['Business category',m.category],
+      ['Shop address',m.address && m.address.fullAddress],['City',m.address && m.address.city],['District',m.address && m.address.district],
+      ['State',m.address && m.address.state],['PIN code',m.address && m.address.pincode],
+      ['Warehouse',m.warehouse && m.warehouse.warehouseName],['Warehouse address',m.warehouse && m.warehouse.address],
+      ['Warehouse PIN',m.warehouse && m.warehouse.pincode],['Identity type',m.identity && m.identity.idType],
+      ['Identity number',m.identity && m.identity.idNumber],['Identity document',doc(m.identity && m.identity.doc,'View identity document')],
+      ['Business proof',doc(m.docs && m.docs.business && m.docs.business.doc,'View business proof')],
+      ['Drug licence number',m.license && m.license.number],['Drug licence document',doc(m.license && m.license.doc,'View drug licence')],
+      ['Bank account',m.bank && m.bank.accountNumber],['IFSC',m.bank && m.bank.ifsc],
+      ['Bank proof',doc(m.bank && m.bank.doc,'View bank proof')],['Receipt signature',doc(m.signature,'View signature')]
+    ];
+    return '<div class="page-head"><div><h1>KYC verification status</h1><p class="page-sub">Your submitted details and review progress.</p></div><span class="pill ' + (m.kyc.status === 'verified' ? 'pill-green' : m.kyc.status === 'rejected' ? 'pill-red' : 'pill-amber') + '">' + esc(statusLabel) + '</span></div>' +
+      '<div class="card panel"><div class="panel-head"><h3>Application status</h3><span class="cell-muted">' + esc(fmtDate(m.kyc.submittedOn)) + '</span></div>' +
+      (m.kyc.rejectionReason ? '<div class="rejection-note">' + esc(m.kyc.rejectionReason) + '</div>' : '') +
+      '<div class="kyc-submitted-grid">' + rows.map(r => '<div class="kyc-submitted-row"><span>' + esc(r[0]) + '</span><b>' + (String(r[1] || '').startsWith('<a ') || String(r[1] || '').startsWith('<span') ? r[1] : esc(r[1] || '—')) + '</b></div>').join('') + '</div>' +
+      '<div class="modal-actions"><button class="btn btn-outline" data-route="profile">Back to profile</button>' +
+      (m.kyc.status === 'rejected' ? '<button class="btn btn-primary" data-route="kyc-wizard">Correct & resubmit</button>' : '') + '</div></div>';
   };
 
   const WIZARD_STEPS = [
