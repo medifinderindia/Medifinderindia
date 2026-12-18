@@ -701,9 +701,9 @@ console.log("marchent.js v15 loaded");
           latitude: w.latitude == null ? '' : String(w.latitude), longitude: w.longitude == null ? '' : String(w.longitude),
           proof: w.proof_url || '', status: w.status || 'pending'
         };
-      const wh = merchant.warehouse || {};
-      const whDetailsReady = ['warehouseName','address','city','state','pincode'].every(k => String(wh[k] || '').trim()) && /^[0-9]{6}$/.test(String(wh.pincode || ''));
-      if (merchant.kyc && merchant.kyc.status === 'verified' && !whDetailsReady) merchant.kyc.status = 'in_progress';
+      const whFields = merchant.warehouse || {};
+      const whDetailsReady = ['warehouseName','address','city','state','pincode'].every(k => String(whFields[k] || '').trim()) && /^[0-9]{6}$/.test(String(whFields.pincode || ''));
+      if (merchant.kyc && ['verified','pending_review'].includes(merchant.kyc.status) && !whDetailsReady) merchant.kyc.status = 'in_progress';
       } catch (e) { console.warn('Warehouse details could not be loaded', e); }
       return merchant;
     },
