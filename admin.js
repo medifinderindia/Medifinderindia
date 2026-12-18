@@ -3172,17 +3172,18 @@ Object.assign(Actions, {
     openModal(`Payout — ${p.recipient}`, `
       ${detailRow("Recipient", esc(p.recipient))}${p.ref?detailRow("Reference", esc(p.ref)):""}${detailRow("Period", esc(p.period||"—"))}
       ${p.paymentMode?detailRow("Payment mode", esc(p.paymentMode)):""}${detailRow("Gross earnings", m(p.gross))}${detailRow("Commission", m(p.commission))}${detailRow("Fees", m(p.fees))}${detailRow("Adjustments", m(p.adj))}
-      ${detailRow("Net payable", `<b>${money(p.net)}</b>`)}${detailRow("Bank / UPI", esc(p.bank))}
+      ${detailRow("Net payable", `<b>${money(p.net)}</b>`)}${detailRow("Beneficiary", esc(p.beneficiary||p.recipient))}${detailRow("Bank / UPI destination", esc(p.bank))}${p.beneficiaryVerified!=null?detailRow("Beneficiary verification", p.beneficiaryVerified?badge("Verified","green"):badge("Not verified","orange")):""}
       ${detailRow("Requested at", esc(fmtTs(p.requestedAt)))}${detailRow("Paid at", esc(fmtTs(p.paidAt)))}${detailRow("Transaction ID", esc(dash(p.txn)))}${p.note?detailRow("Admin note", esc(p.note)):""}${detailRow("Status", badge(PAY_LABEL[p.status], payTone(p.status)))}
       ${open ? `<div class="field" style="margin-top:12px"><label>Transaction ID / UTR (needed for Paid) · reason (needed for Hold / Fail)</label><input id="payNote"></div>` : ""}`,
       `<button class="btn" data-close-modal>Close</button>` + (open ? `
         <button class="btn" data-act="payout-set" data-to="on_hold" data-kind="${p.kind}" data-id="${esc(p.id)}">Hold</button>
         <button class="btn danger" data-act="payout-set" data-to="failed" data-kind="${p.kind}" data-id="${esc(p.id)}">Fail</button>
         ${p.status==="pending"||p.status==="on_hold" ? `<button class="btn" data-act="payout-set" data-to="processing" data-kind="${p.kind}" data-id="${esc(p.id)}">Approve</button>` : ""}
-        <button class="btn primary" data-act="payout-set" data-to="paid" data-kind="${p.kind}" data-id="${esc(p.id)}">Mark paid</button>` : ""));
+        ${p.kind!=="rider" || (p.bank && !p.bank.includes("Beneficiary details missing") && p.bank!=="—") ? `<button class="btn primary" data-act="payout-set" data-to="paid" data-kind="${p.kind}" data-id="${esc(p.id)}">Mark paid</button>` : `<span class="hint">Payment blocked: add and verify the rider UPI / bank details first.</span>`}` : ""));
   },
   "payout-set": async (el)=>{
     const { kind, id, to } = el.dataset; const note = (($("#payNote")||{}).value||"").trim();
+    if(to==="paid" && kind==="rider"){ const rp=payoutRows("rider").find(x=>String(x.id)===String(id)); if(!rp || !rp.bank || rp.bank.includes("Beneficiary details missing") || rp.bank==="—"){ toast("Cannot mark paid: rider UPI / bank destination is missing. Ask the rider to add and verify payout details first.","danger"); return; } }
     if(to==="paid" && note.length<4){ toast("Enter a valid bank / UPI transfer reference (at least 4 characters) before marking Paid.","danger"); return; }
     if(to==="paid" && note.length>128){ toast("Transfer reference is too long (maximum 128 characters).","danger"); return; }
     if((to==="failed"||to==="on_hold") && !note){ toast("Enter a reason first","danger"); return; }
@@ -3203,7 +3204,7 @@ Object.assign(Actions, {
       return;
     }
     if(kind==="rider" && _row && _row._src==="rider_payouts") q = supabase.from("rider_payouts").update({ status:to, paid:paid, ...(paid?{paid_at:now}:{}) }).eq("id", _row._rawId);
-    else if(kind==="rider") q = supabase.from("admin_payout_requests").update({request_status:({processing:"processing",paid:"completed",failed:"failed",on_hold:"on_hold"})[to], ...(paid?{processed_at:now, txn_ref:note}:{notes:note||null})}).eq("id", id);
+    else if(kind==="rider") q = supabase.from("admin_payout_requests").update({request_status:({processing:"processing",paid:"completed",failed:"failed",on_hold:"on_hold"})[to], status:({processing:"processing",paid:"completed",failed:"failed",on_hold:"on_hold"})[to], ...(paid?{processed_at:now, txn_ref:note}:{notes:note||null})}).eq("id", id);
     if(kind==="nurse") q = supabase.from("nurse_payouts").update({status:to, ...(paid?{processed_at:now, txn_ref:note}:{admin_note:note||null})}).eq("id", id);
     if(kind==="collector") q = supabase.from("collector_earnings").update({status:to, ...(paid?{settled_at:now, txn_ref:note}:{admin_note:note||null})}).eq("id", id);
     if(kind==="ambulance") q = supabase.from("ambulance_bookings").update({settlement_status:({processing:"processing",paid:"settled",failed:"failed",on_hold:"on_hold"})[to], ...(paid?{settled_at:now, settlement_txn_ref:note}:{settlement_note:note||null})}).eq("id", id);
