@@ -1264,9 +1264,14 @@ console.log("marchent.js v15 loaded");
       const dismissed = getDismissedRx(mid);
       const rows = (data || []).filter(r => r.accepted_by === mid || (r.assigned_merchant_id === mid && !dismissed.has(r.id)));
       const mine = rows.filter(r => r.accepted_by === mid && r.prescription_url);
-      const linked = await inChunks('orders', 'id,order_id,prescription_url,status', 'prescription_url', mine.map(r => r.prescription_url), (q) => q.eq('merchant_id', mid));
+      const rxPaths = mine.map(r => r.prescription_url);
+      const [linkedByUrl, linkedByPath] = await Promise.all([
+        inChunks('orders', 'id,order_id,prescription_url,rx_prescription_url,status', 'prescription_url', rxPaths, (q) => q.eq('merchant_id', mid)),
+        inChunks('orders', 'id,order_id,prescription_url,rx_prescription_url,status', 'rx_prescription_url', rxPaths, (q) => q.eq('merchant_id', mid))
+      ]);
+      const linked = [...linkedByUrl, ...linkedByPath];
       const out = await Promise.all(rows.map(async r => {
-        const link = r.accepted_by === mid ? linked.find(o => o.prescription_url === r.prescription_url) : null;
+        const link = r.accepted_by === mid ? linked.find(o => o.prescription_url === r.prescription_url || o.rx_prescription_url === r.prescription_url) : null;
         let status = r.status;
         if (r.status === 'accepted') status = link ? 'ordered' : 'accepted';
         let image = r.prescription_url || '';
@@ -1379,7 +1384,7 @@ console.log("marchent.js v15 loaded");
         total_amount: subtotal, total: subtotal, total_bill: '₹' + subtotal.toFixed(2),
         payment_mode: cod ? 'COD' : 'ONLINE', payment_method: cod ? 'cod' : 'online', payment_status: cod ? 'Pending' : 'Payment pending',
         status: 'accepted', rx_verified: true, prescription_required: true, prescription_verified: true,
-        prescription_url: rx.storagePath || rx.image || '', rx_prescription_url: rx.storagePath || rx.image || '',
+        prescription_url: rx.image || '', rx_prescription_url: rx.storagePath || rx.image || '',
         delivery_secure_code: rx.otp || '', customer_otp: rx.otp || '',
         pharmacy_name: m.shop_name || m.merchant_name || '', shop_lat: m.latitude, shop_lng: m.longitude, pharmacy_lat: m.latitude, pharmacy_lon: m.longitude,
         date_string: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })
