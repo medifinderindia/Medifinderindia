@@ -1911,10 +1911,10 @@ const Actions = {
   },
 
   "merchant-approve": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
-    const prev = { status:m.status, license:m.license, kycReason:m.kycReason };
-    m.status="active"; m.license="verified"; m.kycReason=""; render(); toast("Merchant approved / KYC verified");   // instant
+    // Never paint Verified optimistically. The database function is the authority and
+    // validates every mandatory field/document atomically before changing the status.
     const { error } = await supabase.rpc('approve_merchant_license', { merchant_id_input: m.id });
-    if(error){ Object.assign(m, prev); render(); toast("Approve failed: "+error.message,"danger"); return; }
+    if(error){ toast("KYC cannot be verified: "+error.message,"danger"); await loadMerchantsFromDB(); render(); return; }
     // approve_merchant_license is the single source of truth: it validates every required
     // document and atomically sets license_status, bank_status, signature_status,
     // signature_reviewed_at, kyc_status and merchant_kyc. Do not overwrite those fields
@@ -2526,17 +2526,26 @@ function kycAllRows(){
 function kycAllRowsRaw(){
   const R = DATA.raw, out = [];
   const mk = {}; R.merchantKyc.forEach(k=>{ mk[k.merchant_id] = k; });
+  const whByMerchant = {}; R.merchantWarehouses.forEach(w=>{ if(!whByMerchant[w.merchant_id]) whByMerchant[w.merchant_id]=w; });
   DATA.merchants.forEach(m=>{
-    const k = mk[m.id] || {};
+    const k = mk[m.id] || {}, wh = whByMerchant[m.id] || {};
     const missing = [];
+    if(!m.name || m.name==="Unnamed shop") missing.push("Shop name");
+    if(!m.owner || m.owner==="—") missing.push("Owner name");
+    if(!m.email || m.email==="—" || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(m.email)) missing.push("Valid email");
     if(!m.phone || m.phone==="—") missing.push("Phone number");
+    if(!m.address || m.address==="—" || !m.city || m.city==="—" || !m.district || m.district==="—" || !m.state || m.state==="—" || !/^[0-9]{6}$/.test(String(m.pincode||""))) missing.push("Complete shop address and PIN code");
+    if(!m.category || m.category==="—") missing.push("Business category");
     if(!m.bizImg) missing.push("Business proof document");
-    if(!m.idNumber || !m.idImg) missing.push("Identity number / document");
-    if(!m.bankNo || !m.ifsc || !m.bankImg || String(m.bankStatus).toLowerCase()!=="verified") missing.push("Bank account / IFSC / proof verification");
+    if(!m.idType || !m.idNumber || !m.idImg) missing.push("Identity type / number / document");
+    if(!m.bankHolder || !m.bankNo || !m.ifsc || !m.bankImg || String(m.bankStatus).toLowerCase()!=="verified") missing.push("Bank holder / account / IFSC / proof verification");
     if(!m.signature || String(m.signatureStatus).toLowerCase()!=="verified") missing.push("Mandatory receipt signature review");
+    if(!wh.warehouse_name || !wh.address || !wh.city || !wh.state || !/^[0-9]{6}$/.test(String(wh.pincode||"")) || !wh.proof_url) missing.push("Warehouse name / pickup address / PIN / proof");
     const categoryText = String(m.category||"").toLowerCase();
     if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.licenseId || !m.licenseImg || String(m.license).toLowerCase()!=="verified")) missing.push("Drug licence number / document verification");
     if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.pharmacistNo || !m.pharmacistImg)) missing.push("Pharmacist registration / proof");
+    const hasSubmission = !!m.submittedAt || ["pending_review","submitted","under_review","verified","approved","rejected"].includes(String(m.kycStatusRaw||"").toLowerCase()) || !!(m.bizImg || m.idImg || m.bankImg || m.signature || m.licenseImg);
+    if(!hasSubmission) return; // completely blank profile = Unverified, not a submitted KYC application
     let st = null;
     if(m.license==="rejected" || m.kycStatusRaw==="rejected") st = "rejected";
     else if(missing.length) st = "pending";
