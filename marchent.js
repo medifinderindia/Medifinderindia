@@ -1878,6 +1878,22 @@ console.log("marchent.js v15 loaded");
 
   const isToday = (d, offset) => { const t = new Date(); t.setDate(t.getDate() - (offset || 0)); return localDate(new Date(d)) === localDate(t); };
 
+  function renderKycHealthCard(m) {
+    const pct = kycPercent(m);
+    const offset = (2 * Math.PI * 41 * (100 - pct) / 100).toFixed(2);
+    const meta = KYC_STATUS_META[m.kyc.status] || KYC_STATUS_META.not_started;
+    const pending = m.kyc.status === 'pending_review';
+    const verified = m.kyc.status === 'verified';
+    const rejected = m.kyc.status === 'rejected';
+    const copy = verified ? 'Your submitted documents have been verified.' : pending ? 'Your submitted documents are waiting for the verification team.' : rejected ? 'Review the rejection reason and correct your submitted details.' : 'Complete all required details and documents to start verification.';
+    const route = pending ? 'profile-kyc-review' : verified ? 'profile' : 'kyc-wizard';
+    const action = pending ? 'View submitted information' : verified ? 'View verified profile' : rejected ? 'Fix & resubmit' : 'Complete KYC';
+    return '<div class="card panel kyc-health-card"><div class="panel-head"><h3>KYC completion</h3><span class="cell-muted">Account verification</span></div>' +
+      '<div class="kyc-health-body"><div class="kyc-ring" role="img" aria-label="KYC completion ' + pct + ' percent">' +
+      '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="kyc-ring-track" cx="50" cy="50" r="41"></circle><circle class="kyc-ring-value" cx="50" cy="50" r="41" style="stroke-dashoffset:' + offset + '"></circle></svg>' +
+      '<strong>' + pct + '<small>%</small></strong></div><div class="kyc-health-copy"><b>' + esc(meta.label) + '</b><p>' + copy + '</p>' +
+      '<button class="btn btn-outline btn-sm" data-route="' + route + '">' + action + '</button></div></div></div>';
+  }
   PAGES.dashboard = async () => {
     // Orders and products are required: if either fails the router shows the full error page
     // with Retry. Payout and analytics are secondary: if they fail we say so in place instead
@@ -1953,6 +1969,7 @@ console.log("marchent.js v15 loaded");
         </div>
       </div>
       <div>
+        ${renderKycHealthCard(m)}
         <div class="card panel">
           <div class="panel-head"><h3>Quick actions</h3></div>
           <div style="display:flex;flex-direction:column;gap:8px">
@@ -5474,12 +5491,12 @@ console.log("marchent.js v15 loaded");
     }
     else if (s.key === 'identity') inner = `
       <label class="field"><span>ID type*</span>
-        <select name="idType" required>${['Aadhaar', 'PAN', 'Voter ID', 'Passport'].map(t => `<option${d.identity.idType === t ? ' selected' : ''}>${t}</option>`).join('')}</select>
+        <select name="idType" required><option value="">Select ID type…</option>${['Aadhaar', 'PAN', 'Voter ID', 'Passport'].map(t => `<option value="${t}"${d.identity.idType === t ? ' selected' : ''}>${t}</option>`).join('')}</select>
       </label>
       <label class="field"><span>ID number*</span><input type="text" name="idNumber" value="${esc(d.identity.idNumber)}" required></label>
       <label class="field"><span>ID document*</span><input type="file" name="doc" accept="image/*,.pdf"${d.identity.doc || state.wizard.files.identity ? '' : ' required'}>${fileHint(d.identity.doc, 'identity')}</label>
-      <label class="field"><span>Signature image <span class="field-hint">(optional)</span></span><input type="file" name="signature" accept="image/png,image/jpeg,image/webp">
-        <span class="field-hint">${state.wizard.files.signature ? 'Selected: ' + esc(state.wizard.files.signature.name) : d.signature ? 'Already added — choose a file only to replace it.' : 'Printed on your order receipts. Sign on white paper, take a clear photo and upload it. You can add or change it later from Profile.'}</span>
+      <label class="field"><span>Receipt signature*</span><input type="file" name="signature" accept="image/png,image/jpeg,image/webp"${d.signature || state.wizard.files.signature ? '' : ' required'}>
+        <span class="field-hint">${state.wizard.files.signature ? 'Selected: ' + esc(state.wizard.files.signature.name) : d.signature ? 'Previously submitted signature attached.' : 'Required: sign on white paper, take a clear photo and upload it.'}</span>
       </label>`;
     else if (s.key === 'bank') inner = `
       <p class="cell-muted" style="font-size:12.5px;margin-bottom:12px">Account holder: <b>${esc(d.ownerName || 'owner name')}</b> — must match your bank passbook.</p>
