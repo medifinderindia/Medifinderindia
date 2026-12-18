@@ -1376,10 +1376,16 @@ console.log("marchent.js v15 loaded");
       const code = 'ORD-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
       const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
       const cod = paymentMode !== 'ONLINE';
+      const totalWeightKg = lines.reduce((s, l) => s + Number(l.weight_kg || 0) * l.qty, 0);
+      const parcelLength = Math.max(...lines.map(l => Number(l.length_cm || 0)));
+      const parcelWidth = Math.max(...lines.map(l => Number(l.width_cm || 0)));
+      const parcelHeight = lines.reduce((s, l) => s + Number(l.height_cm || 0) * l.qty, 0);
       const row = {
         order_id: code, user_id: rx.userId || null, user_email: rx.email || '', merchant_id: mid,
         customer_name: rx.customer, customer_phone: rx.phone || '', customer_address: rx.address || '', delivery_address: rx.address || '', address: rx.address || '',
-        items: lines.map(l => ({ id: l.id, name: l.name, qty: l.qty, price: l.price, mrp: l.mrp })),
+        package_weight_kg: Math.round(totalWeightKg * 1000) / 1000,
+        package_length_cm: parcelLength, package_width_cm: parcelWidth, package_height_cm: parcelHeight,
+        items: lines.map(l => ({ id: l.id || null, medicine_id: l.id || null, custom_product: !!l.custom, name: l.name, brand: l.brand || '', composition: l.composition || '', strength: l.strength || '', dosage_form: l.dosage_form || '', pack_size: l.pack_size || '', batch_number: l.batch_number || '', expiry_date: l.expiry_date || '', qty: l.qty, price: l.price, mrp: l.mrp, weight_kg: l.weight_kg, length_cm: l.length_cm, width_cm: l.width_cm, height_cm: l.height_cm })),
         items_text: lines.map(l => `${l.name} × ${l.qty}`).join(', '),
         total_amount: subtotal, total: subtotal, total_bill: '₹' + subtotal.toFixed(2),
         payment_mode: cod ? 'COD' : 'ONLINE', payment_method: cod ? 'cod' : 'online', payment_status: cod ? 'Pending' : 'Payment pending',
@@ -1392,14 +1398,19 @@ console.log("marchent.js v15 loaded");
       const { data: order, error } = await sb.from('orders').insert(row).select('id').single();
       if (error) throw error;
       const itemRows = lines.map(l => ({
-        order_id: code, medicine_id: l.id, merchant_id: mid, product_name: l.name, name: l.name, product_image: l.img || '', image_url: l.img || '',
-        quantity: l.qty, unit_price: l.price, price: l.price, mrp: l.mrp || l.price, total_price: l.price * l.qty, total: l.price * l.qty
+        order_id: code, medicine_id: l.id || null, merchant_id: mid, product_name: l.name, name: l.name, product_image: l.img || '', image_url: l.img || '',
+        quantity: l.qty, unit_price: l.price, price: l.price, mrp: l.mrp || l.price, total_price: l.price * l.qty, total: l.price * l.qty,
+        batch_number: l.batch_number || '', expiry_date: l.expiry_date || '',
+        weight_kg: Number(l.weight_kg), length_cm: Number(l.length_cm), width_cm: Number(l.width_cm), height_cm: Number(l.height_cm),
+        is_custom: !!l.custom,
+        product_snapshot: { custom: !!l.custom, brand: l.brand || '', composition: l.composition || '', strength: l.strength || '', dosage_form: l.dosage_form || '', pack_size: l.pack_size || '', batch_number: l.batch_number || '', expiry_date: l.expiry_date || '', weight_kg: l.weight_kg, length_cm: l.length_cm, width_cm: l.width_cm, height_cm: l.height_cm }
       }));
       const { error: e2 } = await sb.from('order_items').insert(itemRows);
-      if (e2) console.warn('order_items insert failed', e2);
-      for (const l of lines) {           // reserve stock for the medicines the pharmacy added
+      if (e2) throw e2;
+      for (const l of lines) {
+        if (!l.id || l.custom) continue; // custom order-only products do not alter the public catalogue or catalogue stock
         const { error: e3 } = await sb.rpc('decrement_stock', { med_id: l.id, qty: l.qty });
-        if (e3) console.warn('stock update failed for', l.name, e3);
+        if (e3) throw e3;
       }
       productsCache = null; invalidateOrders();
       await notifyMerchant('Prescription Order Created', `Order ${code} created for ${rx.customer} — ₹${subtotal.toFixed(2)}.`, 'order', order.id);
@@ -2720,6 +2731,35 @@ console.log("marchent.js v15 loaded");
         <div id="rxResults" class="rx-results"></div>
       </div>
       <div class="review-block"><h4>Selected medicines</h4><div id="rxLines"></div></div>
+      <div class="review-block" id="rxCustomProductBlock">
+        <h4>Product not in catalogue?</h4>
+        <p class="cell-muted" style="font-size:12.5px;margin:0 0 8px">Add a one-time custom product from your shop stock. It will be saved only in this order, not published in the Medifinder catalogue.</p>
+        <button type="button" class="btn btn-outline btn-sm" id="rxCustomToggle">+ Add custom product</button>
+        <div id="rxCustomForm" hidden style="margin-top:12px">
+          <div class="form-grid">
+            <label class="field"><span>Medicine / product name *</span><input id="rxCustomName" maxlength="180" required></label>
+            <label class="field"><span>Brand / manufacturer</span><input id="rxCustomBrand" maxlength="120"></label>
+            <label class="field"><span>Composition</span><input id="rxCustomComposition" maxlength="180"></label>
+            <label class="field"><span>Strength</span><input id="rxCustomStrength" maxlength="80" placeholder="e.g. 500 mg"></label>
+            <label class="field"><span>Dosage form</span><input id="rxCustomFormType" maxlength="60" placeholder="Tablet / Syrup / Capsule"></label>
+            <label class="field"><span>Pack size</span><input id="rxCustomPack" maxlength="80" placeholder="e.g. 10 tablets"></label>
+            <label class="field"><span>Batch number *</span><input id="rxCustomBatch" maxlength="80" required></label>
+            <label class="field"><span>Expiry date *</span><input id="rxCustomExpiry" type="month" required></label>
+            <label class="field"><span>Available quantity *</span><input id="rxCustomStock" type="number" min="1" step="1" required></label>
+            <label class="field"><span>MRP per pack (₹) *</span><input id="rxCustomMrp" type="number" min="0.01" step="0.01" required></label>
+            <label class="field"><span>Selling price per pack (₹) *</span><input id="rxCustomPrice" type="number" min="0.01" step="0.01" required></label>
+          </div>
+          <h5 style="margin:14px 0 6px">Shipping package details (required)</h5>
+          <p class="cell-muted" style="font-size:12px;margin:0 0 8px">Enter the packed unit weight including its product packaging, not only the medicine's net weight.</p>
+          <div class="form-grid">
+            <label class="field"><span>Weight per pack (grams) *</span><input id="rxCustomWeight" type="number" min="1" max="30000" step="1" required></label>
+            <label class="field"><span>Length (cm) *</span><input id="rxCustomLength" type="number" min="1" max="150" step="0.1" required></label>
+            <label class="field"><span>Width (cm) *</span><input id="rxCustomWidth" type="number" min="1" max="150" step="0.1" required></label>
+            <label class="field"><span>Height (cm) *</span><input id="rxCustomHeight" type="number" min="1" max="150" step="0.1" required></label>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="rxCustomAdd">Add to order</button>
+        </div>
+      </div>
       <label class="field"><span>Payment</span>
         <select id="rxPay"><option value="COD"${d.payment === 'COD' ? ' selected' : ''}>Cash on delivery</option><option value="ONLINE"${d.payment === 'ONLINE' ? ' selected' : ''}>Customer pays online</option></select></label>
       ${rx.address ? '' : '<p class="rejection-note">This request has no delivery address — call the customer to confirm it.</p>'}
@@ -2730,7 +2770,7 @@ console.log("marchent.js v15 loaded");
       const total = d.lines.reduce((s, l) => s + l.price * l.qty, 0);
       linesEl.innerHTML = d.lines.length ? d.lines.map((l, i) => `
         <div class="rx-line">
-          <div class="rx-line-info"><b>${esc(l.name)}</b><small>${money(l.price)} each · ${l.stock} in stock</small></div>
+          <div class="rx-line-info"><b>${esc(l.name)} ${l.custom ? '<em class="tag">Custom</em>' : ''}</b><small>${money(l.price)} each · ${l.stock} in stock · ${Math.round(l.weight_kg * 1000)} g/pack · ${l.length_cm}×${l.width_cm}×${l.height_cm} cm</small></div>
           <div class="qty-stepper"><button type="button" data-q="-1" data-i="${i}" aria-label="Less">−</button><span>${l.qty}</span><button type="button" data-q="1" data-i="${i}" aria-label="More">+</button></div>
           <span class="rx-line-total">${money(l.price * l.qty)}</span>
           <button type="button" class="icon-btn" data-rm="${i}" aria-label="Remove">${icon('close')}</button>
@@ -2764,15 +2804,42 @@ console.log("marchent.js v15 loaded");
       const m = JSON.parse(b.dataset.add);
       const ex = d.lines.find(l => String(l.id) === String(m.id));
       if (ex) ex.qty = Math.min(ex.stock, ex.qty + 1);
-      else d.lines.push({ id: m.id, name: m.name, price: m.price, mrp: m.mrp, stock: m.stock, img: m.img, qty: 1 });
+      else d.lines.push({ id: m.id, name: m.name, price: m.price, mrp: m.mrp, stock: m.stock, img: m.img, qty: 1, weight_kg: Number(m.weight_kg || 0.2), length_cm: Number(m.length_cm || 10), width_cm: Number(m.width_cm || 8), height_cm: Number(m.height_cm || 4) });
       redrawLines();
       showToast(m.name + ' added');
     });
     host.querySelectorAll('[data-rx-fill]').forEach(b => b.addEventListener('click', () => { searchInput.value = b.dataset.rxFill; searchInput.focus(); doSearch(b.dataset.rxFill); }));
+    host.querySelector('#rxCustomToggle').addEventListener('click', () => {
+      const form = host.querySelector('#rxCustomForm');
+      form.hidden = !form.hidden;
+      if (!form.hidden) host.querySelector('#rxCustomName').focus();
+    });
+    host.querySelector('#rxCustomAdd').addEventListener('click', () => {
+      const val = id => host.querySelector('#' + id).value.trim();
+      const numVal = id => Number(val(id));
+      const name = val('rxCustomName'), batch = val('rxCustomBatch'), expiry = val('rxCustomExpiry');
+      const stock = numVal('rxCustomStock'), mrp = numVal('rxCustomMrp'), price = numVal('rxCustomPrice');
+      const grams = numVal('rxCustomWeight'), length = numVal('rxCustomLength'), width = numVal('rxCustomWidth'), height = numVal('rxCustomHeight');
+      if (!name || !batch || !expiry || !Number.isInteger(stock) || stock < 1 || !(mrp > 0) || !(price > 0) || price > mrp || !(grams > 0) || !(length > 0) || !(width > 0) || !(height > 0)) {
+        showToast('Complete all required fields. Price must be positive and not exceed MRP; weight and all dimensions are required.', 'error'); return;
+      }
+      const line = {
+        id: null, lineKey: 'custom-' + Date.now() + '-' + Math.random().toString(36).slice(2,7), custom: true,
+        name, brand: val('rxCustomBrand'), composition: val('rxCustomComposition'), strength: val('rxCustomStrength'),
+        dosage_form: val('rxCustomFormType'), pack_size: val('rxCustomPack'), batch_number: batch, expiry_date: expiry + '-01',
+        stock, qty: 1, mrp, price, img: '', weight_kg: grams / 1000,
+        length_cm: length, width_cm: width, height_cm: height
+      };
+      d.lines.push(line);
+      redrawLines();
+      ['rxCustomName','rxCustomBrand','rxCustomComposition','rxCustomStrength','rxCustomFormType','rxCustomPack','rxCustomBatch','rxCustomExpiry','rxCustomStock','rxCustomMrp','rxCustomPrice','rxCustomWeight','rxCustomLength','rxCustomWidth','rxCustomHeight'].forEach(id => { host.querySelector('#' + id).value = ''; });
+      host.querySelector('#rxCustomForm').hidden = true;
+      showToast('Custom product added to this order');
+    });
     host.querySelector('#rxPay').addEventListener('change', (e) => { d.payment = e.target.value; });
     createBtn.addEventListener('click', async () => {
       if (!d.lines.length) return;
-      if (d.lines.some(l => !(l.price > 0))) { showToast('A selected medicine has no price — fix it in Inventory', 'error'); return; }
+      if (d.lines.some(l => !(l.price > 0) || !(l.weight_kg > 0) || !(l.length_cm > 0) || !(l.width_cm > 0) || !(l.height_cm > 0))) { showToast('Every product must have a valid price, shipping weight and package dimensions before order creation.', 'error'); return; }
       const ok = await confirmDialog('Create this order?', `${d.lines.length} medicine${d.lines.length === 1 ? '' : 's'} · ${money(d.lines.reduce((s, l) => s + l.price * l.qty, 0))}. The customer will be notified.`);
       if (!ok) return;
       BtnState.start(createBtn, 'Creating order…');
