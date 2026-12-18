@@ -10353,13 +10353,13 @@ html, body {
 }
 
 /* Feature badges: clean 2x2 mobile, 4-col desktop */
-#page-doctor-consult .dc-hero-stats {
+.pg-lab .dc-hero-stats {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   gap: 8px !important;
   padding: 12px 0 0 !important;
 }
-#page-doctor-consult .dc-hero-stats span {
+.pg-lab .dc-hero-stats span {
   display: flex !important;
   align-items: center !important;
   gap: 7px !important;
@@ -10374,7 +10374,7 @@ html, body {
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03) !important;
   min-width: 0;
 }
-#page-doctor-consult .dc-hero-stats span i {
+.pg-lab .dc-hero-stats span i {
   color: #D6334A;
   font-size: 13px;
   flex-shrink: 0;
@@ -10920,7 +10920,7 @@ html, body {
 }
 
 /* Footer always stays anchored cleanly at natural page bottom */
-#page-doctor-consult footer {
+.pg-lab footer {
   margin-top: auto !important;
   flex-shrink: 0;
   background: #ffffff;
@@ -10931,6 +10931,16 @@ html, body {
   font-weight: 600;
   color: #64748b;
   width: 100%;
+}
+.pg-lab footer .dc-hero-stats {
+  max-width: 1180px;
+  margin: 0 auto 12px;
+  padding: 0 !important;
+}
+.pg-lab footer .dc-footer-copy {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
 }
 
 /* Responsive Breakpoints: Tablet & Desktop */
@@ -10951,7 +10961,7 @@ html, body {
   #page-doctor-consult #dc_histWrap {
     padding: 0 20px 24px !important;
   }
-  #page-doctor-consult .dc-hero-stats {
+  .pg-lab .dc-hero-stats {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 10px !important;
     padding: 14px 0 0 !important;
@@ -11018,8 +11028,8 @@ html[data-theme="dark"] #page-doctor-consult .main-content-scrollable {
   background: #0b1120 !important;
 }
 html[data-theme="dark"] #page-doctor-consult header,
-html[data-theme="dark"] #page-doctor-consult footer,
-html[data-theme="dark"] #page-doctor-consult .dc-hero-stats span,
+html[data-theme="dark"] .pg-lab footer,
+html[data-theme="dark"] .pg-lab .dc-hero-stats span,
 html[data-theme="dark"] #page-doctor-consult .dc-loc-bar,
 html[data-theme="dark"] .dc-bms-datebar,
 html[data-theme="dark"] .dc-chamber-stage,

@@ -807,7 +807,7 @@ function renderHomeHeaderGreeting() {
     const combinedEl = document.getElementById('home-greeting-text');
 
     if (nameEl) nameEl.textContent = `Hello, ${first}! \uD83D\uDC4B`;
-    if (timeEl) timeEl.textContent = 'Your health, our priority';
+    if (timeEl) timeEl.textContent = 'Your health in safe hands';
     if (!nameEl && !timeEl && combinedEl) combinedEl.textContent = `Hello, ${first}!`;
 }
 
@@ -11704,30 +11704,68 @@ document.getElementById("lb_searchInput").addEventListener("input", (e)=>{ rende
   });
 })();
 
+function getLabGlobalPincode() {
+  try {
+    const hdr = JSON.parse(localStorage.getItem('mf_header_location') || 'null');
+    if (hdr && /^\d{6}$/.test(String(hdr.pin || ''))) return String(hdr.pin);
+    const addr = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
+    if (addr && /^\d{6}$/.test(String(addr.pincode || ''))) return String(addr.pincode);
+    const labPin = localStorage.getItem('labGatePincode');
+    if (labPin && /^\d{6}$/.test(String(labPin))) return String(labPin);
+  } catch (e) {}
+  const el = document.getElementById('hdr-loc-pin');
+  const txt = el ? String(el.textContent || '').trim() : '';
+  return /^\d{6}$/.test(txt) ? txt : '';
+}
+userPincode = getLabGlobalPincode();
+
 const gatePincodeInput = document.getElementById('lb_gatePincode');
 const gateNote = document.getElementById('lb_gateNote');
-gatePincodeInput.value = userPincode;
+if (gatePincodeInput) gatePincodeInput.value = userPincode;
 function applyGatePincode(){
-  const pin = gatePincodeInput.value.trim();
+  const pin = gatePincodeInput ? gatePincodeInput.value.trim() : getLabGlobalPincode();
   if(pin && !/^\d{6}$/.test(pin)){
-    gateNote.className = 'pincode-note err';
-    gateNote.textContent = 'Please enter a valid 6-digit pincode.';
-    gatePincodeInput.focus();
+    if (gateNote) {
+      gateNote.className = 'pincode-note err';
+      gateNote.textContent = 'Please enter a valid 6-digit pincode.';
+    }
+    if (gatePincodeInput) gatePincodeInput.focus();
     return;
   }
   userPincode = pin;
   localStorage.setItem('labGatePincode', pin);
-  if(!pin){
-    gateNote.className = 'pincode-note';
-    gateNote.textContent = 'Showing tests available everywhere. Enter your pincode for tests specific to your area.';
-  } else {
-    gateNote.className = 'pincode-note ok';
-    gateNote.textContent = `Showing tests serviceable at pincode ${pin}.`;
+  if (gateNote) {
+    if(!pin){
+      gateNote.className = 'pincode-note';
+      gateNote.textContent = 'Showing tests available everywhere. Enter your pincode for tests specific to your area.';
+    } else {
+      gateNote.className = 'pincode-note ok';
+      gateNote.textContent = `Showing tests serviceable at pincode ${pin}.`;
+    }
   }
-  renderGrid(document.getElementById('lb_searchInput').value);
+  renderGrid((document.getElementById('lb_searchInput') && document.getElementById('lb_searchInput').value) || '');
 }
-document.getElementById('lb_gateCheckBtn').addEventListener('click', applyGatePincode);
-gatePincodeInput.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') applyGatePincode(); });
+const gateCheckBtn = document.getElementById('lb_gateCheckBtn');
+if (gateCheckBtn) gateCheckBtn.addEventListener('click', applyGatePincode);
+if (gatePincodeInput) gatePincodeInput.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') applyGatePincode(); });
+window.addEventListener('mf:location-changed', (e) => {
+  const nextPin = (e && e.detail && e.detail.pin) ? String(e.detail.pin).replace(/\D/g, '') : getLabGlobalPincode();
+  if (nextPin !== userPincode) {
+    userPincode = nextPin;
+    localStorage.setItem('labGatePincode', nextPin);
+    renderGrid((document.getElementById('lb_searchInput') && document.getElementById('lb_searchInput').value) || '');
+  }
+});
+window.addEventListener('mf:page-enter', (e) => {
+  if (e && e.detail && e.detail.page === 'lab-test') {
+    const activePin = getLabGlobalPincode();
+    if (activePin !== userPincode) {
+      userPincode = activePin;
+      localStorage.setItem('labGatePincode', activePin);
+      renderGrid((document.getElementById('lb_searchInput') && document.getElementById('lb_searchInput').value) || '');
+    }
+  }
+});
 if(userPincode) applyGatePincode();
 
 const overlay = document.getElementById("lb_overlay");
@@ -14463,6 +14501,19 @@ window.addEventListener("load", () => {
     try { if (typeof supabase !== 'undefined' && supabase && typeof supabase.rpc === 'function') return supabase; } catch (e) {}
     return null;
   }
+  function getActiveGlobalPincode() {
+    try {
+      var hdrLoc = JSON.parse(localStorage.getItem('mf_header_location') || 'null');
+      if (hdrLoc && /^\d{6}$/.test(String(hdrLoc.pin || ''))) return String(hdrLoc.pin);
+      var addr = JSON.parse(localStorage.getItem('medi_delivery_address') || 'null');
+      if (addr && /^\d{6}$/.test(String(addr.pincode || ''))) return String(addr.pincode);
+      var labPin = localStorage.getItem('labGatePincode');
+      if (labPin && /^\d{6}$/.test(String(labPin))) return String(labPin);
+    } catch (e) {}
+    var pinEl = $('hdr-loc-pin');
+    var txt = pinEl ? String(pinEl.textContent || '').trim() : '';
+    return /^\d{6}$/.test(txt) ? txt : '';
+  }
   function toast(msg, kind) {
     var el = $('dc_toast');
     if (el) {
@@ -15402,6 +15453,7 @@ window.addEventListener("load", () => {
     if (!page || page.dataset.dcReady === '1') return;
     page.dataset.dcReady = '1';
 
+    state.pincode = getActiveGlobalPincode();
     renderTopDateStrip();
 
     var searchInput = $('dc_searchInput');
@@ -15649,14 +15701,29 @@ window.addEventListener("load", () => {
   window.addEventListener('mf:page-enter', function (e) {
     if (e && e.detail && e.detail.page === 'doctor-consult') {
       init();
-      if (!state.hasFetchedOnce) {
-        detectLocation(true).then(function (gotGps) {
-          if (!gotGps) loadDoctors();
-        });
+      var activePin = getActiveGlobalPincode();
+      var pinChanged = activePin !== state.pincode;
+      state.pincode = activePin;
+      if (!state.hasFetchedOnce || pinChanged) {
+        if (state.pincode) {
+          loadDoctors();
+        } else {
+          detectLocation(true).then(function (gotGps) {
+            if (!gotGps) loadDoctors();
+          });
+        }
       }
       if ($('page-doctor-consult') && $('page-doctor-consult').classList.contains('svc-show-history')) {
         loadMyDoctorBookings();
       }
+    }
+  });
+
+  window.addEventListener('mf:location-changed', function (e) {
+    var nextPin = (e && e.detail && e.detail.pin) ? String(e.detail.pin).replace(/\D/g, '') : getActiveGlobalPincode();
+    if (nextPin !== state.pincode) {
+      state.pincode = nextPin;
+      if (state.hasFetchedOnce) loadDoctors();
     }
   });
 
@@ -15926,6 +15993,7 @@ window.addEventListener("load", () => {
         } catch (e) {}
         setHeaderLocationUI(cleanPin, cleanArea);
         syncHeaderLocationToInputs(cleanPin);
+        try { window.dispatchEvent(new CustomEvent('mf:location-changed', { detail: { pin: cleanPin, area: cleanArea } })); } catch (e) {}
         return true;
     }
 

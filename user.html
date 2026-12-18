@@ -52,7 +52,8 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
     <link rel="stylesheet" href="user.min.css?v=60096436" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
     <link rel="stylesheet" href="offer.css?v=a3c74411" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="campaign-page.css?v=40eca4a8">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sacramento&display=swap">
+    <link rel="stylesheet" href="campaign-page.css?v=1788ca09">
     <link rel="stylesheet" href="btn-loading.css?v=9704c951" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="ux-final.css?v=b549bc94" media="print" onload="this.media='all'">
     <noscript>
@@ -220,7 +221,7 @@
         </div>
         <div class="home-greeting-wrap">
             <div class="home-greeting-name" id="home-greeting-name">Hi, there</div>
-            <div class="home-greeting-time" id="home-greeting-time">Your health, our priority</div>
+            <div class="home-greeting-time" id="home-greeting-time">Your health in safe hands</div>
         </div>
     </header>
 
@@ -1902,32 +1903,6 @@
     <input type="text" id="lb_searchInput" placeholder="Search lab tests...">
     <button class="mic-btn" id="lb_micBtn" type="button" title="Search by voice"><i class="fa-solid fa-microphone"></i></button>
 </div>
-<div class="cat-strip" id="lb_catStrip">
-  <a href="#" class="cat-item active" data-cat="lab-test">
-    <div class="cat-icon" style="background:#6c5ce7"><i class="fa-solid fa-flask"></i></div>
-    <span>Lab Test</span>
-  </a>
-  <a href="#" class="cat-item" data-cat="doctor-consult">
-    <div class="cat-icon" style="background:#12b886"><i class="fa-solid fa-user-doctor"></i></div>
-    <span>Doctor Consult</span>
-  </a>
-  <a href="#" class="cat-item" data-cat="nurse-booking">
-    <div class="cat-icon" style="background:#e8917a"><i class="fa-solid fa-user-nurse"></i></div>
-    <span>Nurse Booking</span>
-  </a>
-  <a href="#" class="cat-item" data-cat="body-checkup">
-    <div class="cat-icon" style="background:#f0616e"><i class="fa-solid fa-heart-pulse"></i></div>
-    <span>Body Checkup</span>
-  </a>
-  <a href="#" class="cat-item" data-cat="ambulance">
-    <div class="cat-icon" style="background:#e5383b"><i class="fa-solid fa-truck-medical"></i></div>
-    <span>Ambulance</span>
-  </a>
-  <a href="#" class="cat-item" data-cat="tablet-coin">
-    <div class="cat-icon" style="background:#ffa502"><i class="fa-solid fa-coins"></i></div>
-    <span>Tablet Coin</span>
-  </a>
-</div>
 </div>
 </header>
 
@@ -1939,13 +1914,6 @@
 </div>
 
 <div class="content-wrap">
-
-<div class="pincode-bar">
-  <i class="fa-solid fa-location-dot"></i>
-  <input type="text" id="lb_gatePincode" placeholder="Enter your pincode to see tests available near you" inputmode="numeric" maxlength="6">
-  <button id="lb_gateCheckBtn">Check</button>
-  <span class="pincode-note" id="lb_gateNote">Showing tests available everywhere. Enter your pincode for tests specific to your area.</span>
-</div>
 
 <div id="lb_liveBooking" style="padding:0 14px;"></div>
 <div class="section-title">
@@ -1965,7 +1933,15 @@
 <div id="lb_inlineHistory" style="padding:0 14px 20px;"></div>
 </div>
 
-<footer>© MediFinder India · Home Sample Collection Network</footer>
+<footer>
+  <div class="dc-hero-stats dc-footer-stats" id="lb_heroStats">
+    <span><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> 100% Genuine Lab Tests</span>
+    <span><i class="fa-solid fa-house-medical" aria-hidden="true"></i> Free Home Sample Collection</span>
+    <span><i class="fa-solid fa-file-medical" aria-hidden="true"></i> Fast Reports on WhatsApp</span>
+    <span><i class="fa-solid fa-coins" aria-hidden="true"></i> Earn &amp; Use Tablet Coins</span>
+  </div>
+  <div class="dc-footer-copy">&copy; MediFinder India &middot; Home Sample Collection Network</div>
+</footer>
 
 </main>
 <!-- Booking Sheet -->
@@ -2579,32 +2555,6 @@
   <input type="text" id="dc_searchInput" placeholder="Search doctor, specialty...">
   <button class="mic-btn" id="dc_micBtn" type="button" title="Search by voice"><i class="fa-solid fa-microphone"></i></button>
 </div>
-<div class="cat-strip" id="dc_catStrip">
-  <a href="#" class="cat-item" data-cat="lab-test">
-    <div class="cat-icon" style="background:#6c5ce7"><i class="fa-solid fa-flask"></i></div>
-    <span>Lab Test</span>
-  </a>
-  <a href="#" class="cat-item active" data-cat="doctor-consult">
-    <div class="cat-icon" style="background:#12b886"><i class="fa-solid fa-user-doctor"></i></div>
-    <span>Doctor Consult</span>
-  </a>
-  <a href="#" class="cat-item" data-cat="nurse-booking">
-    <div class="cat-icon" style="background:#e8917a"><i class="fa-solid fa-user-nurse"></i></div>
-    <span>Nurse Booking</span>
-  </a>
-  <a href="#" class="cat-item" data-cat="body-checkup">
-    <div class="cat-icon" style="background:#f0616e"><i class="fa-solid fa-heart-pulse"></i></div>
-    <span>Body Checkup</span>
-  </a>
-  <a href="#" class="cat-item" data-cat="ambulance">
-    <div class="cat-icon" style="background:#e5383b"><i class="fa-solid fa-truck-medical"></i></div>
-    <span>Ambulance</span>
-  </a>
-  <a href="#" class="cat-item" data-cat="tablet-coin">
-    <div class="cat-icon" style="background:#ffa502"><i class="fa-solid fa-coins"></i></div>
-    <span>Tablet Coin</span>
-  </a>
-</div>
 </div>
 </header>
 
@@ -2616,24 +2566,6 @@
 </div>
 
 <div class="content-wrap">
-  <div class="dc-hero-stats" id="dc_heroStats">
-    <span><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Verified Chamber Doctors</span>
-    <span><i class="fa-solid fa-ticket" aria-hidden="true"></i> Live Token Queue</span>
-    <span><i class="fa-solid fa-wallet" aria-hidden="true"></i> Pay Online or at Chamber</span>
-    <span><i class="fa-solid fa-coins" aria-hidden="true"></i> +10 Tablet Coins / Visit</span>
-  </div>
-  <div class="pincode-bar dc-loc-bar">
-    <div class="dc-loc-input-wrap">
-      <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
-      <input type="text" id="dc_pincodeInput" placeholder="Enter 6-digit pincode" inputmode="numeric" maxlength="6" autocomplete="postal-code" aria-label="6-digit pincode">
-    </div>
-    <div class="dc-loc-actions">
-      <button type="button" id="dc_pincodeBtn" class="dc-check-btn">Check</button>
-      <button type="button" class="dc-gps-pill" id="dc_gpsBtn"><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Near Me</button>
-    </div>
-    <span class="pincode-note" id="dc_locNote">Tap Near Me or enter your pincode to see nearby chamber doctors, sitting days &amp; timings.</span>
-  </div>
-
   <div class="dc-filter-wrap">
     <div class="dc-bms-datebar" id="dc_topDateBar" aria-label="Select appointment date">
       <div class="dc-bms-datehead">
@@ -2677,7 +2609,15 @@
   <div id="dc_bookingsList" class="dc-hist-list"></div>
 </div>
 
-<footer>&copy; MediFinder India &middot; Verified Chamber Doctor Network</footer>
+<footer>
+  <div class="dc-hero-stats dc-footer-stats" id="dc_heroStats">
+    <span><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Verified Chamber Doctors</span>
+    <span><i class="fa-solid fa-ticket" aria-hidden="true"></i> Live Token Queue</span>
+    <span><i class="fa-solid fa-wallet" aria-hidden="true"></i> Pay Online or at Chamber</span>
+    <span><i class="fa-solid fa-coins" aria-hidden="true"></i> +10 Tablet Coins / Visit</span>
+  </div>
+  <div class="dc-footer-copy">&copy; MediFinder India &middot; Verified Chamber Doctor Network</div>
+</footer>
 </main>
 
 <div class="overlay" id="dc_overlay">
@@ -2817,10 +2757,10 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=620c7e39" defer></script>
-    <script src="user.js?v=3a0ef7c7" defer></script>
+    <script src="user.js?v=2f350e3d" defer></script>
     <script src="cart-merchant-guard.js?v=20261216-singlemerchant" defer></script>
 <script src="offer.js?v=2fa54b02" defer></script>
-<script src="campaign-page.js?v=4c1ae7d7" defer></script>
+<script src="campaign-page.js?v=04b47321" defer></script>
 <script src="app-settings.js?v=085c0bae" defer></script>
 <script src="push-notifications.js?v=9226bf7f" defer></script>
 

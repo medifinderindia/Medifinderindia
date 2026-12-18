@@ -11,7 +11,8 @@
   var TIERS = [['presented_by', 'Presented by'], ['powered_by', 'Powered by'], ['co_powered_by', 'Co-powered by'], ['associate', 'Associate sponsors']];
   var st = { ref: null, data: null, offset: 0, cat: 'all', q: '', view: 'main', ret: 'home', timer: null, token: 0, tracked: {} };
 
-  function safeImg(u) { u = String(u || ''); return /^(https:\/\/|blob:)/i.test(u) ? u : ''; }
+  function safeImg(u) { u = String(u || '').trim(); return /^(https?:\/\/|blob:|\/|[a-z0-9_.-]+\/)/i.test(u) || /^[a-z0-9_.-]+\.(png|jpe?g|webp|gif|svg)(\?.*)?$/i.test(u) ? u : ''; }
+  function safeVideo(u) { u = String(u || '').trim(); return /^(https?:\/\/|blob:|\/|[a-z0-9_.-]+\/)/i.test(u) || /\.(mp4|webm|ogg)(\?.*)?$/i.test(u) ? u : ''; }
   function safeWeb(u) { u = String(u || '').trim(); return /^(https:\/\/|blob:)/i.test(u) ? u : ''; }
   function inr(n) { return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
   function sessionKey() { try { var k = sessionStorage.getItem('mf_cp_sess'); if (!k) { k = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('mf_cp_sess', k); } return k; } catch (e) { return 'anon' + Date.now(); } }
@@ -40,15 +41,15 @@
     if (history.state && history.state.mfCampaign) { history.back(); return; }
     if (typeof window.navigateTo === 'function') window.navigateTo(st.ret || 'home');
   }
-  function leave() { stopTimer(); }
+  function leave() { stopTimer(); stopFireworks(); }
   window.addEventListener('popstate', function (e) {
     if (activePageKey() !== 'campaign') return;
     if (e.state && e.state.mfCampaign) { if (st.view === 'all' && !e.state.all) showMain(); return; }   // moved between campaign states
-    stopTimer(); if (typeof window.navigateTo === 'function') window.navigateTo(st.ret || 'home');
+    stopTimer(); stopFireworks(); if (typeof window.navigateTo === 'function') window.navigateTo(st.ret || 'home');
   });
   window.addEventListener('mf:page-enter', function (e) {
     var p = e.detail && e.detail.page;
-    if (p === 'campaign') { paintCart(); if (st.data) startTimer(); } else leave();
+    if (p === 'campaign') { paintCart(); if (st.data) { startTimer(); startFireworks(); } } else leave();
   });
   function fromHash() {
     var m = /^#campaign\/(.+)$/.exec(location.hash || ''); if (!m) return false;
@@ -147,9 +148,11 @@
         return wrap(head(s, va) + (s.type === 'product_carousel' ? '<div class="cp-prow">' : '<div class="cp-pgrid">') + show.map(productCard).join('') + '</div>');
       case 'service_collection':
         var sv = (st.data.services || []).filter(function (v) { return SERVICE_PAGE[v.type] && (!cfg.service_type || cfg.service_type === 'all' || cfg.service_type === v.type); }); if (!sv.length) return '';
-        return wrap(head(s) + sv.map(function (v) {
+        return '<section class="cp-sec cp-svc-section' + theme + '" id="cp-s-' + esc(s.id) + '" style="' + css + '">' +
+          '<button type="button" class="cp-svc-close" data-cp="svc-close" aria-label="Dismiss"><i class="fa-solid fa-xmark"></i></button>' +
+          head(s) + sv.map(function (v) {
           return '<div class="cp-svc"><div class="pic">' + (safeImg(v.image) ? '<img src="' + esc(v.image) + '" alt="" loading="lazy">' : '<i class="fa-solid ' + SERVICE_ICON[v.type] + '"></i>') + '</div><div class="tx"><b>' + esc(v.label) + '</b><span>' + esc(v.description || '') + '</span></div>' +
-            '<button class="cp-btn" data-cp="svc" data-type="' + esc(v.type) + '" data-id="' + esc(v.id) + '">Explore now</button></div>'; }).join(''));
+            '<button class="cp-btn" data-cp="svc" data-type="' + esc(v.type) + '" data-id="' + esc(v.id) + '">Explore now</button></div>'; }).join('') + '</section>';
       case 'sponsor_strip': case 'sponsor_tiers':
         return sponsorSection(s);
       case 'custom_text_image':
@@ -195,7 +198,7 @@
       return '<div class="cp-sponsor-tier"><div class="cp-sponsor-tier-title">' + esc(g.label) + '</div><div class="cp-sponsor-viewport"><div class="cp-sponsor-track' + (moving ? ' is-moving' : '') + '">' + cards + (moving ? cards : '') + '</div></div></div>';
     }).join('');
     return '<section class="cp-sec cp-sponsor-section" aria-label="Campaign sponsors">' +
-      '<div class="cp-sec-h"><h2>' + esc(s.title || 'Campaign partners') + '</h2></div>' + rows + '</section>';
+      '<div class="cp-sec-h"><h2>' + esc(s.title || 'Campaign partners') + '</h2></div><div class="cp-sponsor-row-all">' + rows + '</div></section>';
   }
   function campaignTags(c) {
     var raw = Array.isArray(c.tags) ? c.tags : (c.tagline ? [c.tagline] : []);
@@ -206,16 +209,32 @@
     var one = bits.map(function (t) { return '<span class="cp-campaign-tag">' + esc(t) + '</span>'; }).join('');
     return '<div class="cp-campaign-marquee" aria-label="Campaign highlights"><div class="cp-campaign-marquee-track">' + one + one + '</div></div>';
   }
-  function infoCard(c) {
-    var s = status(c), lbl = { live: 'Live now', scheduled: 'Starts soon', ended: 'Ended' }[s];
-    var bg = safeImg(c.image_url);
-    var style = bg ? ' style="--cp-info-bg:url(&quot;' + esc(bg) + '&quot;)"' : '';
-    return '<section class="cp-info cp-info-art"' + style + '><div class="cp-info-shade"></div><div class="cp-info-content"><h1>' + esc(c.title) + '</h1>' +
-      campaignTags(c) +
-      (c.discount_text ? '<p class="cp-campaign-discount">' + esc(c.discount_text) + '</p>' : '') +
-      (c.description ? '<p class="cp-campaign-description">' + esc(c.description) + '</p>' : '') +
-      '<div class="cp-meta"><span class="cp-status ' + s + '" id="cp-status">' + lbl + '</span><span>' + fmt(c.start_at) + ' – ' + fmt(c.end_at) + '</span></div>' +
-      (c.show_countdown && s !== 'ended' ? '<div class="cp-count" id="cp-count" role="timer" aria-live="off"></div>' : '') + '</div></section>';
+  function campaignHeroImg(c) {
+    if (c && (c.id === 'a182f44b-19ef-4948-9e3f-58affb4557e3' || st.ref === 'a182f44b-19ef-4948-9e3f-58affb4557e3' || /new year/i.test(String(c.title || '')))) {
+      return 'happy-new-year-2027.jpg';
+    }
+    return safeImg(c && c.image_url);
+  }
+  function campaignVideoUrl(c) {
+    var map = window.MF_CAMPAIGN_VIDEOS || {};
+    var raw = (c && (c.video_url || c.hero_video_url)) || (c && c.id && map[c.id]) || (st.ref && map[st.ref]) || map.default || '';
+    return safeVideo(raw);
+  }
+  function infoCard(c, featuredHtml) {
+    var s = status(c);
+    var vid = campaignVideoUrl(c);
+    var videoEl = vid ? '<video class="cp-info-video" src="' + esc(vid) + '" autoplay muted loop playsinline preload="metadata"></video>' : '';
+    var canvasEl = '<canvas class="cp-fireworks-canvas" id="cp-fireworks-canvas" aria-hidden="true"></canvas>';
+    var helloText = /new year/i.test(String((c && c.title) || '')) || st.ref === 'a182f44b-19ef-4948-9e3f-58affb4557e3'
+      ? 'Happy New Year'
+      : String((c && c.title) || 'Special Offer');
+    var helloEl = '<div class="cp-hero-hello">' + esc(helloText) + '</div>';
+    var timerEl = (c.show_countdown && s !== 'ended') ? '<div class="cp-count cp-count-side" id="cp-count" role="timer" aria-live="off"></div>' : '';
+    return '<section class="cp-info cp-info-art cp-info-video-card">' + videoEl + canvasEl +
+      '<div class="cp-info-shade"></div>' +
+      '<div class="cp-info-content cp-info-side-layout">' + helloEl + timerEl + '</div>' +
+      (featuredHtml || '') +
+      '</section>';
   }
   function chips() {
     var cs = cats(); if (cs.length < 2) return '';
@@ -251,20 +270,150 @@
       '</footer>';
   }
   function buildHTML() {
-    var d = st.data, c = d.campaign, h = infoCard(c), secs = (d.sections || []).filter(function (s) { return s.type !== 'product_carousel' && s.type !== 'product_grid' && s.type !== 'hero_carousel' && s.type !== 'single_banner'; }).map(section).join('');
-    var hasProdSec = (d.sections || []).some(function (s) { return s.type === 'product_carousel' || s.type === 'product_grid'; });
+    var d = st.data, c = d.campaign, secs = (d.sections || []).filter(function (s) { return s.type !== 'product_carousel' && s.type !== 'product_grid' && s.type !== 'hero_carousel' && s.type !== 'single_banner'; }).map(section).join('');
     var prods = (d.products || []).filter(healthy);
-    var auto = autoLayout();
     var hasSvSec = (d.sections || []).some(function (s) { return s.type === 'service_collection'; });
     var autoSv = !hasSvSec && (d.services || []).length ? section({ id: 'a-svc', type: 'service_collection', title: 'Healthcare services', subtitle: 'Book in a few taps', config: {}, images: [] }) : '';
-    var fallback = !auto && prods.length ? '<section class="cp-sec" id="cp-prods"><div class="cp-sec-h"><h2>All campaign products</h2></div><div class="cp-pgrid" id="cp-pg">' + filtered().map(productCard).join('') + '</div></section>' : '';
-    var empty = !secs && !fallback && !auto && !autoSv && !((d.sponsors || []).length) ? '<div class="cp-state"><i class="fa-regular fa-clock"></i><h3>Nothing here yet</h3><p>' + (status(c) === 'scheduled' ? 'Deals appear when the offer starts.' : 'No eligible products or services are available right now.') + '</p></div>' : '';
+    var featured = prods.length
+      ? '<div class="cp-in-hero-prods" id="cp-prods"><div class="cp-sec-h"><div><h2>Featured Products</h2><p>' + prods.length + ' offer ' + (prods.length === 1 ? 'item' : 'items') + '</p></div></div>' + chips() + '<div class="cp-pgrid" id="cp-pg">' + filtered().map(productCard).join('') + '</div></div>'
+      : '';
+    var heroBlock = infoCard(c, featured);
+    var empty = !secs && !featured && !autoSv && !((d.sponsors || []).length) ? '<div class="cp-state"><i class="fa-regular fa-clock"></i><h3>Nothing here yet</h3><p>' + (status(c) === 'scheduled' ? 'Deals appear when the offer starts.' : 'No eligible products or services are available right now.') + '</p></div>' : '';
     var hasSpSec = (d.sections || []).some(function (s) { return s.type === 'sponsor_tiers' || s.type === 'sponsor_strip'; });
     var autoSp = !hasSpSec && (d.sponsors || []).length ? section({ id: 'auto-sponsors', type: 'sponsor_tiers', title: 'Campaign partners', config: {}, images: [] }) : '';
     var bg = safeImg(c.image_url), backdrop = bg ? ' style="--cp-campaign-bg:url(&quot;' + esc(bg) + '&quot;)"' : '';
-    return '<div class="cp-campaign-surface"' + backdrop + '>' + h + (auto ? '' : chips()) + secs + autoSv + auto + fallback + autoSp + empty + campaignLegal(c) + '</div>';
+    return '<div class="cp-campaign-surface"' + backdrop + '>' + heroBlock + secs + autoSv + autoSp + empty + campaignLegal(c) + '</div>';
   }
-  function render() { $('cp-root').innerHTML = buildHTML(); bindTracks(); startTimer(); paintCart(); }
+  var fwRaf = null;
+  function stopFireworks() {
+    if (fwRaf) { cancelAnimationFrame(fwRaf); fwRaf = null; }
+  }
+  function startFireworks() {
+    stopFireworks();
+    var canvas = $('cp-fireworks-canvas');
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d');
+    var colors = ['#ffffff', '#38bdf8', '#ef4444', '#60a5fa'];
+    var rockets = [], bursts = [];
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var W = 0, H = 0;
+
+    function resize() {
+      var rect = canvas.getBoundingClientRect();
+      W = Math.max(1, Math.floor(rect.width));
+      H = Math.max(1, Math.floor(rect.height));
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+
+    function spawnRocket(seedProgress) {
+      var x = W * (0.12 + Math.random() * 0.76);
+      var targetY = H * (0.18 + Math.random() * 0.42);
+      var y = seedProgress != null ? (H - (H - targetY) * seedProgress) : (H + 10);
+      rockets.push({
+        x: x,
+        y: y,
+        targetY: targetY,
+        vy: 3.4 + Math.random() * 2.2,
+        len: 26 + Math.random() * 20,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      });
+    }
+    function spawnBurst(x, y, color, seedP) {
+      bursts.push({
+        x: x,
+        y: y,
+        color: color,
+        spokes: Math.random() > 0.45 ? 12 : 10,
+        maxR: 34 + Math.random() * 34,
+        rot: Math.random() * Math.PI,
+        p: seedP || 0,
+        speed: 0.015 + Math.random() * 0.008
+      });
+    }
+
+    spawnBurst(W * 0.28, H * 0.36, '#ffffff', 0.25);
+    spawnBurst(W * 0.68, H * 0.32, '#ef4444', 0.55);
+    spawnRocket(0.4);
+    spawnRocket(0.1);
+
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      drawFrame(true);
+      return;
+    }
+
+    var lastTick = performance.now();
+    var spawnAcc = 0;
+
+    function drawFrame(staticOnly) {
+      ctx.clearRect(0, 0, W, H);
+      for (var i = rockets.length - 1; i >= 0; i--) {
+        var r = rockets[i];
+        ctx.save();
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(r.x, r.y + r.len);
+        ctx.stroke();
+        ctx.restore();
+        if (!staticOnly) {
+          r.y -= r.vy;
+          if (r.y <= r.targetY) {
+            spawnBurst(r.x, r.targetY, r.color, 0);
+            rockets.splice(i, 1);
+          }
+        }
+      }
+      for (var j = bursts.length - 1; j >= 0; j--) {
+        var b = bursts[j];
+        var ease = 1 - Math.pow(1 - b.p, 3);
+        var rOut = b.maxR * ease;
+        var rIn = Math.max(4, b.maxR * Math.pow(b.p, 1.45) * 0.72);
+        var alpha = b.p < 0.7 ? 0.92 : Math.max(0, (1 - b.p) / 0.3);
+        ctx.save();
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = alpha;
+        for (var k = 0; k < b.spokes; k++) {
+          var a = b.rot + (k * Math.PI * 2) / b.spokes;
+          ctx.beginPath();
+          ctx.moveTo(b.x + Math.cos(a) * rIn, b.y + Math.sin(a) * rIn);
+          ctx.lineTo(b.x + Math.cos(a) * rOut, b.y + Math.sin(a) * rOut);
+          ctx.stroke();
+        }
+        ctx.restore();
+        if (!staticOnly) {
+          b.p += b.speed;
+          if (b.p >= 1) bursts.splice(j, 1);
+        }
+      }
+    }
+
+    function loop(nowTs) {
+      if (!document.body.contains(canvas) || activePageKey() !== 'campaign') {
+        fwRaf = null;
+        return;
+      }
+      if (canvas.clientWidth && Math.abs(canvas.clientWidth - W) > 4) resize();
+      var dt = Math.min(48, nowTs - lastTick);
+      lastTick = nowTs;
+      spawnAcc += dt;
+      if (spawnAcc >= 520 && rockets.length + bursts.length < 9) {
+        spawnAcc = 0;
+        spawnRocket();
+      }
+      drawFrame(false);
+      fwRaf = requestAnimationFrame(loop);
+    }
+    fwRaf = requestAnimationFrame(loop);
+  }
+  function render() { $('cp-root').innerHTML = buildHTML(); bindTracks(); startTimer(); startFireworks(); paintCart(); }
   // Admin live preview: same renderer, no page state touched. Returns HTML only.
   function preview(data) { var keep = { d: st.data, c: st.cat, q: st.q, o: st.offset }; st.data = data; st.cat = 'all'; st.q = ''; st.offset = 0; try { return buildHTML(); } finally { st.data = keep.d; st.cat = keep.c; st.q = keep.q; st.offset = keep.o; } }
   function renderAll(cat) {
@@ -340,6 +489,7 @@
       else if (a === 'add') { e.stopPropagation(); var p = (st.data.products || []).filter(function (x) { return String(x.id) === t.getAttribute('data-id'); })[0]; if (p && typeof window.addToCart === 'function') { track('product_click', String(p.id)); window.addToCart({ id: p.id, name: p.name, price: p.price, mrp: p.mrp, img: p.img, merchantId: p.merchantId, isRx: !!p.isRx }); paintCart(); } }
       else if (a === 'prod') goProduct(t.getAttribute('data-id'));
       else if (a === 'svc') runLink('service', t.getAttribute('data-type'));
+      else if (a === 'svc-close') { var sec = t.closest('.cp-svc-section'); if (sec) sec.style.display = 'none'; }
       else if (a === 'img') { track('click', t.getAttribute('data-lt')); runLink(t.getAttribute('data-lt'), t.getAttribute('data-lv')); }
       else if (a === 'act') { track('click', 'cta'); runAct(t.getAttribute('data-act')); }
     });
