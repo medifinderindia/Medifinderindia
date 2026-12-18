@@ -484,7 +484,7 @@ console.log("marchent.js v15 loaded");
       (cat.fssai && (!r.fssai_no || !r.fssai_img));
     // A legacy status flag alone is not a KYC application. A blank KYC record
     // remains Unverified; partial KYC data is In progress until submitted/reviewed.
-    const hasKycData = !!(r.kyc_submitted_at || r.id_proof_number || r.id_proof_img || r.business_proof_img ||
+    const hasKycData = !!(r.id_proof_number || r.id_proof_img || r.business_proof_img ||
       r.bank_no || r.bank_image || r.signature_url || r.license_id || r.license_img ||
       r.pharmacist_reg_no || r.gstin || r.trade_license_no || r.fssai_no || r.extra_permit_no);
     if (!hasKycData) status = 'not_started';
