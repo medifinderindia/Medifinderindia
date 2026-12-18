@@ -1350,7 +1350,7 @@ console.log("marchent.js v15 loaded");
     searchMedicines: async (q) => {
       const mid = await requireMerchantId();
       let query = sb.from('medicines')
-        .select('id,product_name,generic_name,brand_name,selling_price,unit_price,mrp,stock_qty,image_url,is_rx,strength,dosage_form,pack_size,status')
+        .select('id,product_name,generic_name,brand_name,selling_price,unit_price,mrp,stock_qty,image_url,is_rx,strength,dosage_form,pack_size,status,weight_kg')
         .eq('merchant_id', mid).in('status', ['Approved', 'Active', 'approved', 'active']).gt('stock_qty', 0).order('product_name').limit(15);
       const c = cleanQuery(q);
       if (c) query = query.or(`product_name.ilike.%${c}%,generic_name.ilike.%${c}%,brand_name.ilike.%${c}%`);
@@ -1358,7 +1358,7 @@ console.log("marchent.js v15 loaded");
       if (error) throw error;
       return (data || []).map(m => ({
         id: m.id, name: m.product_name, generic: m.generic_name || '', brand: m.brand_name || '', price: num(m.selling_price) || num(m.unit_price), mrp: num(m.mrp),
-        stock: num(m.stock_qty), img: m.image_url || '', rx: !!m.is_rx, meta: [m.strength, m.dosage_form, m.pack_size].filter(Boolean).join(' · ')
+        stock: num(m.stock_qty), img: m.image_url || '', rx: !!m.is_rx, weight_kg: num(m.weight_kg) > 0 ? num(m.weight_kg) : 0.2, length_cm: 10, width_cm: 10, height_cm: 10, meta: [m.strength, m.dosage_form, m.pack_size].filter(Boolean).join(' · ')
       }));
     },
     getMedicinesByIds: async (ids) => {
@@ -1369,6 +1369,11 @@ console.log("marchent.js v15 loaded");
     createRxOrder: async (rx, lines, paymentMode) => {
       const mid = await requireMerchantId();
       const m = await loadMerchantRow();
+      const { data: verifiedWarehouses, error: warehouseError } = await sb.from('merchant_warehouses')
+        .select('id').eq('merchant_id', mid).eq('status', 'verified').order('reviewed_at', { ascending: false }).limit(1);
+      if (warehouseError) throw warehouseError;
+      const verifiedWarehouseId = verifiedWarehouses && verifiedWarehouses[0] ? verifiedWarehouses[0].id : null;
+      if (!verifiedWarehouseId) throw new Error('Verify your NimbusPost warehouse before creating a dispatch-ready prescription order.');
       if (rx && rx.id && (!rx.phone || !rx.address)) {
         const c = await DB.getRxContact(rx.id);
         if (c) rx = Object.assign({}, rx, { phone: rx.phone || c.phone || '', address: rx.address || c.address || '', customer: (rx.customer && rx.customer !== 'Customer') ? rx.customer : (c.name || rx.customer) });
@@ -1385,6 +1390,7 @@ console.log("marchent.js v15 loaded");
         customer_name: rx.customer, customer_phone: rx.phone || '', customer_address: rx.address || '', delivery_address: rx.address || '', address: rx.address || '',
         package_weight_kg: Math.round(totalWeightKg * 1000) / 1000,
         package_length_cm: parcelLength, package_width_cm: parcelWidth, package_height_cm: parcelHeight,
+        merchant_warehouse_id: verifiedWarehouseId, delivery_speed: 'manual',
         items: lines.map(l => ({ id: l.id || null, medicine_id: l.id || null, custom_product: !!l.custom, name: l.name, brand: l.brand || '', composition: l.composition || '', strength: l.strength || '', dosage_form: l.dosage_form || '', pack_size: l.pack_size || '', batch_number: l.batch_number || '', expiry_date: l.expiry_date || '', qty: l.qty, price: l.price, mrp: l.mrp, weight_kg: l.weight_kg, length_cm: l.length_cm, width_cm: l.width_cm, height_cm: l.height_cm })),
         items_text: lines.map(l => `${l.name} × ${l.qty}`).join(', '),
         total_amount: subtotal, total: subtotal, total_bill: '₹' + subtotal.toFixed(2),
