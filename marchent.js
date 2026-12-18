@@ -1265,16 +1265,28 @@ console.log("marchent.js v15 loaded");
       const rows = (data || []).filter(r => r.accepted_by === mid || (r.assigned_merchant_id === mid && !dismissed.has(r.id)));
       const mine = rows.filter(r => r.accepted_by === mid && r.prescription_url);
       const linked = await inChunks('orders', 'id,order_id,prescription_url,status', 'prescription_url', mine.map(r => r.prescription_url), (q) => q.eq('merchant_id', mid));
-      const out = rows.map(r => {
+      const out = await Promise.all(rows.map(async r => {
         const link = r.accepted_by === mid ? linked.find(o => o.prescription_url === r.prescription_url) : null;
         let status = r.status;
         if (r.status === 'accepted') status = link ? 'ordered' : 'accepted';
+        let image = r.prescription_url || '';
+        if (image && !/^https?:\\/\\//i.test(image)) {
+          try {
+            if (image.startsWith('live_slips/')) {
+              image = sb.storage.from('media').getPublicUrl(image).data?.publicUrl || '';
+            } else {
+              const signed = await sb.storage.from('customer-prescriptions').createSignedUrl(image, 3600);
+              image = signed.error ? '' : (signed.data?.signedUrl || '');
+            }
+          } catch (e) { console.warn('[Prescription] private image URL unavailable', e); image = ''; }
+        }
         return {
           id: r.id, customer: r.user_name || 'Customer', phone: r.user_phone || '', address: r.user_address || '', email: r.user_email || '', userId: r.user_id || '',
-          image: r.prescription_url || '', requested: Array.isArray(r.medicines) ? r.medicines : [], status, otp: r.delivery_otp || '',
+          image, storagePath: r.prescription_url || '', source: r.source_channel || 'website',
+          requested: Array.isArray(r.medicines) ? r.medicines : [], status, otp: r.delivery_otp || '',
           acceptedBy: r.accepted_by, createdAt: r.created_at, orderId: link ? link.id : null, orderCode: link ? link.order_id : null
         };
-      });
+      }));
       // fill any missing phone / address / name from the customer's own profile + saved addresses
       await Promise.all(out.filter(x => x.acceptedBy === mid && (!x.phone || !x.address)).map(async (x) => {
         const c = await DB.getRxContact(x.id);
@@ -1292,6 +1304,35 @@ console.log("marchent.js v15 loaded");
         if (error) throw error;
         return data || null;
       } catch (e) { console.warn('rx contact lookup failed', e); return null; }
+    },
+    createWhatsAppPrescriptionRequest: async (customer, file) => {
+      const mid = await requireMerchantId();
+      if (!file) throw new Error('Upload the prescription image or PDF received on WhatsApp.');
+      const allowed = ['image/jpeg','image/png','image/webp','application/pdf'];
+      if (!allowed.includes(file.type)) throw new Error('Use a JPG, PNG, WEBP image or PDF file.');
+      if (file.size > 10 * 1024 * 1024) throw new Error('Prescription file must be 10 MB or smaller.');
+      const { data: authData, error: authError } = await sb.auth.getUser();
+      if (authError || !authData?.user) throw new Error('Please sign in again to continue.');
+      const uid = authData.user.id;
+      const ext = (String(file.name || '').split('.').pop() || (file.type === 'application/pdf' ? 'pdf' : 'jpg')).toLowerCase().replace(/[^a-z0-9]/g,'') || 'jpg';
+      const nonce = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? window.crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2));
+      const path = uid + '/whatsapp/' + nonce + '.' + ext;
+      const { error: uploadError } = await sb.storage.from('customer-prescriptions').upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { data, error } = await sb.rpc('mf_create_whatsapp_prescription_request', {
+        p_customer_name: String(customer.name || '').trim(),
+        p_customer_phone: String(customer.phone || '').trim(),
+        p_customer_address: String(customer.address || '').trim(),
+        p_prescription_path: path,
+        p_requested_medicines: []
+      });
+      if (error || !data) {
+        try { await sb.storage.from('customer-prescriptions').remove([path]); } catch (cleanupError) { console.warn('WhatsApp RX file cleanup failed', cleanupError); }
+        throw error || new Error('Could not create the WhatsApp prescription request.');
+      }
+      invalidateOrders();
+      return data;
     },
     acceptPrescription: async (id) => {
       const mid = await requireMerchantId();
@@ -1337,7 +1378,8 @@ console.log("marchent.js v15 loaded");
         items_text: lines.map(l => `${l.name} × ${l.qty}`).join(', '),
         total_amount: subtotal, total: subtotal, total_bill: '₹' + subtotal.toFixed(2),
         payment_mode: cod ? 'COD' : 'ONLINE', payment_method: cod ? 'cod' : 'online', payment_status: cod ? 'Pending' : 'Payment pending',
-        status: 'accepted', rx_verified: true, prescription_required: true, prescription_verified: true, prescription_url: rx.image || '',
+        status: 'accepted', rx_verified: true, prescription_required: true, prescription_verified: true,
+        prescription_url: rx.image || '', rx_prescription_url: rx.storagePath || rx.image || '',
         delivery_secure_code: rx.otp || '', customer_otp: rx.otp || '',
         pharmacy_name: m.shop_name || m.merchant_name || '', shop_lat: m.latitude, shop_lng: m.longitude, pharmacy_lat: m.latitude, pharmacy_lon: m.longitude,
         date_string: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })
@@ -2598,16 +2640,17 @@ console.log("marchent.js v15 loaded");
   };
 
   function renderPrescriptionSplit(list, active) {
-    if (!list.length) return `<div class="page-head"><h1>Prescription</h1></div><div class="card">${emptyBlock('rx', 'No prescription requests', 'New requests from customers will show up here.')}</div>`;
+    if (!list.length) return `<div class="page-head"><div><h1>Prescription</h1><p class="page-sub">Record customer prescriptions received directly on WhatsApp.</p></div><button class="btn btn-primary" type="button" data-rx-whatsapp-new>+ WhatsApp request</button></div><div class="card">${emptyBlock('rx', 'No prescription requests', 'Website uploads and WhatsApp requests will show up here.')}</div>`;
     const listHtml = list.map(r => `
       <div class="split-list-item${active && r.id === active.id ? ' active' : ''}" data-rx-select="${r.id}">
         <div class="split-item-top"><span class="cell-strong">RX-${shortId(r.id)}</span>${rxPill(r.status)}</div>
         <div class="item-card-sub">${esc(r.customer)}${r.requested.length ? ' · ' + r.requested.length + ' medicine' + (r.requested.length === 1 ? '' : 's') : ''}</div>
+        ${r.source === 'whatsapp' ? '<div class="cell-muted" style="font-size:11px;margin-top:3px">Received via WhatsApp</div>' : ''}
         <div class="cell-muted" style="font-size:12px;margin-top:4px">${timeAgo(r.createdAt)}</div>
       </div>`).join('');
 
     return `
-    <div class="page-head"><div><h1>Prescription</h1><p class="page-sub">${list.filter(r => r.status === 'pending').length} pending · ${list.filter(r => r.status === 'accepted').length} need medicines</p></div></div>
+    <div class="page-head"><div><h1>Prescription</h1><p class="page-sub">${list.filter(r => r.status === 'pending').length} pending · ${list.filter(r => r.status === 'accepted').length} need medicines</p></div><button class="btn btn-primary" type="button" data-rx-whatsapp-new>+ WhatsApp request</button></div>
     <div class="split-layout">
       <div class="split-list">${listHtml}</div>
       <div class="split-detail" id="rxDetailPane">${active ? rxDetailHtml(active) : emptyBlock('rx', 'Select a request', 'Choose a prescription from the list.')}</div>
@@ -2626,6 +2669,7 @@ console.log("marchent.js v15 loaded");
   function rxDetailHtml(r) {
     const head = `
       ${rxImageHtml(r)}
+      ${r.source === 'whatsapp' ? '<div class="pill pill-gray" style="margin-bottom:8px">WhatsApp request</div>' : ''}
       <div class="review-block">
         <h4>Customer</h4>
         <div class="review-row"><span>Name</span><span>${esc(r.customer)}</span></div>
@@ -2739,8 +2783,57 @@ console.log("marchent.js v15 loaded");
     doSearch('');
   }
 
+  function openWhatsAppRxIntake() {
+    if (document.getElementById('mf-whatsapp-rx-intake')) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'mf-whatsapp-rx-intake';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(12,18,28,.58);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+    overlay.innerHTML = `
+      <form id="mf-whatsapp-rx-form" style="width:100%;max-width:520px;max-height:90vh;overflow:auto;background:var(--card,#fff);color:var(--text,#17202a);border-radius:18px;padding:20px;box-sizing:border-box;box-shadow:0 18px 55px rgba(0,0,0,.22)">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px">
+          <div><h2 style="margin:0;font-size:19px">Create WhatsApp request</h2><p style="margin:5px 0 0;color:var(--muted,#748092);font-size:13px">Enter customer details and upload the prescription received in WhatsApp.</p></div>
+          <button type="button" id="mf-wa-rx-close" class="icon-btn" aria-label="Close">×</button>
+        </div>
+        <label class="field"><span>Customer name *</span><input id="mf-wa-rx-name" type="text" maxlength="120" required placeholder="Customer full name"></label>
+        <label class="field"><span>WhatsApp / contact number *</span><input id="mf-wa-rx-phone" type="tel" inputmode="tel" maxlength="20" required placeholder="10-digit mobile number"></label>
+        <label class="field"><span>Delivery address *</span><textarea id="mf-wa-rx-address" rows="3" maxlength="700" required placeholder="House, street, area, city, state and PIN code"></textarea></label>
+        <label class="field"><span>Prescription photo or PDF *</span><input id="mf-wa-rx-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" required></label>
+        <p style="font-size:12px;color:var(--muted,#748092);margin:6px 0 14px">Maximum 10 MB. The file is stored privately and visible only to the assigned pharmacy and authorised staff.</p>
+        <div style="display:flex;gap:9px;justify-content:flex-end"><button type="button" class="btn btn-outline" id="mf-wa-rx-cancel">Cancel</button><button type="submit" class="btn btn-primary" id="mf-wa-rx-submit">Save request</button></div>
+      </form>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.querySelector('#mf-wa-rx-close').addEventListener('click', close);
+    overlay.querySelector('#mf-wa-rx-cancel').addEventListener('click', close);
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+    overlay.querySelector('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const btn = overlay.querySelector('#mf-wa-rx-submit');
+      const customer = {
+        name: overlay.querySelector('#mf-wa-rx-name').value.trim(),
+        phone: overlay.querySelector('#mf-wa-rx-phone').value.trim(),
+        address: overlay.querySelector('#mf-wa-rx-address').value.trim()
+      };
+      const file = overlay.querySelector('#mf-wa-rx-file').files[0];
+      if (!file) { showToast('Please attach the prescription photo or PDF.', 'error'); return; }
+      btn.disabled = true; btn.textContent = 'Uploading…';
+      try {
+        const id = await DB.createWhatsAppPrescriptionRequest(customer, file);
+        state.selected.rxId = id; state.rx.activeId = id; state.rx.draft = null;
+        close();
+        showToast('WhatsApp prescription saved. Review and accept it to create the official order.');
+        navigate('prescription', id);
+      } catch (err) {
+        console.error('[WhatsApp prescription intake]', err);
+        btn.disabled = false; btn.textContent = 'Save request';
+        showToast(err.message || 'Could not save the WhatsApp request.', 'error');
+      }
+    });
+  }
+
   AFTER.prescription = async () => {
     const list = await DB.getPrescriptions();
+    document.querySelectorAll('[data-rx-whatsapp-new]').forEach(el => el.addEventListener('click', openWhatsAppRxIntake));
     document.querySelectorAll('[data-rx-select]').forEach(el => el.addEventListener('click', () => { state.selected.rxId = el.dataset.rxSelect; navigate('prescription', el.dataset.rxSelect); }));
     document.querySelectorAll('[data-rx-accept]').forEach(el => el.addEventListener('click', async () => {
       el.disabled = true;
