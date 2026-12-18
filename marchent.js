@@ -868,7 +868,7 @@ console.log("marchent.js v15 loaded");
     getOrder: async (id) => (await DB.getOrders()).find(o => o.id === id),
     getKycCorrectionTickets: async () => {
       const mid = await requireMerchantId();
-      const { data, error } = await sb.from('merchant_kyc_correction_tickets').select('id,field_label,reason,status,admin_note,created_at,reviewed_at').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(30);
+      const { data, error } = await sb.from('merchant_kyc_correction_tickets').select('id,ticket_code,field_label,reason,status,admin_note,created_at,reviewed_at').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(30);
       if (error) throw error; return data || [];
     },
     createKycCorrectionTicket: async (field, value, documentUrl, reason) => {
@@ -5048,7 +5048,7 @@ console.log("marchent.js v15 loaded");
       <div class="card kyc-card"><div class="kyc-progress-head"><h3>Verified KYC</h3><span class="pill pill-green">Verified</span></div>
         <p class="cell-muted" style="font-size:12.5px;margin:7px 0 10px">If any submitted detail or document is incorrect, request an Admin-reviewed correction. Your verified information stays locked until approval.</p>
         <button class="btn btn-outline" data-profile-action="kyc-correction">Request KYC correction</button>
-        ${kycCorrectionTickets.length ? `<div class="review-block" style="margin-top:12px"><h4>Correction requests</h4>${kycCorrectionTickets.map(t=>`<div class="review-row"><span>${esc(t.field_label)}<div class="cell-muted" style="font-size:11px">Ticket: MF-KYC-${String(t.id).replace(/-/g,'').slice(0,8).toUpperCase()} · ${fmtDate(t.created_at)} · ${esc(t.reason)}</div></span><span class="pill ${t.status==='approved'?'pill-green':t.status==='rejected'?'pill-red':'pill-amber'}">${esc(t.status)}</span></div>${t.admin_note?`<p class="cell-muted" style="font-size:12px">Admin: ${esc(t.admin_note)}</p>`:''}`).join('')}</div>` : ''}
+        ${kycCorrectionTickets.length ? `<div class="review-block" style="margin-top:12px"><h4>Correction requests</h4>${kycCorrectionTickets.map(t=>`<div class="review-row"><span>${esc(t.field_label)}<div class="cell-muted" style="font-size:11px">Ticket: ${esc(t.ticket_code || ('MF-KYC-' + String(t.id).replace(/-/g,'').slice(0,8).toUpperCase()))} · ${fmtDate(t.created_at)} · ${esc(t.reason)}</div></span><span class="pill ${t.status==='approved'?'pill-green':t.status==='rejected'?'pill-red':'pill-amber'}">${esc(t.status)}</span></div>${t.admin_note?`<p class="cell-muted" style="font-size:12px">Admin: ${esc(t.admin_note)}</p>`:''}`).join('')}</div>` : ''}
       </div>` : '';
     const businessRows = [['store', 'store', 'Store Information'], ['address', 'pin', 'Business Address'], ['license', 'doc2', 'Documents'], ['identity', 'user', 'Identity'], ['bank', 'bank', 'Bank & Payment']].map(([key, ic, label]) => `
       <div class="profile-row card${locked ? ' locked' : ''}" ${locked ? '' : `data-route="kyc-detail" data-param="${key}"`}>
