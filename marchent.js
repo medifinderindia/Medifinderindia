@@ -1887,7 +1887,7 @@ console.log("marchent.js v15 loaded");
     const rejected = m.kyc.status === 'rejected';
     const copy = verified ? 'Your submitted documents have been verified.' : pending ? 'Your submitted documents are waiting for the verification team.' : rejected ? 'Review the rejection reason and correct your submitted details.' : 'Complete all required details and documents to start verification.';
     const route = pending ? 'profile-kyc-review' : verified ? 'profile' : 'kyc-wizard';
-    const action = pending ? 'View submitted information' : verified ? 'View verified profile' : rejected ? 'Fix & resubmit' : 'Complete KYC';
+    const action = pending ? 'View verification status' : verified ? 'View verified profile' : rejected ? 'Fix & resubmit' : 'Complete KYC';
     return '<div class="card panel kyc-health-card"><div class="panel-head"><h3>KYC completion</h3><span class="cell-muted">Account verification</span></div>' +
       '<div class="kyc-health-body"><div class="kyc-ring" role="img" aria-label="KYC completion ' + pct + ' percent">' +
       '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="kyc-ring-track" cx="50" cy="50" r="41"></circle><circle class="kyc-ring-value" cx="50" cy="50" r="41" style="stroke-dashoffset:' + offset + '"></circle></svg>' +
@@ -5015,7 +5015,7 @@ console.log("marchent.js v15 loaded");
         <div class="kyc-progress-head"><h3>KYC Verification</h3><span class="kyc-progress-pct">${pct}%</span></div>
         <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
         <p style="font-size:12.5px;color:var(--ink-500);margin-top:8px">Submitted on ${fmtDate(m.kyc.submittedOn)}. Our team is reviewing your documents — this usually takes 1–2 business days.</p>
-        <button class="btn btn-outline" data-route="profile-kyc-review">View submitted information</button>
+        <button class="btn btn-outline" data-route="profile-kyc-review">View verification status</button>
       </div>`;
     } else if (m.kyc.status === 'rejected') {
       kycCard = `<div class="card kyc-card">
@@ -5314,20 +5314,10 @@ console.log("marchent.js v15 loaded");
 
   PAGES['profile-kyc-review'] = async () => {
     const m = await DB.getMerchant();
-    if (m.kyc.status !== 'pending_review' || !hasKycSubmission(m)) {
-      return emptyBlock('lock', 'No submitted KYC to preview', 'Your submitted documents will appear here only after you complete all required fields and submit the application.', '<button class="btn btn-primary btn-sm" data-route="kyc-wizard">Complete KYC</button>');
+    if (m.kyc.status === 'pending_review' && hasKycSubmission(m)) {
+      return emptyBlock('lock', 'Verification in progress', 'We have received your KYC application. Your submitted details and documents are kept private while our team verifies them. You will be notified when a decision is made.', '<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>');
     }
-    return `
-    <button class="detail-back" data-route="profile">${icon('chevronL')}<span>Back to profile</span></button>
-    <div class="card detail-card">
-      <div class="detail-status"><span class="pill pill-amber">Pending admin verification</span></div>
-      <h2 style="font-size:17px;margin-bottom:6px">Submitted information</h2>
-      <p style="font-size:13px;color:var(--ink-500);margin-bottom:14px">Your details are locked while under review. You cannot edit, replace documents, or change bank details until a decision is made.</p>
-      ${['store', 'address', 'license', 'identity', 'bank'].map(sec => `
-        <div class="review-block"><h4>${KYC_SECTION_LABEL[sec]}</h4>
-        ${kycSectionFields(m, sec).map(([l, v, isDoc]) => `<div class="review-row"><span>${l}</span><span>${isDoc ? docView(v) : esc(v)}</span></div>`).join('')}
-        </div>`).join('')}
-    </div>`;
+    return emptyBlock('lock', 'No submitted KYC', 'Complete all required fields and upload the required documents before submitting your verification application.', '<button class="btn btn-primary btn-sm" data-route="kyc-wizard">Complete KYC</button>');
   };
 
   const WIZARD_STEPS = [
