@@ -750,7 +750,8 @@ console.log("marchent.js v15 loaded");
       const mid = await requireMerchantId();
       const cur = await loadMerchantRow(true);
       const docs = {};
-      let signatureUrl = cur.signature_url || '';
+      const keepPreviousSubmission = String(cur.kyc_status || '').toLowerCase() === 'rejected' && !!cur.kyc_submitted_at;
+      let signatureUrl = keepPreviousSubmission ? (cur.signature_url || '') : '';
       if (files && files.signature) {
         const sig = files.signature;
         if (!/^image\/(png|jpe?g|webp)$/i.test(sig.type) || sig.size > 2 * 1024 * 1024) throw new Error('A PNG, JPG or WebP signature image under 2 MB is required.');
@@ -761,6 +762,8 @@ console.log("marchent.js v15 loaded");
         signatureUrl = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
       }
       if (!signatureUrl) throw new Error('Receipt signature is required before KYC submission.');
+      const missingStep = WIZARD_STEPS.find(s => s.key !== 'review' && !stepComplete(s.key, d));
+      if (missingStep) throw new Error('Complete all required fields and upload required documents in: ' + missingStep.title + '.');
       for (const kind of ['license', 'business', 'gst', 'trade', 'fssai', 'pharmacist', 'invoice', 'extra', 'identity', 'bank', 'warehouse']) {
         if (files && files[kind]) docs[kind] = await uploadKycDoc(kind, files[kind]);
       }
@@ -1527,10 +1530,28 @@ console.log("marchent.js v15 loaded");
     return true;
   }
   function stepComplete(key, d) {
-    if (key === 'store') return sectionComplete('store', d);
+    if (!d) return false;
+    if (key === 'store') return sectionComplete('store', d) &&
+      /^[0-9]{10}$/.test(String(d.phone || '').replace(/\D/g, '')) &&
+      BUSINESS_CATEGORIES.some(c => c.label === d.category) && String(d.about || '').trim().length >= 10;
+    if (key === 'address') {
+      const a = d.address || {};
+      return sectionComplete('address', a) && /^[0-9]{6}$/.test(String(a.pincode || '')) && !!parseGpsInput(a.gps);
+    }
     if (key === 'license') return docsComplete(d);
-    if (key === 'warehouse') { const w = d.warehouse || {}; return ['warehouseName','address','city','state','pincode'].every(k => String(w[k] || '').trim()) && /^[0-9]{6}$/.test(String(w.pincode || '')) && !!(w.proof || state.wizard.files.warehouse); }
-    if (key === 'identity') return sectionComplete('identity', d.identity) && !!(d.signature || state.wizard.files.signature);
+    if (key === 'warehouse') {
+      const w = d.warehouse || {};
+      return ['warehouseName','address','city','state','pincode'].every(k => String(w[k] || '').trim()) &&
+        /^[0-9]{6}$/.test(String(w.pincode || '')) && !!((w.proof && w.proof !== 'pending-upload') || state.wizard.files.warehouse);
+    }
+    if (key === 'identity') return sectionComplete('identity', d.identity) &&
+      !validateIdNumber(d.identity.idType, d.identity.idNumber) &&
+      !!((d.identity.doc && d.identity.doc !== 'pending-upload') || state.wizard.files.identity) &&
+      !!((d.signature && d.signature !== 'pending-upload') || state.wizard.files.signature);
+    if (key === 'bank') return sectionComplete('bank', d.bank) &&
+      /^[0-9]{9,18}$/.test(String(d.bank.accountNumber || '')) &&
+      /^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(String(d.bank.ifsc || '')) &&
+      !!((d.bank.doc && d.bank.doc !== 'pending-upload') || state.wizard.files.bank);
     return sectionComplete(key, d[key]);
   }
   /* Prescription medicines: only with a verified Drug Licence (same rule as the database) */
@@ -1545,7 +1566,13 @@ console.log("marchent.js v15 loaded");
     const c = catInfo(m.category);
     return c.types.filter(t => t !== 'medicine' || c.drugReq || (c.drug && String((m.license || {}).number || '').trim()));
   }
+  function hasKycSubmission(merchant) {
+    const status = String(merchant && merchant.kyc && merchant.kyc.status || '').toLowerCase();
+    return !!(merchant && merchant.kyc && merchant.kyc.submittedOn && ['pending_review','verified','rejected'].includes(status));
+  }
   function kycPercent(merchant) {
+    if (!hasKycSubmission(merchant)) return 0;
+    if (merchant.kyc.status === 'verified') return 100;
     const parts = [sectionComplete('store', merchant), sectionComplete('address', merchant.address), !!(merchant.warehouse && ['warehouseName','address','city','state','pincode'].every(k => String(merchant.warehouse[k] || '').trim())), docsComplete(merchant), sectionComplete('identity', merchant.identity), sectionComplete('bank', merchant.bank), !!merchant.signature];
     return Math.round(parts.filter(Boolean).length / parts.length * 100);
   }
@@ -5231,6 +5258,9 @@ console.log("marchent.js v15 loaded");
   PAGES['kyc-detail'] = async (section) => {
     const m = await DB.getMerchant();
     if (!KYC_SECTION_LABEL[section]) return emptyBlock('doc2', 'Not found', 'This section does not exist.');
+    if (m.kyc.status !== 'verified' || !hasKycSubmission(m)) {
+      return emptyBlock('lock', 'KYC details are locked', 'Submitted KYC information is available here only after successful verification.', '<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>');
+    }
     const fields = kycSectionFields(m, section);
     return `
     <button class="detail-back" data-route="profile">${icon('chevronL')}<span>Back to profile</span></button>
@@ -5267,6 +5297,9 @@ console.log("marchent.js v15 loaded");
 
   PAGES['profile-kyc-review'] = async () => {
     const m = await DB.getMerchant();
+    if (m.kyc.status !== 'pending_review' || !hasKycSubmission(m)) {
+      return emptyBlock('lock', 'No submitted KYC to preview', 'Your submitted documents will appear here only after you complete all required fields and submit the application.', '<button class="btn btn-primary btn-sm" data-route="kyc-wizard">Complete KYC</button>');
+    }
     return `
     <button class="detail-back" data-route="profile">${icon('chevronL')}<span>Back to profile</span></button>
     <div class="card detail-card">
@@ -5292,9 +5325,29 @@ console.log("marchent.js v15 loaded");
 
   function ensureWizardDraft(m) {
     if (!state.wizard.draft) {
-      state.wizard.draft = {
+      // Only a rejected, previously submitted application may be prefilled for correction.
+      // Signup/profile metadata must never appear as a submitted KYC preview.
+      const keepSubmittedValues = hasKycSubmission(m) && m.kyc.status === 'rejected';
+      const blankAddress = { fullAddress: '', city: '', district: '', state: '', pincode: '', gps: '', lat: null, lng: null };
+      const blankDocs = { business: { type: '', doc: '' }, gst: { number: '', doc: '' }, trade: { number: '', doc: '' }, fssai: { number: '', expiry: '', doc: '' }, pharmacist: { number: '', doc: '' }, invoice: { brand: '', doc: '' }, extra: { number: '', doc: '' } };
+      state.wizard.draft = keepSubmittedValues ? {
         shopName: m.shopName || '', ownerName: m.ownerName || '', phone: m.phone || '', category: m.category || '', about: m.about || '',
-        address: { ...m.address }, warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false, ...(m.warehouse || {}) }, license: { ...m.license }, docs: JSON.parse(JSON.stringify(m.docs || { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} })), identity: { ...m.identity }, bank: { ...m.bank }, signature: m.signature || ''
+        address: { ...blankAddress, ...(m.address || {}) },
+        warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false, ...(m.warehouse || {}) },
+        license: { number: '', expiry: '', doc: '', ...(m.license || {}) },
+        docs: JSON.parse(JSON.stringify(m.docs || blankDocs)),
+        identity: { idType: '', idNumber: '', doc: '', ...(m.identity || {}) },
+        bank: { accountHolder: '', accountNumber: '', ifsc: '', upi: '', doc: '', ...(m.bank || {}) },
+        signature: m.signature || ''
+      } : {
+        shopName: '', ownerName: '', phone: '', category: '', about: '',
+        address: blankAddress,
+        warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false, proof: '' },
+        license: { number: '', expiry: '', doc: '' },
+        docs: JSON.parse(JSON.stringify(blankDocs)),
+        identity: { idType: '', idNumber: '', doc: '' },
+        bank: { accountHolder: '', accountNumber: '', ifsc: '', upi: '', doc: '' },
+        signature: ''
       };
       state.wizard.files = {};
       const idx = WIZARD_STEPS.findIndex(s => s.key !== 'review' && !stepComplete(s.key, state.wizard.draft));
