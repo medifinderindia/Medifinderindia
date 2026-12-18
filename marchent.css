@@ -1035,3 +1035,20 @@ html[data-theme="dark"] .field select option{background:#1a202a;color:var(--ink-
 @media(prefers-reduced-motion:reduce){
   .card,.btn,.nav-item,.filter-chip,.icon-btn,.kyc-ring-value{transition:none!important;}
 }
+
+/* KYC contact verification and field-state polish */
+.kyc-otp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:2px 0 16px;}
+.kyc-otp-panel{min-width:0;padding:12px;border:1px solid var(--ink-150,#e7e9ed);border-radius:12px;background:var(--surface,#fff);display:flex;flex-direction:column;gap:9px;}
+.kyc-otp-panel>.btn{align-self:flex-start;min-height:36px;}
+.kyc-otp-entry{display:flex;gap:8px;align-items:center;min-width:0;animation:kycOtpIn .18s ease-out;}
+.kyc-otp-entry input{min-width:0;flex:1;letter-spacing:.16em;font-variant-numeric:tabular-nums;}
+.kyc-verified-hint{color:#16834b!important;font-weight:650;}
+#wizardForm input:not([type=file]),#wizardForm select,#wizardForm textarea{min-height:44px;border-radius:10px;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease;}
+#wizardForm input:focus-visible,#wizardForm select:focus-visible,#wizardForm textarea:focus-visible{outline:none;border-color:var(--red-500,#e10600);box-shadow:0 0 0 3px rgba(225,6,0,.10);}
+#wizardForm input:invalid:not(:placeholder-shown){border-color:#d64b4b;}
+#wizardForm input:valid:not(:placeholder-shown){border-color:var(--ink-200,#dfe3e8);}
+#wizardForm input[name=idNumber],#wizardForm input[name=gstin],#wizardForm input[name=ifsc]{letter-spacing:.045em;font-variant-numeric:tabular-nums;}
+.kyc-otp-panel .btn:disabled{opacity:.8;cursor:default;}
+@keyframes kycOtpIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){.kyc-otp-grid{grid-template-columns:1fr}.kyc-otp-entry{flex-wrap:wrap}.kyc-otp-entry input{flex-basis:100%}.kyc-otp-entry .btn{width:100%}}
+@media(prefers-reduced-motion:reduce){.kyc-otp-entry{animation:none}}
