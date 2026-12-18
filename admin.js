@@ -2652,7 +2652,7 @@ async function loadPartnerExtras(){
     const bank=upi ? "UPI · "+upi : acct ? "Bank · "+(bankName?bankName+" · ":"")+mask(acct)+(ifsc?" · "+ifsc:"") : "Beneficiary details missing — do not pay";
     return base({
       kind:"rider", id:p.id, recipient:holder, beneficiary:holder,
-      period:(p.requested_at||p.created_at||"").slice(0,10), net:Number(p.total_payout_amount ?? p.amount ?? 0), gross:Number(p.total_payout_amount ?? p.amount ?? 0),
+      period:(p.requested_at||p.created_at||"").slice(0,10), net:Number(p.total_payout_amount ?? p.amount ?? 0), gross:Number(p.total_payout_amount ?? p.amount ?? 0), commission:0, fees:0, adj:0,
       ref:p.active_duty_hours!=null ? `${p.active_duty_hours} duty hrs` : "", bank, upi, bankAccount:acct, ifsc, bankName,
       beneficiaryVerified:!!(rp.bank_verified || ["approved","verified"].includes(String(rk.status||"").toLowerCase())),
       requestedAt:p.requested_at || p.created_at, paidAt:p.processed_at, txn:p.txn_ref, note:p.notes, status:normPayStatus(p.request_status || p.status), _src:"admin_payout_requests",
