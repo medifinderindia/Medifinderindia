@@ -2566,7 +2566,7 @@ function kycAllRowsRaw(){
     if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.licenseId || !m.licenseImg || String(m.license).toLowerCase()!=="verified")) missing.push("Drug licence number / document verification");
     if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.licenseExpiry || new Date(m.licenseExpiry + "T00:00:00").getTime() < new Date().setHours(0,0,0,0) || !m.pharmacistName || !m.pharmacistNo || !m.pharmacistImg || !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(String(m.proprietorPan||"")) || !m.proprietorPanImg)) missing.push("Current drug licence / pharmacist / proprietor PAN documents");
     if(m.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(m.gstin).toUpperCase())) missing.push("Valid GSTIN format");
-    const hasSubmission = !!m.submittedAt || !!(m.bizImg || m.idImg || m.bankImg || m.signature || m.licenseImg || m.idNumber || m.bankNo || m.licenseId || m.pharmacistNo);
+    const hasSubmission = !!(m.bizImg || m.idImg || m.bankImg || m.signature || m.licenseImg || m.idNumber || m.bankNo || m.licenseId || m.pharmacistNo || m.proprietorPan);
     if(!hasSubmission) return; // completely blank profile = Unverified, not a submitted KYC application
     let st = null;
     if(m.license==="rejected" || m.kycStatusRaw==="rejected") st = "rejected";
