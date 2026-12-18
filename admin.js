@@ -242,7 +242,8 @@ async function loadMerchantsFromDB(){
       tradeNo: m.trade_license_no || "", tradeImg: m.trade_license_img || "",
       fssaiNo: m.fssai_no || "", fssaiImg: m.fssai_img || "",
       bizType: m.business_proof_type || "", bizImg: m.business_proof_img || "",
-      pharmacistNo: m.pharmacist_reg_no || "", pharmacistImg: m.pharmacist_img || "",
+      pharmacistName: m.pharmacist_name || "", pharmacistNo: m.pharmacist_reg_no || "", pharmacistImg: m.pharmacist_img || "",
+      proprietorPan: m.proprietor_pan || "", proprietorPanImg: m.proprietor_pan_img || "",
       extraNo: m.extra_permit_no || "", extraImg: m.extra_permit_img || "",
       bankNo: m.bank_no || "", ifsc: m.ifsc_code || "", upi: m.upi_id || "", bankImg: m.bank_image || "",
       category: m.business_category || "", submittedAt: m.kyc_submitted_at || "",
@@ -2552,18 +2553,20 @@ function kycAllRowsRaw(){
     if(!m.name || m.name==="Unnamed shop") missing.push("Shop name");
     if(!m.owner || m.owner==="—") missing.push("Owner name");
     if(!m.email || m.email==="—" || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(m.email)) missing.push("Valid email");
-    if(!m.phone || m.phone==="—") missing.push("Phone number");
+    if(!m.phone || m.phone==="—" || String(m.phone).replace(/\\D/g,"").slice(-10).length!==10) missing.push("Valid 10-digit phone number");
     if(!m.address || m.address==="—" || !m.city || m.city==="—" || !m.district || m.district==="—" || !m.state || m.state==="—" || !/^[0-9]{6}$/.test(String(m.pincode||""))) missing.push("Complete shop address and PIN code");
     if(!m.category || m.category==="—") missing.push("Business category");
     if(!m.bizImg) missing.push("Business proof document");
-    if(!m.idType || !m.idNumber || !m.idImg) missing.push("Identity type / number / document");
-    if(!m.bankHolder || !m.bankNo || !m.ifsc || !m.bankImg || String(m.bankStatus).toLowerCase()!=="verified") missing.push("Bank holder / account / IFSC / proof verification");
+    const idValue=String(m.idNumber||"").toUpperCase().replace(/\\s+/g,"");
+    const idValid=m.idType==="Aadhaar" ? /^[2-9][0-9]{11}$/.test(idValue) : m.idType==="PAN" ? /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(idValue) : m.idType==="Voter ID" ? /^[A-Z]{3}[0-9]{7}$/.test(idValue) : m.idType==="Passport" ? /^[A-Z][0-9]{7}$/.test(idValue) : false;
+    if(!idValid || !m.idImg) missing.push("Valid identity type / number / document");
+    if(!m.bankHolder || !/^[0-9]{9,18}$/.test(String(m.bankNo||"")) || !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(String(m.ifsc||"")) || !m.bankImg || String(m.bankStatus).toLowerCase()!=="verified") missing.push("Valid bank holder / account / IFSC / proof verification");
     if(!m.signature || String(m.signatureStatus).toLowerCase()!=="verified") missing.push("Mandatory receipt signature review");
-    if(!wh.warehouse_name || !wh.address || !wh.city || !wh.state || !/^[0-9]{6}$/.test(String(wh.pincode||"")) || !wh.proof_url) missing.push("Warehouse name / pickup address / PIN / proof");
     const categoryText = String(m.category||"").toLowerCase();
     if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.licenseId || !m.licenseImg || String(m.license).toLowerCase()!=="verified")) missing.push("Drug licence number / document verification");
-    if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.pharmacistNo || !m.pharmacistImg)) missing.push("Pharmacist registration / proof");
-    const hasSubmission = !!m.submittedAt || ["pending_review","submitted","under_review","verified","approved","rejected"].includes(String(m.kycStatusRaw||"").toLowerCase()) || !!(m.bizImg || m.idImg || m.bankImg || m.signature || m.licenseImg);
+    if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.licenseExpiry || new Date(m.licenseExpiry).getTime() < Date.now() || !m.pharmacistName || !m.pharmacistNo || !m.pharmacistImg || !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(String(m.proprietorPan||"")) || !m.proprietorPanImg)) missing.push("Current drug licence / pharmacist / proprietor PAN documents");
+    if(m.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(m.gstin).toUpperCase())) missing.push("Valid GSTIN format");
+    const hasSubmission = !!m.submittedAt || !!(m.bizImg || m.idImg || m.bankImg || m.signature || m.licenseImg || m.idNumber || m.bankNo || m.licenseId || m.pharmacistNo);
     if(!hasSubmission) return; // completely blank profile = Unverified, not a submitted KYC application
     let st = null;
     if(m.license==="rejected" || m.kycStatusRaw==="rejected") st = "rejected";
