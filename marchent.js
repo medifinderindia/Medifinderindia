@@ -5631,9 +5631,15 @@ console.log("marchent.js v15 loaded");
         const { error: resendError } = await sb.auth.resend({ type: 'signup', email });
         if (resendError) throw resendError;
         Object.assign(v, { sent: true, verified: false, target: email, otpType: 'signup' });
+      } else if (v.sent && v.target === email && v.otpType === 'email_change') {
+        const { error: resendError } = await sb.auth.resend({ type: 'email_change', email });
+        if (resendError) throw resendError;
       } else {
         const { error: updateError } = await sb.auth.updateUser({ email });
-        if (updateError) throw updateError;
+        if (updateError) {
+          const { error: resendError } = await sb.auth.resend({ type: 'email_change', email });
+          if (resendError) throw updateError;
+        }
         Object.assign(v, { sent: true, verified: false, target: email, otpType: 'email_change' });
       }
       return 'Email verification code sent. Check your inbox and spam folder.';
@@ -5648,8 +5654,16 @@ console.log("marchent.js v15 loaded");
       Object.assign(v, { sent: false, verified: true, target });
       return 'This mobile number is already verified in your Medifinder account.';
     }
-    const { error: updateError } = await sb.auth.updateUser({ phone: target });
-    if (updateError) throw updateError;
+    if (user && String(user.phone || '') === target && !user.phone_confirmed_at) {
+      const { error: resendError } = await sb.auth.resend({ type: 'phone_change', phone: target });
+      if (resendError) throw resendError;
+    } else if (v.sent && v.target === target) {
+      const { error: resendError } = await sb.auth.resend({ type: 'phone_change', phone: target });
+      if (resendError) throw resendError;
+    } else {
+      const { error: updateError } = await sb.auth.updateUser({ phone: target });
+      if (updateError) throw updateError;
+    }
     Object.assign(v, { sent: true, verified: false, target, otpType: 'phone_change' });
     return 'SMS verification code sent to +91 ' + phone + '.';
   }
