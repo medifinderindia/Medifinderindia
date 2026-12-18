@@ -514,6 +514,7 @@ console.log("marchent.js v15 loaded");
         lat, lng
       },
       license: { number: r.license_id || '', expiry: r.license_expiry || '', doc: r.license_img || '', status: r.license_status || 'unverified' },
+      pharmacistName: r.pharmacist_name || '', proprietorPan: r.proprietor_pan || '', proprietorPanDoc: r.proprietor_pan_img || '',
       docs: {
         business: { type: r.business_proof_type || '', doc: r.business_proof_img || '' },
         gst: { number: r.gstin || '', doc: r.gst_img || '' },
@@ -5414,15 +5415,28 @@ console.log("marchent.js v15 loaded");
     const statusLabel = (KYC_STATUS_META[m.kyc.status] || KYC_STATUS_META.not_started).label;
     const doc = (url, label) => url ? '<a class="kyc-doc-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label || 'View document') + '</a>' : '<span class="cell-muted">Not uploaded</span>';
     const rows = [
-      ['Shop name',m.shopName],['Owner name',m.ownerName],['Email',m.email],['Mobile',m.phone],['Business category',m.category],
+      ['Shop name',m.shopName],['Owner name',m.ownerName],['Email',m.email],['Mobile',m.phone],['Business category',m.category],['About shop',m.about],
       ['Shop address',m.address && m.address.fullAddress],['City',m.address && m.address.city],['District',m.address && m.address.district],
-      ['State',m.address && m.address.state],['PIN code',m.address && m.address.pincode],
-      ['Warehouse',m.warehouse && m.warehouse.warehouseName],['Warehouse address',m.warehouse && m.warehouse.address],
-      ['Warehouse PIN',m.warehouse && m.warehouse.pincode],['Identity type',m.identity && m.identity.idType],
-      ['Identity number',m.identity && m.identity.idNumber],['Identity document',doc(m.identity && m.identity.doc,'View identity document')],
+      ['State',m.address && m.address.state],['PIN code',m.address && m.address.pincode],['Shop GPS',m.address && m.address.gps],
+      ['Warehouse name',m.warehouse && m.warehouse.warehouseName],['Warehouse status',m.warehouse && m.warehouse.status],
+      ['Warehouse address',m.warehouse && m.warehouse.address],['Warehouse city',m.warehouse && m.warehouse.city],
+      ['Warehouse district',m.warehouse && m.warehouse.district],['Warehouse state',m.warehouse && m.warehouse.state],
+      ['Warehouse PIN',m.warehouse && m.warehouse.pincode],['Warehouse proof',doc(m.warehouse && m.warehouse.proof,'View warehouse proof')],
+      ['Identity type',m.identity && m.identity.idType],['Identity number',m.identity && m.identity.idNumber],
+      ['Identity document',doc(m.identity && m.identity.doc,'View identity document')],
+      ['Business proof type',m.docs && m.docs.business && m.docs.business.type],
       ['Business proof',doc(m.docs && m.docs.business && m.docs.business.doc,'View business proof')],
-      ['Drug licence number',m.license && m.license.number],['Drug licence document',doc(m.license && m.license.doc,'View drug licence')],
-      ['Bank account',m.bank && m.bank.accountNumber],['IFSC',m.bank && m.bank.ifsc],
+      ['Drug licence number',m.license && m.license.number],['Drug licence expiry',m.license && m.license.expiry ? fmtDate(m.license.expiry) : '—'],
+      ['Drug licence document',doc(m.license && m.license.doc,'View drug licence')],
+      ['Pharmacist name',m.pharmacistName],['Pharmacist registration',m.docs && m.docs.pharmacist && m.docs.pharmacist.number],
+      ['Pharmacist proof',doc(m.docs && m.docs.pharmacist && m.docs.pharmacist.doc,'View pharmacist proof')],
+      ['Proprietor PAN',m.proprietorPan],['Proprietor PAN proof',doc(m.proprietorPanDoc,'View PAN proof')],
+      ['GSTIN',m.docs && m.docs.gst && m.docs.gst.number],['GST certificate',doc(m.docs && m.docs.gst && m.docs.gst.doc,'View GST certificate')],
+      ['Trade licence number',m.docs && m.docs.trade && m.docs.trade.number],['Trade licence proof',doc(m.docs && m.docs.trade && m.docs.trade.doc,'View trade licence')],
+      ['FSSAI number',m.docs && m.docs.fssai && m.docs.fssai.number],['FSSAI expiry',m.docs && m.docs.fssai && m.docs.fssai.expiry],
+      ['FSSAI proof',doc(m.docs && m.docs.fssai && m.docs.fssai.doc,'View FSSAI document')],
+      ['Additional permit number',m.docs && m.docs.extra && m.docs.extra.number],['Additional permit proof',doc(m.docs && m.docs.extra && m.docs.extra.doc,'View permit document')],
+      ['Bank account holder',m.bank && m.bank.accountHolder],['Bank account',m.bank && m.bank.accountNumber],['IFSC',m.bank && m.bank.ifsc],['UPI',m.bank && m.bank.upi],
       ['Bank proof',doc(m.bank && m.bank.doc,'View bank proof')],['Receipt signature',doc(m.signature,'View signature')]
     ];
     return '<div class="page-head"><div><h1>KYC verification status</h1><p class="page-sub">Your submitted details and review progress.</p></div><span class="pill ' + (m.kyc.status === 'verified' ? 'pill-green' : m.kyc.status === 'rejected' ? 'pill-red' : 'pill-amber') + '">' + esc(statusLabel) + '</span></div>' +
