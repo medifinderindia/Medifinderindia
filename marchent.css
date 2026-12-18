@@ -1075,3 +1075,17 @@ html[data-theme="dark"] .field select option{background:#1a202a;color:var(--ink-
   body.wizard-mode .pw-actions{position:sticky;bottom:0;z-index:15;width:100%;max-width:none;margin:0;padding:14px 18px;background:rgba(255,255,255,.97);border:1px solid var(--ink-100);border-radius:14px;box-shadow:0 -8px 24px rgba(20,24,31,.06);}
 }
 @media(max-width:899px){.kyc-submitted-grid{grid-template-columns:1fr;}body.wizard-mode .pw-actions{left:0;right:0;width:100%;max-width:none;box-sizing:border-box;margin:0;}}
+
+
+/* Premium offer, coupon and product-promotion cards */
+#promoBody>.card{overflow:hidden;border:1px solid var(--ink-100);border-radius:16px;box-shadow:0 8px 28px rgba(20,24,31,.055);}
+#promoBody .list-row{position:relative;padding:18px 20px;gap:18px;align-items:center;background:linear-gradient(100deg,#fff 0%,#fff 72%,#fff8f7 100%);border-bottom:1px solid #f0f1f4;}
+#promoBody .list-row:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 5px 5px 0;background:linear-gradient(180deg,#E10600,#ff8c82);}
+#promoBody .list-row-main{padding-left:8px;}
+#promoBody .list-row-main>.cell-strong{font-size:14.5px;letter-spacing:-.01em;}
+#promoBody .list-sub{font-size:12px;line-height:1.6;margin-top:4px;}
+#promoBody .coupon-code .cell-mono{font-size:16px;font-weight:800;letter-spacing:.09em;padding:7px 12px;border:1px dashed #e9a4a0;border-radius:9px;background:#fff0ef;color:#ad0804;}
+#promoBody .list-row-side{min-width:140px;}
+#promoBody .row-actions{gap:6px;flex-wrap:wrap;justify-content:flex-end;}
+#promoBody .row-actions .btn{min-height:34px;border-radius:9px;}
+@media(max-width:560px){#promoBody .list-row{padding:16px 14px;}#promoBody .list-row-side{min-width:0;}#promoBody .row-actions{justify-content:flex-start;}}
