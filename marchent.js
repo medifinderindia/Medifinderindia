@@ -1385,6 +1385,10 @@ console.log("marchent.js v15 loaded");
       const parcelLength = Math.max(...lines.map(l => Number(l.length_cm || 0)));
       const parcelWidth = Math.max(...lines.map(l => Number(l.width_cm || 0)));
       const parcelHeight = lines.reduce((s, l) => s + Number(l.height_cm || 0) * l.qty, 0);
+      if (!rx.address || !rx.phone) throw new Error('Confirm the customer phone number and complete delivery address before creating the order.');
+      if (!Number.isFinite(totalWeightKg) || totalWeightKg <= 0 || totalWeightKg > 50 || parcelLength > 150 || parcelWidth > 150 || parcelHeight > 150) {
+        throw new Error('The packed parcel weight or dimensions exceed courier limits. Check the product shipping details and quantities.');
+      }
       const row = {
         order_id: code, user_id: rx.userId || null, user_email: rx.email || '', merchant_id: mid,
         customer_name: rx.customer, customer_phone: rx.phone || '', customer_address: rx.address || '', delivery_address: rx.address || '', address: rx.address || '',
