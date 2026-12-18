@@ -411,6 +411,54 @@ console.log("marchent.js v15 loaded");
     return s;
   }
 
+
+  const PORTAL_TRANSLATIONS = {
+    Bengali: {
+      'Dashboard':'ড্যাশবোর্ড','Orders':'অর্ডার','Prescription orders':'প্রেসক্রিপশন অর্ডার','Products':'প্রোডাক্ট','Add product':'প্রোডাক্ট যোগ করুন','Inventory':'ইনভেন্টরি','Offers & coupons':'অফার ও কুপন','Promotions':'প্রমোশন','Delivery':'ডেলিভারি','Payouts':'পেআউট','Analytics':'অ্যানালিটিক্স','Customers':'কাস্টমার','Notifications':'নোটিফিকেশন','Help & support':'সাহায্য ও সাপোর্ট','Settings':'সেটিংস','Profile':'প্রোফাইল','Language':'ভাষা','English':'ইংরেজি','Bengali':'বাংলা','Hindi':'হিন্দি',
+      'Overview':'সারসংক্ষেপ','Total orders':'মোট অর্ডার','Total sales':'মোট বিক্রি','Revenue':'আয়','Today':'আজ','This week':'এই সপ্তাহ','This month':'এই মাস','Recent orders':'সাম্প্রতিক অর্ডার','View all':'সব দেখুন','View details':'বিস্তারিত দেখুন','Search':'খুঁজুন','Filter':'ফিল্টার','Sort by':'সাজান','Status':'স্ট্যাটাস','Actions':'কাজ','Date':'তারিখ','Amount':'পরিমাণ','Price':'দাম','Quantity':'পরিমাণ','Save':'সংরক্ষণ করুন','Save changes':'পরিবর্তন সংরক্ষণ করুন','Cancel':'বাতিল','Close':'বন্ধ করুন','Back':'পেছনে','Continue':'এগিয়ে যান','Next':'পরবর্তী','Previous':'আগের','Submit':'জমা দিন','Update':'আপডেট','Edit':'সম্পাদনা','Delete':'মুছুন','Remove':'সরান','Add':'যোগ করুন','Upload':'আপলোড','Download':'ডাউনলোড','Refresh':'রিফ্রেশ','Retry':'আবার চেষ্টা করুন','Loading…':'লোড হচ্ছে…','Saving…':'সংরক্ষণ হচ্ছে…','Saved successfully':'সফলভাবে সংরক্ষিত হয়েছে','No data found':'কোনো তথ্য পাওয়া যায়নি','No orders yet':'এখনও কোনো অর্ডার নেই','No products found':'কোনো প্রোডাক্ট পাওয়া যায়নি',
+      'Product name':'প্রোডাক্টের নাম','Product details':'প্রোডাক্টের বিবরণ','Category':'ক্যাটাগরি','Brand':'ব্র্যান্ড','Description':'বিবরণ','MRP':'এমআরপি','Selling price':'বিক্রয় মূল্য','Stock':'স্টক','Product image':'প্রোডাক্টের ছবি','Add product':'প্রোডাক্ট যোগ করুন','Back to products':'প্রোডাক্টে ফিরে যান','Continue to next step':'পরবর্তী ধাপে যান',
+      'KYC verification status':'KYC যাচাইয়ের স্ট্যাটাস','Unverified':'যাচাই হয়নি','Verification Required':'যাচাই প্রয়োজন','In progress':'চলমান','Pending review':'পর্যালোচনাধীন','Verified':'যাচাইকৃত','Rejected':'বাতিল','Complete KYC':'KYC সম্পূর্ণ করুন','Correct & resubmit':'সংশোধন করে আবার জমা দিন','Complete missing details / resubmit':'বাকি তথ্য পূরণ করে আবার জমা দিন','Warehouse verification required for hyperlocal delivery':'হাইপারলোকাল ডেলিভারির জন্য ওয়্যারহাউস যাচাই প্রয়োজন','Verify warehouse':'ওয়্যারহাউস যাচাই করুন',
+      'Shop name':'দোকানের নাম','Owner name':'মালিকের নাম','Email':'ইমেল','Phone':'ফোন','Mobile number':'মোবাইল নম্বর','Address':'ঠিকানা','City':'শহর','District':'জেলা','State':'রাজ্য','PIN code':'পিন কোড','Bank account':'ব্যাংক অ্যাকাউন্ট','IFSC':'IFSC','Documents':'ডকুমেন্ট','Upload document':'ডকুমেন্ট আপলোড করুন','Change password':'পাসওয়ার্ড পরিবর্তন','New password':'নতুন পাসওয়ার্ড','Confirm password':'পাসওয়ার্ড নিশ্চিত করুন','Log out':'লগ আউট','Delete account':'অ্যাকাউন্ট মুছুন','Preference saved':'পছন্দ সংরক্ষিত হয়েছে','Language updated':'ভাষা পরিবর্তন হয়েছে'
+    },
+    Hindi: {
+      'Dashboard':'डैशबोर्ड','Orders':'ऑर्डर','Prescription orders':'प्रिस्क्रिप्शन ऑर्डर','Products':'प्रोडक्ट','Add product':'प्रोडक्ट जोड़ें','Inventory':'इन्वेंटरी','Offers & coupons':'ऑफर और कूपन','Promotions':'प्रमोशन','Delivery':'डिलीवरी','Payouts':'पेआउट','Analytics':'एनालिटिक्स','Customers':'ग्राहक','Notifications':'सूचनाएँ','Help & support':'मदद और सहायता','Settings':'सेटिंग्स','Profile':'प्रोफ़ाइल','Language':'भाषा','English':'अंग्रेज़ी','Bengali':'बंगाली','Hindi':'हिंदी',
+      'Overview':'अवलोकन','Total orders':'कुल ऑर्डर','Total sales':'कुल बिक्री','Revenue':'आय','Today':'आज','This week':'इस सप्ताह','This month':'इस महीने','Recent orders':'हाल के ऑर्डर','View all':'सभी देखें','View details':'विवरण देखें','Search':'खोजें','Filter':'फ़िल्टर','Sort by':'क्रमबद्ध करें','Status':'स्थिति','Actions':'कार्रवाई','Date':'तारीख','Amount':'राशि','Price':'कीमत','Quantity':'मात्रा','Save':'सेव करें','Save changes':'बदलाव सेव करें','Cancel':'रद्द करें','Close':'बंद करें','Back':'वापस','Continue':'जारी रखें','Next':'अगला','Previous':'पिछला','Submit':'जमा करें','Update':'अपडेट','Edit':'संपादित करें','Delete':'हटाएँ','Remove':'निकालें','Add':'जोड़ें','Upload':'अपलोड','Download':'डाउनलोड','Refresh':'रीफ़्रेश','Retry':'फिर कोशिश करें','Loading…':'लोड हो रहा है…','Saving…':'सेव हो रहा है…','Saved successfully':'सफलतापूर्वक सेव हुआ','No data found':'कोई डेटा नहीं मिला','No orders yet':'अभी कोई ऑर्डर नहीं','No products found':'कोई प्रोडक्ट नहीं मिला',
+      'Product name':'प्रोडक्ट का नाम','Product details':'प्रोडक्ट विवरण','Category':'श्रेणी','Brand':'ब्रांड','Description':'विवरण','MRP':'एमआरपी','Selling price':'बिक्री मूल्य','Stock':'स्टॉक','Product image':'प्रोडक्ट की तस्वीर','Back to products':'प्रोडक्ट पर वापस जाएँ','Continue to next step':'अगले चरण पर जाएँ',
+      'KYC verification status':'KYC सत्यापन स्थिति','Unverified':'असत्यापित','Verification Required':'सत्यापन आवश्यक','In progress':'प्रगति पर','Pending review':'समीक्षा लंबित','Verified':'सत्यापित','Rejected':'अस्वीकृत','Complete KYC':'KYC पूरा करें','Correct & resubmit':'सुधारकर फिर जमा करें','Complete missing details / resubmit':'बाकी जानकारी भरकर फिर जमा करें','Warehouse verification required for hyperlocal delivery':'हाइपरलोकल डिलीवरी के लिए वेयरहाउस सत्यापन आवश्यक','Verify warehouse':'वेयरहाउस सत्यापित करें',
+      'Shop name':'दुकान का नाम','Owner name':'मालिक का नाम','Email':'ईमेल','Phone':'फोन','Mobile number':'मोबाइल नंबर','Address':'पता','City':'शहर','District':'ज़िला','State':'राज्य','PIN code':'पिन कोड','Bank account':'बैंक खाता','IFSC':'IFSC','Documents':'दस्तावेज़','Upload document':'दस्तावेज़ अपलोड करें','Change password':'पासवर्ड बदलें','New password':'नया पासवर्ड','Confirm password':'पासवर्ड की पुष्टि करें','Log out':'लॉग आउट','Delete account':'खाता हटाएँ','Preference saved':'प्राथमिकता सेव हुई','Language updated':'भाषा अपडेट हुई'
+    }
+  };
+  function applyPortalTranslations() {
+    const lang = loadSettings().language || 'English';
+    const dict = PORTAL_TRANSLATIONS[lang];
+    document.documentElement.lang = lang === 'Bengali' ? 'bn' : lang === 'Hindi' ? 'hi' : 'en';
+    if (!dict) return;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(node => {
+      const raw = node.nodeValue, key = raw.trim();
+      if (dict[key]) node.nodeValue = raw.replace(key, dict[key]);
+    });
+    document.querySelectorAll('input[placeholder],textarea[placeholder],button[aria-label],input[aria-label],select[aria-label], [title]').forEach(el => {
+      ['placeholder','aria-label','title'].forEach(attr => {
+        const v = el.getAttribute(attr);
+        if (v && dict[v]) el.setAttribute(attr, dict[v]);
+      });
+    });
+  }
+  let portalTranslationObserver = null;
+  function startPortalTranslationObserver() {
+    if (portalTranslationObserver || !window.MutationObserver) return;
+    let queued = false;
+    portalTranslationObserver = new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      Promise.resolve().then(() => { queued = false; applyPortalTranslations(); });
+    });
+    portalTranslationObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+
   function normalizeKyc(r) {
     const raw = String(r.kyc_status || '').toLowerCase();
     let status = 'not_started';
@@ -1847,6 +1895,7 @@ console.log("marchent.js v15 loaded");
       const html = await renderer(param);
       if (seq !== renderSeq) return;            // a newer navigation superseded this one
       outlet.innerHTML = html;
+      applyPortalTranslations();
       if (AFTER[route]) AFTER[route](param);
       window.scrollTo(0, silent ? scrollY : 0);
     } catch (err) {
@@ -1858,6 +1907,7 @@ console.log("marchent.js v15 loaded");
       document.getElementById('signOutBtn')?.addEventListener('click', doSignOut);
     }
     renderShellNav();
+    applyPortalTranslations();
   }
 
   function loginHtml() {
@@ -4924,7 +4974,7 @@ console.log("marchent.js v15 loaded");
       try { await DB.saveSettings({ [key]: next }); btn.classList.toggle('on', next); showToast('Preference saved'); }
       catch (err) { console.error(err); showToast('Could not save', 'error'); }
     }));
-    document.getElementById('langSelect')?.addEventListener('change', async (e) => { await DB.saveSettings({ language: e.target.value }); showToast('Language updated'); });
+    document.getElementById('langSelect')?.addEventListener('change', async (e) => { await DB.saveSettings({ language: e.target.value }); applyPortalTranslations(); showToast('Language updated'); render(true); });
     document.getElementById('logoutBtn')?.addEventListener('click', confirmLogout);
     document.getElementById('changePwBtn')?.addEventListener('click', openPasswordSheet);
     document.getElementById('deleteAccBtn')?.addEventListener('click', openDeleteAccountSheet);
@@ -5228,7 +5278,7 @@ console.log("marchent.js v15 loaded");
   function openLanguageSheet() {
     const cur = loadSettings().language;
     openSheet('Language', `<div>${['English', 'Bengali', 'Hindi'].map(l => `<label class="radio-card"><input type="radio" name="lang" value="${l}"${l === cur ? ' checked' : ''}><span class="radio-card-body"><b>${l}</b></span></label>`).join('')}</div>`, {
-      onOpen: (sh) => sh.el.addEventListener('change', async (e) => { await DB.saveSettings({ language: e.target.value }); sh.close(); showToast('Language updated'); render(true); })
+      onOpen: (sh) => sh.el.addEventListener('change', async (e) => { await DB.saveSettings({ language: e.target.value }); sh.close(); applyPortalTranslations(); showToast('Language updated'); render(true); })
     });
   }
   AFTER.profile = () => {
@@ -6087,6 +6137,8 @@ console.log("marchent.js v15 loaded");
 
   async function init() {
     bindGlobalUI();
+    startPortalTranslationObserver();
+    applyPortalTranslations();
     initKeyboardAwareFooter();
     window.addEventListener('hashchange', () => { closeSheet(); closeLightbox(); render(); });   // SPA navigation: re-render on every route change
     if (sb) sb.auth.onAuthStateChange((evt) => {
