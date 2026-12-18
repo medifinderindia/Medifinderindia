@@ -69,7 +69,7 @@ begin
     from public.merchants m
     where m.id = v_request.requested_shop_id
       and lower(coalesce(m.status,'')) in ('active','approved')
-      and lower(coalesce(m.kyc_status,'')) = 'verified'
+      and lower(coalesce(m.kyc_status,'')) in ('verified','approved')
       and public.merchant_can_sell_rx(m.id)
     limit 1;
   else
@@ -89,7 +89,7 @@ begin
         and coalesce(pr.reported,false) = false
     ) r on true
     where lower(coalesce(m.status,'')) in ('active','approved')
-      and lower(coalesce(m.kyc_status,'')) = 'verified'
+      and lower(coalesce(m.kyc_status,'')) in ('verified','approved')
       and public.merchant_can_sell_rx(m.id)
       and not (coalesce(v_request.assignment_history,'[]'::jsonb) @> jsonb_build_array(jsonb_build_object('merchant_id',m.id)))
     order by coalesce(s.completed_sales,0) desc,
