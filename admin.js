@@ -2342,6 +2342,8 @@ const Actions = {
   "kyc-correction-review": (el)=>{
     const t=(DATA.raw.merchantKycCorrections||[]).find(x=>String(x.id)===String(el.dataset.id)); if(!t) return;
     openModal("KYC correction · "+esc(t.field_label),`
+      ${detailRow("Ticket token","MF-KYC-"+String(t.id).replace(/-/g,"").slice(0,8).toUpperCase())}
+      ${detailRow("Ticket UUID",esc(t.id))}
       ${detailRow("Merchant ID",esc(t.merchant_id))}
       ${detailRow("Field",esc(t.field_label))}
       ${detailRow("Current value",esc(t.old_value||"—"))}
