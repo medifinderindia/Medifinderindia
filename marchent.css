@@ -213,7 +213,7 @@ body.kb-open .bottom-nav{transform:translateY(100%);pointer-events:none;}
 .page-head-actions{display:flex;gap:8px;}
 
 .btn{
-  height:40px;padding:0 16px;border-radius:var(--radius-s);
+  height:44px;padding:0 16px;border-radius:var(--radius-s);
   font-weight:700;font-size:13.5px;cursor:pointer;border:1px solid transparent;
   display:inline-flex;align-items:center;gap:6px;justify-content:center;white-space:nowrap;
 }
@@ -1001,3 +1001,91 @@ html[data-theme="dark"] .field select option{background:#1a202a;color:var(--ink-
 .nav-logout{margin-top:10px;border-top:1px solid var(--ink-100);border-radius:0;color:var(--red-600);padding-top:14px;}
 .nav-logout:hover{background:var(--red-50);color:var(--red-700);}
 @media (min-width:900px){.sidebar{overflow:hidden}.sidebar-nav{min-height:0}.nav-logout{flex-shrink:0}}
+
+/* Medifinder India — centered enterprise merchant workspace */
+.page-outlet{width:100%;min-width:0;}
+@media (min-width:900px){
+  .page-outlet{padding-left:clamp(24px,3vw,48px);padding-right:clamp(24px,3vw,48px);}
+  .page-outlet>*{width:100%;max-width:1480px;margin-left:auto;margin-right:auto;}
+  .wizard-card,.detail-card{max-width:1080px;margin-left:auto;margin-right:auto;}
+}
+.page-head h1{letter-spacing:-.035em;}
+.card{transition:border-color .16s ease,box-shadow .16s ease;}
+.btn,.nav-item,.filter-chip,.icon-btn{transition:background-color .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease;}
+.btn:focus-visible,.nav-item:focus-visible,.icon-btn:focus-visible{outline:3px solid rgba(225,6,0,.22);outline-offset:2px;}
+.kyc-health-card{margin-bottom:16px;}
+.kyc-health-body{display:flex;align-items:center;gap:18px;min-width:0;}
+.kyc-ring{width:112px;height:112px;flex:0 0 112px;position:relative;display:grid;place-items:center;}
+.kyc-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible;}
+.kyc-ring-track,.kyc-ring-value{fill:none;stroke-width:8;}
+.kyc-ring-track{stroke:var(--ink-100);}
+.kyc-ring-value{stroke:var(--red-500);stroke-linecap:round;stroke-dasharray:257.61;transition:stroke-dashoffset .35s ease;}
+.kyc-ring strong{font-family:var(--font-mono);font-size:25px;line-height:1;font-weight:700;}
+.kyc-ring strong small{font-size:13px;margin-left:1px;}
+.kyc-health-copy{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px;}
+.kyc-health-copy>b{font-size:14px;}
+.kyc-health-copy p{font-size:12.5px;line-height:1.5;color:var(--ink-500);}
+@media(max-width:899px){
+  .page-outlet{padding-left:14px;padding-right:14px;}
+  .page-outlet>*{max-width:100%;min-width:0;}
+  .kyc-health-body{gap:14px;}
+  .kyc-ring{width:96px;height:96px;flex-basis:96px;}
+  .kyc-ring strong{font-size:22px;}
+}
+@media(prefers-reduced-motion:reduce){
+  .card,.btn,.nav-item,.filter-chip,.icon-btn,.kyc-ring-value{transition:none!important;}
+}
+
+/* KYC contact verification and field-state polish */
+.kyc-otp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:2px 0 16px;}
+.kyc-otp-panel{min-width:0;padding:12px;border:1px solid var(--ink-150,#e7e9ed);border-radius:12px;background:var(--surface,#fff);display:flex;flex-direction:column;gap:9px;}
+.kyc-otp-panel>.btn{align-self:flex-start;min-height:36px;}
+.kyc-otp-entry{display:flex;gap:8px;align-items:center;min-width:0;animation:kycOtpIn .18s ease-out;}
+.kyc-otp-entry input{min-width:0;flex:1;letter-spacing:.16em;font-variant-numeric:tabular-nums;}
+.kyc-verified-hint{color:#16834b!important;font-weight:650;}
+#wizardForm input:not([type=file]),#wizardForm select,#wizardForm textarea{min-height:44px;border-radius:10px;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease;}
+#wizardForm input:focus-visible,#wizardForm select:focus-visible,#wizardForm textarea:focus-visible{outline:none;border-color:var(--red-500,#e10600);box-shadow:0 0 0 3px rgba(225,6,0,.10);}
+#wizardForm input:invalid:not(:placeholder-shown){border-color:#d64b4b;}
+#wizardForm input:valid:not(:placeholder-shown){border-color:var(--ink-200,#dfe3e8);}
+#wizardForm input[name=idNumber],#wizardForm input[name=gstin],#wizardForm input[name=ifsc]{letter-spacing:.045em;font-variant-numeric:tabular-nums;}
+.kyc-otp-panel .btn:disabled{opacity:.8;cursor:default;}
+@keyframes kycOtpIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){.kyc-otp-grid{grid-template-columns:1fr}.kyc-otp-entry{flex-wrap:wrap}.kyc-otp-entry input{flex-basis:100%}.kyc-otp-entry .btn{width:100%}}
+@media(prefers-reduced-motion:reduce){.kyc-otp-entry{animation:none}}
+
+
+/* Merchant portal refinements — KYC and full-page product workspace */
+.state-block{min-height:clamp(300px,55vh,620px);align-items:center;justify-content:center;margin:auto;}
+.page-outlet>[role="status"]{min-height:calc(100dvh - var(--topbar-h) - 48px);display:flex;align-items:center;justify-content:center;}
+.spinner,.bs-spin{width:26px;height:26px;border:3px solid var(--ink-100);border-top-color:var(--red-500);border-radius:50%;animation:spin .7s linear infinite;display:inline-block;vertical-align:middle;}
+.warehouse-alert{padding:15px 18px;margin:0 0 14px;border-left:4px solid var(--amber-600);background:linear-gradient(110deg,var(--amber-100),var(--white));}
+.warehouse-alert b{display:block;font-size:14px;}
+.warehouse-alert p{font-size:12.5px;color:var(--ink-700);margin:4px 0 10px;line-height:1.55;}
+.radio-disabled{opacity:.55;cursor:not-allowed;}
+.kyc-doc-link{color:var(--red-600);font-weight:700;text-decoration:underline;text-underline-offset:2px;}
+.kyc-submitted-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;}
+.kyc-submitted-row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--ink-100);min-width:0;}
+.kyc-submitted-row>span{font-size:12px;color:var(--ink-500);flex:0 0 40%;}
+.kyc-submitted-row>b{font-size:12.5px;text-align:right;min-width:0;overflow-wrap:anywhere;}
+@media(min-width:900px){
+  body.wizard-mode .page-outlet{max-width:none;padding:26px clamp(24px,3vw,54px) 32px;}
+  body.wizard-mode .page-outlet>*{max-width:none;}
+  body.wizard-mode .pw-card{width:100%;max-width:none;margin:0 0 18px;}
+  body.wizard-mode .pw-head{max-width:none;margin-bottom:18px;}
+  body.wizard-mode .pw-actions{position:sticky;bottom:0;z-index:15;width:100%;max-width:none;margin:0;padding:14px 18px;background:rgba(255,255,255,.97);border:1px solid var(--ink-100);border-radius:14px;box-shadow:0 -8px 24px rgba(20,24,31,.06);}
+}
+@media(max-width:899px){.kyc-submitted-grid{grid-template-columns:1fr;}body.wizard-mode .pw-actions{left:0;right:0;width:100%;max-width:none;box-sizing:border-box;margin:0;}}
+
+
+/* Premium offer, coupon and product-promotion cards */
+#promoBody>.card{overflow:hidden;border:1px solid var(--ink-100);border-radius:16px;box-shadow:0 8px 28px rgba(20,24,31,.055);}
+#promoBody .list-row{position:relative;padding:18px 20px;gap:18px;align-items:center;background:linear-gradient(100deg,#fff 0%,#fff 72%,#fff8f7 100%);border-bottom:1px solid #f0f1f4;}
+#promoBody .list-row:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 5px 5px 0;background:linear-gradient(180deg,#E10600,#ff8c82);}
+#promoBody .list-row-main{padding-left:8px;}
+#promoBody .list-row-main>.cell-strong{font-size:14.5px;letter-spacing:-.01em;}
+#promoBody .list-sub{font-size:12px;line-height:1.6;margin-top:4px;}
+#promoBody .coupon-code .cell-mono{font-size:16px;font-weight:800;letter-spacing:.09em;padding:7px 12px;border:1px dashed #e9a4a0;border-radius:9px;background:#fff0ef;color:#ad0804;}
+#promoBody .list-row-side{min-width:140px;}
+#promoBody .row-actions{gap:6px;flex-wrap:wrap;justify-content:flex-end;}
+#promoBody .row-actions .btn{min-height:34px;border-radius:9px;}
+@media(max-width:560px){#promoBody .list-row{padding:16px 14px;}#promoBody .list-row-side{min-width:0;}#promoBody .row-actions{justify-content:flex-start;}}

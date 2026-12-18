@@ -242,7 +242,8 @@ async function loadMerchantsFromDB(){
       tradeNo: m.trade_license_no || "", tradeImg: m.trade_license_img || "",
       fssaiNo: m.fssai_no || "", fssaiImg: m.fssai_img || "",
       bizType: m.business_proof_type || "", bizImg: m.business_proof_img || "",
-      pharmacistNo: m.pharmacist_reg_no || "", pharmacistImg: m.pharmacist_img || "",
+      pharmacistName: m.pharmacist_name || "", pharmacistNo: m.pharmacist_reg_no || "", pharmacistImg: m.pharmacist_img || "",
+      proprietorPan: m.proprietor_pan || "", proprietorPanImg: m.proprietor_pan_img || "",
       extraNo: m.extra_permit_no || "", extraImg: m.extra_permit_img || "",
       bankNo: m.bank_no || "", ifsc: m.ifsc_code || "", upi: m.upi_id || "", bankImg: m.bank_image || "",
       category: m.business_category || "", submittedAt: m.kyc_submitted_at || "",
@@ -1434,15 +1435,34 @@ VIEWS.prescriptions = () => {
 };
 
 /* ---- Finance ---- */
-const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
+const FIN_TABS=[{key:"daily-revenue",label:"Daily Revenue"},{key:"transactions",label:"Transactions"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
+function svgPremiumRevenueChart(values, labels){
+  const w=920,h=290,left=64,right=22,top=22,bottom=46,innerW=w-left-right,innerH=h-top-bottom;
+  const max=Math.max(100,...values.map(v=>Math.max(0,Number(v)||0)))*1.18;
+  const x=i=>left+(values.length<=1?0:i*innerW/(values.length-1));
+  const y=v=>top+innerH-(Math.max(0,Number(v)||0)/max)*innerH;
+  const pts=values.map((v,i)=>[x(i),y(v)]);
+  const line=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");
+  const area=line+" L"+x(values.length-1)+","+(top+innerH)+" L"+x(0)+","+(top+innerH)+" Z";
+  const grid=[0,.25,.5,.75,1].map(t=>{const yy=top+innerH-innerH*t;return '<line x1="'+left+'" y1="'+yy+'" x2="'+(w-right)+'" y2="'+yy+'" stroke="#e9edf2" stroke-dasharray="4 6"/><text x="'+(left-10)+'" y="'+(yy+4)+'" text-anchor="end" font-size="10" fill="#8b95a3">'+money(max*t)+'</text>';}).join("");
+  const dots=pts.map((p,i)=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4.5" fill="#fff" stroke="#E10600" stroke-width="2.5"><title>'+esc(labels[i])+": "+money(values[i])+'</title></circle>').join("");
+  const xlabels=labels.map((v,i)=>'<text x="'+x(i)+'" y="'+(h-13)+'" text-anchor="middle" font-size="11" fill="#697586">'+esc(v)+'</text>').join("");
+  return '<div class="finance-chart-wrap"><svg viewBox="0 0 '+w+" "+h+'" role="img" aria-label="Daily net company revenue for the last seven days"><defs><linearGradient id="mfRevenueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#E10600" stop-opacity=".22"/><stop offset="100%" stop-color="#E10600" stop-opacity="0"/></linearGradient></defs>'+grid+'<path d="'+area+'" fill="url(#mfRevenueFill)"/><path d="'+line+'" fill="none" stroke="#E10600" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>'+dots+xlabels+'</svg></div>';
+}
 VIEWS.finance = () => {
-  const state = vs("finance",{tab:"transactions"});
+  const state = vs("finance",{tab:"daily-revenue"});
   const gmv = DATA.orders.reduce((s,o)=>s+o.total,0);
   const platformFee = DATA.merchantSettlements.reduce((s,p)=>s+p.commission+p.deliveryRevenue+p.additionalRevenue,0);
   const courierExpense = DATA.merchantSettlements.reduce((s,p)=>s+p.courierExpense,0);
   const companyNet = platformFee - courierExpense;
   let table;
-  if(state.tab==="transactions"){
+  if(state.tab==="daily-revenue"){
+    const days = Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(6-i));return d;});
+    const labels = days.map(d=>d.toLocaleDateString("en-IN",{weekday:"short",day:"numeric"}));
+    const daily = days.map(d=>{const key=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");return DATA.merchantSettlements.filter(p=>p.createdAt && new Date(p.createdAt).toLocaleDateString("en-CA")===key).reduce((sum,p)=>sum+p.commission+p.deliveryRevenue+p.additionalRevenue-p.courierExpense,0);});
+    const gross = days.reduce((total,d)=>{const key=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");return total+DATA.merchantSettlements.filter(p=>p.createdAt && new Date(p.createdAt).toLocaleDateString("en-CA")===key).reduce((sum,p)=>sum+p.commission+p.deliveryRevenue+p.additionalRevenue,0);},0);
+    table = '<div class="finance-revenue-panel"><div class="finance-revenue-head"><div><span class="finance-eyebrow">LAST 7 DAYS</span><h2>Daily company revenue</h2><p>Commission + delivery and additional fees, less courier expenses.</p></div><span class="finance-live-dot">Live data</span></div><div class="finance-revenue-kpis"><div><small>Net company revenue</small><strong>'+money(daily.reduce((a,b)=>a+b,0))+'</strong></div><div><small>Gross company receipts</small><strong>'+money(gross)+'</strong></div></div>'+svgPremiumRevenueChart(daily,labels)+'<div class="finance-chart-legend"><span><i></i> Net company revenue</span><small>Based on saved merchant settlements</small></div></div>';
+  } else if(state.tab==="transactions"){
     table = renderTable("finance",[
       {key:"id",label:"Txn ID"},{key:"order",label:"Order"},{key:"type",label:"Type"},
       {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"method",label:"Method"},
@@ -1911,10 +1931,10 @@ const Actions = {
   },
 
   "merchant-approve": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
-    const prev = { status:m.status, license:m.license, kycReason:m.kycReason };
-    m.status="active"; m.license="verified"; m.kycReason=""; render(); toast("Merchant approved / KYC verified");   // instant
+    // Never paint Verified optimistically. The database function is the authority and
+    // validates every mandatory field/document atomically before changing the status.
     const { error } = await supabase.rpc('approve_merchant_license', { merchant_id_input: m.id });
-    if(error){ Object.assign(m, prev); render(); toast("Approve failed: "+error.message,"danger"); return; }
+    if(error){ toast("KYC cannot be verified: "+error.message,"danger"); await loadMerchantsFromDB(); render(); return; }
     // approve_merchant_license is the single source of truth: it validates every required
     // document and atomically sets license_status, bank_status, signature_status,
     // signature_reviewed_at, kyc_status and merchant_kyc. Do not overwrite those fields
@@ -2342,6 +2362,8 @@ const Actions = {
   "kyc-correction-review": (el)=>{
     const t=(DATA.raw.merchantKycCorrections||[]).find(x=>String(x.id)===String(el.dataset.id)); if(!t) return;
     openModal("KYC correction · "+esc(t.field_label),`
+      ${detailRow("Ticket token",esc(t.ticket_code||("MF-KYC-"+String(t.id).replace(/-/g,"").slice(0,8).toUpperCase())))}
+      ${detailRow("Ticket UUID",esc(t.id))}
       ${detailRow("Merchant ID",esc(t.merchant_id))}
       ${detailRow("Field",esc(t.field_label))}
       ${detailRow("Current value",esc(t.old_value||"—"))}
@@ -2524,17 +2546,28 @@ function kycAllRows(){
 function kycAllRowsRaw(){
   const R = DATA.raw, out = [];
   const mk = {}; R.merchantKyc.forEach(k=>{ mk[k.merchant_id] = k; });
+  const whByMerchant = {}; R.merchantWarehouses.forEach(w=>{ if(!whByMerchant[w.merchant_id]) whByMerchant[w.merchant_id]=w; });
   DATA.merchants.forEach(m=>{
-    const k = mk[m.id] || {};
+    const k = mk[m.id] || {}, wh = whByMerchant[m.id] || {};
     const missing = [];
-    if(!m.phone || m.phone==="—") missing.push("Phone number");
+    if(!m.name || m.name==="Unnamed shop") missing.push("Shop name");
+    if(!m.owner || m.owner==="—") missing.push("Owner name");
+    if(!m.email || m.email==="—" || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(m.email)) missing.push("Valid email");
+    if(!m.phone || m.phone==="—" || String(m.phone).replace(/\\D/g,"").slice(-10).length!==10) missing.push("Valid 10-digit phone number");
+    if(!m.address || m.address==="—" || !m.city || m.city==="—" || !m.district || m.district==="—" || !m.state || m.state==="—" || !/^[0-9]{6}$/.test(String(m.pincode||""))) missing.push("Complete shop address and PIN code");
+    if(!m.category || m.category==="—") missing.push("Business category");
     if(!m.bizImg) missing.push("Business proof document");
-    if(!m.idNumber || !m.idImg) missing.push("Identity number / document");
-    if(!m.bankNo || !m.ifsc || !m.bankImg || String(m.bankStatus).toLowerCase()!=="verified") missing.push("Bank account / IFSC / proof verification");
+    const idValue=String(m.idNumber||"").toUpperCase().replace(/\\s+/g,"");
+    const idValid=m.idType==="Aadhaar" ? /^[2-9][0-9]{11}$/.test(idValue) : m.idType==="PAN" ? /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(idValue) : m.idType==="Voter ID" ? /^[A-Z]{3}[0-9]{7}$/.test(idValue) : m.idType==="Passport" ? /^[A-Z][0-9]{7}$/.test(idValue) : false;
+    if(!idValid || !m.idImg) missing.push("Valid identity type / number / document");
+    if(!m.bankHolder || !/^[0-9]{9,18}$/.test(String(m.bankNo||"")) || !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(String(m.ifsc||"")) || !m.bankImg || String(m.bankStatus).toLowerCase()!=="verified") missing.push("Valid bank holder / account / IFSC / proof verification");
     if(!m.signature || String(m.signatureStatus).toLowerCase()!=="verified") missing.push("Mandatory receipt signature review");
     const categoryText = String(m.category||"").toLowerCase();
     if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.licenseId || !m.licenseImg || String(m.license).toLowerCase()!=="verified")) missing.push("Drug licence number / document verification");
-    if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.pharmacistNo || !m.pharmacistImg)) missing.push("Pharmacist registration / proof");
+    if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.licenseExpiry || new Date(m.licenseExpiry + "T00:00:00").getTime() < new Date().setHours(0,0,0,0) || !m.pharmacistName || !m.pharmacistNo || !m.pharmacistImg || !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(String(m.proprietorPan||"")) || !m.proprietorPanImg)) missing.push("Current drug licence / pharmacist / proprietor PAN documents");
+    if(m.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(m.gstin).toUpperCase())) missing.push("Valid GSTIN format");
+    const hasSubmission = !!(m.bizImg || m.idImg || m.bankImg || m.signature || m.licenseImg || m.idNumber || m.bankNo || m.licenseId || m.pharmacistNo || m.proprietorPan);
+    if(!hasSubmission) return; // completely blank profile = Unverified, not a submitted KYC application
     let st = null;
     if(m.license==="rejected" || m.kycStatusRaw==="rejected") st = "rejected";
     else if(missing.length) st = "pending";
@@ -2543,8 +2576,8 @@ function kycAllRowsRaw(){
     if(!st) return;
     const reviewReason = missing.length ? "Pending — missing: "+missing.join(", ") : (m.kycReason||k.rejection_reason||"");
     out.push({kind:"merchant", id:m.id, name:m.name, phone:m.phone, info:`${m.owner} · ${m.city} ${m.pincode}`, status:st, wasPreviouslyApproved: String(m.license||"").toLowerCase()==="verified" || String(m.kycStatusRaw||"").toLowerCase()==="approved" || String(m.kycStatusRaw||"").toLowerCase()==="verified" || String(m.status||"").toLowerCase()==="active", reason:reviewReason, submitted:(k.created_at||m.submittedAt||"").slice(0,10),
-      details:[["Pharmacy",m.name],["Owner",m.owner],["Phone",m.phone],["Email",m.email],["Address",`${m.address}, ${m.city} ${m.pincode}`],["Shop GPS pin",(m.lat!=null&&m.lng!=null)?`${m.lat}, ${m.lng}  (https://www.google.com/maps?q=${m.lat},${m.lng})`:"Not pinned yet"],["Licence no.",dash(k.license_no||m.licenseId)],["Aadhaar",dash(k.aadhaar_number||(m.idType==="Aadhaar"?m.idNumber:""))],["PAN",dash(k.pan_number||(m.idType==="PAN"?m.idNumber:""))],["Category",dash(m.category)],["About shop",dash(m.about)],["District / State",`${dash(m.district)} · ${dash(m.state)}`],["Brand info",dash(m.brandInfo)],["Account holder",dash(m.bankHolder)],["Licence expiry",dash(m.licenseExpiry)],["ID proof",m.idType?`${m.idType} · ${dash(m.idNumber)}`:"—"],["GSTIN",dash(m.gstin)],["Trade licence no.",dash(m.tradeNo)],["FSSAI no.",dash(m.fssaiNo)],["Pharmacist reg. no.",dash(m.pharmacistNo)],["Other permit no.",dash(m.extraNo)],["Business proof",dash(m.bizType)],["UPI",dash(m.upi)],["Account",dash(m.bankNo)],["IFSC",dash(m.ifsc)],["Bank verification",dash(m.bankStatus)],["Opening time",dash(m.openingTime)],["Closing time",dash(m.closingTime)],["Receipt signature",m.signature?"Uploaded":"Missing"],["Signature review",dash(m.signatureStatus)]],
-      docs:(()=>{ const seen=new Set(), out2=[]; const add=(d)=>{ if(d && !seen.has(d.ref)){ seen.add(d.ref); out2.push(d); } }; add(doc((k.license_img && k.license_img===m.licenseImg) ? "Drug licence" : (k.license_img && k.license_img===m.fssaiImg) ? "FSSAI certificate" : (k.license_img && k.license_img===m.bizImg) ? "Business proof" : "Drug licence",k.license_img,"license_docs")); add(doc("Aadhaar",k.aadhaar_img,"license_docs")); add(doc("PAN",k.pan_img,"license_docs")); add(doc("Drug licence",m.licenseImg,"license_docs")); add(doc((m.idType||"ID")+" (ID proof)",m.idImg,"license_docs")); add(doc("Business proof",m.bizImg,"license_docs")); add(doc("GST certificate",m.gstImg,"license_docs")); add(doc("Trade licence",m.tradeImg,"license_docs")); add(doc("FSSAI certificate",m.fssaiImg,"license_docs")); add(doc("Pharmacist proof",m.pharmacistImg,"license_docs")); add(doc("Other permit",m.extraImg,"license_docs")); add(doc("Bank document",m.bankImg,"license_docs")); add(doc("Invoice",m.invoiceImg,"license_docs")); add(doc("Signature",m.signature,"avatars")); return out2; })()});
+      details:[["Pharmacy",m.name],["Owner",m.owner],["Phone",m.phone],["Email",m.email],["Address",`${m.address}, ${m.city} ${m.pincode}`],["Shop GPS pin",(m.lat!=null&&m.lng!=null)?`${m.lat}, ${m.lng}  (https://www.google.com/maps?q=${m.lat},${m.lng})`:"Not pinned yet"],["Licence no.",dash(k.license_no||m.licenseId)],["Aadhaar",dash(k.aadhaar_number||(m.idType==="Aadhaar"?m.idNumber:""))],["PAN",dash(k.pan_number||(m.idType==="PAN"?m.idNumber:""))],["Category",dash(m.category)],["About shop",dash(m.about)],["District / State",`${dash(m.district)} · ${dash(m.state)}`],["Brand info",dash(m.brandInfo)],["Account holder",dash(m.bankHolder)],["Warehouse name",dash(wh.warehouse_name)],["Warehouse address",dash(wh.address)],["Warehouse PIN",dash(wh.pincode)],["Warehouse status",dash(wh.status)],["Licence expiry",dash(m.licenseExpiry)],["ID proof",m.idType?`${m.idType} · ${dash(m.idNumber)}`:"—"],["GSTIN",dash(m.gstin)],["Trade licence no.",dash(m.tradeNo)],["FSSAI no.",dash(m.fssaiNo)],["Pharmacist name",dash(m.pharmacistName)],["Pharmacist reg. no.",dash(m.pharmacistNo)],["Proprietor PAN",dash(m.proprietorPan)],["Other permit no.",dash(m.extraNo)],["Business proof",dash(m.bizType)],["UPI",dash(m.upi)],["Account",dash(m.bankNo)],["IFSC",dash(m.ifsc)],["Bank verification",dash(m.bankStatus)],["Opening time",dash(m.openingTime)],["Closing time",dash(m.closingTime)],["Receipt signature",m.signature?"Uploaded":"Missing"],["Signature review",dash(m.signatureStatus)]],
+      docs:(()=>{ const seen=new Set(), out2=[]; const add=(d)=>{ if(d && !seen.has(d.ref)){ seen.add(d.ref); out2.push(d); } }; add(doc((k.license_img && k.license_img===m.licenseImg) ? "Drug licence" : (k.license_img && k.license_img===m.fssaiImg) ? "FSSAI certificate" : (k.license_img && k.license_img===m.bizImg) ? "Business proof" : "Drug licence",k.license_img,"license_docs")); add(doc("Aadhaar",k.aadhaar_img,"license_docs")); add(doc("PAN",k.pan_img,"license_docs")); add(doc("Proprietor PAN proof",m.proprietorPanImg,"license_docs")); add(doc("Warehouse proof",wh.proof_url,"license_docs")); add(doc("Drug licence",m.licenseImg,"license_docs")); add(doc((m.idType||"ID")+" (ID proof)",m.idImg,"license_docs")); add(doc("Business proof",m.bizImg,"license_docs")); add(doc("GST certificate",m.gstImg,"license_docs")); add(doc("Trade licence",m.tradeImg,"license_docs")); add(doc("FSSAI certificate",m.fssaiImg,"license_docs")); add(doc("Pharmacist proof",m.pharmacistImg,"license_docs")); add(doc("Other permit",m.extraImg,"license_docs")); add(doc("Bank document",m.bankImg,"license_docs")); add(doc("Invoice",m.invoiceImg,"license_docs")); add(doc("Signature",m.signature,"avatars")); return out2; })()});
   });
   const merchantById = {}; DATA.merchants.forEach(m=>{ merchantById[String(m.id)] = m; });
   R.merchantWarehouses.forEach(w=>{

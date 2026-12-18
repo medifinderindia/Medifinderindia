@@ -411,28 +411,95 @@ console.log("marchent.js v15 loaded");
     return s;
   }
 
-  function normalizeKyc(r) {
-    const raw = String(r.kyc_status || '').toLowerCase();
-    let status = 'not_started';
-    if (raw === 'rejected') status = 'rejected';
-    else if (['pending', 'pending_review', 'submitted', 'under_review'].includes(raw)) status = 'pending_review';
-    else if (raw === 'verified' || raw === 'approved') status = 'verified';
-    else if (raw === 'in_progress') status = 'in_progress';
-    const cat = catInfo(r.business_category || '');
-    const missing = !r.signature_url || String(r.signature_status || 'not_submitted').toLowerCase() !== 'verified' ||
-      !r.phone || !r.business_proof_img || !r.id_proof_number || !r.id_proof_img || !r.bank_no || !r.ifsc_code || !r.bank_image ||
-      String(r.bank_status || '').toLowerCase() !== 'verified' ||
-      (cat.drug && (!r.license_id || !r.license_img || String(r.license_status || '').toLowerCase() !== 'verified')) ||
-      (cat.pharmacist && (!r.pharmacist_reg_no || !r.pharmacist_img)) ||
-      (cat.fssai && (!r.fssai_no || !r.fssai_img));
-    if (status !== 'rejected' && missing) {
-      status = (['verified','approved','pending_review','pending','submitted','under_review'].includes(raw) ||
-        String(r.license_status || '').toLowerCase() === 'verified') ? 'pending_review' : 'in_progress';
-    } else if (status !== 'rejected' && status !== 'pending_review' &&
-      String(r.license_status || '').toLowerCase() === 'verified') status = 'verified';
-    return status;
+
+  const PORTAL_TRANSLATIONS = {
+    Bengali: {
+      'Dashboard':'ড্যাশবোর্ড','Orders':'অর্ডার','Prescription orders':'প্রেসক্রিপশন অর্ডার','Products':'প্রোডাক্ট','Add product':'প্রোডাক্ট যোগ করুন','Inventory':'ইনভেন্টরি','Offers & coupons':'অফার ও কুপন','Promotions':'প্রমোশন','Delivery':'ডেলিভারি','Payouts':'পেআউট','Analytics':'অ্যানালিটিক্স','Customers':'কাস্টমার','Notifications':'নোটিফিকেশন','Help & support':'সাহায্য ও সাপোর্ট','Settings':'সেটিংস','Profile':'প্রোফাইল','Language':'ভাষা','English':'ইংরেজি','Bengali':'বাংলা','Hindi':'হিন্দি',
+      'Overview':'সারসংক্ষেপ','Total orders':'মোট অর্ডার','Total sales':'মোট বিক্রি','Revenue':'আয়','Today':'আজ','This week':'এই সপ্তাহ','This month':'এই মাস','Recent orders':'সাম্প্রতিক অর্ডার','View all':'সব দেখুন','View details':'বিস্তারিত দেখুন','Search':'খুঁজুন','Filter':'ফিল্টার','Sort by':'সাজান','Status':'স্ট্যাটাস','Actions':'কাজ','Date':'তারিখ','Amount':'পরিমাণ','Price':'দাম','Quantity':'পরিমাণ','Save':'সংরক্ষণ করুন','Save changes':'পরিবর্তন সংরক্ষণ করুন','Cancel':'বাতিল','Close':'বন্ধ করুন','Back':'পেছনে','Continue':'এগিয়ে যান','Next':'পরবর্তী','Previous':'আগের','Submit':'জমা দিন','Update':'আপডেট','Edit':'সম্পাদনা','Delete':'মুছুন','Remove':'সরান','Add':'যোগ করুন','Upload':'আপলোড','Download':'ডাউনলোড','Refresh':'রিফ্রেশ','Retry':'আবার চেষ্টা করুন','Loading…':'লোড হচ্ছে…','Saving…':'সংরক্ষণ হচ্ছে…','Saved successfully':'সফলভাবে সংরক্ষিত হয়েছে','No data found':'কোনো তথ্য পাওয়া যায়নি','No orders yet':'এখনও কোনো অর্ডার নেই','No products found':'কোনো প্রোডাক্ট পাওয়া যায়নি',
+      'Product name':'প্রোডাক্টের নাম','Product details':'প্রোডাক্টের বিবরণ','Category':'ক্যাটাগরি','Brand':'ব্র্যান্ড','Description':'বিবরণ','MRP':'এমআরপি','Selling price':'বিক্রয় মূল্য','Stock':'স্টক','Product image':'প্রোডাক্টের ছবি','Add product':'প্রোডাক্ট যোগ করুন','Back to products':'প্রোডাক্টে ফিরে যান','Continue to next step':'পরবর্তী ধাপে যান',
+      'KYC verification status':'KYC যাচাইয়ের স্ট্যাটাস','Unverified':'যাচাই হয়নি','Verification Required':'যাচাই প্রয়োজন','In progress':'চলমান','Pending review':'পর্যালোচনাধীন','Verified':'যাচাইকৃত','Rejected':'বাতিল','Complete KYC':'KYC সম্পূর্ণ করুন','Correct & resubmit':'সংশোধন করে আবার জমা দিন','Complete missing details / resubmit':'বাকি তথ্য পূরণ করে আবার জমা দিন','Warehouse verification required for hyperlocal delivery':'হাইপারলোকাল ডেলিভারির জন্য ওয়্যারহাউস যাচাই প্রয়োজন','Verify warehouse':'ওয়্যারহাউস যাচাই করুন',
+      'Shop name':'দোকানের নাম','Owner name':'মালিকের নাম','Email':'ইমেল','Phone':'ফোন','Mobile number':'মোবাইল নম্বর','Address':'ঠিকানা','City':'শহর','District':'জেলা','State':'রাজ্য','PIN code':'পিন কোড','Bank account':'ব্যাংক অ্যাকাউন্ট','IFSC':'IFSC','Documents':'ডকুমেন্ট','Upload document':'ডকুমেন্ট আপলোড করুন','Change password':'পাসওয়ার্ড পরিবর্তন','New password':'নতুন পাসওয়ার্ড','Confirm password':'পাসওয়ার্ড নিশ্চিত করুন','Log out':'লগ আউট','Delete account':'অ্যাকাউন্ট মুছুন','Preference saved':'পছন্দ সংরক্ষিত হয়েছে','Language updated':'ভাষা পরিবর্তন হয়েছে', 
+      'Welcome back':'আবার স্বাগতম','Today\'s orders':'আজকের অর্ডার','New orders':'নতুন অর্ডার','Today\'s sales':'আজকের বিক্রি','Pending payout':'বকেয়া পেআউট','Sales overview — last 7 days':'গত ৭ দিনের বিক্রির সারাংশ','Quick actions':'দ্রুত কাজ','Add a product':'প্রোডাক্ট যোগ করুন','Create a promotion':'প্রমোশন তৈরি করুন','Low stock alerts':'কম স্টকের সতর্কতা','Order statistics':'অর্ডারের পরিসংখ্যান','Customer':'কাস্টমার','Items':'আইটেম','Total':'মোট','When':'সময়','Payment':'পেমেন্ট','Back to orders':'অর্ডারে ফিরে যান','Accept order':'অর্ডার গ্রহণ করুন','Reject order':'অর্ডার বাতিল করুন','Dispatch order':'ডিসপ্যাচ করুন','Cancel order':'অর্ডার বাতিল করুন','Delivery address':'ডেলিভারির ঠিকানা','View order':'অর্ডার দেখুন','No item details.':'আইটেমের বিবরণ নেই।','Discount':'ছাড়','Invoice verification':'ইনভয়েস যাচাই','View prescription':'প্রেসক্রিপশন দেখুন','Delivered by':'ডেলিভারি করেছে','Tracking ID':'ট্র্যাকিং আইডি','Download label':'লেবেল ডাউনলোড','Open receipt':'রসিদ খুলুন','Order timeline':'অর্ডারের সময়রেখা','Courier preference':'কুরিয়ার পছন্দ','Courier company':'কুরিয়ার কোম্পানি','Tracking / AWB number':'ট্র্যাকিং / AWB নম্বর','Automatic Courier Booking':'স্বয়ংক্রিয় কুরিয়ার বুকিং','Automatic — lowest available price':'স্বয়ংক্রিয় — সর্বনিম্ন উপলভ্য মূল্য','Prefer NimbusPost':'NimbusPost পছন্দ করুন','Prefer Shiprocket':'Shiprocket পছন্দ করুন','Reason':'কারণ','Note to customer':'কাস্টমারের জন্য নোট','optional':'ঐচ্ছিক','Add medicines':'ওষুধ যোগ করুন','Selected medicines':'নির্বাচিত ওষুধ','Cash on delivery':'ক্যাশ অন ডেলিভারি','Customer pays online':'কাস্টমার অনলাইনে পেমেন্ট করবে','Create order':'অর্ডার তৈরি করুন','Search failed. Try again.':'খোঁজা যায়নি। আবার চেষ্টা করুন।','Pending approval':'অনুমোদনের অপেক্ষায়','Restricted':'সীমাবদ্ধ','Active':'সক্রিয়','Paused':'স্থগিত','Out of stock':'স্টক শেষ','Low ·':'কম ·','in stock':'স্টকে আছে','Select…':'নির্বাচন করুন…','Return / replacement policy':'রিটার্ন / রিপ্লেসমেন্ট নীতি','Returnable / refund':'রিটার্ন / রিফান্ড','Replaceable / exchangeable':'রিপ্লেস / এক্সচেঞ্জ','Add another batch':'আরেকটি ব্যাচ যোগ করুন','Total stock (all batches)':'মোট স্টক (সব ব্যাচ)','Stock quantity':'স্টকের পরিমাণ','Combo product':'কম্বো প্রোডাক্ট','Product type*':'প্রোডাক্টের ধরন*','Choose your business category in KYC first.':'আগে KYC-তে ব্যবসার ক্যাটাগরি নির্বাচন করুন।','Product images':'প্রোডাক্টের ছবি','Documents':'ডকুমেন্ট','Shipping weight':'শিপিং ওজন','Net product weight':'প্রোডাক্টের নেট ওজন','Packaging weight':'প্যাকেজিংয়ের ওজন','Courier weight (automatic)':'কুরিয়ার ওজন (স্বয়ংক্রিয়)','Selling price is above MRP':'বিক্রয় মূল্য MRP-এর বেশি','Discount (auto-calculated)':'ছাড় (স্বয়ংক্রিয় হিসাব)','Prescription required':'প্রেসক্রিপশন প্রয়োজন','Active (visible to customers)':'সক্রিয় (কাস্টমার দেখতে পাবেন)','Save as draft':'ড্রাফট হিসেবে সংরক্ষণ','Publish product':'প্রোডাক্ট প্রকাশ করুন','Add another product':'আরেকটি প্রোডাক্ট যোগ করুন','Go to inventory':'ইনভেন্টরিতে যান','Back to inventory':'ইনভেন্টরিতে ফিরে যান','Select all':'সব নির্বাচন করুন','Clear':'মুছে ফেলুন','Discounts, coupons, sales and price control':'ছাড়, কুপন, সেল ও মূল্য নিয়ন্ত্রণ','Create discount':'ছাড় তৈরি করুন','Discount name':'ছাড়ের নাম','Percentage (%)':'শতাংশ (%)','Amount (₹)':'পরিমাণ (₹)','Starts':'শুরু','Ends':'শেষ','Apply to products':'প্রোডাক্টে প্রয়োগ করুন','Create coupon':'কুপন তৈরি করুন','Coupon code':'কুপন কোড','Discount value':'ছাড়ের পরিমাণ','Min. order (₹)':'ন্যূনতম অর্ডার (₹)','Max discount (₹)':'সর্বোচ্চ ছাড় (₹)','Usage limit':'ব্যবহারের সীমা','Expires':'মেয়াদ শেষ','Applicable products':'প্রযোজ্য প্রোডাক্ট','Create flash sale':'ফ্ল্যাশ সেল তৈরি করুন','Sale name':'সেলের নাম','Start date & time':'শুরুর তারিখ ও সময়','End date & time':'শেষের তারিখ ও সময়','Budget (₹)':'বাজেট (₹)','Bulk price update':'একসঙ্গে মূল্য আপডেট','Apply to':'প্রয়োগ করুন','KYC completion':'KYC সম্পূর্ণতা','Account verification':'অ্যাকাউন্ট যাচাই','No data for yesterday':'গতকালের কোনো তথ্য নেই','No products yet':'এখনও কোনো প্রোডাক্ট নেই','Sign in':'সাইন ইন','Sign out':'সাইন আউট','Forgot password?':'পাসওয়ার্ড ভুলে গেছেন?','Select category':'ক্যাটাগরি নির্বাচন করুন','Save & continue':'সংরক্ষণ করে এগিয়ে যান','Back to profile':'প্রোফাইলে ফিরে যান','Application status':'আবেদনের স্ট্যাটাস','Your submitted details and review progress.':'আপনার জমা দেওয়া তথ্য ও যাচাইয়ের অগ্রগতি।','Complete every required field and upload every required document before verification can begin.':'যাচাই শুরু হওয়ার আগে সব প্রয়োজনীয় তথ্য পূরণ ও ডকুমেন্ট আপলোড করুন।','Unverified — no complete submission':'যাচাই হয়নি — আবেদন অসম্পূর্ণ', 'Send email OTP':'ইমেলে OTP পাঠান','Send SMS OTP':'SMS OTP পাঠান','6-digit email OTP':'৬ সংখ্যার ইমেল OTP','6-digit SMS OTP':'৬ সংখ্যার SMS OTP','Email verified':'ইমেল যাচাই হয়েছে','Mobile verified':'মোবাইল যাচাই হয়েছে','Verify':'যাচাই করুন','Verifying…':'যাচাই হচ্ছে…','Sending OTP…':'OTP পাঠানো হচ্ছে…','Warehouse details':'ওয়্যারহাউসের বিবরণ','Warehouse name':'ওয়্যারহাউসের নাম','Warehouse address':'ওয়্যারহাউসের ঠিকানা','Business category*':'ব্যবসার ক্যাটাগরি*','About shop*':'দোকান সম্পর্কে*','Identity document type':'পরিচয়পত্রের ধরন','Identity number':'পরিচয়পত্র নম্বর','Business proof':'ব্যবসার প্রমাণপত্র','Bank account holder':'ব্যাংক অ্যাকাউন্টের নাম','Bank account number':'ব্যাংক অ্যাকাউন্ট নম্বর','Drug licence number':'ড্রাগ লাইসেন্স নম্বর','Pharmacist registration':'ফার্মাসিস্ট রেজিস্ট্রেশন','Correction request':'সংশোধনের অনুরোধ','Request correction':'সংশোধনের অনুরোধ পাঠান','Replacement document':'বিকল্প ডকুমেন্ট','Admin review':'অ্যাডমিন পর্যালোচনা','Rejection reason':'বাতিলের কারণ','Ticket ID':'টিকিট আইডি','Ticket status':'টিকিটের স্ট্যাটাস', 'Shop GPS':'দোকানের GPS','Warehouse status':'ওয়্যারহাউসের স্ট্যাটাস','Warehouse city':'ওয়্যারহাউসের শহর','Warehouse district':'ওয়্যারহাউসের জেলা','Warehouse state':'ওয়্যারহাউসের রাজ্য','Business proof type':'ব্যবসার প্রমাণের ধরন','Drug licence expiry':'ড্রাগ লাইসেন্সের মেয়াদ','Pharmacist name':'ফার্মাসিস্টের নাম','Pharmacist registration':'ফার্মাসিস্ট রেজিস্ট্রেশন','Pharmacist proof':'ফার্মাসিস্টের প্রমাণপত্র','Proprietor PAN':'মালিকের PAN','Proprietor PAN proof':'মালিকের PAN প্রমাণপত্র','GST certificate':'GST সার্টিফিকেট','Trade licence number':'ট্রেড লাইসেন্স নম্বর','Trade licence proof':'ট্রেড লাইসেন্সের প্রমাণপত্র','FSSAI number':'FSSAI নম্বর','FSSAI expiry':'FSSAI মেয়াদ','FSSAI proof':'FSSAI প্রমাণপত্র','Additional permit number':'অতিরিক্ত পারমিট নম্বর','Additional permit proof':'অতিরিক্ত পারমিটের প্রমাণপত্র','Bank account holder':'ব্যাংক অ্যাকাউন্টের মালিক','Bank proof':'ব্যাংকের প্রমাণপত্র','Receipt signature':'রসিদের স্বাক্ষর','Identity type':'পরিচয়পত্রের ধরন','Shop GPS':'দোকানের GPS'
+    },
+    Hindi: {
+      'Dashboard':'डैशबोर्ड','Orders':'ऑर्डर','Prescription orders':'प्रिस्क्रिप्शन ऑर्डर','Products':'प्रोडक्ट','Add product':'प्रोडक्ट जोड़ें','Inventory':'इन्वेंटरी','Offers & coupons':'ऑफर और कूपन','Promotions':'प्रमोशन','Delivery':'डिलीवरी','Payouts':'पेआउट','Analytics':'एनालिटिक्स','Customers':'ग्राहक','Notifications':'सूचनाएँ','Help & support':'मदद और सहायता','Settings':'सेटिंग्स','Profile':'प्रोफ़ाइल','Language':'भाषा','English':'अंग्रेज़ी','Bengali':'बंगाली','Hindi':'हिंदी',
+      'Overview':'अवलोकन','Total orders':'कुल ऑर्डर','Total sales':'कुल बिक्री','Revenue':'आय','Today':'आज','This week':'इस सप्ताह','This month':'इस महीने','Recent orders':'हाल के ऑर्डर','View all':'सभी देखें','View details':'विवरण देखें','Search':'खोजें','Filter':'फ़िल्टर','Sort by':'क्रमबद्ध करें','Status':'स्थिति','Actions':'कार्रवाई','Date':'तारीख','Amount':'राशि','Price':'कीमत','Quantity':'मात्रा','Save':'सेव करें','Save changes':'बदलाव सेव करें','Cancel':'रद्द करें','Close':'बंद करें','Back':'वापस','Continue':'जारी रखें','Next':'अगला','Previous':'पिछला','Submit':'जमा करें','Update':'अपडेट','Edit':'संपादित करें','Delete':'हटाएँ','Remove':'निकालें','Add':'जोड़ें','Upload':'अपलोड','Download':'डाउनलोड','Refresh':'रीफ़्रेश','Retry':'फिर कोशिश करें','Loading…':'लोड हो रहा है…','Saving…':'सेव हो रहा है…','Saved successfully':'सफलतापूर्वक सेव हुआ','No data found':'कोई डेटा नहीं मिला','No orders yet':'अभी कोई ऑर्डर नहीं','No products found':'कोई प्रोडक्ट नहीं मिला',
+      'Product name':'प्रोडक्ट का नाम','Product details':'प्रोडक्ट विवरण','Category':'श्रेणी','Brand':'ब्रांड','Description':'विवरण','MRP':'एमआरपी','Selling price':'बिक्री मूल्य','Stock':'स्टॉक','Product image':'प्रोडक्ट की तस्वीर','Back to products':'प्रोडक्ट पर वापस जाएँ','Continue to next step':'अगले चरण पर जाएँ',
+      'KYC verification status':'KYC सत्यापन स्थिति','Unverified':'असत्यापित','Verification Required':'सत्यापन आवश्यक','In progress':'प्रगति पर','Pending review':'समीक्षा लंबित','Verified':'सत्यापित','Rejected':'अस्वीकृत','Complete KYC':'KYC पूरा करें','Correct & resubmit':'सुधारकर फिर जमा करें','Complete missing details / resubmit':'बाकी जानकारी भरकर फिर जमा करें','Warehouse verification required for hyperlocal delivery':'हाइपरलोकल डिलीवरी के लिए वेयरहाउस सत्यापन आवश्यक','Verify warehouse':'वेयरहाउस सत्यापित करें',
+      'Shop name':'दुकान का नाम','Owner name':'मालिक का नाम','Email':'ईमेल','Phone':'फोन','Mobile number':'मोबाइल नंबर','Address':'पता','City':'शहर','District':'ज़िला','State':'राज्य','PIN code':'पिन कोड','Bank account':'बैंक खाता','IFSC':'IFSC','Documents':'दस्तावेज़','Upload document':'दस्तावेज़ अपलोड करें','Change password':'पासवर्ड बदलें','New password':'नया पासवर्ड','Confirm password':'पासवर्ड की पुष्टि करें','Log out':'लॉग आउट','Delete account':'खाता हटाएँ','Preference saved':'प्राथमिकता सेव हुई','Language updated':'भाषा अपडेट हुई', 
+      'Welcome back':'वापस स्वागत है','Today\'s orders':'आज के ऑर्डर','New orders':'नए ऑर्डर','Today\'s sales':'आज की बिक्री','Pending payout':'लंबित भुगतान','Sales overview — last 7 days':'पिछले 7 दिनों की बिक्री','Quick actions':'त्वरित कार्रवाई','Add a product':'प्रोडक्ट जोड़ें','Create a promotion':'प्रमोशन बनाएँ','Low stock alerts':'कम स्टॉक अलर्ट','Order statistics':'ऑर्डर आँकड़े','Customer':'ग्राहक','Items':'आइटम','Total':'कुल','When':'समय','Payment':'भुगतान','Back to orders':'ऑर्डर पर वापस जाएँ','Accept order':'ऑर्डर स्वीकार करें','Reject order':'ऑर्डर अस्वीकार करें','Dispatch order':'डिस्पैच करें','Cancel order':'ऑर्डर रद्द करें','Delivery address':'डिलीवरी पता','View order':'ऑर्डर देखें','No item details.':'आइटम का विवरण नहीं है।','Discount':'छूट','Invoice verification':'इनवॉइस सत्यापन','View prescription':'प्रिस्क्रिप्शन देखें','Delivered by':'डिलीवरी द्वारा','Tracking ID':'ट्रैकिंग आईडी','Download label':'लेबल डाउनलोड करें','Open receipt':'रसीद खोलें','Order timeline':'ऑर्डर टाइमलाइन','Courier preference':'कूरियर विकल्प','Courier company':'कूरियर कंपनी','Tracking / AWB number':'ट्रैकिंग / AWB नंबर','Automatic Courier Booking':'स्वचालित कूरियर बुकिंग','Automatic — lowest available price':'स्वचालित — सबसे कम उपलब्ध कीमत','Prefer NimbusPost':'NimbusPost चुनें','Prefer Shiprocket':'Shiprocket चुनें','Reason':'कारण','Note to customer':'ग्राहक के लिए नोट','optional':'वैकल्पिक','Add medicines':'दवाइयाँ जोड़ें','Selected medicines':'चुनी गई दवाइयाँ','Cash on delivery':'कैश ऑन डिलीवरी','Customer pays online':'ग्राहक ऑनलाइन भुगतान करेगा','Create order':'ऑर्डर बनाएँ','Search failed. Try again.':'खोज विफल। फिर कोशिश करें।','Pending approval':'अनुमोदन लंबित','Restricted':'प्रतिबंधित','Active':'सक्रिय','Paused':'रुका हुआ','Out of stock':'स्टॉक खत्म','Low ·':'कम ·','in stock':'स्टॉक में','Select…':'चुनें…','Return / replacement policy':'रिटर्न / रिप्लेसमेंट नीति','Returnable / refund':'रिटर्न / रिफंड','Replaceable / exchangeable':'रिप्लेस / एक्सचेंज','Add another batch':'एक और बैच जोड़ें','Total stock (all batches)':'कुल स्टॉक (सभी बैच)','Stock quantity':'स्टॉक मात्रा','Combo product':'कॉम्बो प्रोडक्ट','Product type*':'प्रोडक्ट प्रकार*','Choose your business category in KYC first.':'पहले KYC में व्यवसाय श्रेणी चुनें।','Product images':'प्रोडक्ट तस्वीरें','Shipping weight':'शिपिंग वजन','Net product weight':'प्रोडक्ट का शुद्ध वजन','Packaging weight':'पैकेजिंग वजन','Courier weight (automatic)':'कूरियर वजन (स्वचालित)','Selling price is above MRP':'बिक्री मूल्य MRP से अधिक है','Discount (auto-calculated)':'छूट (स्वचालित गणना)','Prescription required':'प्रिस्क्रिप्शन आवश्यक','Active (visible to customers)':'सक्रिय (ग्राहकों को दिखाई देगा)','Save as draft':'ड्राफ्ट के रूप में सेव करें','Publish product':'प्रोडक्ट प्रकाशित करें','Add another product':'एक और प्रोडक्ट जोड़ें','Go to inventory':'इन्वेंटरी पर जाएँ','Back to inventory':'इन्वेंटरी पर वापस जाएँ','Select all':'सभी चुनें','Clear':'साफ़ करें','Discounts, coupons, sales and price control':'छूट, कूपन, सेल और मूल्य नियंत्रण','Create discount':'छूट बनाएँ','Discount name':'छूट का नाम','Percentage (%)':'प्रतिशत (%)','Amount (₹)':'राशि (₹)','Starts':'शुरू','Ends':'समाप्त','Apply to products':'प्रोडक्ट पर लागू करें','Create coupon':'कूपन बनाएँ','Coupon code':'कूपन कोड','Discount value':'छूट मूल्य','Min. order (₹)':'न्यूनतम ऑर्डर (₹)','Max discount (₹)':'अधिकतम छूट (₹)','Usage limit':'उपयोग सीमा','Expires':'समाप्ति','Applicable products':'लागू प्रोडक्ट','Create flash sale':'फ्लैश सेल बनाएँ','Sale name':'सेल का नाम','Start date & time':'शुरू होने की तारीख और समय','End date & time':'समाप्ति तारीख और समय','Budget (₹)':'बजट (₹)','Bulk price update':'थोक मूल्य अपडेट','Apply to':'लागू करें','KYC completion':'KYC पूर्णता','Account verification':'खाता सत्यापन','No data for yesterday':'कल का कोई डेटा नहीं','No products yet':'अभी कोई प्रोडक्ट नहीं','Sign in':'साइन इन','Sign out':'साइन आउट','Forgot password?':'पासवर्ड भूल गए?','Select category':'श्रेणी चुनें','Save & continue':'सेव करके आगे बढ़ें','Back to profile':'प्रोफ़ाइल पर वापस जाएँ','Application status':'आवेदन की स्थिति','Your submitted details and review progress.':'आपकी जमा की गई जानकारी और सत्यापन की प्रगति।','Complete every required field and upload every required document before verification can begin.':'सत्यापन शुरू होने से पहले सभी आवश्यक जानकारी भरें और दस्तावेज़ अपलोड करें।','Unverified — no complete submission':'असत्यापित — आवेदन अधूरा है', 'Send email OTP':'ईमेल OTP भेजें','Send SMS OTP':'SMS OTP भेजें','6-digit email OTP':'6 अंकों का ईमेल OTP','6-digit SMS OTP':'6 अंकों का SMS OTP','Email verified':'ईमेल सत्यापित','Mobile verified':'मोबाइल सत्यापित','Verify':'सत्यापित करें','Verifying…':'सत्यापन हो रहा है…','Sending OTP…':'OTP भेजा जा रहा है…','Warehouse details':'वेयरहाउस विवरण','Warehouse name':'वेयरहाउस का नाम','Warehouse address':'वेयरहाउस का पता','Business category*':'व्यवसाय श्रेणी*','About shop*':'दुकान के बारे में*','Identity document type':'पहचान दस्तावेज़ का प्रकार','Identity number':'पहचान संख्या','Business proof':'व्यवसाय प्रमाण','Bank account holder':'बैंक खाताधारक','Bank account number':'बैंक खाता संख्या','Drug licence number':'ड्रग लाइसेंस नंबर','Pharmacist registration':'फार्मासिस्ट पंजीकरण','Correction request':'सुधार अनुरोध','Request correction':'सुधार अनुरोध भेजें','Replacement document':'वैकल्पिक दस्तावेज़','Admin review':'एडमिन समीक्षा','Rejection reason':'अस्वीकृति का कारण','Ticket ID':'टिकट आईडी','Ticket status':'टिकट स्थिति', 'Shop GPS':'दुकान का GPS','Warehouse status':'वेयरहाउस स्थिति','Warehouse city':'वेयरहाउस शहर','Warehouse district':'वेयरहाउस ज़िला','Warehouse state':'वेयरहाउस राज्य','Business proof type':'व्यवसाय प्रमाण प्रकार','Drug licence expiry':'ड्रग लाइसेंस की समाप्ति','Pharmacist name':'फार्मासिस्ट का नाम','Pharmacist registration':'फार्मासिस्ट पंजीकरण','Pharmacist proof':'फार्मासिस्ट प्रमाण','Proprietor PAN':'मालिक का PAN','Proprietor PAN proof':'मालिक के PAN का प्रमाण','GST certificate':'GST प्रमाणपत्र','Trade licence number':'ट्रेड लाइसेंस नंबर','Trade licence proof':'ट्रेड लाइसेंस प्रमाण','FSSAI number':'FSSAI नंबर','FSSAI expiry':'FSSAI समाप्ति','FSSAI proof':'FSSAI प्रमाण','Additional permit number':'अतिरिक्त परमिट नंबर','Additional permit proof':'अतिरिक्त परमिट प्रमाण','Bank account holder':'बैंक खाताधारक','Bank proof':'बैंक प्रमाण','Receipt signature':'रसीद हस्ताक्षर','Identity type':'पहचान प्रकार'
+    }
+  };
+  function applyPortalTranslations() {
+    const lang = loadSettings().language || 'English';
+    const dict = PORTAL_TRANSLATIONS[lang];
+    document.documentElement.lang = lang === 'Bengali' ? 'bn' : lang === 'Hindi' ? 'hi' : 'en';
+    if (!dict) return;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(node => {
+      if (node.__mfSourceText == null) node.__mfSourceText = node.nodeValue;
+      const source = node.__mfSourceText, key = source.trim();
+      const translated = dict[key] ? source.replace(key, dict[key]) : source;
+      if (node.nodeValue !== translated) node.nodeValue = translated;
+    });
+    document.querySelectorAll('input[placeholder],textarea[placeholder],button[aria-label],input[aria-label],select[aria-label], [title]').forEach(el => {
+      ['placeholder','aria-label','title'].forEach(attr => {
+        const originalKey = '__mfOriginal' + attr.charAt(0).toUpperCase() + attr.slice(1);
+        if (el.dataset[originalKey] == null) el.dataset[originalKey] = el.getAttribute(attr) || '';
+        const source = el.dataset[originalKey];
+        const translated = dict[source] || source;
+        if (el.hasAttribute(attr) && el.getAttribute(attr) !== translated) el.setAttribute(attr, translated);
+      });
+    });
+  }
+  let portalTranslationObserver = null;
+  function startPortalTranslationObserver() {
+    if (portalTranslationObserver || !window.MutationObserver) return;
+    let queued = false;
+    portalTranslationObserver = new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      Promise.resolve().then(() => { queued = false; applyPortalTranslations(); });
+    });
+    portalTranslationObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
+  function normalizeKyc(r) {
+    const raw = String(r.kyc_status || '').toLowerCase();
+    const cat = catInfo(r.business_category || '');
+    const id = String(r.id_proof_number || '').toUpperCase().replace(/\s+/g, '');
+    const idValid = r.id_proof_type === 'Aadhaar' ? /^[2-9][0-9]{11}$/.test(id) :
+      r.id_proof_type === 'PAN' ? /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(id) :
+      r.id_proof_type === 'Voter ID' ? /^[A-Z]{3}[0-9]{7}$/.test(id) :
+      r.id_proof_type === 'Passport' ? /^[A-Z][0-9]{7}$/.test(id) : false;
+    const phoneDigits = String(r.phone || '').replace(/\D/g, '').slice(-10);
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(r.email || '').trim());
+    const bankValid = /^[0-9]{9,18}$/.test(String(r.bank_no || '')) &&
+      /^[A-Z]{4}0[A-Z0-9]{6}$/i.test(String(r.ifsc_code || '')) && !!r.bank_account_holder && !!r.bank_image;
+    const gstValid = !r.gstin || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(r.gstin).toUpperCase());
+    const today = new Date(); today.setHours(0,0,0,0);
+    const licenseExpiryValid = !cat.drug || (!!r.license_expiry && new Date(r.license_expiry + 'T00:00:00').getTime() >= today.getTime());
+    const hasKycData = !!(r.id_proof_number || r.id_proof_img || r.business_proof_img ||
+      r.bank_no || r.bank_image || r.signature_url || r.license_id || r.license_img || r.pharmacist_reg_no);
+    if (!hasKycData) return 'not_started';
+
+    const missing = !r.shop_name || !r.owner_name || !emailValid || phoneDigits.length !== 10 ||
+      !r.address || !r.city || !r.district || !r.state || !/^[0-9]{6}$/.test(String(r.pincode || '')) ||
+      !r.business_category || !r.signature_url || String(r.signature_status || 'not_submitted').toLowerCase() !== 'verified' ||
+      !r.business_proof_img || !idValid || !r.id_proof_img || !bankValid ||
+      String(r.bank_status || '').toLowerCase() !== 'verified' || !gstValid ||
+      (cat.drug && (!r.license_id || !r.license_img || !licenseExpiryValid || String(r.license_status || '').toLowerCase() !== 'verified')) ||
+      (cat.pharmacist && (!r.pharmacist_name || !r.pharmacist_reg_no || !r.pharmacist_img)) ||
+      (cat.drug && (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(String(r.proprietor_pan || '')) || !r.proprietor_pan_img)) ||
+      (cat.fssai && (!r.fssai_no || !r.fssai_img));
+    if (raw === 'rejected') return 'rejected';
+    if (missing) return 'in_progress';
+    if (['pending','pending_review','submitted','under_review'].includes(raw)) return 'pending_review';
+    if (raw === 'verified' || raw === 'approved' || String(r.license_status || '').toLowerCase() === 'verified') return 'verified';
+    return 'in_progress';
+  }
   function rowToMerchant(r, verifiedOn, email) {
     const lat = r.latitude, lng = r.longitude;
     return {
@@ -453,6 +520,7 @@ console.log("marchent.js v15 loaded");
         lat, lng
       },
       license: { number: r.license_id || '', expiry: r.license_expiry || '', doc: r.license_img || '', status: r.license_status || 'unverified' },
+      pharmacistName: r.pharmacist_name || '', proprietorPan: r.proprietor_pan || '', proprietorPanDoc: r.proprietor_pan_img || '',
       docs: {
         business: { type: r.business_proof_type || '', doc: r.business_proof_img || '' },
         gst: { number: r.gstin || '', doc: r.gst_img || '' },
@@ -700,6 +768,8 @@ console.log("marchent.js v15 loaded");
           latitude: w.latitude == null ? '' : String(w.latitude), longitude: w.longitude == null ? '' : String(w.longitude),
           proof: w.proof_url || '', status: w.status || 'pending'
         };
+      // Warehouse verification is a separate delivery gate, not a merchant KYC status.
+      // A merchant may be KYC-verified while hyperlocal remains disabled.
       } catch (e) { console.warn('Warehouse details could not be loaded', e); }
       return merchant;
     },
@@ -749,8 +819,17 @@ console.log("marchent.js v15 loaded");
     submitKyc: async (d, files) => {
       const mid = await requireMerchantId();
       const cur = await loadMerchantRow(true);
+      const { data: authData, error: authError } = await sb.auth.getUser();
+      if (authError) throw authError;
+      const authUser = authData && authData.user;
+      if (!authUser || !authUser.email_confirmed_at || !authUser.phone_confirmed_at) throw new Error('Verify both your email and mobile number with OTP before KYC submission.');
+      if (String(authUser.email || '').toLowerCase() !== String(d.email || '').trim().toLowerCase()) throw new Error('Your verified email does not match the KYC email. Verify it again.');
+      if (String(authUser.phone || '').replace(/\D/g, '').slice(-10) !== String(d.phone || '').replace(/\D/g, '').slice(-10)) throw new Error('Your verified mobile number does not match the KYC mobile. Verify it again.');
       const docs = {};
-      let signatureUrl = cur.signature_url || '';
+      const missingStep = WIZARD_STEPS.find(s => s.key !== 'review' && !stepComplete(s.key, d));
+      if (missingStep) throw new Error('Complete all required fields and upload required documents in: ' + missingStep.title + '.');
+      const keepPreviousSubmission = String(cur.kyc_status || '').toLowerCase() === 'rejected' && !!cur.kyc_submitted_at;
+      let signatureUrl = keepPreviousSubmission ? (cur.signature_url || '') : '';
       if (files && files.signature) {
         const sig = files.signature;
         if (!/^image\/(png|jpe?g|webp)$/i.test(sig.type) || sig.size > 2 * 1024 * 1024) throw new Error('A PNG, JPG or WebP signature image under 2 MB is required.');
@@ -773,7 +852,7 @@ console.log("marchent.js v15 loaded");
       const tradeImg = docs.trade || (dd.trade && dd.trade.doc) || '';
       const fssaiImg = cat.fssai ? (docs.fssai || (dd.fssai && dd.fssai.doc) || '') : '';
       const patch = {
-        shop_name: d.shopName, merchant_name: d.shopName, owner_name: d.ownerName, phone: String(d.phone || cur.phone || '').trim(), business_category: d.category, about_shop: d.about || '',
+        shop_name: d.shopName, merchant_name: d.shopName, owner_name: d.ownerName, email: String(d.email || cur.email || '').trim().toLowerCase(), phone: String(d.phone || cur.phone || '').replace(/\D/g, ''), business_category: d.category, about_shop: d.about || '',
         address: d.address.fullAddress, resolved_address: d.address.fullAddress, city: d.address.city, district: d.address.district,
         state: d.address.state, pincode: d.address.pincode,
         license_id: hasLic ? d.license.number.trim() : '', license_img: licenseImg, license_expiry: hasLic ? (d.license.expiry || null) : null,
@@ -784,7 +863,7 @@ console.log("marchent.js v15 loaded");
         gstin: (dd.gst && dd.gst.number ? String(dd.gst.number).toUpperCase() : null), gst_img: gstImg,
         trade_license_no: (dd.trade && dd.trade.number) || null, trade_license_img: tradeImg,
         fssai_no: cat.fssai ? ((dd.fssai && dd.fssai.number) || null) : null, fssai_expiry: cat.fssai ? ((dd.fssai && dd.fssai.expiry) || null) : null, fssai_img: fssaiImg,
-        id_proof_type: d.identity.idType, id_proof_number: d.identity.idNumber, id_proof_img: docs.identity || d.identity.doc || '',
+        id_proof_type: d.identity.idType, id_proof_number: d.identity.idType === 'Aadhaar' ? String(d.identity.idNumber || '').replace(/\D/g, '') : String(d.identity.idNumber || '').replace(/\s+/g, '').toUpperCase(), id_proof_img: docs.identity || d.identity.doc || '',
         bank_no: d.bank.accountNumber, ifsc_code: String(d.bank.ifsc || '').toUpperCase(), upi_id: d.bank.upi || '', bank_image: docs.bank || d.bank.doc || '',
         bank_account_holder: d.ownerName, signature_url: signatureUrl, signature_status: 'pending_review',
         kyc_status: 'pending_review', kyc_submitted_at: new Date().toISOString(), kyc_rejection_reason: ''
@@ -859,7 +938,7 @@ console.log("marchent.js v15 loaded");
     getOrder: async (id) => (await DB.getOrders()).find(o => o.id === id),
     getKycCorrectionTickets: async () => {
       const mid = await requireMerchantId();
-      const { data, error } = await sb.from('merchant_kyc_correction_tickets').select('id,field_label,reason,status,admin_note,created_at,reviewed_at').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(30);
+      const { data, error } = await sb.from('merchant_kyc_correction_tickets').select('id,ticket_code,field_label,reason,status,admin_note,created_at,reviewed_at').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(30);
       if (error) throw error; return data || [];
     },
     createKycCorrectionTicket: async (field, value, documentUrl, reason) => {
@@ -904,6 +983,10 @@ console.log("marchent.js v15 loaded");
     },
     // partner: 'medifinder' -> MediFinder India riders pick it up | 'courier' -> a third-party courier company delivers it
     dispatchOrder: async (order, partner, courierName, tracking) => {
+      if (partner === 'medifinder') {
+        const merchant = await DB.getMerchant();
+        if (!warehouseReadyForHyperlocal(merchant)) throw new Error('Please verify your warehouse first. Hyperlocal delivery cannot be dispatched until the warehouse is verified. All-India courier orders may continue where serviceable.');
+      }
       const patch = { status: 'shipped', delivery_partner: partner };
       if (partner === 'courier') { patch.courier_name = courierName || 'Courier'; patch.courier_tracking = tracking || ''; }
       await DB.updateOrder(order.id, patch);
@@ -1519,6 +1602,8 @@ console.log("marchent.js v15 loaded");
     const c = catInfo(d.category), docs = d.docs || {};
     if (!d.category || !(BUSINESS_CATEGORIES.some(x => x.label === d.category) || d.category === 'Grocery & Packaged Food')) return false;
     if (!hasAll(docs.business, ['type', 'doc'])) return false;
+    const gstin = String((docs.gst || {}).number || '').trim().toUpperCase();
+    if (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) return false;
     if (c.drugReq && !hasAll(d.license, ['number', 'expiry', 'doc'])) return false;
     if (c.drug && !c.drugReq && String((d.license || {}).number || '').trim() && !hasAll(d.license, ['expiry', 'doc'])) return false;
     if (c.pharmacist && !hasAll(docs.pharmacist, ['number', 'doc'])) return false;
@@ -1527,10 +1612,30 @@ console.log("marchent.js v15 loaded");
     return true;
   }
   function stepComplete(key, d) {
-    if (key === 'store') return sectionComplete('store', d);
+    if (!d) return false;
+    if (key === 'store') return sectionComplete('store', d) &&
+      /^[6-9][0-9]{9}$/.test(String(d.phone || '').replace(/\D/g, '')) &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.email || '').trim()) &&
+      contactVerificationReady('phone', d.phone) && contactVerificationReady('email', d.email) &&
+      catInfo(d.category).types.length > 0 && String(d.about || '').trim().length >= 10;
+    if (key === 'address') {
+      const a = d.address || {};
+      return sectionComplete('address', a) && /^[0-9]{6}$/.test(String(a.pincode || '')) && !!parseGpsInput(a.gps);
+    }
     if (key === 'license') return docsComplete(d);
-    if (key === 'warehouse') { const w = d.warehouse || {}; return ['warehouseName','address','city','state','pincode'].every(k => String(w[k] || '').trim()) && /^[0-9]{6}$/.test(String(w.pincode || '')) && !!(w.proof || state.wizard.files.warehouse); }
-    if (key === 'identity') return sectionComplete('identity', d.identity) && !!(d.signature || state.wizard.files.signature);
+    if (key === 'warehouse') {
+      const w = d.warehouse || {};
+      return ['warehouseName','address','city','state','pincode'].every(k => String(w[k] || '').trim()) &&
+        /^[0-9]{6}$/.test(String(w.pincode || '')) && !!((w.proof && w.proof !== 'pending-upload') || state.wizard.files.warehouse);
+    }
+    if (key === 'identity') return sectionComplete('identity', d.identity) &&
+      !validateIdNumber(d.identity.idType, d.identity.idNumber) &&
+      !!((d.identity.doc && d.identity.doc !== 'pending-upload') || state.wizard.files.identity) &&
+      !!((d.signature && d.signature !== 'pending-upload') || state.wizard.files.signature);
+    if (key === 'bank') return sectionComplete('bank', d.bank) &&
+      /^[0-9]{9,18}$/.test(String(d.bank.accountNumber || '')) &&
+      /^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(d.bank.ifsc || '').toUpperCase()) &&
+      !!((d.bank.doc && d.bank.doc !== 'pending-upload') || state.wizard.files.bank);
     return sectionComplete(key, d[key]);
   }
   /* Prescription medicines: only with a verified Drug Licence (same rule as the database) */
@@ -1545,14 +1650,31 @@ console.log("marchent.js v15 loaded");
     const c = catInfo(m.category);
     return c.types.filter(t => t !== 'medicine' || c.drugReq || (c.drug && String((m.license || {}).number || '').trim()));
   }
+  function hasKycSubmission(merchant) {
+    const status = String(merchant && merchant.kyc && merchant.kyc.status || '').toLowerCase();
+    const hasEnteredData = !!(merchant && ((merchant.identity && merchant.identity.idNumber) ||
+      (merchant.docs && merchant.docs.business && merchant.docs.business.doc) ||
+      (merchant.bank && merchant.bank.accountNumber) || merchant.signature ||
+      (merchant.license && merchant.license.number)));
+    return !!(merchant && merchant.kyc && merchant.kyc.submittedOn && hasEnteredData &&
+      ['in_progress','pending_review','verified','rejected'].includes(status));
+  }
+  function warehouseReadyForHyperlocal(merchant) {
+    const w = merchant && merchant.warehouse || {};
+    return String(w.status || '').toLowerCase() === 'verified' &&
+      ['warehouseName','address','city','state','pincode'].every(k => String(w[k] || '').trim()) &&
+      /^[0-9]{6}$/.test(String(w.pincode || ''));
+  }
   function kycPercent(merchant) {
+    if (!hasKycSubmission(merchant)) return 0;
+    if (merchant.kyc.status === 'verified') return 100;
     const parts = [sectionComplete('store', merchant), sectionComplete('address', merchant.address), !!(merchant.warehouse && ['warehouseName','address','city','state','pincode'].every(k => String(merchant.warehouse[k] || '').trim())), docsComplete(merchant), sectionComplete('identity', merchant.identity), sectionComplete('bank', merchant.bank), !!merchant.signature];
     return Math.round(parts.filter(Boolean).length / parts.length * 100);
   }
 
   const state = {
     merchant: null,
-    wizard: { step: 1, draft: null, files: {} },
+    wizard: { step: 1, draft: null, files: {}, verification: { email: { sent: false, verified: false, target: '', otpType: 'email_change' }, phone: { sent: false, verified: false, target: '', otpType: 'phone_change' } } },
     filters: {
       orders: { status: 'all', q: '' },
       inventory: { q: '', status: 'all' },
@@ -1793,6 +1915,7 @@ console.log("marchent.js v15 loaded");
       const html = await renderer(param);
       if (seq !== renderSeq) return;            // a newer navigation superseded this one
       outlet.innerHTML = html;
+      applyPortalTranslations();
       if (AFTER[route]) AFTER[route](param);
       window.scrollTo(0, silent ? scrollY : 0);
     } catch (err) {
@@ -1804,6 +1927,7 @@ console.log("marchent.js v15 loaded");
       document.getElementById('signOutBtn')?.addEventListener('click', doSignOut);
     }
     renderShellNav();
+    applyPortalTranslations();
   }
 
   function loginHtml() {
@@ -1851,6 +1975,22 @@ console.log("marchent.js v15 loaded");
 
   const isToday = (d, offset) => { const t = new Date(); t.setDate(t.getDate() - (offset || 0)); return localDate(new Date(d)) === localDate(t); };
 
+  function renderKycHealthCard(m) {
+    const pct = kycPercent(m);
+    const offset = (2 * Math.PI * 41 * (100 - pct) / 100).toFixed(2);
+    const meta = KYC_STATUS_META[m.kyc.status] || KYC_STATUS_META.not_started;
+    const pending = m.kyc.status === 'pending_review';
+    const verified = m.kyc.status === 'verified';
+    const rejected = m.kyc.status === 'rejected';
+    const copy = verified ? 'Your submitted documents have been verified.' : pending ? 'Your submitted documents are waiting for the verification team.' : rejected ? 'Review the rejection reason and correct your submitted details.' : 'Complete all required details and documents to start verification.';
+    const route = pending ? 'profile-kyc-review' : verified ? 'profile' : 'kyc-wizard';
+    const action = pending ? 'View verification status' : verified ? 'View verified profile' : rejected ? 'Fix & resubmit' : 'Complete KYC';
+    return '<div class="card panel kyc-health-card"><div class="panel-head"><h3>KYC completion</h3><span class="cell-muted">Account verification</span></div>' +
+      '<div class="kyc-health-body"><div class="kyc-ring" role="img" aria-label="KYC completion ' + pct + ' percent">' +
+      '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="kyc-ring-track" cx="50" cy="50" r="41"></circle><circle class="kyc-ring-value" cx="50" cy="50" r="41" style="stroke-dashoffset:' + offset + '"></circle></svg>' +
+      '<strong>' + pct + '<small>%</small></strong></div><div class="kyc-health-copy"><b>' + esc(meta.label) + '</b><p>' + copy + '</p>' +
+      '<button class="btn btn-outline btn-sm" data-route="' + route + '">' + action + '</button></div></div></div>';
+  }
   PAGES.dashboard = async () => {
     // Orders and products are required: if either fails the router shows the full error page
     // with Retry. Payout and analytics are secondary: if they fail we say so in place instead
@@ -1897,8 +2037,11 @@ console.log("marchent.js v15 loaded");
       <p class="cell-muted" style="font-size:13px;margin:4px 0 10px">${m.kyc.status === 'pending_review' ? 'Our team is verifying your documents. Your products appear on the home page once you are verified.' : 'Complete KYC and get verified. Until then your products do not appear on the home page.'}</p>
       ${m.kyc.status === 'pending_review' ? '' : '<button class="btn btn-primary btn-sm" data-route="profile">Complete KYC</button>'}
     </div>` : '';
+    const warehouseReady = warehouseReadyForHyperlocal(m);
+    const warehouseBanner = !warehouseReady ? '<div class="card warehouse-alert"><b>Warehouse verification required for hyperlocal delivery</b><p>Please verify your warehouse before dispatching hyperlocal orders. Until then, hyperlocal delivery is disabled. All-India courier orders may continue where courier service is available.</p><button class="btn btn-outline btn-sm" data-route="profile">Verify warehouse</button></div>' : '';
     return `
     ${notVerifiedBanner}
+    ${warehouseBanner}
     <div class="page-head">
       <div><h1>Dashboard</h1><p class="page-sub">Welcome back${m && m.ownerName ? ', ' + esc(m.ownerName.split(' ')[0]) : ''}</p></div>
       <div class="page-head-actions">
@@ -1926,6 +2069,7 @@ console.log("marchent.js v15 loaded");
         </div>
       </div>
       <div>
+        ${renderKycHealthCard(m)}
         <div class="card panel">
           <div class="panel-head"><h3>Quick actions</h3></div>
           <div style="display:flex;flex-direction:column;gap:8px">
@@ -2126,8 +2270,8 @@ console.log("marchent.js v15 loaded");
       <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · first review and download the invoice, then choose delivery.</p>
       <form id="dispatchForm">
       <div class="card" style="padding:12px;margin-bottom:12px"><b>Step 1 · Verify invoice</b><p class="cell-muted" style="font-size:12px;margin:6px 0 10px">Open the invoice. On the invoice page tap “Verify invoice” or “Sign manually” until it shows e-Verified, then download / print it.</p><button type="button" class="btn btn-outline" id="openDispatchInvoice">Open invoice · Verify &amp; download</button><label style="display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:13px"><input type="checkbox" name="invoiceConfirm" style="margin-top:3px"> The invoice shows e-Verified and I have downloaded / printed it.</label></div>
-        <label class="radio-card"><input type="radio" name="partner" value="medifinder">
-          <span class="radio-card-body"><b>MediFinder India delivery</b><small>Our own riders pick up the parcel from your shop.</small></span></label>
+        <label class="radio-card${warehouseReadyForHyperlocal(state.merchant) ? '' : ' radio-disabled'}"><input type="radio" name="partner" value="medifinder"${warehouseReadyForHyperlocal(state.merchant) ? '' : ' disabled'}>
+          <span class="radio-card-body"><b>Hyperlocal — MediFinder India delivery</b><small>${warehouseReadyForHyperlocal(state.merchant) ? 'Our own riders pick up from your verified warehouse.' : 'Unavailable until your warehouse is verified and pickup details are complete.'}</small></span></label>
         <label class="radio-card"><input type="radio" name="partner" value="courier" checked>
           <span class="radio-card-body"><b>Automatic Courier Booking</b><small>Choose Auto for the lowest available price, or prefer NimbusPost / Shiprocket. If your preferred courier is unavailable or booking fails, the other provider is tried automatically. AWB and tracking are saved automatically.</small></span></label>
         <label class="field"><span>Courier preference</span><select name="courierPreference"><option value="auto">Automatic — lowest available price</option><option value="nimbuspost">Prefer NimbusPost</option><option value="shiprocket">Prefer Shiprocket</option></select><small class="cell-muted">If your preferred courier is unavailable or booking fails, the other available courier will be tried automatically.</small></label>
@@ -4848,7 +4992,7 @@ console.log("marchent.js v15 loaded");
       try { await DB.saveSettings({ [key]: next }); btn.classList.toggle('on', next); showToast('Preference saved'); }
       catch (err) { console.error(err); showToast('Could not save', 'error'); }
     }));
-    document.getElementById('langSelect')?.addEventListener('change', async (e) => { await DB.saveSettings({ language: e.target.value }); showToast('Language updated'); });
+    document.getElementById('langSelect')?.addEventListener('change', async (e) => { await DB.saveSettings({ language: e.target.value }); applyPortalTranslations(); showToast('Language updated'); render(true); });
     document.getElementById('logoutBtn')?.addEventListener('click', confirmLogout);
     document.getElementById('changePwBtn')?.addEventListener('click', openPasswordSheet);
     document.getElementById('deleteAccBtn')?.addEventListener('click', openDeleteAccountSheet);
@@ -4900,8 +5044,9 @@ console.log("marchent.js v15 loaded");
           const btn = form.querySelector('#kycCorrectionSubmit'); BtnState.start(btn, 'Uploading & submitting…');
           try {
             const url = file ? await uploadKycDoc('correction-' + field, file) : '';
-            await DB.createKycCorrectionTicket(field, value, url, reason);
-            await BtnState.ok(btn, 'Ticket submitted'); sh.close(); showToast('KYC correction sent to Admin'); render(true);
+            const ticketId = await DB.createKycCorrectionTicket(field, value, url, reason);
+            const ticketToken = 'MF-KYC-' + String(ticketId).replace(/-/g, '').slice(0, 8).toUpperCase();
+            await BtnState.ok(btn, 'Ticket submitted'); sh.close(); showToast('Correction submitted. Ticket: ' + ticketToken); render(true);
           } catch (err) {
             console.error(err); BtnState.fail(btn, 'Failed — Retry'); showToast(err.message || 'Could not submit correction', 'error');
           }
@@ -4945,7 +5090,7 @@ console.log("marchent.js v15 loaded");
   }
 
   const KYC_STATUS_META = {
-    not_started: { dot: '🔴', label: 'Verification Required' },
+    not_started: { dot: '🔴', label: 'Unverified' },
     in_progress: { dot: '🟠', label: 'Verification In Progress' },
     pending_review: { dot: '🟠', label: 'Verification Pending' },
     verified: { dot: '🟢', label: 'Verified Merchant' },
@@ -4971,7 +5116,7 @@ console.log("marchent.js v15 loaded");
         <div class="kyc-progress-head"><h3>KYC Verification</h3><span class="kyc-progress-pct">${pct}%</span></div>
         <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
         <p style="font-size:12.5px;color:var(--ink-500);margin-top:8px">Submitted on ${fmtDate(m.kyc.submittedOn)}. Our team is reviewing your documents — this usually takes 1–2 business days.</p>
-        <button class="btn btn-outline" data-route="profile-kyc-review">View submitted information</button>
+        <button class="btn btn-outline" data-route="profile-kyc-review">View verification status</button>
       </div>`;
     } else if (m.kyc.status === 'rejected') {
       kycCard = `<div class="card kyc-card">
@@ -4993,7 +5138,7 @@ console.log("marchent.js v15 loaded");
       <div class="card kyc-card"><div class="kyc-progress-head"><h3>Verified KYC</h3><span class="pill pill-green">Verified</span></div>
         <p class="cell-muted" style="font-size:12.5px;margin:7px 0 10px">If any submitted detail or document is incorrect, request an Admin-reviewed correction. Your verified information stays locked until approval.</p>
         <button class="btn btn-outline" data-profile-action="kyc-correction">Request KYC correction</button>
-        ${kycCorrectionTickets.length ? `<div class="review-block" style="margin-top:12px"><h4>Correction requests</h4>${kycCorrectionTickets.map(t=>`<div class="review-row"><span>${esc(t.field_label)}<div class="cell-muted" style="font-size:11px">${fmtDate(t.created_at)} · ${esc(t.reason)}</div></span><span class="pill ${t.status==='approved'?'pill-green':t.status==='rejected'?'pill-red':'pill-amber'}">${esc(t.status)}</span></div>${t.admin_note?`<p class="cell-muted" style="font-size:12px">Admin: ${esc(t.admin_note)}</p>`:''}`).join('')}</div>` : ''}
+        ${kycCorrectionTickets.length ? `<div class="review-block" style="margin-top:12px"><h4>Correction requests</h4>${kycCorrectionTickets.map(t=>`<div class="review-row"><span>${esc(t.field_label)}<div class="cell-muted" style="font-size:11px">Ticket: ${esc(t.ticket_code || ('MF-KYC-' + String(t.id).replace(/-/g,'').slice(0,8).toUpperCase()))} · ${fmtDate(t.created_at)} · ${esc(t.reason)}</div></span><span class="pill ${t.status==='approved'?'pill-green':t.status==='rejected'?'pill-red':'pill-amber'}">${esc(t.status)}</span></div>${t.admin_note?`<p class="cell-muted" style="font-size:12px">Admin: ${esc(t.admin_note)}</p>`:''}`).join('')}</div>` : ''}
       </div>` : '';
     const businessRows = [['store', 'store', 'Store Information'], ['address', 'pin', 'Business Address'], ['license', 'doc2', 'Documents'], ['identity', 'user', 'Identity'], ['bank', 'bank', 'Bank & Payment']].map(([key, ic, label]) => `
       <div class="profile-row card${locked ? ' locked' : ''}" ${locked ? '' : `data-route="kyc-detail" data-param="${key}"`}>
@@ -5151,7 +5296,7 @@ console.log("marchent.js v15 loaded");
   function openLanguageSheet() {
     const cur = loadSettings().language;
     openSheet('Language', `<div>${['English', 'Bengali', 'Hindi'].map(l => `<label class="radio-card"><input type="radio" name="lang" value="${l}"${l === cur ? ' checked' : ''}><span class="radio-card-body"><b>${l}</b></span></label>`).join('')}</div>`, {
-      onOpen: (sh) => sh.el.addEventListener('change', async (e) => { await DB.saveSettings({ language: e.target.value }); sh.close(); showToast('Language updated'); render(true); })
+      onOpen: (sh) => sh.el.addEventListener('change', async (e) => { await DB.saveSettings({ language: e.target.value }); sh.close(); applyPortalTranslations(); showToast('Language updated'); render(true); })
     });
   }
   AFTER.profile = () => {
@@ -5231,6 +5376,9 @@ console.log("marchent.js v15 loaded");
   PAGES['kyc-detail'] = async (section) => {
     const m = await DB.getMerchant();
     if (!KYC_SECTION_LABEL[section]) return emptyBlock('doc2', 'Not found', 'This section does not exist.');
+    if (m.kyc.status !== 'verified' || !hasKycSubmission(m)) {
+      return emptyBlock('lock', 'KYC details are locked', 'Submitted KYC information is available here only after successful verification.', '<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>');
+    }
     const fields = kycSectionFields(m, section);
     return `
     <button class="detail-back" data-route="profile">${icon('chevronL')}<span>Back to profile</span></button>
@@ -5267,17 +5415,42 @@ console.log("marchent.js v15 loaded");
 
   PAGES['profile-kyc-review'] = async () => {
     const m = await DB.getMerchant();
-    return `
-    <button class="detail-back" data-route="profile">${icon('chevronL')}<span>Back to profile</span></button>
-    <div class="card detail-card">
-      <div class="detail-status"><span class="pill pill-amber">Pending admin verification</span></div>
-      <h2 style="font-size:17px;margin-bottom:6px">Submitted information</h2>
-      <p style="font-size:13px;color:var(--ink-500);margin-bottom:14px">Your details are locked while under review. You cannot edit, replace documents, or change bank details until a decision is made.</p>
-      ${['store', 'address', 'license', 'identity', 'bank'].map(sec => `
-        <div class="review-block"><h4>${KYC_SECTION_LABEL[sec]}</h4>
-        ${kycSectionFields(m, sec).map(([l, v, isDoc]) => `<div class="review-row"><span>${l}</span><span>${isDoc ? docView(v) : esc(v)}</span></div>`).join('')}
-        </div>`).join('')}
-    </div>`;
+    if (!hasKycSubmission(m)) {
+      return emptyBlock('lock', 'Unverified — no complete submission', 'Your KYC is not submitted or required information is missing. Complete every required field and upload every required document before verification can begin.', '<button class="btn btn-primary btn-sm" data-route="kyc-wizard">Complete KYC</button>');
+    }
+    const statusLabel = (KYC_STATUS_META[m.kyc.status] || KYC_STATUS_META.not_started).label;
+    const doc = (url, label) => url ? '<a class="kyc-doc-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label || 'View document') + '</a>' : '<span class="cell-muted">Not uploaded</span>';
+    const rows = [
+      ['Shop name',m.shopName],['Owner name',m.ownerName],['Email',m.email],['Mobile',m.phone],['Business category',m.category],['About shop',m.about],
+      ['Shop address',m.address && m.address.fullAddress],['City',m.address && m.address.city],['District',m.address && m.address.district],
+      ['State',m.address && m.address.state],['PIN code',m.address && m.address.pincode],['Shop GPS',m.address && m.address.gps],
+      ['Warehouse name',m.warehouse && m.warehouse.warehouseName],['Warehouse status',m.warehouse && m.warehouse.status],
+      ['Warehouse address',m.warehouse && m.warehouse.address],['Warehouse city',m.warehouse && m.warehouse.city],
+      ['Warehouse district',m.warehouse && m.warehouse.district],['Warehouse state',m.warehouse && m.warehouse.state],
+      ['Warehouse PIN',m.warehouse && m.warehouse.pincode],['Warehouse proof',doc(m.warehouse && m.warehouse.proof,'View warehouse proof')],
+      ['Identity type',m.identity && m.identity.idType],['Identity number',m.identity && m.identity.idNumber],
+      ['Identity document',doc(m.identity && m.identity.doc,'View identity document')],
+      ['Business proof type',m.docs && m.docs.business && m.docs.business.type],
+      ['Business proof',doc(m.docs && m.docs.business && m.docs.business.doc,'View business proof')],
+      ['Drug licence number',m.license && m.license.number],['Drug licence expiry',m.license && m.license.expiry ? fmtDate(m.license.expiry) : '—'],
+      ['Drug licence document',doc(m.license && m.license.doc,'View drug licence')],
+      ['Pharmacist name',m.pharmacistName],['Pharmacist registration',m.docs && m.docs.pharmacist && m.docs.pharmacist.number],
+      ['Pharmacist proof',doc(m.docs && m.docs.pharmacist && m.docs.pharmacist.doc,'View pharmacist proof')],
+      ['Proprietor PAN',m.proprietorPan],['Proprietor PAN proof',doc(m.proprietorPanDoc,'View PAN proof')],
+      ['GSTIN',m.docs && m.docs.gst && m.docs.gst.number],['GST certificate',doc(m.docs && m.docs.gst && m.docs.gst.doc,'View GST certificate')],
+      ['Trade licence number',m.docs && m.docs.trade && m.docs.trade.number],['Trade licence proof',doc(m.docs && m.docs.trade && m.docs.trade.doc,'View trade licence')],
+      ['FSSAI number',m.docs && m.docs.fssai && m.docs.fssai.number],['FSSAI expiry',m.docs && m.docs.fssai && m.docs.fssai.expiry],
+      ['FSSAI proof',doc(m.docs && m.docs.fssai && m.docs.fssai.doc,'View FSSAI document')],
+      ['Additional permit number',m.docs && m.docs.extra && m.docs.extra.number],['Additional permit proof',doc(m.docs && m.docs.extra && m.docs.extra.doc,'View permit document')],
+      ['Bank account holder',m.bank && m.bank.accountHolder],['Bank account',m.bank && m.bank.accountNumber],['IFSC',m.bank && m.bank.ifsc],['UPI',m.bank && m.bank.upi],
+      ['Bank proof',doc(m.bank && m.bank.doc,'View bank proof')],['Receipt signature',doc(m.signature,'View signature')]
+    ];
+    return '<div class="page-head"><div><h1>KYC verification status</h1><p class="page-sub">Your submitted details and review progress.</p></div><span class="pill ' + (m.kyc.status === 'verified' ? 'pill-green' : m.kyc.status === 'rejected' ? 'pill-red' : 'pill-amber') + '">' + esc(statusLabel) + '</span></div>' +
+      '<div class="card panel"><div class="panel-head"><h3>Application status</h3><span class="cell-muted">' + esc(fmtDate(m.kyc.submittedOn)) + '</span></div>' +
+      (m.kyc.rejectionReason ? '<div class="rejection-note">' + esc(m.kyc.rejectionReason) + '</div>' : '') +
+      '<div class="kyc-submitted-grid">' + rows.map(r => '<div class="kyc-submitted-row"><span>' + esc(r[0]) + '</span><b>' + (String(r[1] || '').startsWith('<a ') || String(r[1] || '').startsWith('<span') ? r[1] : esc(r[1] || '—')) + '</b></div>').join('') + '</div>' +
+      '<div class="modal-actions"><button class="btn btn-outline" data-route="profile">Back to profile</button>' +
+      (['rejected','in_progress'].includes(m.kyc.status) ? '<button class="btn btn-primary" data-route="kyc-wizard">Complete missing details / resubmit</button>' : '') + '</div></div>';
   };
 
   const WIZARD_STEPS = [
@@ -5292,9 +5465,29 @@ console.log("marchent.js v15 loaded");
 
   function ensureWizardDraft(m) {
     if (!state.wizard.draft) {
-      state.wizard.draft = {
-        shopName: m.shopName || '', ownerName: m.ownerName || '', phone: m.phone || '', category: m.category || '', about: m.about || '',
-        address: { ...m.address }, warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false, ...(m.warehouse || {}) }, license: { ...m.license }, docs: JSON.parse(JSON.stringify(m.docs || { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} })), identity: { ...m.identity }, bank: { ...m.bank }, signature: m.signature || ''
+      // Only a rejected, previously submitted application may be prefilled for correction.
+      // Signup/profile metadata must never appear as a submitted KYC preview.
+      const keepSubmittedValues = hasKycSubmission(m) && ['rejected','in_progress'].includes(m.kyc.status);
+      const blankAddress = { fullAddress: '', city: '', district: '', state: '', pincode: '', gps: '', lat: null, lng: null };
+      const blankDocs = { business: { type: '', doc: '' }, gst: { number: '', doc: '' }, trade: { number: '', doc: '' }, fssai: { number: '', expiry: '', doc: '' }, pharmacist: { number: '', doc: '' }, invoice: { brand: '', doc: '' }, extra: { number: '', doc: '' } };
+      state.wizard.draft = keepSubmittedValues ? {
+        shopName: m.shopName || '', ownerName: m.ownerName || '', email: m.email || '', phone: m.phone || '', category: m.category || '', about: m.about || '',
+        address: { ...blankAddress, ...(m.address || {}) },
+        warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false, ...(m.warehouse || {}) },
+        license: { number: '', expiry: '', doc: '', ...(m.license || {}) },
+        docs: JSON.parse(JSON.stringify(m.docs || blankDocs)),
+        identity: { idType: '', idNumber: '', doc: '', ...(m.identity || {}) },
+        bank: { accountHolder: '', accountNumber: '', ifsc: '', upi: '', doc: '', ...(m.bank || {}) },
+        signature: m.signature || ''
+      } : {
+        shopName: '', ownerName: '', email: m.email || '', phone: m.phone || '', category: '', about: '',
+        address: blankAddress,
+        warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false, proof: '' },
+        license: { number: '', expiry: '', doc: '' },
+        docs: JSON.parse(JSON.stringify(blankDocs)),
+        identity: { idType: '', idNumber: '', doc: '' },
+        bank: { accountHolder: '', accountNumber: '', ifsc: '', upi: '', doc: '' },
+        signature: ''
       };
       state.wizard.files = {};
       const idx = WIZARD_STEPS.findIndex(s => s.key !== 'review' && !stepComplete(s.key, state.wizard.draft));
@@ -5310,6 +5503,7 @@ console.log("marchent.js v15 loaded");
     }
     if (m.kyc.status === 'pending_review') return emptyBlock('lock', 'Under review', 'Your details are locked while our team reviews them.', `<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>`);
     ensureWizardDraft(m);
+    await initializeKycContactVerification(state.wizard.draft);
     return renderWizardShell();
   };
 
@@ -5335,7 +5529,24 @@ console.log("marchent.js v15 loaded");
         <label class="field"><span>Shop name*</span><input type="text" name="shopName" value="${esc(d.shopName)}" required></label>
         <label class="field"><span>Owner name*</span><input type="text" name="ownerName" value="${esc(d.ownerName)}" required></label>
       </div>
-      <label class="field"><span>Phone number*</span><input type="tel" name="phone" value="${esc(d.phone || '')}" required inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10-digit mobile number"></label>
+      <div class="form-row two">
+        <label class="field"><span>Email address*</span><input type="email" name="email" value="${esc(d.email || '')}" required maxlength="254" autocomplete="email" placeholder="name@example.com">
+          <span class="field-hint ${contactVerificationReady('email', d.email) ? 'kyc-verified-hint' : ''}" id="emailVerifyState">${contactVerificationReady('email', d.email) ? '✓ Email verified' : 'Verify ownership with a 6-digit OTP.'}</span>
+        </label>
+        <label class="field"><span>Mobile number*</span><input type="tel" name="phone" value="${esc(d.phone || '')}" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel-national">
+          <span class="field-hint ${contactVerificationReady('phone', d.phone) ? 'kyc-verified-hint' : ''}" id="phoneVerifyState">${contactVerificationReady('phone', d.phone) ? '✓ Mobile verified' : 'Verify ownership with a 6-digit OTP.'}</span>
+        </label>
+      </div>
+      <div class="kyc-otp-grid">
+        <div class="kyc-otp-panel">
+          <button type="button" class="btn btn-outline btn-sm" id="sendEmailOtp">${state.wizard.verification.email.verified && contactVerificationReady('email', d.email) ? 'Email verified' : 'Send email OTP'}</button>
+          ${state.wizard.verification.email.sent ? '<div class="kyc-otp-entry"><input type="text" name="emailOtp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit email OTP" autocomplete="one-time-code"><button type="button" class="btn btn-primary btn-sm" id="verifyEmailOtp">Verify</button></div>' : ''}
+        </div>
+        <div class="kyc-otp-panel">
+          <button type="button" class="btn btn-outline btn-sm" id="sendPhoneOtp">${state.wizard.verification.phone.verified && contactVerificationReady('phone', d.phone) ? 'Mobile verified' : 'Send SMS OTP'}</button>
+          ${state.wizard.verification.phone.sent ? '<div class="kyc-otp-entry"><input type="text" name="phoneOtp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit SMS OTP" autocomplete="one-time-code"><button type="button" class="btn btn-primary btn-sm" id="verifyPhoneOtp">Verify</button></div>' : ''}
+        </div>
+      </div>
       <label class="field"><span>Business category*</span>
         <select name="category" required><option value="">Select…</option>${BUSINESS_CATEGORIES.map(c => c.label).concat(d.category && !BUSINESS_CATEGORIES.some(c => c.label === d.category) ? [d.category] : []).map(c => `<option${d.category === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
         <span class="field-hint">The documents you upload next depend on this category.</span>
@@ -5410,29 +5621,29 @@ console.log("marchent.js v15 loaded");
         ${up('Approval document', 'docExtra', 'extra', (dc.extra || {}).doc, false)}` : ''}
         ${c.fssai ? `
         <h4 style="margin:14px 0 8px">FSSAI</h4>
-        <label class="field"><span>FSSAI registration / licence number*</span><input type="text" name="fssaiNo" value="${esc(dc.fssai.number || '')}" required inputmode="numeric" pattern="[0-9]{14}" maxlength="14" title="14 digits"></label>
+        <label class="field"><span>FSSAI registration / licence number*</span><input type="text" name="fssaiNo" value="${esc(dc.fssai.number || '')}" required inputmode="numeric" pattern="[0-9]{14}" minlength="14" maxlength="14" title="14 digits"></label>
         <label class="field"><span>FSSAI expiry date*</span><input type="date" name="fssaiExpiry" required value="${dc.fssai.expiry ? String(dc.fssai.expiry).slice(0, 10) : ''}"></label>
         ${up('FSSAI certificate', 'docFssai', 'fssai', dc.fssai.doc, true)}` : ''}
         <h4 style="margin:14px 0 8px">GST &amp; Trade Licence <span class="field-hint">(if applicable)</span></h4>
-        <label class="field"><span>GSTIN <span class="field-hint">(optional)</span></span><input type="text" name="gstin" value="${esc(dc.gst.number || '')}" maxlength="15" style="text-transform:uppercase" pattern="[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z]Z[0-9A-Za-z]" title="15-character GSTIN"></label>
+        <label class="field"><span>GSTIN <span class="field-hint">(optional)</span></span><input type="text" name="gstin" value="${esc(dc.gst.number || '')}" maxlength="15" minlength="15" autocomplete="off" spellcheck="false" style="text-transform:uppercase" pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]" title="Valid 15-character GSTIN, e.g. 22ABCDE1234F1Z5"></label>
         ${up('GST certificate', 'docGst', 'gst', dc.gst.doc, false)}
         <label class="field"><span>Trade licence number <span class="field-hint">(optional)</span></span><input type="text" name="tradeNo" value="${esc(dc.trade.number || '')}"></label>
         ${up('Trade licence document', 'docTrade', 'trade', dc.trade.doc, false)}`;
     }
     else if (s.key === 'identity') inner = `
       <label class="field"><span>ID type*</span>
-        <select name="idType" required>${['Aadhaar', 'PAN', 'Voter ID', 'Passport'].map(t => `<option${d.identity.idType === t ? ' selected' : ''}>${t}</option>`).join('')}</select>
+        <select name="idType" required><option value="">Select ID type…</option>${['Aadhaar', 'PAN', 'Voter ID', 'Passport'].map(t => `<option value="${t}"${d.identity.idType === t ? ' selected' : ''}>${t}</option>`).join('')}</select>
       </label>
-      <label class="field"><span>ID number*</span><input type="text" name="idNumber" value="${esc(d.identity.idNumber)}" required></label>
+      <label class="field"><span>ID number*</span><input type="text" name="idNumber" value="${esc(d.identity.idNumber)}" required autocomplete="off" spellcheck="false" maxlength="${d.identity.idType === 'Aadhaar' ? 12 : d.identity.idType === 'Voter ID' ? 10 : d.identity.idType === 'PAN' ? 10 : 8}" pattern="${d.identity.idType === 'Aadhaar' ? '[2-9][0-9]{11}' : d.identity.idType === 'PAN' ? '[A-Z]{5}[0-9]{4}[A-Z]' : d.identity.idType === 'Voter ID' ? '[A-Z]{3}[0-9]{7}' : '[A-Z][0-9]{7}'}" placeholder="${d.identity.idType === 'Aadhaar' ? '12-digit Aadhaar number' : d.identity.idType === 'PAN' ? 'ABCDE1234F' : d.identity.idType === 'Voter ID' ? 'ABC1234567' : 'A1234567'}" style="text-transform:uppercase"></label>
       <label class="field"><span>ID document*</span><input type="file" name="doc" accept="image/*,.pdf"${d.identity.doc || state.wizard.files.identity ? '' : ' required'}>${fileHint(d.identity.doc, 'identity')}</label>
-      <label class="field"><span>Signature image <span class="field-hint">(optional)</span></span><input type="file" name="signature" accept="image/png,image/jpeg,image/webp">
-        <span class="field-hint">${state.wizard.files.signature ? 'Selected: ' + esc(state.wizard.files.signature.name) : d.signature ? 'Already added — choose a file only to replace it.' : 'Printed on your order receipts. Sign on white paper, take a clear photo and upload it. You can add or change it later from Profile.'}</span>
+      <label class="field"><span>Receipt signature*</span><input type="file" name="signature" accept="image/png,image/jpeg,image/webp"${d.signature || state.wizard.files.signature ? '' : ' required'}>
+        <span class="field-hint">${state.wizard.files.signature ? 'Selected: ' + esc(state.wizard.files.signature.name) : d.signature ? 'Previously submitted signature attached.' : 'Required: sign on white paper, take a clear photo and upload it.'}</span>
       </label>`;
     else if (s.key === 'bank') inner = `
       <p class="cell-muted" style="font-size:12.5px;margin-bottom:12px">Account holder: <b>${esc(d.ownerName || 'owner name')}</b> — must match your bank passbook.</p>
       <div class="form-row two">
-        <label class="field"><span>Account number*</span><input type="text" name="accountNumber" value="${esc(d.bank.accountNumber)}" required inputmode="numeric" pattern="[0-9]{9,18}" title="9–18 digits"></label>
-        <label class="field"><span>IFSC*</span><input type="text" name="ifsc" value="${esc(d.bank.ifsc)}" required pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" title="e.g. SBIN0004521" style="text-transform:uppercase"></label>
+        <label class="field"><span>Account number*</span><input type="text" name="accountNumber" value="${esc(d.bank.accountNumber)}" required inputmode="numeric" pattern="[0-9]{9,18}" minlength="9" maxlength="18" title="9–18 digits" autocomplete="off"></label>
+        <label class="field"><span>IFSC*</span><input type="text" name="ifsc" value="${esc(d.bank.ifsc)}" required pattern="[A-Z]{4}0[A-Z0-9]{6}" maxlength="11" title="e.g. SBIN0004521" autocomplete="off" style="text-transform:uppercase"></label>
       </div>
       <label class="field"><span>UPI ID <span class="field-hint">(optional)</span></span><input type="text" name="upi" value="${esc(d.bank.upi || '')}"></label>
       <label class="field"><span>Bank document*</span><input type="file" name="doc" accept="image/*,.pdf"${d.bank.doc || state.wizard.files.bank ? '' : ' required'}>${fileHint(d.bank.doc, 'bank')}</label>`;
@@ -5455,6 +5666,8 @@ console.log("marchent.js v15 loaded");
       <div class="review-block"><h4>Store Information</h4>
         <div class="review-row"><span>Shop name</span><span>${esc(d.shopName)}</span></div>
         <div class="review-row"><span>Owner name</span><span>${esc(d.ownerName)}</span></div>
+        <div class="review-row"><span>Email</span><span>${esc(d.email)} · ${contactVerificationReady('email', d.email) ? 'Verified' : 'Not verified'}</span></div>
+        <div class="review-row"><span>Mobile</span><span>${esc(d.phone)} · ${contactVerificationReady('phone', d.phone) ? 'Verified' : 'Not verified'}</span></div>
         <div class="review-row"><span>Category</span><span>${esc(d.category)}</span></div>
       </div>
       <div class="review-block"><h4>Address</h4>
@@ -5488,9 +5701,120 @@ console.log("marchent.js v15 loaded");
   }
 
   function validateIdNumber(type, num) {
-    const n = String(num || '').replace(/\s+/g, '').toUpperCase();
-    const rules = { Aadhaar: [/^[2-9][0-9]{11}$/, 'Aadhaar must be 12 digits'], PAN: [/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'PAN must look like ABCDE1234F'], 'Voter ID': [/^[A-Z]{3}[0-9]{7}$/, 'Voter ID must look like ABC1234567'], Passport: [/^[A-Z][0-9]{7}$/, 'Passport must look like A1234567'] };
-    const r = rules[type]; return r && !r[0].test(n) ? r[1] : '';
+    const raw = String(num || '').replace(/\s+/g, '');
+    const n = type === 'Aadhaar' ? raw : raw.toUpperCase();
+    const rules = {
+      Aadhaar: [/^[2-9][0-9]{11}$/, 'Aadhaar must contain exactly 12 digits'],
+      PAN: [/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'PAN must match ABCDE1234F'],
+      'Voter ID': [/^[A-Z]{3}[0-9]{7}$/, 'Voter ID must contain 3 letters followed by 7 digits'],
+      Passport: [/^[A-Z][0-9]{7}$/, 'Passport must match A1234567']
+    };
+    const r = rules[type]; return !r ? 'Select a valid ID type' : (!r[0].test(n) ? r[1] : '');
+  }
+  function contactVerificationReady(kind, value) {
+    const v = state.wizard.verification && state.wizard.verification[kind];
+    const target = kind === 'email' ? String(value || '').trim().toLowerCase() : '+91' + String(value || '').replace(/\D/g, '').slice(-10);
+    return !!(v && v.verified && v.target === target);
+  }
+  async function initializeKycContactVerification(draft) {
+    const { data, error } = await sb.auth.getUser();
+    if (error) throw error;
+    const u = data && data.user;
+    if (!u) throw new Error('Please sign in again before completing KYC.');
+    if (!draft.email) draft.email = String(u.email || '').toLowerCase();
+    draft.phone = String(draft.phone || u.phone || '').replace(/\D/g, '').slice(-10);
+    draft.email = String(draft.email || u.email || '').trim().toLowerCase();
+    const emailTarget = String(draft.email || '').trim().toLowerCase();
+    const phoneTarget = '+91' + String(draft.phone || '').replace(/\D/g, '').slice(-10);
+    const prevEmail = state.wizard.verification.email || {};
+    const prevPhone = state.wizard.verification.phone || {};
+    state.wizard.verification.email = {
+      sent: prevEmail.target === emailTarget && !!prevEmail.sent,
+      verified: !!(u.email_confirmed_at && String(u.email || '').toLowerCase() === emailTarget),
+      target: emailTarget, otpType: prevEmail.target === emailTarget ? (prevEmail.otpType || 'email_change') : 'email_change'
+    };
+    state.wizard.verification.phone = {
+      sent: prevPhone.target === phoneTarget && !!prevPhone.sent,
+      verified: !!(u.phone_confirmed_at && String(u.phone || '') === phoneTarget),
+      target: phoneTarget, otpType: 'phone_change'
+    };
+  }
+  async function sendKycContactOtp(kind) {
+    saveStepIntoDraftSilently();
+    const d = state.wizard.draft;
+    const v = state.wizard.verification[kind];
+    if (kind === 'email') {
+      const email = String(d.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address first.');
+      const { data, error } = await sb.auth.getUser();
+      if (error) throw error;
+      const user = data.user;
+      if (user && user.email_confirmed_at && String(user.email || '').toLowerCase() === email) {
+        Object.assign(v, { sent: false, verified: true, target: email });
+        return 'This email is already verified in your Medifinder account.';
+      }
+      if (user && String(user.email || '').toLowerCase() === email && !user.email_confirmed_at) {
+        const { error: resendError } = await sb.auth.resend({ type: 'signup', email });
+        if (resendError) throw resendError;
+        Object.assign(v, { sent: true, verified: false, target: email, otpType: 'signup' });
+      } else if (v.sent && v.target === email && v.otpType === 'email_change') {
+        const { error: resendError } = await sb.auth.resend({ type: 'email_change', email });
+        if (resendError) throw resendError;
+      } else {
+        const { error: updateError } = await sb.auth.updateUser({ email });
+        if (updateError) {
+          const { error: resendError } = await sb.auth.resend({ type: 'email_change', email });
+          if (resendError) throw updateError;
+        }
+        Object.assign(v, { sent: true, verified: false, target: email, otpType: 'email_change' });
+      }
+      return 'Email verification code sent. Check your inbox and spam folder.';
+    }
+    const phone = String(d.phone || '').replace(/\D/g, '');
+    if (!/^[6-9][0-9]{9}$/.test(phone)) throw new Error('Enter a valid 10-digit Indian mobile number.');
+    const target = '+91' + phone;
+    const { data, error } = await sb.auth.getUser();
+    if (error) throw error;
+    const user = data.user;
+    if (user && user.phone_confirmed_at && String(user.phone || '') === target) {
+      Object.assign(v, { sent: false, verified: true, target });
+      return 'This mobile number is already verified in your Medifinder account.';
+    }
+    if (user && String(user.phone || '') === target && !user.phone_confirmed_at) {
+      const { error: resendError } = await sb.auth.resend({ type: 'phone_change', phone: target });
+      if (resendError) throw resendError;
+    } else if (v.sent && v.target === target) {
+      const { error: resendError } = await sb.auth.resend({ type: 'phone_change', phone: target });
+      if (resendError) throw resendError;
+    } else {
+      const { error: updateError } = await sb.auth.updateUser({ phone: target });
+      if (updateError) throw updateError;
+    }
+    Object.assign(v, { sent: true, verified: false, target, otpType: 'phone_change' });
+    return 'SMS verification code sent to +91 ' + phone + '.';
+  }
+  async function verifyKycContactOtp(kind) {
+    const form = document.getElementById('wizardForm');
+    const code = String(form && form.querySelector('[name="' + kind + 'Otp"]')?.value || '').replace(/\D/g, '');
+    if (!/^[0-9]{6}$/.test(code)) throw new Error('Enter the 6-digit OTP.');
+    const v = state.wizard.verification[kind];
+    if (!v || !v.sent || !v.target) throw new Error('Send a new OTP first.');
+    const args = kind === 'email'
+      ? { email: v.target, token: code, type: v.otpType }
+      : { phone: v.target, token: code, type: v.otpType };
+    const { data, error } = await sb.auth.verifyOtp(args);
+    if (error) throw error;
+    const user = data && data.user;
+    if (!user) throw new Error('OTP was accepted but the verified account could not be confirmed. Please sign in again.');
+    if (kind === 'email') {
+      if (!user.email_confirmed_at || String(user.email || '').toLowerCase() !== v.target) throw new Error('Email verification is not complete for this address.');
+      state.wizard.draft.email = v.target;
+    } else {
+      if (!user.phone_confirmed_at || String(user.phone || '') !== v.target) throw new Error('Mobile verification is not complete for this number.');
+      state.wizard.draft.phone = v.target.slice(-10);
+    }
+    Object.assign(v, { sent: false, verified: true });
+    return kind === 'email' ? 'Email verified successfully.' : 'Mobile number verified successfully.';
   }
   function saveStepIntoDraft(step, d) {
     const form = document.getElementById('wizardForm');
@@ -5499,7 +5823,7 @@ console.log("marchent.js v15 loaded");
     const fd = new FormData(form);
     const s = WIZARD_STEPS[step].key;
     const file = fd.get('doc') && fd.get('doc').size ? fd.get('doc') : null;
-    if (s === 'store') { d.shopName = fd.get('shopName').trim(); d.ownerName = fd.get('ownerName').trim(); d.category = fd.get('category'); d.about = fd.get('about'); }
+    if (s === 'store') { d.shopName = fd.get('shopName').trim(); d.ownerName = fd.get('ownerName').trim(); d.email = String(fd.get('email') || '').trim().toLowerCase(); d.phone = String(fd.get('phone') || '').replace(/\D/g, ''); d.category = fd.get('category'); d.about = fd.get('about'); }
     else if (s === 'address') { d.address = { ...d.address, fullAddress: fd.get('fullAddress').trim(), city: fd.get('city').trim(), district: fd.get('district').trim(), state: fd.get('state').trim(), pincode: fd.get('pincode').trim(), gps: fd.get('gps').trim() }; }
     else if (s === 'warehouse') {
       const same = fd.get('sameAsShop') === 'on';
@@ -5637,9 +5961,64 @@ console.log("marchent.js v15 loaded");
     document.getElementById('wizardNext')?.addEventListener('click', async (e) => {
       const nb = e.currentTarget;
       if (!saveStepIntoDraft(state.wizard.step, state.wizard.draft)) return;
+      const currentStep = WIZARD_STEPS[state.wizard.step];
+      if (!stepComplete(currentStep.key, state.wizard.draft)) {
+        showToast(currentStep.key === 'store' ? 'Verify your email and mobile OTP before continuing.' : 'Complete all required fields and uploads in this section.', 'error');
+        return;
+      }
       BtnState.start(nb, 'Saving…'); await BtnState.ok(nb, 'Saved', 350);
       state.wizard.step += 1; redraw();
     });
+    const kycForm = document.getElementById('wizardForm');
+    if (kycForm) {
+      const fmt = (el) => {
+        if (el.name === 'idNumber') {
+          const kind = kycForm.querySelector('[name="idType"]')?.value;
+          el.value = kind === 'Aadhaar' ? el.value.replace(/\D/g, '').slice(0, 12) : el.value.replace(/\s+/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, kind === 'Voter ID' || kind === 'PAN' ? 10 : 8);
+        } else if (['gstin','ifsc','tradeNo','pharmNo'].includes(el.name)) el.value = el.value.toUpperCase().replace(/\s+/g, '').replace(/[^A-Z0-9]/g, '').slice(0, el.name === 'gstin' ? 15 : el.name === 'ifsc' ? 11 : 40);
+        else if (el.name === 'fssaiNo') el.value = el.value.replace(/\D/g, '').slice(0, 14);
+        else if (el.name === 'phone') el.value = el.value.replace(/\D/g, '').slice(-10);
+        else if (el.name === 'email') el.value = el.value.trim().toLowerCase();
+        else if (el.name === 'accountNumber') el.value = el.value.replace(/\D/g, '').slice(0, 18);
+      };
+      kycForm.addEventListener('input', (ev) => {
+        const el = ev.target;
+        if (!el || !el.name) return;
+        fmt(el);
+        if (el.name === 'email' || el.name === 'phone') {
+          const kind = el.name;
+          const target = kind === 'email' ? el.value.trim().toLowerCase() : '+91' + el.value.replace(/\D/g, '').slice(-10);
+          if (state.wizard.verification[kind].target !== target) {
+            Object.assign(state.wizard.verification[kind], { verified: false, sent: false, target });
+            const hint = document.getElementById(kind + 'VerifyState');
+            if (hint) { hint.textContent = 'Verify the updated contact with a new OTP.'; hint.classList.remove('kyc-verified-hint'); }
+          }
+        }
+      });
+      kycForm.querySelector('[name="idType"]')?.addEventListener('change', () => {
+        const id = kycForm.querySelector('[name="idNumber"]');
+        if (id) { id.value = ''; id.maxLength = kycForm.querySelector('[name="idType"]').value === 'Aadhaar' ? 12 : 10; id.placeholder = kycForm.querySelector('[name="idType"]').value === 'Aadhaar' ? '12-digit Aadhaar number' : kycForm.querySelector('[name="idType"]').value === 'PAN' ? 'ABCDE1234F' : kycForm.querySelector('[name="idType"]').value === 'Voter ID' ? 'ABC1234567' : 'A1234567'; id.pattern = kycForm.querySelector('[name="idType"]').value === 'Aadhaar' ? '[2-9][0-9]{11}' : kycForm.querySelector('[name="idType"]').value === 'PAN' ? '[A-Z]{5}[0-9]{4}[A-Z]' : kycForm.querySelector('[name="idType"]').value === 'Voter ID' ? '[A-Z]{3}[0-9]{7}' : '[A-Z][0-9]{7}'; }
+      });
+    }
+    const otpAction = async (kind, verify) => {
+      const btn = document.getElementById((verify ? 'verify' : 'send') + (kind === 'email' ? 'Email' : 'Phone') + 'Otp');
+      if (!btn) return;
+      BtnState.start(btn, verify ? 'Verifying…' : 'Sending OTP…');
+      try {
+        const msg = verify ? await verifyKycContactOtp(kind) : await sendKycContactOtp(kind);
+        if (verify) { showToast(msg); }
+        else showToast(msg);
+        redraw();
+      } catch (err) {
+        console.error('KYC OTP ERROR:', err);
+        BtnState.fail(btn, verify ? 'Verification failed — Retry' : 'OTP failed — Retry');
+        showToast(err.message || 'Could not complete OTP verification', 'error');
+      }
+    };
+    document.getElementById('sendEmailOtp')?.addEventListener('click', () => otpAction('email', false));
+    document.getElementById('sendPhoneOtp')?.addEventListener('click', () => otpAction('phone', false));
+    document.getElementById('verifyEmailOtp')?.addEventListener('click', () => otpAction('email', true));
+    document.getElementById('verifyPhoneOtp')?.addEventListener('click', () => otpAction('phone', true));
     const sameShop = document.querySelector('#wizardForm [name="sameAsShop"]');
     const warehouseFields = [
       ['warehouseAddress', 'fullAddress'], ['warehouseCity', 'city'],
@@ -5706,7 +6085,7 @@ console.log("marchent.js v15 loaded");
     const form = document.getElementById('wizardForm'); if (!form || form.reportValidity === undefined) return;
     try {
       const fd = new FormData(form), d = state.wizard.draft, s = WIZARD_STEPS[state.wizard.step].key;
-      if (s === 'store') { d.shopName = fd.get('shopName') || ''; d.ownerName = fd.get('ownerName') || ''; d.phone = String(fd.get('phone') || '').trim(); d.category = fd.get('category') || ''; d.about = fd.get('about') || ''; }
+      if (s === 'store') { d.shopName = fd.get('shopName') || ''; d.ownerName = fd.get('ownerName') || ''; d.email = String(fd.get('email') || '').trim().toLowerCase(); d.phone = String(fd.get('phone') || '').replace(/\D/g, ''); d.category = fd.get('category') || ''; d.about = fd.get('about') || ''; }
       else if (s === 'address') d.address = { ...d.address, fullAddress: fd.get('fullAddress') || '', city: fd.get('city') || '', district: fd.get('district') || '', state: fd.get('state') || '', pincode: fd.get('pincode') || '', gps: fd.get('gps') || '' };
       else if (s === 'warehouse') {
         const same = fd.get('sameAsShop') === 'on';
@@ -5789,6 +6168,8 @@ console.log("marchent.js v15 loaded");
 
   async function init() {
     bindGlobalUI();
+    startPortalTranslationObserver();
+    applyPortalTranslations();
     initKeyboardAwareFooter();
     window.addEventListener('hashchange', () => { closeSheet(); closeLightbox(); render(); });   // SPA navigation: re-render on every route change
     if (sb) sb.auth.onAuthStateChange((evt) => {

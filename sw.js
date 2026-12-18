@@ -1,6 +1,6 @@
-const STATIC_CACHE = 'medi-static-v29';
-const DYNAMIC_CACHE = 'medi-dynamic-v29';
-const IMAGE_CACHE = 'medi-images-v29';
+const STATIC_CACHE = 'medi-static-v30';
+const DYNAMIC_CACHE = 'medi-dynamic-v30';
+const IMAGE_CACHE = 'medi-images-v30';
 
 // Each URL is cached on its own (allSettled below), so one missing file never
 // breaks the whole precache. Adjust paths here if a file lives elsewhere.
@@ -129,21 +129,17 @@ async function networkFirstTimeout(request, cacheName, ms, ignoreQuery) {
     return res;
   });
 
-  // A cache miss must not wait forever for a stalled connection. Previously this
-  // branch awaited fetch() without a timeout, which could leave any portal page
-  // spinning indefinitely on a slow/mobile network.
+  // With no cached copy, do not convert ordinary slow responses into a fake
+  // offline page. Wait for the browser's real network result; only show the
+  // offline screen when the browser reports that the device is actually offline.
   if (!cached) {
     try {
-      return await Promise.race([
-        net,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Network timeout')), ms))
-      ]);
+      return await net;
     } catch (e) {
-      const lateCached = await cache.match(key, cacheOptions);
-      if (lateCached) return lateCached;
-      if (request.mode === 'navigate' || request.destination === 'document' || /\.html$/i.test(u.pathname)) {
+      if (self.navigator && self.navigator.onLine === false &&
+          (request.mode === 'navigate' || request.destination === 'document' || /\\.html$/i.test(u.pathname))) {
         return new Response(
-          '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MediFinder India</title><body style="margin:0;padding:32px 20px;font-family:Arial,sans-serif;color:#202633;background:#fff;text-align:center"><h2 style="color:#d6334a">Connection is taking too long</h2><p>Please check your internet connection and try again.</p><button onclick="location.reload()" style="padding:12px 22px;border:0;border-radius:10px;background:#d6334a;color:#fff;font-weight:700">Try again</button></body></html>',
+          '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MediFinder India</title><body style="margin:0;padding:32px 20px;font-family:Arial,sans-serif;color:#202633;background:#fff;text-align:center"><h2 style="color:#d6334a">You are offline</h2><p>Please reconnect to the internet and try again.</p><button onclick="location.reload()" style="padding:12px 22px;border:0;border-radius:10px;background:#d6334a;color:#fff;font-weight:700">Try again</button></body></html>',
           { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }
         );
       }
