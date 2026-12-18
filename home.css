@@ -278,7 +278,7 @@
   #page-home #mf-products,
   #page-home .mf-new-promos,
   #page-home .prescription-upload-section{
-    max-width:1200px!important;
+    max-width:1440px!important;
     width:calc(100% - 32px)!important;
     margin-left:auto!important;
     margin-right:auto!important;
@@ -330,16 +330,20 @@
 #page-home .truemeds-search-bar:focus-within{background:#fff!important;border-color:rgba(214,51,74,.45)!important;box-shadow:0 0 0 4px rgba(214,51,74,.10),0 6px 18px rgba(20,30,50,.06)!important}
 @media(max-width:1023px){
   #page-home .top-bar{display:none!important}
-  #page-home #home-only-header{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='140' viewBox='0 0 360 140'%3E%3Cg fill='%23ffffff' fill-opacity='0.06'%3E%3Cpath d='M245 20h14v18h18v14h-18v18h-14V52h-18V38h18z'/%3E%3C/g%3E%3Cpath d='M275 102h22l8-20 10 38 10-26 6 8h29' fill='none' stroke='%23ffffff' stroke-opacity='0.14' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right bottom/auto no-repeat,linear-gradient(155deg,#16905d 0%,#0b6a46 100%)!important;padding:12px 14px 8px!important;box-shadow:none!important;border:0!important;border-radius:0!important}
-  #page-home #home-only-header .mf-hdr-row1{padding:0!important;min-height:42px!important}
-  #page-home #home-only-header .mf-hdr-brand-name{color:#fff!important}
-  #page-home #home-only-header .mf-hdr-brand-name b{color:#ff6b6b!important}
-  #page-home #home-only-header .mf-hdr-brand-tag{color:rgba(255,255,255,.85)!important}
-  #page-home #home-only-header .mf-hdr-loc-pill{background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.28)!important}
-  #page-home #home-only-header .mf-hdr-loc-pin{color:#fff!important}
+  #page-home #home-only-header{display:flex!important;flex-direction:column!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='140' viewBox='0 0 360 140'%3E%3Cg fill='%23ffffff' fill-opacity='0.06'%3E%3Cpath d='M245 20h14v18h18v14h-18v18h-14V52h-18V38h18z'/%3E%3C/g%3E%3Cpath d='M275 102h22l8-20 10 38 10-26 6 8h29' fill='none' stroke='%23ffffff' stroke-opacity='0.14' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right bottom/auto no-repeat,linear-gradient(155deg,#16905d 0%,#0b6a46 100%)!important;padding:14px 14px 10px!important;box-shadow:none!important;border:0!important;border-radius:0!important;gap:12px!important}
+  #page-home #home-only-header .mf-hdr-row1{order:1;padding:0!important;min-height:44px!important;gap:10px!important;justify-content:space-between!important}
+  #page-home #home-only-header .mf-hdr-brand img{width:40px!important;height:40px!important;border-radius:50%!important;background:#fff!important;padding:4px!important;box-shadow:0 3px 10px rgba(0,0,0,.14)}
+  #page-home #home-only-header .mf-hdr-brand-name{color:#fff!important;font-size:1.02rem!important}
+  #page-home #home-only-header .mf-hdr-brand-name b{color:#ff4d4d!important}
+  #page-home #home-only-header .mf-hdr-brand-tag{display:block!important;color:rgba(255,255,255,.88)!important;font-size:8px!important;letter-spacing:.75px!important}
+  #page-home #home-only-header .mf-hdr-loc-pill,#page-home #home-only-header .mf-hdr-cart-btn,#page-home #home-only-header .mf-hdr-divider{display:none!important}
   #page-home #home-only-header .mf-hdr-icon-btn,#page-home #home-only-header .mf-hdr-account-btn{color:#fff!important}
-  #page-home .home-greeting-wrap{display:flex!important;padding:8px 0 2px!important}
+  #page-home #home-only-header .header-actions{gap:16px!important}
+  #page-home #home-only-header .mf-hdr-account-avatar{width:38px!important;height:38px!important;background:#eef5ee!important;color:#6b7f71!important;box-shadow:0 2px 8px rgba(0,0,0,.14)}
+  #page-home .home-greeting-wrap{order:2;display:flex!important;padding:0!important}
   #page-home .truemeds-search-section{background:linear-gradient(180deg,#0c6c48 0%,#09583a 100%)!important;padding:4px 14px 28px!important;border:0!important}
   #page-home .truemeds-search-bar{background:#fff!important;border:0!important;border-radius:999px!important;box-shadow:0 8px 22px rgba(0,0,0,.14)!important}
   #page-home .quick-services-menu{margin-top:-16px!important;border-radius:24px 24px 0 0!important;background:#fff!important;padding:14px 12px 10px!important;border:0!important}
+  html[data-theme="dark"] #page-home .truemeds-search-bar{background:#0f172a!important;border:1px solid rgba(255,255,255,.14)!important}
+  html[data-theme="dark"] #page-home .quick-services-menu{background:#0b1120!important}
 }

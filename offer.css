@@ -42,6 +42,12 @@
 .mfo-pv-off{font-size:10.5px;font-weight:800;color:#1b9e4b}
 .mfo-pv-more{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff1f1;border-radius:12px;color:#d01818;font-weight:900}
 .mfo-pv-more span{font-size:17px}.mfo-pv-more small{font-size:10px;font-weight:700}
+@media(min-width:640px){
+  .mfo-prev{gap:12px;justify-content:flex-start;flex-wrap:wrap}
+  .mfo-pv{flex:0 0 116px;width:116px;max-width:116px}
+  .mfo-pv-img{width:116px;height:116px;margin:0 auto}
+  .mfo-pv-more{width:116px;height:116px;flex:0 0 116px}
+}
 
 .mfo-cta{border:0;border-radius:12px;background:linear-gradient(90deg,#D6334A,#ff5a3c);color:#fff;font-weight:900;font-size:14px;padding:12px 20px;letter-spacing:.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 14px rgba(214,51,74,.28)}
 .mfo-cta.soon{background:#e5e7eb;color:#6b7280;box-shadow:none;cursor:default}
