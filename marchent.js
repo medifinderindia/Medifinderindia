@@ -419,8 +419,10 @@ console.log("marchent.js v15 loaded");
     else if (raw === 'verified' || raw === 'approved') status = 'verified';
     else if (raw === 'in_progress') status = 'in_progress';
     const cat = catInfo(r.business_category || '');
-    const missing = !r.signature_url || String(r.signature_status || 'not_submitted').toLowerCase() !== 'verified' ||
-      !r.phone || !r.business_proof_img || !r.id_proof_number || !r.id_proof_img || !r.bank_no || !r.ifsc_code || !r.bank_image ||
+    const missing = !r.shop_name || !r.owner_name || !r.email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(r.email || '').trim()) ||
+      !r.phone || !r.address || !r.city || !r.district || !r.state || !/^[0-9]{6}$/.test(String(r.pincode || '')) ||
+      !r.business_category || !r.signature_url || String(r.signature_status || 'not_submitted').toLowerCase() !== 'verified' ||
+      !r.business_proof_img || !r.id_proof_type || !r.id_proof_number || !r.id_proof_img || !r.bank_account_holder || !r.bank_no || !r.ifsc_code || !r.bank_image ||
       String(r.bank_status || '').toLowerCase() !== 'verified' ||
       (cat.drug && (!r.license_id || !r.license_img || String(r.license_status || '').toLowerCase() !== 'verified')) ||
       (cat.pharmacist && (!r.pharmacist_reg_no || !r.pharmacist_img)) ||
@@ -702,7 +704,7 @@ console.log("marchent.js v15 loaded");
           proof: w.proof_url || '', status: w.status || 'pending'
         };
       const whFields = merchant.warehouse || {};
-      const whDetailsReady = ['warehouseName','address','city','state','pincode'].every(k => String(whFields[k] || '').trim()) && /^[0-9]{6}$/.test(String(whFields.pincode || ''));
+      const whDetailsReady = ['warehouseName','address','city','state','pincode'].every(k => String(whFields[k] || '').trim()) && /^[0-9]{6}$/.test(String(whFields.pincode || '')) && !!whFields.proof;
       if (merchant.kyc && ['verified','pending_review'].includes(merchant.kyc.status) && !whDetailsReady) merchant.kyc.status = 'in_progress';
       } catch (e) { console.warn('Warehouse details could not be loaded', e); }
       return merchant;
