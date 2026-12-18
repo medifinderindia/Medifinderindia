@@ -4001,7 +4001,8 @@ async function mfBuildShopWhatsAppMessage(shop) {
         lines.push('Please help me order medicines from your shop. I will share the medicine list / prescription here.');
     }
     const rx = (() => { try { return JSON.parse(localStorage.getItem('medi_active_prescription') || 'null'); } catch (_) { return null; } })();
-    if (rx?.url) lines.push('', '*Prescription document:* ' + rx.url);
+    if (rx?.url) lines.push('', '*Prescription document link:* ' + rx.url);
+    lines.push('', '*Prescription attachment:* I will attach the prescription photo/PDF in this WhatsApp chat so the pharmacy can review it.');
     lines.push('', 'Please confirm stock, final bill, delivery charge, prescription requirements and estimated delivery time before dispatch.');
     lines.push('', 'I understand this WhatsApp message is an order request, not a confirmed/paid order. Please create the official Medifinder invoice/order after confirming.');
     return lines.join('\n');
