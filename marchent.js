@@ -974,11 +974,8 @@ console.log("marchent.js v15 loaded");
     // partner: 'medifinder' -> MediFinder India riders pick it up | 'courier' -> a third-party courier company delivers it
     dispatchOrder: async (order, partner, courierName, tracking) => {
       if (partner === 'medifinder') {
-        const merchant = await DB.getMerchant(), wh = merchant && merchant.warehouse;
-        const ready = wh && String(wh.status || '').toLowerCase() === 'verified' &&
-          ['warehouseName','address','city','state','pincode'].every(k => String(wh[k] || '').trim()) &&
-          /^[0-9]{6}$/.test(String(wh.pincode || ''));
-        if (!ready) throw new Error('Please verify your warehouse first. Hyperlocal delivery cannot be dispatched until the warehouse is verified. All-India courier orders may continue where serviceable.');
+        const merchant = await DB.getMerchant();
+        if (!warehouseReadyForHyperlocal(merchant)) throw new Error('Please verify your warehouse first. Hyperlocal delivery cannot be dispatched until the warehouse is verified. All-India courier orders may continue where serviceable.');
       }
       const patch = { status: 'shipped', delivery_partner: partner };
       if (partner === 'courier') { patch.courier_name = courierName || 'Courier'; patch.courier_tracking = tracking || ''; }
@@ -1651,6 +1648,12 @@ console.log("marchent.js v15 loaded");
     return !!(merchant && merchant.kyc && merchant.kyc.submittedOn && hasEnteredData &&
       ['in_progress','pending_review','verified','rejected'].includes(status));
   }
+  function warehouseReadyForHyperlocal(merchant) {
+    const w = merchant && merchant.warehouse || {};
+    return String(w.status || '').toLowerCase() === 'verified' &&
+      ['warehouseName','address','city','state','pincode'].every(k => String(w[k] || '').trim()) &&
+      /^[0-9]{6}$/.test(String(w.pincode || ''));
+  }
   function kycPercent(merchant) {
     if (!hasKycSubmission(merchant)) return 0;
     if (merchant.kyc.status === 'verified') return 100;
@@ -2023,9 +2026,7 @@ console.log("marchent.js v15 loaded");
       <p class="cell-muted" style="font-size:13px;margin:4px 0 10px">${m.kyc.status === 'pending_review' ? 'Our team is verifying your documents. Your products appear on the home page once you are verified.' : 'Complete KYC and get verified. Until then your products do not appear on the home page.'}</p>
       ${m.kyc.status === 'pending_review' ? '' : '<button class="btn btn-primary btn-sm" data-route="profile">Complete KYC</button>'}
     </div>` : '';
-    const wh = m && m.warehouse || {};
-    const warehouseReady = String(wh.status || '').toLowerCase() === 'verified' &&
-      ['warehouseName','address','city','state','pincode'].every(k => String(wh[k] || '').trim()) && /^[0-9]{6}$/.test(String(wh.pincode || ''));
+    const warehouseReady = warehouseReadyForHyperlocal(m);
     const warehouseBanner = !warehouseReady ? '<div class="card warehouse-alert"><b>Warehouse verification required for hyperlocal delivery</b><p>Please verify your warehouse before dispatching hyperlocal orders. Until then, hyperlocal delivery is disabled. All-India courier orders may continue where courier service is available.</p><button class="btn btn-outline btn-sm" data-route="profile">Verify warehouse</button></div>' : '';
     return `
     ${notVerifiedBanner}
@@ -2258,8 +2259,8 @@ console.log("marchent.js v15 loaded");
       <p class="cell-muted" style="font-size:13px;margin-bottom:12px">Order ${esc(order.code)} · first review and download the invoice, then choose delivery.</p>
       <form id="dispatchForm">
       <div class="card" style="padding:12px;margin-bottom:12px"><b>Step 1 · Verify invoice</b><p class="cell-muted" style="font-size:12px;margin:6px 0 10px">Open the invoice. On the invoice page tap “Verify invoice” or “Sign manually” until it shows e-Verified, then download / print it.</p><button type="button" class="btn btn-outline" id="openDispatchInvoice">Open invoice · Verify &amp; download</button><label style="display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:13px"><input type="checkbox" name="invoiceConfirm" style="margin-top:3px"> The invoice shows e-Verified and I have downloaded / printed it.</label></div>
-        <label class="radio-card${state.merchant && state.merchant.warehouse && String(state.merchant.warehouse.status).toLowerCase() === 'verified' ? '' : ' radio-disabled'}"><input type="radio" name="partner" value="medifinder"${state.merchant && state.merchant.warehouse && String(state.merchant.warehouse.status).toLowerCase() === 'verified' ? '' : ' disabled'}>
-          <span class="radio-card-body"><b>Hyperlocal — MediFinder India delivery</b><small>${state.merchant && state.merchant.warehouse && String(state.merchant.warehouse.status).toLowerCase() === 'verified' ? 'Our own riders pick up from your verified warehouse.' : 'Unavailable until your warehouse is verified.'}</small></span></label>
+        <label class="radio-card${warehouseReadyForHyperlocal(state.merchant) ? '' : ' radio-disabled'}"><input type="radio" name="partner" value="medifinder"${warehouseReadyForHyperlocal(state.merchant) ? '' : ' disabled'}>
+          <span class="radio-card-body"><b>Hyperlocal — MediFinder India delivery</b><small>${warehouseReadyForHyperlocal(state.merchant) ? 'Our own riders pick up from your verified warehouse.' : 'Unavailable until your warehouse is verified and pickup details are complete.'}</small></span></label>
         <label class="radio-card"><input type="radio" name="partner" value="courier" checked>
           <span class="radio-card-body"><b>Automatic Courier Booking</b><small>Choose Auto for the lowest available price, or prefer NimbusPost / Shiprocket. If your preferred courier is unavailable or booking fails, the other provider is tried automatically. AWB and tracking are saved automatically.</small></span></label>
         <label class="field"><span>Courier preference</span><select name="courierPreference"><option value="auto">Automatic — lowest available price</option><option value="nimbuspost">Prefer NimbusPost</option><option value="shiprocket">Prefer Shiprocket</option></select><small class="cell-muted">If your preferred courier is unavailable or booking fails, the other available courier will be tried automatically.</small></label>
