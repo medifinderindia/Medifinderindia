@@ -1,405 +1,385 @@
-<!doctype html>
-<html lang="bn">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="robots" content="noindex,nofollow">
-  <title>Doctor & Chamber Management | Medifinder India</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chamber Portal | Medifinder India</title>
+<meta name="description" content="Medifinder India chamber partner portal: manage doctors, schedules, appointments, token queue and payments.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.441.0/dist/umd/lucide.min.js"></script>
+<style>
+:root{--red:#E10600;--red2:#B30000;--navy:#182230;--bg:#F5F6F8;--card:#fff;--bd:#E5E7EB;--mut:#6B7280;--ok:#15803D;--warn:#D97706;--err:#DC2626;--info:#2563EB;--sh:0 2px 8px rgba(24,34,48,.06);--side:256px;--radius:14px;--focus:0 0 0 3px rgba(225,6,0,.12)}
+:root[data-theme=dark]{--navy:#E8ECF2;--bg:#0F1621;--card:#182230;--bd:#2A3646;--mut:#9AA6B8;--sh:0 1px 3px rgba(0,0,0,.4)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:14px/1.55 Poppins,system-ui,sans-serif;background:var(--bg);color:var(--navy);-webkit-font-smoothing:antialiased}button,input,select,textarea{font-family:inherit}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;box-shadow:var(--focus)}
+button{font:inherit;cursor:pointer}
+svg.lucide{width:20px;height:20px;stroke-width:1.8}
+.app{display:flex;min-height:100%}
+aside{width:var(--side);background:var(--card);border-right:1px solid var(--bd);position:fixed;inset:0 auto 0 0;overflow:auto;padding:16px 12px;z-index:30;transition:transform .2s}
+.brand{font-weight:600;font-size:16px;color:var(--red);padding:4px 10px 14px}
+.grp{font-size:12px;color:var(--mut);padding:14px 10px 4px}
+.nav{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:var(--navy);padding:9px 10px;border-radius:10px;text-align:left}
+.nav:hover{background:var(--bg)}
+.nav.on{background:var(--red);color:#fff}
+main{margin-left:var(--side);flex:1;min-width:0}
+header{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--bd);display:flex;gap:12px;align-items:center;padding:10px 20px;padding-top:calc(10px + env(safe-area-inset-top,0px))}
+header .grow{flex:1}
+.search{max-width:380px;width:100%;height:42px;border:1px solid var(--bd);border-radius:10px;padding:0 12px;background:var(--bg);color:var(--navy);font:inherit}
+.ic{border:1px solid var(--bd);background:var(--card);color:var(--navy);width:42px;height:42px;border-radius:10px;display:grid;place-items:center}
+.menu{display:none}
+.badge{font-size:12px;padding:2px 10px;border-radius:99px;font-weight:500;white-space:nowrap}
+.b-ok{background:#DCFCE7;color:var(--ok)}.b-warn{background:#FEF3C7;color:var(--warn)}.b-err{background:#FEE2E2;color:var(--err)}.b-grey{background:#E5E7EB;color:#4B5563}.b-info{background:#DBEAFE;color:var(--info)}
+.page{padding:20px;max-width:1280px}
+.crumb{font-size:12px;color:var(--mut)}
+h1{font-size:26px;font-weight:600;margin:2px 0 4px}
+h2{font-size:18px;font-weight:600;margin-bottom:10px}
+.sub{color:var(--mut);margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:var(--radius);box-shadow:var(--sh);padding:18px;min-width:0}.card h2{letter-spacing:-.2px}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(4,1fr);margin:16px 0}
+.kpi{cursor:pointer;transition:transform .15s}
+.kpi:hover{transform:translateY(-2px)}
+.kpi b{display:block;font-size:26px;font-weight:600}
+.kpi span{color:var(--mut);font-size:13px}
+.kpi a{display:block;margin-top:6px;font-size:12px;color:var(--red);text-decoration:none}
+.two{grid-template-columns:1fr 1fr}
+.btn{height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--navy);font-weight:500;display:inline-flex;gap:8px;align-items:center}
+.btn.p{background:var(--red);border-color:var(--red);color:#fff}
+.btn.p:hover{background:var(--red2)}
+.btn:disabled{opacity:.55;cursor:not-allowed}.btn{transition:background .16s,border-color .16s,transform .16s,box-shadow .16s}.btn:not(:disabled):active{transform:translateY(1px)}.btn:not(.p):hover{border-color:#C7CDD6;background:var(--bg)}.btn.p{box-shadow:0 2px 5px rgba(225,6,0,.14)}
+.qa{display:flex;gap:10px;flex-wrap:wrap}
+.banner{background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--bd);font-size:13px}
+th{color:var(--mut);font-weight:500}
+.scroll{overflow-x:auto}
+.empty{text-align:center;padding:36px 12px;color:var(--mut)}
+.empty svg{width:36px;height:36px;margin-bottom:8px}
+.sk{height:18px;border-radius:8px;background:linear-gradient(90deg,var(--bd),var(--bg),var(--bd));background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+.bottom{display:none}
+#toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--navy);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;z-index:50}
+@media(max-width:900px){
+ aside{transform:translateX(-100%)}aside.open{transform:none}
+ main{margin-left:0}.menu{display:grid}
+ .kpis{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}
+ .bottom{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);z-index:25;padding-bottom:env(safe-area-inset-bottom,0px)}
+ .bottom button{flex:1;border:0;background:none;color:var(--mut);padding:8px 0;font-size:11px;display:grid;justify-items:center;gap:2px}
+ .bottom button.on{color:var(--red)}
+ .page{padding:14px 14px 90px}h1{font-size:22px}.search{display:none}
+}
+.f{display:grid;gap:4px;margin-bottom:12px;font-size:13px}.f input,.f select{height:42px;border:1px solid var(--bd);border-radius:10px;padding:0 12px;background:var(--bg);color:var(--navy);font:inherit}.form{max-width:640px}.form h2{margin-top:14px}.f input:focus,.f select:focus{outline:0;border-color:var(--red);box-shadow:var(--focus)}
+.page-enter{animation:pageIn .18s ease-out}@keyframes pageIn{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:none}}
+.upload-zone{border:1.5px dashed var(--bd);border-radius:12px;padding:16px;background:var(--bg);display:grid;gap:8px}.upload-zone:hover{border-color:var(--red)}
+.alert-info{background:#EFF6FF;color:#1E40AF;border:1px solid #BFDBFE;border-radius:12px;padding:12px 14px;font-size:13px}
+.doc-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--bd)}.doc-row:last-child{border-bottom:0}
+.preview-img{width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid var(--bd)}
+.section-note{color:var(--mut);font-size:12px;margin:-4px 0 12px}
+@media(max-width:560px){.card{padding:15px}.doc-row{align-items:flex-start}.doc-row .btn{flex-shrink:0}header{padding-left:12px;padding-right:12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
 </head>
 <body>
-  <div id="app" class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <a class="brand" href="chembar-portal.html"><span class="brand-mark">M</span><span><b>Medifinder <i>India</i></b><small>DOCTOR & CHAMBER</small></span></a>
-      <div class="workspace-label">WORKSPACE</div>
-      <nav id="nav">
-        <button class="nav-item active" data-view="dashboard"><span>▦</span>Dashboard</button>
-        <button class="nav-item" data-view="doctors"><span>⚕</span>My Doctors</button>
-        <button class="nav-item" data-view="chambers"><span>⌂</span>Chambers</button>
-        <button class="nav-item" data-view="appointments"><span>▣</span>All Appointments</button>
-        <button class="nav-item" data-view="queue"><span>≋</span>Live Token Queue</button>
-        <button class="nav-item" data-view="online"><span>◉</span>Online Consultation</button>
-        <button class="nav-item" data-view="patients"><span>♙</span>Patients</button>
-        <button class="nav-item" data-view="staff"><span>♧</span>Staff & Permissions</button>
-        <button class="nav-item" data-view="finance"><span>₹</span>Finance & Settlements</button>
-        <button class="nav-item" data-view="reports"><span>▤</span>Reports</button>
-        <button class="nav-item" data-view="settings"><span>⚙</span>Settings</button>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="secure-note"><span class="secure-dot"></span><span><b>Secure workspace</b><small>Access controlled by Supabase RLS</small></span></div>
-        <button id="signOutBtn" class="signout">Sign out</button>
-      </div>
-    </aside>
-
-    <main class="main">
-      <header class="topbar">
-        <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
-        <div><div class="eyebrow">MEDIFINDER INDIA / HEALTHCARE</div><h1 id="pageTitle">Dashboard</h1></div>
-        <div class="top-actions"><span class="live-pill"><i></i> Live workspace</span><span class="user-chip" id="userChip">Loading account…</span></div>
-      </header>
-      <div class="content">
-        <div id="notice" class="notice hidden" role="status"></div>
-        <section class="view active" id="view-dashboard">
-          <div class="welcome">
-            <div><span class="eyebrow">OVERVIEW</span><h2>Good day. Here's your chamber overview.</h2><p>Manage doctors, bookings, queues and collections from one workspace.</p></div>
-            <button class="btn primary" data-action="add-doctor">＋ Add Doctor</button>
-          </div>
-          <div class="stat-grid">
-            <article class="stat-card"><span>Doctors</span><strong id="statDoctors">—</strong><small>Profiles in your workspace</small></article>
-            <article class="stat-card"><span>Chambers</span><strong id="statChambers">—</strong><small>Active locations</small></article>
-            <article class="stat-card"><span>Appointments</span><strong id="statBookings">—</strong><small>Existing chamber bookings</small></article>
-            <article class="stat-card"><span>Online bookings</span><strong id="statOnline">—</strong><small>Online consultation requests</small></article>
-          </div>
-          <div class="dashboard-grid">
-            <article class="panel"><div class="panel-head"><div><h3>Today's appointments</h3><p>Live records from your authorized chambers</p></div><button class="text-btn" data-go="appointments">View all →</button></div><div id="dashboardBookings" class="table-wrap"><div class="empty">Loading appointments…</div></div></article>
-            <article class="panel"><div class="panel-head"><div><h3>Quick actions</h3><p>Common management tasks</p></div></div><div class="quick-grid">
-              <button data-action="add-chamber"><b>＋ Add chamber</b><small>Create a physical practice location</small></button>
-              <button data-action="add-doctor"><b>⚕ Add doctor</b><small>Chamber, online or hybrid</small></button>
-              <button data-go="queue"><b>≋ Manage queue</b><small>Walk-in and token operations</small></button>
-              <button data-go="staff"><b>♧ Invite staff</b><small>Reception and finance roles</small></button>
-            </div></article>
-          </div>
-          <article class="panel"><div class="panel-head"><div><h3>Important operating rules</h3><p>Keep patient care and account access safe</p></div></div><div class="rule-list"><p>• New doctor profiles remain unpublished until Medifinder Admin verifies professional credentials.</p><p>• Existing appointment and FamGateway payment records are read-only in this first review build.</p><p>• Do not use this portal to change a prescription or mark an unverified payment as paid.</p></div></article>
-        </section>
-
-        <section class="view" id="view-doctors">
-          <div class="section-heading"><div><span class="eyebrow">PEOPLE</span><h2>My Doctors</h2><p>Manage chamber doctors and independent online doctor profiles.</p></div><button class="btn primary" data-action="add-doctor">＋ Add Doctor</button></div>
-          <div class="toolbar"><input id="doctorSearch" class="input" placeholder="Search doctor, specialty or registration number"><select id="doctorModeFilter" class="input"><option value="">All practice types</option><option value="chamber">Chamber</option><option value="online">Online</option><option value="hybrid">Hybrid</option></select></div>
-          <div id="doctorsList" class="card-grid"><div class="empty">Loading doctors…</div></div>
-        </section>
-
-        <section class="view" id="view-chambers">
-          <div class="section-heading"><div><span class="eyebrow">LOCATIONS</span><h2>Chambers</h2><p>Manage physical locations and visiting arrangements.</p></div><button class="btn primary" data-action="add-chamber">＋ Add Chamber</button></div>
-          <div id="chambersList" class="card-grid"><div class="empty">Loading chambers…</div></div>
-        </section>
-
-        <section class="view" id="view-appointments">
-          <div class="section-heading"><div><span class="eyebrow">BOOKING OPERATIONS</span><h2>All Appointments</h2><p>Existing chamber bookings and online consultation bookings.</p></div><button class="btn secondary" id="refreshBookings">↻ Refresh</button></div>
-          <div class="toolbar"><input id="bookingSearch" class="input" placeholder="Search booking ID, patient or doctor"><select id="bookingStatus" class="input"><option value="">All statuses</option><option>confirmed</option><option>checked_in</option><option>completed</option><option>cancelled</option></select></div>
-          <div id="appointmentsList" class="panel table-wrap"><div class="empty">Loading bookings…</div></div>
-        </section>
-
-        <section class="view" id="view-queue">
-          <div class="section-heading"><div><span class="eyebrow">FRONT DESK</span><h2>Live Token Queue</h2><p>Manage walk-in queue entries separately from paid booking records.</p></div><button class="btn primary" data-action="add-walkin">＋ Add Walk-in</button></div>
-          <div class="toolbar"><select id="queueChamber" class="input"><option value="">All chambers</option></select><input id="queueDate" class="input" type="date"></div>
-          <div id="queueList" class="panel"><div class="empty">Loading queue…</div></div>
-        </section>
-
-        <section class="view" id="view-online">
-          <div class="section-heading"><div><span class="eyebrow">TELEMEDICINE</span><h2>Online Consultation</h2><p>Independent and hybrid doctors' online schedules and booking requests.</p></div><button class="btn primary" data-action="add-online-slot">＋ Add Availability</button></div>
-          <div class="callout">Video calling provider is not connected in this review package. This page manages availability and booking records only; it does not create a live video room or collect payment.</div>
-          <div id="onlineList" class="card-grid"><div class="empty">Loading online availability…</div></div>
-          <h3 class="subheading">Online consultation bookings</h3><div id="onlineBookings" class="panel table-wrap"><div class="empty">Loading…</div></div>
-        </section>
-
-        <section class="view" id="view-patients">
-          <div class="section-heading"><div><span class="eyebrow">PATIENT RELATIONSHIP</span><h2>Patients</h2><p>Patient directory derived from authorized appointment records.</p></div></div>
-          <div class="toolbar"><input id="patientSearch" class="input" placeholder="Search patient name or mobile"></div>
-          <div id="patientsList" class="panel table-wrap"><div class="empty">Loading patient records…</div></div>
-          <div class="callout warning">Patient clinical notes, uploaded reports and prescriptions are intentionally not exposed to Chamber Admin in this first build. Access must be separately consented and role-scoped.</div>
-        </section>
-
-        <section class="view" id="view-staff">
-          <div class="section-heading"><div><span class="eyebrow">TEAM ACCESS</span><h2>Staff & Permissions</h2><p>Invite staff by email. They must sign in with the same email to accept access.</p></div><button class="btn primary" data-action="add-staff">＋ Invite Staff</button></div>
-          <div id="staffList" class="card-grid"><div class="empty">Loading staff…</div></div>
-        </section>
-
-        <section class="view" id="view-finance">
-          <div class="section-heading"><div><span class="eyebrow">FINANCIAL CONTROL</span><h2>Finance & Settlements</h2><p>Read-only totals from appointment records. No payout or refund action is enabled.</p></div><button class="btn secondary" id="exportFinance">↓ Export CSV</button></div>
-          <div class="stat-grid"><article class="stat-card"><span>Booking value</span><strong id="financeGross">₹—</strong><small>Existing chamber appointments</small></article><article class="stat-card"><span>Paid online</span><strong id="financePaid">₹—</strong><small>Payment status = paid</small></article><article class="stat-card"><span>Pay at chamber</span><strong id="financeAtChamber">₹—</strong><small>Not confirmed as collected</small></article><article class="stat-card"><span>Refunded</span><strong id="financeRefunded">₹—</strong><small>Marked refunded in source data</small></article></div>
-          <div class="callout warning">This is a reporting view, not a settlement ledger. Do not use it to calculate or release payouts until platform commission, taxes, refunds and reconciliation rules are approved.</div>
-          <div id="financeList" class="panel table-wrap"></div>
-        </section>
-
-        <section class="view" id="view-reports">
-          <div class="section-heading"><div><span class="eyebrow">ANALYTICS</span><h2>Reports</h2><p>Export appointment and doctor lists for review.</p></div></div>
-          <div class="report-grid"><button class="report-card" id="exportAppointments"><b>Appointment report</b><small>Booking ID, doctor, patient, date, status and payment status</small><span>Download CSV →</span></button><button class="report-card" id="exportDoctors"><b>Doctor directory</b><small>Doctor profile and verification state</small><span>Download CSV →</span></button></div>
-        </section>
-
-        <section class="view" id="view-settings">
-          <div class="section-heading"><div><span class="eyebrow">WORKSPACE</span><h2>Settings</h2><p>Account and access information.</p></div></div>
-          <div class="panel settings-panel"><h3>Signed-in account</h3><p id="settingsEmail">—</p><h3>Security</h3><p>Authorization is enforced by database Row Level Security. The browser does not contain a service-role key.</p><h3>Production readiness</h3><p>Video provider, patient consent workflow, online payment integration for teleconsultation, notifications and settlement ledger require separate approval and implementation.</p></div>
-        </section>
-      </div>
-    </main>
-  </div>
-
-  <dialog id="modal" class="modal"><form id="modalForm" method="dialog"><div class="modal-head"><div><span class="eyebrow">MEDIFINDER INDIA</span><h2 id="modalTitle">Create</h2></div><button type="button" class="icon-btn" id="modalClose" aria-label="Close">×</button></div><div id="modalBody"></div><div class="modal-actions"><button type="button" class="btn secondary" id="modalCancel">Cancel</button><button type="submit" class="btn primary" id="modalSubmit">Save</button></div></form></dialog>
-  <section id="partnerGate" class="partner-gate hidden" aria-live="polite"></section>
-  <div id="toast" class="toast" role="status"></div>
-  <style>
-*{box-sizing:border-box} :root{--red:#e10600;--red2:#b30000;--ink:#20242c;--muted:#78818d;--line:#e8ebef;--bg:#f5f7fa;--white:#fff;--green:#16865b;--amber:#a96b00;--blue:#2368c4;--shadow:0 12px 32px rgba(28,39,56,.07)}
-html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:Poppins,system-ui,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}.app-shell{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;width:260px;background:#171c25;color:#fff;padding:22px 15px;display:flex;flex-direction:column;z-index:20}.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 24px;color:#fff;text-decoration:none;border-bottom:1px solid #303744}.brand-mark{width:43px;height:43px;border-radius:14px;background:linear-gradient(145deg,var(--red),var(--red2));display:grid;place-items:center;font-weight:800;font-size:22px}.brand b{font-size:15px;display:block}.brand b i{font-style:normal;color:#ff5d57}.brand small{font-size:9px;letter-spacing:1.4px;color:#9ca5b3}.workspace-label,.eyebrow{font-size:9px;letter-spacing:1.5px;font-weight:700;color:#9aa4b2}.workspace-label{padding:23px 10px 10px}.sidebar nav{overflow:auto;display:grid;gap:5px}.nav-item{border:0;background:transparent;color:#c5ccd6;text-align:left;padding:11px 12px;border-radius:10px;font-size:12px;display:flex;align-items:center;gap:11px}.nav-item span{width:21px;font-size:17px;text-align:center}.nav-item:hover,.nav-item.active{background:#303744;color:#fff}.nav-item.active{box-shadow:inset 3px 0 var(--red)}.sidebar-bottom{margin-top:auto}.secure-note{display:flex;gap:9px;align-items:center;padding:13px 10px;border:1px solid #343c49;border-radius:12px;margin:12px 0}.secure-dot,.live-pill i{width:8px;height:8px;border-radius:50%;background:#21b879;display:inline-block}.secure-note b,.secure-note small{display:block}.secure-note b{font-size:10px}.secure-note small{font-size:9px;color:#9aa4b2}.signout{width:100%;padding:11px;border:1px solid #46505e;background:transparent;color:#fff;border-radius:10px;font-size:11px}.main{margin-left:260px;min-width:0}.topbar{height:78px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 30px;position:sticky;top:0;z-index:10}.topbar h1{font-size:19px;margin:2px 0 0}.topbar .eyebrow{color:var(--red)}.top-actions{display:flex;gap:14px;align-items:center}.live-pill{background:#eaf8f1;color:#167b53;border-radius:30px;padding:7px 11px;font-size:10px;font-weight:600}.live-pill i{margin-right:6px}.user-chip{font-size:11px;color:#606b79;background:#f4f6f8;border-radius:9px;padding:9px 12px}.mobile-menu{display:none;border:0;background:#f2f3f5;border-radius:8px;padding:8px}.content{max-width:1600px;padding:27px 30px;margin:auto}.view{display:none}.view.active{display:block;animation:fade .18s ease}@keyframes fade{from{opacity:.6;transform:translateY(4px)}to{opacity:1;transform:none}}.welcome{background:linear-gradient(120deg,#251b22,#4b2225 60%,#8b1919);border-radius:19px;padding:25px 27px;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px}.welcome h2{font-size:20px;margin:7px 0}.welcome p{color:#f1d7d7;font-size:11px;margin:0}.welcome .eyebrow{color:#ffaaa6}.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:19px}.stat-card,.panel,.doctor-card,.chamber-card,.staff-card,.report-card{background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow)}.stat-card{padding:17px}.stat-card span{display:block;color:var(--muted);font-size:10px}.stat-card strong{display:block;font-size:25px;margin:6px 0 2px}.stat-card small{font-size:9px;color:#9aa2ad}.dashboard-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-bottom:17px}.panel{padding:17px;margin-bottom:16px;min-width:0}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.panel h3,.panel-head h3{font-size:13px;margin:0}.panel-head p{font-size:9px;color:var(--muted);margin:4px 0 0}.text-btn{border:0;background:none;color:var(--red);font-size:10px}.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.quick-grid button{text-align:left;background:#fafbfc;border:1px solid var(--line);border-radius:11px;padding:13px}.quick-grid b,.quick-grid small{display:block}.quick-grid b{font-size:10px}.quick-grid small{font-size:9px;color:var(--muted);margin-top:4px}.rule-list p{font-size:10px;color:#5f6875;margin:8px 0}.section-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}.section-heading h2{font-size:21px;margin:4px 0}.section-heading p{font-size:10px;color:var(--muted);margin:0}.section-heading .eyebrow{color:var(--red)}.btn{border:0;border-radius:9px;padding:10px 14px;font-size:10px;font-weight:600}.btn.primary{background:linear-gradient(135deg,var(--red),var(--red2));color:#fff;box-shadow:0 6px 16px #e1060024}.btn.secondary{background:#fff;border:1px solid var(--line);color:#4e5866}.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}.input{border:1px solid var(--line);border-radius:9px;background:#fff;padding:10px 12px;font-size:10px;min-width:180px;outline:none}.input:focus{border-color:#e88c89;box-shadow:0 0 0 3px #e1060010}.card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.doctor-card,.chamber-card,.staff-card{padding:16px}.doctor-top{display:flex;gap:12px;align-items:center}.avatar{width:43px;height:43px;border-radius:13px;background:#fff0ef;color:var(--red);display:grid;place-items:center;font-weight:700}.doctor-card h3,.chamber-card h3,.staff-card h3{font-size:12px;margin:0}.doctor-card p,.chamber-card p,.staff-card p{font-size:9px;color:var(--muted);margin:4px 0}.tag-row{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}.tag{font-size:8px;border-radius:30px;padding:5px 8px;background:#f1f3f6;color:#66707c}.tag.good{background:#eaf8f1;color:#167b53}.tag.warn{background:#fff5e3;color:#9a6500}.card-actions{display:flex;gap:7px;border-top:1px solid var(--line);padding-top:11px;margin-top:12px}.mini-btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;font-size:9px;color:#515c69}.empty{padding:28px;text-align:center;color:#929aa5;font-size:10px}.table-wrap{overflow:auto}.data-table{width:100%;border-collapse:collapse;min-width:760px}.data-table th,.data-table td{padding:11px 12px;border-bottom:1px solid #edf0f3;text-align:left;font-size:9px;white-space:nowrap}.data-table th{background:#fafbfc;color:#818a96;font-weight:600}.status{display:inline-block;border-radius:30px;padding:5px 8px;font-size:8px;background:#f1f3f6;color:#606b78}.status.good{background:#eaf8f1;color:#167b53}.status.warn{background:#fff5e3;color:#986000}.status.bad{background:#fff0ef;color:#bb2923}.callout{padding:12px 14px;background:#edf5ff;color:#285c91;border:1px solid #d9e9fb;border-radius:11px;font-size:9px;line-height:1.6;margin-bottom:15px}.callout.warning{background:#fff8e9;border-color:#f4e4bd;color:#805a11}.subheading{font-size:13px;margin:20px 0 10px}.rule-list{padding:2px 4px}.report-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.report-card{text-align:left;padding:20px}.report-card b,.report-card small,.report-card span{display:block}.report-card b{font-size:12px}.report-card small{font-size:9px;color:var(--muted);margin:7px 0 13px}.report-card span{font-size:9px;color:var(--red);font-weight:700}.settings-panel{max-width:650px}.settings-panel h3{margin-top:18px}.settings-panel p{font-size:10px;color:var(--muted);line-height:1.6}.notice{padding:11px 14px;background:#fff5e3;border:1px solid #f4e4bd;color:#805a11;border-radius:10px;font-size:10px;margin-bottom:15px}.hidden{display:none!important}.modal{border:0;border-radius:17px;padding:0;width:min(720px,calc(100% - 24px));box-shadow:0 24px 90px #10182840}.modal::backdrop{background:#14192380;backdrop-filter:blur(3px)}.modal form{padding:22px}.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:17px}.modal-head .eyebrow{color:var(--red)}.modal-head h2{font-size:17px;margin:3px 0}.icon-btn{border:0;background:#f2f3f5;width:32px;height:32px;border-radius:9px;font-size:19px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field.full{grid-column:1/-1}.field label{display:block;font-size:9px;color:#606b79;margin-bottom:5px}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:10px;background:#fff}.field textarea{min-height:70px;resize:vertical}.field small{display:block;color:#8b939e;font-size:8px;margin-top:4px}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.partner-gate{position:fixed;inset:0;z-index:200;background:#f5f7fa;overflow:auto;padding:28px 16px;display:grid;place-items:center}.partner-gate.hidden{display:none}.partner-gate-card{width:min(850px,100%);background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:var(--shadow)}.partner-gate-card h2{font-size:21px;margin:6px 0}.partner-gate-card p{font-size:10px;color:var(--muted);line-height:1.7}.partner-gate-card .form-grid{margin:18px 0}.partner-gate-card .field input,.partner-gate-card .field select{font-size:11px}.partner-gate-card .consent{display:flex;gap:9px;align-items:flex-start;font-size:10px;color:#4e5866;margin:12px 0}.partner-gate-card .consent input{margin-top:2px}.partner-gate-card .actions{display:flex;justify-content:flex-end;margin-top:18px}.partner-gate-card .privacy-note{background:#fff8e9;border:1px solid #f4e4bd;border-radius:10px;padding:12px;color:#805a11;font-size:9px;line-height:1.6}.toast{position:fixed;bottom:20px;right:20px;z-index:100;background:#20242c;color:#fff;padding:12px 16px;border-radius:10px;font-size:10px;box-shadow:var(--shadow);display:none;max-width:min(380px,90vw)}.queue-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.queue-number{width:37px;height:37px;border-radius:11px;background:#fff0ef;color:var(--red);display:grid;place-items:center;font-size:12px;font-weight:700}.queue-row .grow{flex:1}.queue-row b{font-size:10px}.queue-row small{display:block;color:var(--muted);font-size:8px}.mobile-menu{color:#222}@media(max-width:1100px){.stat-grid{grid-template-columns:repeat(2,1fr)}.card-grid{grid-template-columns:repeat(2,1fr)}.dashboard-grid{grid-template-columns:1fr}}@media(max-width:760px){.sidebar{transform:translateX(-105%);transition:transform .2s}.sidebar.open{transform:translateX(0);box-shadow:12px 0 40px #0003}.main{margin-left:0}.mobile-menu{display:block}.topbar{padding:0 14px;gap:10px}.topbar h1{font-size:15px}.top-actions{gap:6px}.live-pill{display:none}.user-chip{max-width:135px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.content{padding:17px 13px}.welcome{padding:19px;align-items:flex-start;flex-direction:column}.section-heading{align-items:flex-start;flex-direction:column}.card-grid{grid-template-columns:1fr}.report-grid{grid-template-columns:1fr}}@media(max-width:430px){.stat-grid{gap:8px}.stat-card{padding:13px}.stat-card strong{font-size:21px}.quick-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.modal form{padding:16px}}
-
-  </style>
-  <script>
-/* Medifinder India Doctor & Chamber Portal — review build.
- * Uses the existing Supabase publishable key and authenticated session.
- * No service-role key, payment mutation, or video-room secret is exposed here.
- */
-(() => {
-  "use strict";
-  const $ = (s, root=document) => root.querySelector(s);
-  const $$ = (s, root=document) => [...root.querySelectorAll(s)];
-  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const money = v => "₹" + Number(v || 0).toLocaleString("en-IN",{maximumFractionDigits:2});
-  const today = () => new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
-  let sb, user, partnerProfile=null, doctors=[], chambers=[], schedules=[], bookings=[], onlineBookings=[], staff=[], queue=[];
-  let activeView="dashboard";
-
-  function toast(msg){const el=$("#toast");el.textContent=msg;el.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display="none",3500)}
-  function notice(msg,show=true){const el=$("#notice");el.textContent=msg;el.classList.toggle("hidden",!show)}
-  function setLoading(el,msg="Loading…"){if(el)el.innerHTML=`<div class="empty">${esc(msg)}</div>`}
-  function showView(view){
-    activeView=view;$$(".view").forEach(x=>x.classList.toggle("active",x.id===`view-${view}`));
-    $$(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.view===view));
-    $("#pageTitle").textContent=({dashboard:"Dashboard",doctors:"My Doctors",chambers:"Chambers",appointments:"All Appointments",queue:"Live Token Queue",online:"Online Consultation",patients:"Patients",staff:"Staff & Permissions",finance:"Finance & Settlements",reports:"Reports",settings:"Settings"})[view]||"Dashboard";
-    $("#sidebar").classList.remove("open");loadView(view);
-  }
-  function openModal(title,body,onSave){
-    $("#modalTitle").textContent=title;$("#modalBody").innerHTML=body;$("#modal").showModal();
-    const form=$("#modalForm");form.onsubmit=async e=>{e.preventDefault();const btn=$("#modalSubmit");btn.disabled=true;btn.textContent="Saving…";try{await onSave(new FormData(form));$("#modal").close();}catch(err){toast(err.message||"Could not save");}finally{btn.disabled=false;btn.textContent="Save"}};
-  }
-  function closeModal(){$("#modal").close()}
-  async function must(result){if(result.error)throw result.error;return result.data}
-  async function loadBase(){
-    [doctors,chambers,staff]=await Promise.all([
-      must(await sb.from("doctors").select("*").eq("owner_user_id",user.id).order("created_at",{ascending:false})),
-      must(await sb.from("chambers").select("*").eq("owner_user_id",user.id).order("created_at",{ascending:false})),
-      must(await sb.from("chamber_staff").select("*").order("created_at",{ascending:false}))
-    ]);
-    const chamberIds=chambers.map(c=>c.id), doctorIds=doctors.map(d=>d.id);
-    const scheduleQueries=[];
-    if(chamberIds.length)scheduleQueries.push(sb.from("doctor_schedules").select("*").in("chamber_id",chamberIds));
-    if(doctorIds.length)scheduleQueries.push(sb.from("doctor_schedules").select("*").in("doctor_id",doctorIds));
-    schedules=[];for(const q of scheduleQueries)schedules.push(...(await must(await q.order("day_of_week"))));
-    const ids=[...new Set([...chamberIds])];
-    bookings=ids.length?await must(await sb.from("doctor_bookings").select("id,booking_code,doctor_id,chamber_id,appointment_date,start_time,end_time,patient_name,patient_phone,consultation_fee,payment_status,status,consultation_mode,created_at").in("chamber_id",ids).order("appointment_date",{ascending:false}).limit(500)):[];
-    onlineBookings=await must(await sb.from("doctor_bookings").select("id,booking_code,doctor_id,appointment_date,start_time,end_time,patient_name,patient_phone,consultation_fee,payment_status,status,consultation_mode,created_at").eq("consultation_mode","video").order("created_at",{ascending:false}).limit(300));
-    queue=chamberIds.length?await must(await sb.from("doctor_queue_entries").select("*").in("chamber_id",chamberIds).order("created_at",{ascending:false}).limit(300)):[];
-    renderAll();
-  }
-  function renderAll(){renderDashboard();renderDoctors();renderChambers();renderAppointments();renderQueue();renderOnline();renderPatients();renderStaff();renderFinance()}
-  function doctorName(id){return doctors.find(d=>d.id===id)?.full_name||"Doctor"}
-  function chamberName(id){return chambers.find(c=>c.id===id)?.chamber_name||"Online / Unassigned"}
-  function renderDashboard(){
-    $("#statDoctors").textContent=doctors.length;$("#statChambers").textContent=chambers.length;$("#statBookings").textContent=bookings.length;$("#statOnline").textContent=onlineBookings.length;
-    const rows=bookings.filter(b=>b.appointment_date===today()).slice(0,8);
-    $("#dashboardBookings").innerHTML=rows.length?table(["Booking","Patient","Doctor","Time","Status"],rows.map(b=>[esc(b.booking_code),esc(b.patient_name),esc(doctorName(b.doctor_id)),esc(b.start_time||"—"),status(b.status)])):'<div class="empty">No appointments found for today.</div>';
-  }
-  function status(v){const c=["confirmed","checked_in","completed","paid","verified","accepted","waiting","serving"].includes(String(v))?"good":(["pending","requested","invited"].includes(String(v))?"warn":(["cancelled","rejected","failed"].includes(String(v))?"bad":""));return `<span class="status ${c}">${esc(v||"—")}</span>`}
-  function table(headers,rows){return `<table class="data-table"><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${headers.length}" class="empty">No records found.</td></tr>`}</tbody></table>`}
-  function renderDoctors(){
-    const q=($("#doctorSearch")?.value||"").toLowerCase(),mode=$("#doctorModeFilter")?.value||"";
-    const list=doctors.filter(d=>(!mode||d.practice_mode===mode)&&[d.full_name,d.specialty,d.registration_number].join(" ").toLowerCase().includes(q));
-    $("#doctorsList").innerHTML=list.length?list.map(d=>`<article class="doctor-card"><div class="doctor-top"><div class="avatar">${esc((d.full_name||"D").slice(0,1).toUpperCase())}</div><div><h3>${esc(d.full_name)}</h3><p>${esc(d.qualification||"")} · ${esc(d.specialty||"")}</p></div></div><div class="tag-row">${status(d.admin_verified?"Verified":"Verification pending")}<span class="tag">${esc(d.practice_mode||"chamber")}</span><span class="tag">${esc(d.experience_years||0)} yrs</span></div><p>Registration: ${esc(d.registration_number||"Not supplied")}</p><p>Profile: ${d.is_active?"Active":"Inactive / pending approval"}</p><p>Chamber sessions: ${schedules.filter(s=>s.doctor_id===d.id).length}</p><div class="card-actions"><button class="mini-btn" data-doctor="${d.id}">View details</button>${chambers.length?`<button class="mini-btn" data-add-schedule="${d.id}">＋ Schedule</button>`:""}</div></article>`).join(""):'<div class="empty">No doctor profiles yet. Use Add Doctor to begin.</div>';
-  }
-  function renderChambers(){
-    $("#chambersList").innerHTML=chambers.length?chambers.map(c=>`<article class="chamber-card"><div class="doctor-top"><div class="avatar">⌂</div><div><h3>${esc(c.chamber_name)}</h3><p>${esc(c.city||"")} · ${esc(c.pincode||"")}</p></div></div><p>${esc(c.address_line1||"")}</p><div class="tag-row"><span class="tag">${esc(c.state||"")}</span>${status(c.admin_verified&&c.status==="active"?"Active":"Pending verification")}</div><p>Doctors assigned: ${schedules.filter(x=>x.chamber_id===c.id).map(x=>x.doctor_id).filter((id,i,a)=>a.indexOf(id)===i).length}</p></article>`).join(""):'<div class="empty">No chamber yet. Create a chamber to start managing physical appointments.</div>';
-    $("#queueChamber").innerHTML='<option value="">All chambers</option>'+chambers.map(c=>`<option value="${c.id}">${esc(c.chamber_name)}</option>`).join("");
-  }
-  function renderAppointments(){
-    const q=($("#bookingSearch")?.value||"").toLowerCase(),st=$("#bookingStatus")?.value||"";
-    const list=bookings.filter(b=>(!st||b.status===st)&&[b.booking_code,b.patient_name,b.patient_phone,doctorName(b.doctor_id)].join(" ").toLowerCase().includes(q));
-    $("#appointmentsList").innerHTML=table(["Booking ID","Patient","Doctor","Chamber","Date / Time","Token","Amount","Payment","Status"],list.map(b=>[esc(b.booking_code),`${esc(b.patient_name)}<small>${esc(b.patient_phone||"")}</small>`,esc(doctorName(b.doctor_id)),esc(chamberName(b.chamber_id)),`${esc(b.appointment_date)}<small>${esc(b.start_time||"—")}</small>`,"—",money(b.consultation_fee),status(b.payment_status),status(b.status)]));
-  }
-  function renderQueue(){
-    const ch=$("#queueChamber")?.value||"",date=$("#queueDate")?.value||today();
-    const list=queue.filter(q=>(!ch||q.chamber_id===ch)&&q.queue_date===date);
-    $("#queueList").innerHTML=list.length?list.map(q=>`<div class="queue-row"><div class="queue-number">${esc(q.token_number)}</div><div class="grow"><b>${esc(q.patient_name)}</b><small>${esc(doctorName(q.doctor_id))} · ${esc(chamberName(q.chamber_id))} · ${esc(q.patient_phone||"")}</small></div>${status(q.status)}<button class="mini-btn" data-queue-next="${q.id}">Next status</button></div>`).join(""):'<div class="empty">No queue entries for this date. Add a walk-in patient or use an appointment check-in workflow.</div>';
-  }
-  function renderOnline(){
-    $("#onlineList").innerHTML=doctors.filter(d=>["online","hybrid"].includes(d.practice_mode)).map(d=>`<article class="doctor-card"><div class="doctor-top"><div class="avatar">◉</div><div><h3>${esc(d.full_name)}</h3><p>${esc(d.specialty||"")} · ${esc(d.qualification||"")}</p></div></div><div class="tag-row">${status(d.admin_verified?"Verified":"Verification pending")}<span class="tag">Online consultation</span></div><p>Online fee: ${money(d.online_consultation_fee||0)}</p></article>`).join("")||'<div class="empty">No online doctors yet.</div>';
-    $("#onlineBookings").innerHTML=table(["Booking","Patient","Doctor","Date","Fee","Status"],onlineBookings.map(b=>[esc(b.booking_code||b.id),esc(b.patient_name||"Patient"),esc(doctorName(b.doctor_id)),esc(b.appointment_date),money(b.consultation_fee),status(b.status)]));
-  }
-  function renderPatients(){
-    const map=new Map();bookings.forEach(b=>{const key=b.patient_phone||b.patient_name;if(!map.has(key))map.set(key,{name:b.patient_name,phone:b.patient_phone,count:0,last:b.appointment_date});const x=map.get(key);x.count++;if(b.appointment_date>x.last)x.last=b.appointment_date});
-    const q=($("#patientSearch")?.value||"").toLowerCase();const list=[...map.values()].filter(p=>[p.name,p.phone].join(" ").toLowerCase().includes(q));
-    $("#patientsList").innerHTML=table(["Patient","Mobile","Appointments","Last visit"],list.map(p=>[esc(p.name),esc(p.phone),p.count,esc(p.last)]));
-  }
-  function renderStaff(){
-    $("#staffList").innerHTML=staff.length?staff.map(s=>`<article class="staff-card"><h3>${esc(s.invited_email)}</h3><p>Role: ${esc(s.role)}</p><div class="tag-row">${status(s.status)}</div><p>Invitation is pending until the invited user signs in and accepts.</p></article>`).join(""):'<div class="empty">No staff invitations yet.</div>';
-  }
-  function renderFinance(){
-    const gross=bookings.reduce((n,b)=>n+Number(b.consultation_fee||0),0),paid=bookings.filter(b=>b.payment_status==="paid").reduce((n,b)=>n+Number(b.consultation_fee||0),0),at=bookings.filter(b=>b.payment_status==="pay_at_chamber").reduce((n,b)=>n+Number(b.consultation_fee||0),0),ref=bookings.filter(b=>b.payment_status==="refunded").reduce((n,b)=>n+Number(b.consultation_fee||0),0);
-    $("#financeGross").textContent=money(gross);$("#financePaid").textContent=money(paid);$("#financeAtChamber").textContent=money(at);$("#financeRefunded").textContent=money(ref);
-    $("#financeList").innerHTML=table(["Booking","Date","Doctor","Gross amount","Payment status"],bookings.map(b=>[esc(b.booking_code),esc(b.appointment_date),esc(doctorName(b.doctor_id)),money(b.consultation_fee),status(b.payment_status)]));
-  }
-  function field(label,name,type="text",required=false,extra=""){return `<div class="field"><label>${esc(label)}${required?" *":""}</label><input name="${name}" type="${type}" ${required?"required":""} ${extra}></div>`}
-  function chamberOptions(){return chambers.map(c=>`<option value="${c.id}">${esc(c.chamber_name)} — ${esc(c.city)}</option>`).join("")}
-  function addDoctor(){
-    openModal("Add doctor",`<div class="callout warning">New profiles remain inactive and unpublished until Medifinder Admin completes medical registration verification.</div><div class="form-grid">
-      ${field("Doctor full name","full_name","text",true)}${field("Qualification","qualification","text",true,'placeholder="MBBS, MD"')}
-      <div class="field"><label>Specialization *</label><select name="specialty" required><option value="">Choose specialty</option>${["General Physician","Medicine Specialist","Pediatrician","Gynecologist","Cardiologist","Dermatologist","Orthopedic","Neurologist","ENT","Ophthalmologist","Dentist","Psychiatrist","Urologist","Other"].map(x=>`<option>${x}</option>`).join("")}</select></div>
-      ${field("Medical registration number","registration_no","text",true)}${field("Registration council","registration_council","text",true)}${field("Registration state","registration_state","text",true)}
-      ${field("Doctor phone","doctor_phone","tel",true,'pattern="[6-9][0-9]{9}" maxlength="10"')}${field("Doctor WhatsApp","doctor_whatsapp","tel",false,'pattern="[6-9][0-9]{9}" maxlength="10"')}
-      ${field("Doctor email","invited_email","email",true)}
-      ${field("Experience (years)","experience_years","number",true,'min="0" max="70"')}${field("Languages (comma separated)","languages","text",false,'placeholder="Bengali, Hindi, English"')}
-      <div class="field"><label>Practice type *</label><select name="practice_mode" required><option value="chamber">Chamber</option><option value="online">Independent online</option><option value="hybrid">Hybrid</option></select></div>
-      ${field("Online consultation fee (₹)","online_consultation_fee","number",false,'min="0" step="0.01"')}
-      <div class="field"><label>Assign to chamber (optional)</label><select name="chamber_id"><option value="">No chamber / assign later</option>${chamberOptions()}</select></div>
-      <div class="field full"><label>Professional bio</label><textarea name="about" placeholder="Short professional introduction"></textarea></div>
-      <label class="field full" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="doctor_consent" required style="width:auto;margin-top:2px"><span>Doctor has consented to this profile and chamber/online listing.</span></label>
-    </div>`,async fd=>{
-      const mode=fd.get("practice_mode"),chamber=fd.get("chamber_id")||null;
-      if(mode==="chamber"&&!chamber)throw new Error("Chamber practice requires a chamber assignment.");
-      if(mode==="online"&&chamber)throw new Error("Independent online mode should not be assigned to a physical chamber.");
-      const payload={owner_user_id:user.id,full_name:fd.get("full_name").trim(),qualification:fd.get("qualification").trim(),specialty:fd.get("specialty"),registration_number:fd.get("registration_no").trim(),registration_council:fd.get("registration_council").trim(),registration_state:fd.get("registration_state").trim(),experience_years:Number(fd.get("experience_years")||0),languages:String(fd.get("languages")||"").split(",").map(x=>x.trim()).filter(Boolean),practice_mode:mode,online_consultation_fee:Number(fd.get("online_consultation_fee")||0),bio:fd.get("about")||null,is_active:false,admin_verified:false,profile_visibility:"private",phone:fd.get("doctor_phone").trim(),whatsapp_phone:fd.get("doctor_whatsapp")||null,email:fd.get("invited_email").trim().toLowerCase()};
-      const doc=await must(await sb.from("doctors").insert(payload).select().single());
-      if(chamber)await must(await sb.from("chamber_memberships").insert({chamber_id:chamber,doctor_id:doc.id,invited_email:fd.get("invited_email").trim().toLowerCase(),status:"active",consent_status:"accepted"}));
-      await loadBase();toast("Doctor profile saved as pending verification.");
-    });
-  }
-  function addChamber(){
-    openModal("Create chamber",`<div class="form-grid">${field("Chamber name","chamber_name","text",true)}${field("Phone","phone","tel",true)}${field("WhatsApp number","whatsapp_phone","tel")}${field("Address","address_line1","text",true)}${field("Landmark / locality","locality")}${field("City","city","text",true)}${field("District","district")}${field("State","state","text",true)}${field("6-digit PIN code","pincode","text",true,'pattern="[1-9][0-9]{5}" maxlength="6"')}</div>`,async fd=>{
-      const data={chamber_name:fd.get("chamber_name").trim(),address_line1:fd.get("address_line1").trim(),locality:fd.get("locality")||null,city:fd.get("city").trim(),district:fd.get("district")||null,state:fd.get("state").trim(),pincode:fd.get("pincode").trim(),phone:fd.get("phone").trim(),whatsapp_phone:fd.get("whatsapp_phone")||partnerProfile.whatsapp_phone,owner_user_id:user.id,status:"pending",admin_verified:false};
-      await must(await sb.from("chambers").insert(data));await loadBase();toast("Chamber created.");
-    });
-  }
-  function addChamberSchedule(doctorId){
-    const doc=doctors.find(d=>d.id===doctorId);if(!doc)return;
-    openModal("Add chamber schedule",`<div class="form-grid">
-      <div class="field"><label>Doctor</label><input value="${esc(doc.full_name)}" disabled></div>
-      <div class="field"><label>Chamber *</label><select name="chamber_id" required>${chamberOptions()}</select></div>
-      <div class="field"><label>Weekday *</label><select name="day_of_week">${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].map((d,i)=>`<option value="${i}">${d}</option>`).join("")}</select></div>
-      <div class="field"><label>Session</label><select name="session_label"><option>Morning</option><option>Afternoon</option><option>Evening</option></select></div>
-      ${field("Start time","start_time","time",true)}${field("End time","end_time","time",true)}
-      ${field("Slot duration (minutes)","slot_minutes","number",true,'min="5" max="120" value="15"')}
-      ${field("Maximum tokens","max_tokens","number",true,'min="1" max="200" value="20"')}
-      ${field("Consultation fee (₹)","consultation_fee","number",true,'min="0" step="0.01"')}
-      ${field("Platform fee (₹)","platform_fee","number",false,'min="0" step="0.01" value="0"')}
-      <div class="field"><label>Online payment allowed</label><select name="allow_online_pay"><option value="true">Yes</option><option value="false">No</option></select></div>
-      <div class="field"><label>Pay at chamber allowed</label><select name="allow_pay_at_chamber"><option value="true">Yes</option><option value="false">No</option></select></div>
-    </div>`,async fd=>{
-      if(fd.get("end_time")<=fd.get("start_time"))throw new Error("End time must be later than start time.");
-      if(fd.get("allow_online_pay")==="false"&&fd.get("allow_pay_at_chamber")==="false")throw new Error("At least one payment option must be enabled.");
-      const chamberId=fd.get("chamber_id");
-      await must(await sb.from("doctor_schedules").insert({doctor_id:doctorId,chamber_id:chamberId,day_of_week:Number(fd.get("day_of_week")),start_time:fd.get("start_time"),end_time:fd.get("end_time"),slot_minutes:Number(fd.get("slot_minutes")),max_tokens:Number(fd.get("max_tokens")),consultation_fee:Number(fd.get("consultation_fee")),payment_methods:[...(fd.get("allow_online_pay")==="true"?["online"]:[]),...(fd.get("allow_pay_at_chamber")==="true"?["pay_at_chamber"]:[])],consultation_mode:"chamber",is_active:false}));
-      await loadBase();toast("Schedule saved as inactive until verification/activation.");
-    });
-  }
-  function addStaff(){
-    if(!chambers.length){toast("Create a chamber first.");return}
-    openModal("Invite chamber staff",`<div class="form-grid">${field("Staff email","invited_email","email",true)}<div class="field"><label>Role *</label><select name="role"><option value="receptionist">Receptionist</option><option value="accountant">Accountant</option><option value="chamber_admin">Chamber Admin</option></select></div><div class="field"><label>Chamber *</label><select name="chamber_id" required>${chamberOptions()}</select></div></div><div class="callout">This creates a pending invitation record. It does not send an email automatically; connect an approved notification service before production.</div>`,async fd=>{
-      await must(await sb.from("chamber_staff").insert({chamber_id:fd.get("chamber_id"),invited_email:fd.get("invited_email").trim().toLowerCase(),role:fd.get("role"),status:"invited"}));await loadBase();toast("Staff invitation recorded.");
-    });
-  }
-  function addWalkin(){
-    if(!chambers.length||!doctors.length){toast("Add a chamber and doctor first.");return}
-    openModal("Add walk-in patient",`<div class="form-grid">${field("Patient name","patient_name","text",true)}${field("Mobile number","patient_phone","tel",true,'pattern="[6-9][0-9]{9}" maxlength="10"') }<div class="field"><label>Doctor *</label><select name="doctor_id" required>${doctors.map(d=>`<option value="${d.id}">${esc(d.full_name)}</option>`).join("")}</select></div><div class="field"><label>Chamber *</label><select name="chamber_id" required>${chamberOptions()}</select></div>${field("Queue date","queue_date","date",true,`value="${today()}"`)}</div><div class="callout">Walk-in entries are separate from paid booking records. Token numbers are allocated by the database trigger.</div>`,async fd=>{
-      await must(await sb.from("doctor_queue_entries").insert({patient_name:fd.get("patient_name").trim(),patient_phone:fd.get("patient_phone").trim(),doctor_id:fd.get("doctor_id"),chamber_id:fd.get("chamber_id"),queue_date:fd.get("queue_date"),source:"walk_in",status:"waiting"}));await loadBase();toast("Walk-in patient added to queue.");
-    });
-  }
-  function addOnlineSlot(){
-    const onlineDocs=doctors.filter(d=>["online","hybrid"].includes(d.practice_mode));
-    if(!onlineDocs.length){toast("Add an online or hybrid doctor first.");return}
-    openModal("Add online availability",`<div class="form-grid"><div class="field"><label>Doctor *</label><select name="doctor_id">${onlineDocs.map(d=>`<option value="${d.id}">${esc(d.full_name)}</option>`).join("")}</select></div><div class="field"><label>Weekday *</label><select name="day_of_week">${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].map((d,i)=>`<option value="${i}">${d}</option>`).join("")}</select></div>${field("Start time","start_time","time",true)}${field("End time","end_time","time",true)}${field("Slot duration (minutes)","slot_minutes","number",true,'min="5" max="120" value="15"')}${field("Maximum appointments","max_tokens","number",true,'min="1" max="100" value="20"')}${field("Consultation fee (₹)","consultation_fee","number",true,'min="0" step="0.01"')}</div>`,async fd=>{
-      if(fd.get("end_time")<=fd.get("start_time"))throw new Error("End time must be later than start time.");
-      await must(await sb.from("doctor_schedules").insert({doctor_id:fd.get("doctor_id"),chamber_id:null,day_of_week:Number(fd.get("day_of_week")),start_time:fd.get("start_time"),end_time:fd.get("end_time"),slot_minutes:Number(fd.get("slot_minutes")),max_tokens:Number(fd.get("max_tokens")),online_limit:Number(fd.get("max_tokens")),consultation_fee:Number(fd.get("consultation_fee")),consultation_mode:"video",payment_methods:["online"],is_active:false}));
-      await loadBase();toast("Online availability saved.");
-    });
-  }
-  async function queueNext(id){
-    const item=queue.find(q=>q.id===id);if(!item)return;
-    const next=({waiting:"serving",serving:"completed",skipped:"waiting"})[item.status]||"waiting";
-    await must(await sb.rpc("mf_update_doctor_queue_status",{p_entry_id:id,p_status:next}));await loadBase();toast(`Queue status changed to ${next}.`);
-  }
-  function csv(name,rows){
-    const quote=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-    const text=rows.map(r=>r.map(quote).join(",")).join("\r\n");
-    const blob=new Blob(["\uFEFF"+text],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);
-  }
-  function bind(){
-    $("#nav").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)showView(b.dataset.view)});
-    document.addEventListener("click",e=>{
-      const go=e.target.closest("[data-go]");if(go)showView(go.dataset.go);
-      const act=e.target.closest("[data-action]");if(act){const a=act.dataset.action;({ "add-doctor":addDoctor,"add-chamber":addChamber,"add-staff":addStaff,"add-walkin":addWalkin,"add-online-slot":addOnlineSlot})[a]?.()}
-      const dq=e.target.closest("[data-queue-next]");if(dq)queueNext(dq.dataset.queueNext);
-      const ds=e.target.closest("[data-add-schedule]");if(ds)addChamberSchedule(ds.dataset.addSchedule);
-    });
-    $("#mobileMenu").onclick=()=>$("#sidebar").classList.toggle("open");
-    $("#modalClose").onclick=closeModal;$("#modalCancel").onclick=closeModal;$("#signOutBtn").onclick=async()=>{await sb.auth.signOut();location.href="index.html"};
-    $("#doctorSearch").oninput=renderDoctors;$("#doctorModeFilter").onchange=renderDoctors;$("#bookingSearch").oninput=renderAppointments;$("#bookingStatus").onchange=renderAppointments;$("#queueChamber").onchange=renderQueue;$("#queueDate").value=today();$("#queueDate").onchange=renderQueue;$("#patientSearch").oninput=renderPatients;
-    $("#refreshBookings").onclick=()=>loadBase().catch(e=>toast(e.message));
-    $("#exportAppointments").onclick=()=>csv("medifinder-appointments.csv",[["Booking ID","Patient","Phone","Doctor","Chamber","Date","Time","Token","Amount","Payment","Status"],...bookings.map(b=>[b.booking_code,b.patient_name,b.patient_phone,doctorName(b.doctor_id),chamberName(b.chamber_id),b.appointment_date,b.start_time,"",b.consultation_fee,b.payment_status,b.status])]);
-    $("#exportDoctors").onclick=()=>csv("medifinder-doctors.csv",[["Name","Qualification","Specialty","Registration","Experience","Practice","Verified"],...doctors.map(d=>[d.full_name,d.qualification,d.specialty,d.registration_number,d.experience_years,d.practice_mode,d.admin_verified])]);
-    $("#exportFinance").onclick=()=>csv("medifinder-finance-review.csv",[["Booking","Date","Doctor","Amount","Payment Status"],...bookings.map(b=>[b.booking_code,b.appointment_date,doctorName(b.doctor_id),b.consultation_fee,b.payment_status])]);
-    $("#doctorsList").addEventListener("click",e=>{const b=e.target.closest("[data-doctor]");if(!b)return;const d=doctors.find(x=>x.id===b.dataset.doctor);if(d)openModal("Doctor profile",`<div class="form-grid"><div class="field"><label>Name</label><b>${esc(d.full_name)}</b></div><div class="field"><label>Specialty</label><b>${esc(d.specialty)}</b></div><div class="field"><label>Registration</label><b>${esc(d.registration_number||"—")}</b></div><div class="field"><label>Verification</label><b>${esc(d.admin_verified?"Verified":"Pending")}</b></div><div class="field"><label>Practice type</label><b>${esc(d.practice_mode||"chamber")}</b></div><div class="field"><label>Created</label><b>${esc(d.created_at||"—")}</b></div></div><div class="callout warning">Profile editing and medical verification controls are intentionally not available to chamber staff.</div>`,async()=>{});$("#modalSubmit").style.display="none"});
-  }
-  function showPartnerGate(profile){
-    const gate=$("#partnerGate");gate.classList.remove("hidden");
-    if(profile&&profile.kyc_status==="suspended"){
-      gate.innerHTML=`<div class="partner-gate-card"><span class="eyebrow">MEDIFINDER INDIA · PARTNER ACCOUNT</span><h2>Partner access is suspended</h2><p>Your partner profile is currently suspended. Please contact Medifinder India Support for the review outcome and next steps.</p><button class="btn secondary" id="partnerSignOut">Sign out</button></div>`;
-      $("#partnerSignOut").onclick=()=>sb.auth.signOut().then(()=>location.href="index.html");return;
-    }
-    if(profile&&["pending","under_review"].includes(profile.kyc_status)){
-      gate.innerHTML=`<div class="partner-gate-card"><span class="eyebrow">MEDIFINDER INDIA · PARTNER VERIFICATION</span><h2>Your partner application is under review</h2><p>We received your details. Chamber and doctor management will unlock after Medifinder India Admin verifies your identity and address documents.</p><div class="callout warning">Current status: ${esc(profile.kyc_status)}. You do not need to submit the same documents again unless Admin requests a correction.</div><button class="btn secondary" id="partnerSignOut">Sign out</button></div>`;
-      $("#partnerSignOut").onclick=()=>sb.auth.signOut().then(()=>location.href="index.html");return;
-    }
-    const v=profile||{};
-    gate.innerHTML=`<div class="partner-gate-card"><span class="eyebrow">MEDIFINDER INDIA · PARTNER ONBOARDING</span><h2>Complete your partner verification</h2><p>Before using the Doctor & Chamber Portal, submit your contact details, address and identity documents. Your application stays private until Admin review.</p>
-      <div class="privacy-note"><b>Identity safety:</b> Do not enter your full Aadhaar number. Choose Masked Aadhaar / DigiLocker or another accepted identity document. Only the last four characters may be recorded. Your uploaded files are kept in private storage and are not public.</div>
-      <form id="partnerKycForm"><div class="form-grid">
-      <div class="field"><label>Partner type *</label><select name="partner_type" required><option value="chamber_owner">Chamber owner / clinic manager</option><option value="independent_doctor">Independent doctor</option><option value="doctor_and_chamber">Doctor and chamber owner</option></select></div>
-      <div class="field"><label>Full legal name *</label><input name="legal_name" required maxlength="120" value="${esc(v.legal_name||"")}"></div>
-      <div class="field"><label>Phone number *</label><input name="phone" type="tel" required pattern="[6-9][0-9]{9}" maxlength="10" value="${esc(v.phone||"")}"></div>
-      <div class="field"><label>WhatsApp number *</label><input name="whatsapp_phone" type="tel" required pattern="[6-9][0-9]{9}" maxlength="10" value="${esc(v.whatsapp_phone||"")}"></div>
-      <div class="field"><label>Email</label><input name="email" type="email" value="${esc(v.email||user.email||"")}" readonly></div>
-      <div class="field"><label>Identity document type *</label><select name="identity_document_type" required><option value="masked_aadhaar">Masked Aadhaar</option><option value="digilocker_aadhaar">DigiLocker Aadhaar</option><option value="voter_id">Voter ID</option><option value="passport">Passport</option><option value="driving_licence">Driving Licence</option></select></div>
-      <div class="field"><label>Last 4 characters (optional)</label><input name="identity_last4" maxlength="4" pattern="[0-9A-Za-z]{4}" placeholder="Never enter full Aadhaar"></div>
-      <div class="field"><label>Address line 1 *</label><input name="address_line1" required value="${esc(v.address_line1||"")}"></div>
-      <div class="field"><label>Address line 2</label><input name="address_line2" value="${esc(v.address_line2||"")}"></div>
-      <div class="field"><label>Locality / Landmark</label><input name="locality" value="${esc(v.locality||"")}"></div>
-      <div class="field"><label>City *</label><input name="city" required value="${esc(v.city||"")}"></div>
-      <div class="field"><label>District</label><input name="district" value="${esc(v.district||"")}"></div>
-      <div class="field"><label>State *</label><input name="state" required value="${esc(v.state||"")}"></div>
-      <div class="field"><label>PIN code *</label><input name="pincode" required pattern="[1-9][0-9]{5}" maxlength="6" value="${esc(v.pincode||"")}"></div>
-      <div class="field"><label>Identity document file *</label><input name="identity_file" type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp"><small>PDF/JPG/PNG/WebP · Maximum 10 MB</small></div>
-      <div class="field"><label>Address proof file *</label><input name="address_file" type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp"><small>Electricity bill / bank statement / other valid proof</small></div>
-      </div>
-      <label class="consent"><input type="checkbox" name="consent_personal_data" required><span>I consent to Medifinder India securely processing these details and documents only for partner identity, address and compliance verification.</span></label>
-      <label class="consent"><input type="checkbox" name="terms_accepted" required><span>I confirm the information is accurate and agree to the Partner Terms and Privacy Policy.</span></label>
-      <div class="actions"><button class="btn primary" type="submit" id="partnerKycSubmit">Submit for verification</button></div></form></div>`;
-    const form=$("#partnerKycForm");form.elements.partner_type.value=v.partner_type||"chamber_owner";form.elements.identity_document_type.value=v.identity_document_type||"masked_aadhaar";
-    form.onsubmit=async e=>{e.preventDefault();const btn=$("#partnerKycSubmit");btn.disabled=true;btn.textContent="Uploading securely…";
-      try{
-        const fd=new FormData(form), identity=fd.get("identity_file"), address=fd.get("address_file");
-        for(const f of [identity,address]){if(!f||!f.size)throw new Error("Upload both identity and address proof documents.");if(f.size>10*1024*1024)throw new Error("Each document must be 10 MB or smaller.")}
-        const upload=async(file,label)=>{const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const path=`${user.id}/${Date.now()}-${label}-${safe}`;const up=await sb.storage.from("medifinder-partner-kyc").upload(path,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;return {path,file}};
-        const idDoc=await upload(identity,"identity"),addrDoc=await upload(address,"address");
-        const payload={user_id:user.id,partner_type:fd.get("partner_type"),legal_name:fd.get("legal_name").trim(),phone:fd.get("phone").trim(),whatsapp_phone:fd.get("whatsapp_phone").trim(),email:user.email||null,address_line1:fd.get("address_line1").trim(),address_line2:fd.get("address_line2")||null,locality:fd.get("locality")||null,city:fd.get("city").trim(),district:fd.get("district")||null,state:fd.get("state").trim(),pincode:fd.get("pincode").trim(),identity_document_type:fd.get("identity_document_type"),identity_last4:(fd.get("identity_last4")||"").toUpperCase()||null,kyc_status:"pending",consent_personal_data:true,consent_personal_data_at:new Date().toISOString(),terms_accepted:true,terms_accepted_at:new Date().toISOString(),submitted_at:new Date().toISOString()};
-        let saved;if(profile){saved=await sb.from("chamber_partner_profiles").update(payload).eq("user_id",user.id).select().single()}else{saved=await sb.from("chamber_partner_profiles").insert(payload).select().single()}if(saved.error)throw saved.error;
-        const docs=[{partner_user_id:user.id,document_type:"identity_front",storage_path:idDoc.path,original_file_name:identity.name,mime_type:identity.type,file_size_bytes:identity.size},{partner_user_id:user.id,document_type:"address_proof",storage_path:addrDoc.path,original_file_name:address.name,mime_type:address.type,file_size_bytes:address.size}];
-        const ins=await sb.from("partner_kyc_documents").insert(docs);if(ins.error)throw ins.error;
-        partnerProfile=saved.data;showPartnerGate(partnerProfile);
-      }catch(err){toast(err.message||"KYC submission failed. Please retry.");btn.disabled=false;btn.textContent="Submit for verification"}
-    };
-  }
-
-  async function start(){
-    // Paste your existing Supabase Project URL and publishable/anon key below.
-    // Never place a service_role or secret key in this browser file.
-    const MF_SUPABASE_URL = window.SUPABASE_URL || "https://rnpbglinkpsikeszcjcl.supabase.co";
-    const MF_SUPABASE_KEY = window.SUPABASE_KEY || "sb_publishable_Ogc4JOrhQXAl9zRTDU0y3g_oGnitfuZ";
-    if(!window.supabase || MF_SUPABASE_URL.includes("YOUR_PROJECT_REF") || MF_SUPABASE_KEY.includes("YOUR_SUPABASE")){
-      notice("Add your existing Supabase Project URL and publishable/anon key in the configuration section near the bottom of this HTML file.");return
-    }
-    sb=window.supabase.createClient(MF_SUPABASE_URL,MF_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
-    const {data:{session},error}=await sb.auth.getSession();if(error)throw error;
-    if(!session?.user){notice("Please sign in to your Medifinder India account first. After login, open this page again.");return}
-    user=session.user;$("#userChip").textContent=user.email||"Signed in";$("#settingsEmail").textContent=user.email||user.id;
-    bind();
+<div class="app">
+<aside id="side"></aside>
+<main>
+ <header>
+  <button class="ic menu" id="menuBtn" aria-label="Menu"><i data-lucide="menu"></i></button>
+  <strong id="hName">Chamber</strong><span class="badge b-grey" id="hKyc">Loading</span>
+  <div class="grow"><input class="search" placeholder="Search doctors, appointments, patients..." id="gs"></div>
+  <button class="ic" id="theme" aria-label="Theme"><i data-lucide="moon"></i></button>
+  <button class="ic" data-go="notifications" aria-label="Notifications"><i data-lucide="bell"></i></button>
+ </header>
+ <div class="page" id="view"></div>
+</main>
+</div>
+<nav class="bottom" id="bn"></nav>
+<div id="toast"></div>
+<script>
+const SUPABASE_URL=window.SUPABASE_URL||"https://rnpbglinkpsikeszcjcl.supabase.co";
+const SUPABASE_ANON_KEY=window.SUPABASE_ANON_KEY||"sb_publishable_Ogc4JOrhQXAl9zRTDU0y3g_oGnitfuZ";
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+let me=null,ch=null,kycStatus="draft";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const icons=()=>window.lucide&&lucide.createIcons();
+const toast=m=>{const t=$("#toast");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",2800)};
+const sc=s=>({verified:"b-ok",active:"b-ok",completed:"b-ok",paid:"b-ok",approved:"b-ok",confirmed:"b-info",pending:"b-warn",submitted:"b-warn",invited:"b-warn",waiting:"b-warn",correction_required:"b-warn",rejected:"b-err",failed:"b-err",cancelled:"b-err",no_show:"b-err"}[String(s).toLowerCase()]||"b-grey");
+const today=()=>new Date().toISOString().slice(0,10);
+const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const NAV=[["",[["overview","Overview","layout-dashboard"]]],
+["Chamber",[["chamber","My Chamber","building-2"],["kyc","Verification & KYC","shield-check"],["location","Location & Map","map-pin"]]],
+["Doctors",[["doctors","All Doctors","stethoscope"],["add-doctor","Add Doctor","user-plus"],["schedules","Schedules","calendar-days"]]],
+["Operations",[["appointments","Appointments","clipboard-list"],["queue","Live Token Queue","ticket"],["patients","Patients","users"]]],
+["Business",[["payments","Payments & Collection","indian-rupee"],["campaigns","Campaigns","megaphone"],["reports","Reports & Analytics","bar-chart-3"]]],
+["Team & Settings",[["staff","Staff & Permissions","user-cog"],["notifications","Notifications","bell"],["settings","Settings","settings"],["help","Help & Support","life-buoy"],["logout","Logout","log-out"]]]];
+const titleOf=id=>NAV.flatMap(g=>g[1]).find(n=>n[0]===id)?.[1]||id;
+const head=(id,sub)=>`<div class="crumb">Dashboard / ${esc(titleOf(id))}</div><h1>${esc(titleOf(id))}</h1><p class="sub">${esc(sub||"")}</p>`;
+const skel=n=>Array.from({length:n},()=>'<div class="sk" style="margin:10px 0"></div>').join("");
+const empty=(ic,m,go,b)=>`<div class="empty"><i data-lucide="${ic}"></i><p>${esc(m)}</p>${go?`<p><button class="btn p" data-go="${go}" style="margin-top:10px">${esc(b)}</button></p>`:""}</div>`;
+const errBox=e=>`<div class="empty"><i data-lucide="triangle-alert"></i><p>Could not load data: ${esc(e)}</p><p><button class="btn" onclick="route()" style="margin-top:10px">Retry</button></p></div>`;
+const need=()=>!ch?`<div class="card">${empty("building-2","No chamber found for this account. Complete chamber registration first.")}</div>`:"";
+const tbl=(cols,rows,fmt)=>`<div class="scroll"><table><tr>${cols.map(c=>`<th>${esc(c[1])}</th>`).join("")}</tr>${rows.map(r=>`<tr>${cols.map(c=>`<td>${fmt&&fmt[c[0]]?fmt[c[0]](r):esc(r[c[0]])}</td>`).join("")}</tr>`).join("")}</table></div>`;
+const badge=s=>`<span class="badge ${sc(s)}">${esc(String(s||"").replace(/_/g," "))}</span>`;
+const fld=(n,l,t="text",req,extra="")=>`<label class="f"><span>${l}${req?" *":" (optional)"}</span><input name="${n}" type="${t}" ${req?"required":""} ${extra}></label>`;
+const sel=(n,l,opts,req)=>`<label class="f"><span>${l}${req?" *":""}</span><select name="${n}" ${req?"required":""}>${opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select></label>`;
+async function submitForm(e,fn){e.preventDefault();const b=e.target.querySelector("[type=submit]");if(b.disabled)return;b.disabled=true;b.textContent="Saving...";
+ try{await fn(Object.fromEntries(new FormData(e.target)));}catch(x){toast(x.message||"Failed");b.disabled=false;b.textContent="Save";}}
+const log=async()=>{};
+async function init(){
+ const {data:{user}}=await sb.auth.getUser();me=user;
+ if(!user){$("#hKyc").textContent="Signed out";return}
+ const [c,p]=await Promise.all([sb.from("chambers").select("*").eq("owner_user_id",user.id).limit(1).maybeSingle(),sb.from("chamber_partner_profiles").select("kyc_status").eq("user_id",user.id).maybeSingle()]);
+ ch=c.data;kycStatus=p.data?.kyc_status||(ch?.admin_verified?"verified":"required");
+ $("#hName").textContent=ch?.chamber_name||"Chamber";$("#hKyc").textContent=kycStatus.replace(/_/g," ");$("#hKyc").className="badge "+sc(kycStatus);
+}
+const q=(t,f)=>{let x=sb.from(t).select("*");if(ch)x=x.eq("chamber_id",ch.id);return f?f(x):x};
+async function doctorsMap(){const {data}=await sb.from("chamber_memberships").select("doctor_id,status,consent_status,consultation_fee,assigned_room,doctors(id,full_name,specialty,qualification,experience_years,admin_verified,is_active)").eq("chamber_id",ch.id);return data||[]}
+async function route(){
+ const id=location.hash.slice(1)||"overview";$("#view").classList.remove("page-enter");void $("#view").offsetWidth;$("#view").classList.add("page-enter");
+ document.querySelectorAll("[data-go]").forEach(e=>e.classList.toggle("on",e.dataset.go===id&&(e.classList.contains("nav")||e.closest(".bottom"))));
+ $("#side").classList.remove("open");
+ if(id==="logout"){await sb.auth.signOut();location.hash="overview";return location.reload()}
+ if(id==="more"){$("#side").classList.add("open");return}
+ if(!me){$("#view").innerHTML=head(id)+`<div class="card">${empty("log-in","Please sign in to open your chamber workspace.")}<p style="text-align:center"><a class="btn p" href="auth.html">Sign in</a></p></div>`;return icons()}
+ const P={overview,chamber:pChamber,kyc:pKyc,location:pLoc,doctors:pDoctors,"add-doctor":pAddDoc,schedules:pSched,appointments:pAppt,queue:pQueue,patients:pPat,payments:pPay,campaigns:pCampaigns,reports:pRep,staff:pStaff,notifications:pNotifications,settings:pSet,help:pHelp};
+ try{await (P[id]||overview)(id)}catch(e){$("#view").innerHTML=head(id)+`<div class="card">${errBox(e.message)}</div>`}
+ icons();
+}
+async function overview(id){
+ const k=["Total Doctors","Appointments Today","Available Tokens","Pending Bookings","Completed Visits","Today's Collection","Cancelled","Doctors on Leave"],go=["doctors","appointments","schedules","appointments","appointments","payments","appointments","doctors"];
+ $("#view").innerHTML=`<div class="crumb">Dashboard / Overview</div><h1>Dashboard Overview</h1><p class="sub">Manage your chamber, doctors and appointments.</p>`+
+ (kycStatus!=="verified"?`<div class="banner"><span><b>Chamber Verification</b> Complete your verification to enable public listing and booking.</span><button class="btn p" data-go="kyc">Open verification</button></div>`:"")+need()+
+ `<div class="card"><h2>${esc(ch?.chamber_name||"Your chamber")}</h2><p class="sub">${esc([ch?.city,ch?.state].filter(Boolean).join(", "))}</p><div class="qa"><button class="btn p" data-go="add-doctor"><i data-lucide="user-plus"></i>Add Doctor</button><button class="btn" data-go="appointments"><i data-lucide="calendar-plus"></i>New Appointment</button><button class="btn" data-go="schedules"><i data-lucide="clock"></i>Manage Schedule</button><button class="btn" data-go="location"><i data-lucide="map-pin"></i>Update Location</button></div></div>
+ <div class="grid kpis">${k.map((c,i)=>`<div class="card kpi" data-go="${go[i]}"><span>${c}</span><b id="k${i}"><div class="sk" style="width:60px"></div></b><a>View details</a></div>`).join("")}</div>
+ <div class="grid two"><div class="card"><h2>Today's Appointments</h2><div id="tl">${skel(3)}</div></div><div class="card"><h2>Live Token Queue</h2><div id="qp">${skel(3)}</div></div></div>`;
+ icons();if(!ch)return;
+ const [bk,qe,mem,sch]=await Promise.all([q("doctor_bookings",x=>x.eq("appointment_date",today()).order("start_time")),q("doctor_queue_entries",x=>x.eq("queue_date",today()).order("token_number")),sb.from("chamber_memberships").select("status",{count:"exact"}).eq("chamber_id",ch.id).eq("status","active"),q("doctor_schedules",x=>x.eq("is_active",true).eq("day_of_week",new Date().getDay()))]);
+ const B=bk.data||[],Q=qe.data||[],set=(i,v)=>$("#k"+i).textContent=v;
+ set(0,mem.count||0);set(1,B.length);set(2,Math.max(0,(sch.data||[]).reduce((a,s)=>a+(s.max_tokens||0),0)-Q.length));
+ set(3,B.filter(b=>b.status==="pending").length);set(4,B.filter(b=>b.status==="completed").length);
+ set(5,"₹"+B.filter(b=>b.payment_status==="paid").reduce((a,b)=>a+Number(b.consultation_fee||0),0));set(6,B.filter(b=>b.status==="cancelled").length);set(7,"–");
+ $("#tl").innerHTML=B.length?tbl([["start_time","Time"],["patient_name","Patient"],["status","Status"]],B,{start_time:r=>esc((r.start_time||"").slice(0,5)),status:r=>badge(r.status)}):empty("calendar-check","No appointments today.");
+ $("#qp").innerHTML=Q.length?`<p>Current: <b>${esc(Q.find(x=>x.status==="serving")?.token_number??"–")}</b> · Waiting: <b>${Q.filter(x=>x.status==="waiting").length}</b> · Completed: <b>${Q.filter(x=>x.status==="completed").length}</b></p><p><button class="btn p" data-go="queue" style="margin-top:10px">Open live queue</button></p>`:empty("ticket","Queue is empty today.");
+ icons();
+}
+async function pChamber(id){
+ if(!ch){
+  $("#view").innerHTML=head(id,"Register your chamber first. You can add doctors immediately; KYC remains Required until Admin verification.")+`<div class="card"><div class="banner"><b>Chamber KYC: Required</b><span>Complete basic registration first. Doctor management remains available while your verification is pending.</span></div><form id="chamberCreateForm" class="form"><h2>Basic Chamber Details</h2><div class="grid two">${fld("chamber_name","Chamber name","text",1)}${fld("phone","Phone number","tel",1,`pattern="[6-9][0-9]{9}" maxlength="10" inputmode="numeric"`)}${fld("email","Email address","email",1)}${fld("locality","Area / locality","text",0)}</div><label class="f"><span>About Chamber (optional)</span><textarea name="about" rows="3" maxlength="1200"></textarea></label><label class="f"><span>Chamber logo / photo (optional)</span><input type="file" name="chamber_logo" accept="image/jpeg,image/png,image/webp"><small class="section-note">JPG, PNG or WEBP · Max 5 MB</small></label><h2>Chamber Address</h2><div class="grid two">${fld("address_line1","Road / building","text",1)}${fld("city","City","text",1)}${fld("district","District","text",1)}${fld("state","State","text",1)}${fld("pincode","PIN code","text",1,`pattern="[1-9][0-9]{5}" maxlength="6" inputmode="numeric"`)}${fld("latitude","Map latitude (optional)","number",0,`step="any"`)}${fld("longitude","Map longitude (optional)","number",0,`step="any"`)}</div><button class="btn p" type="submit">Create Chamber & Continue</button></form></div>`;
+  const form=$("#chamberCreateForm");form.onsubmit=e=>submitForm(e,async v=>{
+   const file=form.querySelector('[name="chamber_logo"]').files?.[0];let logoPath=null,logoUrl=null;
+   if(file){if(file.size>5*1024*1024)throw new Error("Logo must be 5 MB or smaller.");if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Only JPG, PNG or WEBP images are allowed.");logoPath=`${me.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;const up=await sb.storage.from("chamber-profile-assets").upload(logoPath,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;logoUrl=sb.storage.from("chamber-profile-assets").getPublicUrl(logoPath).data.publicUrl;}
+   const lat=v.latitude?Number(v.latitude):null,lon=v.longitude?Number(v.longitude):null;
+   const {data,error}=await sb.rpc("create_chamber_registration",{p_chamber_name:v.chamber_name,p_phone:v.phone,p_email:v.email,p_address_line1:v.address_line1,p_locality:v.locality||null,p_city:v.city,p_district:v.district,p_state:v.state,p_pincode:v.pincode,p_latitude:lat,p_longitude:lon,p_logo_url:logoUrl,p_about:v.about||null});
+   if(error){if(logoPath)await sb.storage.from("chamber-profile-assets").remove([logoPath]);throw error;}
+   ch=Array.isArray(data)?data[0]:data;toast("Chamber created. KYC is Required; you can now add doctors.");await init();route();
+  });icons();return;
+ }
+ $("#view").innerHTML=head(id,"Profile, contact and OTP verification.");
+ const locked=kycStatus==="verified";
+ const {data:verifyRows,error:verifyError}=await sb.rpc("get_chamber_auth_verification");if(verifyError)throw verifyError;
+ const verify=Array.isArray(verifyRows)?(verifyRows[0]||{}):(verifyRows||{});
+ const emailOk=!!verify.email_verified&&String(me.email||"").toLowerCase()===String(ch.email||"").toLowerCase();
+ const phoneOk=!!verify.phone_verified&&String(me.phone||"").replace(/\D/g,"").slice(-10)===String(ch.phone||"").replace(/\D/g,"").slice(-10);
+ $("#view").insertAdjacentHTML("beforeend",`<form class="card form" id="fm">${fld("chamber_name","Chamber name","text",1,`value="${esc(ch.chamber_name)}"`)}${fld("phone","Phone","tel",1,`value="${esc(ch.phone)}" pattern="[6-9][0-9]{9}" maxlength="10"`)}${fld("whatsapp_phone","WhatsApp","tel",0,`value="${esc(ch.whatsapp_phone||"")}"`)}${fld("email","Email","email",1,`value="${esc(ch.email||"")}"`)}<label class="f"><span>About Chamber (optional)</span><textarea name="about" rows="4" maxlength="1200" ${locked?"disabled":""}>${esc(ch.about||"")}</textarea></label><p class="sub">Chamber status: ${badge(ch.status)} · KYC: ${badge(kycStatus)}</p><button class="btn p" type="submit" ${locked?"disabled":""}>Save profile</button></form>
+ <div class="card" style="margin-top:14px"><h2>Contact verification</h2><p class="section-note">Email and phone OTP are verified through the existing Supabase Auth account. The verified contact must match this chamber's registered email and phone.</p>
+ <div class="doc-row"><div><b>Email OTP</b><div class="section-note">${esc(ch.email||"Not added")}</div></div>${badge(emailOk?"verified":"required")}</div>
+ <div class="doc-row"><div><b>Phone OTP</b><div class="section-note">+91 ${esc(ch.phone||"Not added")}</div></div>${badge(phoneOk?"verified":"required")}</div>
+ ${locked?`<div class="alert-info">Your verified profile is locked. Contact Admin for any correction.</div>`:`<div class="grid two" style="margin-top:12px"><div class="form"><button class="btn" id="sendEmailOtp" ${emailOk?"disabled":""}>Send email OTP</button>${fld("email_otp","Email OTP","text",0,`inputmode="numeric" maxlength="10" autocomplete="one-time-code"`)}<button class="btn p" id="verifyEmailOtp" type="button" ${emailOk?"disabled":""}>Verify email OTP</button></div><div class="form"><button class="btn" id="sendPhoneOtp" ${phoneOk?"disabled":""}>Send phone OTP</button>${fld("phone_otp","Phone OTP","text",0,`inputmode="numeric" maxlength="10" autocomplete="one-time-code"`)}<button class="btn p" id="verifyPhoneOtp" type="button" ${phoneOk?"disabled":""}>Verify phone OTP</button></div></div>`}</div>`);
+ $("#fm").onsubmit=e=>submitForm(e,async v=>{if(locked)throw new Error("Verified chamber profile is locked.");const {error}=await sb.from("chambers").update(v).eq("id",ch.id);if(error)throw error;Object.assign(ch,v);toast("Chamber profile saved");route()});
+ if(!locked){
+  $("#sendEmailOtp").onclick=async()=>{const {error}=await sb.auth.updateUser({email:ch.email});toast(error?error.message:"Email OTP request submitted. Check your inbox and spam folder.")};
+  $("#sendPhoneOtp").onclick=async()=>{const digits=String(ch.phone||"").replace(/\D/g,"").slice(-10);if(!/^\d{10}$/.test(digits)){toast("Enter a valid 10-digit phone number and save first.");return}const {error}=await sb.auth.updateUser({phone:"+91"+digits});toast(error?error.message:"Phone OTP request submitted.")};
+  $("#verifyEmailOtp").onclick=async()=>{const token=$("[name=email_otp]").value.trim();if(!token){toast("Enter the email OTP first.");return}const {error}=await sb.auth.verifyOtp({email:ch.email,token,type:"email_change"});if(error){toast(error.message);return}toast("Email verified successfully.");await init();route()};
+  $("#verifyPhoneOtp").onclick=async()=>{const token=$("[name=phone_otp]").value.trim();if(!token){toast("Enter the phone OTP first.");return}const digits=String(ch.phone||"").replace(/\D/g,"").slice(-10);const {error}=await sb.auth.verifyOtp({phone:"+91"+digits,token,type:"phone_change"});if(error){toast(error.message);return}toast("Phone verified successfully.");await init();route()};
+ }
+}
+async function pKyc(id){
+  const locked=kycStatus==="verified";
+  const canSubmit=["draft","rejected","resubmission_required"].includes(kycStatus);
+  const {data:partner,error:partnerError}=await sb.from("chamber_partner_profiles").select("id,kyc_status").eq("user_id",me.id).maybeSingle();if(partnerError)throw partnerError;
+  $("#view").innerHTML=head(id,"Secure identity and chamber document verification.")+
+    `<div class="card"><div class="qa" style="justify-content:space-between;align-items:center"><div><b>Chamber KYC status</b><p class="section-note" style="margin:4px 0 0">Admin reviews uploaded documents.</p></div>${badge(kycStatus)}</div>
+    ${locked?`<div class="alert-info">Your KYC is verified and locked. You do not need to submit it again. For any correction, contact Admin; verified information cannot be edited directly.</div>`:`<div class="alert-info">Upload clear original documents. Files are stored in a private bucket and are not publicly accessible. Maximum 10 MB per file. JPG, PNG, WEBP or PDF.</div>`}</div>
+    ${!partner&&!locked?`<div class="card" style="margin-top:14px"><h2>Owner / Manager Identity Details</h2><p class="section-note">Enter only the last four characters of the ID number here. Upload the document image separately below. Do not enter a full Aadhaar number.</p><form class="form" id="partnerProfileForm">${fld("legal_name","Owner / Manager legal name","text",1)}${sel("identity_document_type","Identity document",[["masked_aadhaar","Masked Aadhaar"],["digilocker_aadhaar","DigiLocker Aadhaar"],["pan_card","PAN Card"],["voter_id","Voter ID"],["passport","Passport"],["driving_licence","Driving Licence"]],1)}${fld("identity_last4","Last 4 characters of document number","text",1,`maxlength="4" pattern="[0-9A-Za-z]{4}"`)}<label class="f"><span><input type="checkbox" name="consent_personal_data" required> I consent to secure processing of my KYC documents.</span></label><label class="f"><span><input type="checkbox" name="terms_accepted" required> I accept the Chamber Partner Terms and Privacy Policy.</span></label><button class="btn p" type="submit">Save identity details</button></form></div>`:""}
+    <div class="card" style="margin-top:14px"><h2>Identity & Supporting Documents</h2><p class="section-note">Select the correct document type for each upload.</p>
+    <form id="kycUpload" class="form">
+      ${sel("document_type","Document type",[["identity_front","Government ID — Front"],["identity_back","Government ID — Back"],["profile_photo","Manager / Owner Passport-size Photo"],["chamber_registration","Chamber / Clinic Registration"],["chamber_address_proof","Chamber Address Proof"],["address_proof","Manager Address Proof"],["other","Other Supporting Document"]],1)}
+      <label class="f"><span>Upload file *</span><div class="upload-zone"><input type="file" name="kyc_file" accept="image/jpeg,image/png,image/webp,application/pdf" required><small class="section-note" style="margin:0">Clear image or PDF · Maximum 10 MB</small><div id="kycPreview"></div></div></label>
+      <button class="btn p" type="submit" ${locked?"disabled":""}><i data-lucide="cloud-upload"></i> Upload securely</button>
+    </form></div>
+    <div class="card" style="margin-top:14px"><h2>Uploaded Documents</h2><div id="dl">${skel(3)}</div></div>
+    <div class="card" style="margin-top:14px"><h2>Submit for Admin Review</h2>
+      ${locked?`<p>${badge("verified")} Verification is complete.</p>`:`<p class="section-note">Required: Government ID front, Manager/Owner photo and Chamber address proof. Admin may request individual corrections.</p>
+      <div class="alert-info" style="margin-bottom:12px">Required documents: Government ID front, owner/manager photo and Chamber address proof. Email and phone OTP must be verified before paid campaigns can be purchased.</div><button class="btn p" id="submitKyc" ${canSubmit&&partner?"":"disabled"}>Submit KYC for Admin Review</button>`}
+    </div>`;
+  const {data,error}=await sb.from("partner_kyc_documents").select("*").eq("partner_user_id",me.id).order("created_at",{ascending:false});
+  if(error)throw error;
+  const docs=data||[];
+  $("#dl").innerHTML=docs.length?docs.map(d=>`<div class="doc-row"><div style="min-width:0"><b>${esc(String(d.document_type).replace(/_/g," "))}</b><div class="section-note" style="margin:3px 0">${esc(d.original_file_name||"Uploaded file")} · ${new Date(d.created_at).toLocaleDateString("en-IN")}</div>${badge(d.verification_status)}${d.reviewer_notes?`<div class="section-note" style="margin:5px 0 0">Admin: ${esc(d.reviewer_notes)}</div>`:""}</div><button class="btn" type="button" data-doc-open="${esc(d.storage_path)}">View</button></div>`).join(""):empty("file-up","No documents uploaded yet.");
+  const profileForm=$("#partnerProfileForm");
+  if(profileForm)profileForm.onsubmit=e=>submitForm(e,async v=>{
+    const now=new Date().toISOString();
+    const {error}=await sb.from("chamber_partner_profiles").insert({user_id:me.id,partner_type:"chamber_owner",legal_name:v.legal_name.trim(),phone:ch.phone,whatsapp_phone:ch.whatsapp_phone||ch.phone,email:ch.email||me.email,address_line1:ch.address_line1,city:ch.city,state:ch.state,pincode:ch.pincode,identity_document_type:v.identity_document_type,identity_last4:v.identity_last4.toUpperCase(),kyc_status:"draft",consent_personal_data:true,consent_personal_data_at:now,terms_accepted:true,terms_accepted_at:now});
+    if(error)throw error;toast("Identity profile saved securely.");await init();route();
+  });
+  const form=$("#kycUpload"),fi=form.querySelector('[name="kyc_file"]');
+  fi.addEventListener("change",()=>{const f=fi.files?.[0],pv=$("#kycPreview");pv.innerHTML="";if(!f)return;if(f.size>10*1024*1024){fi.value="";toast("File must be 10 MB or smaller.");return}if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(f.type)){fi.value="";toast("Only JPG, PNG, WEBP or PDF files are allowed.");return}if(f.type.startsWith("image/")){const u=URL.createObjectURL(f);pv.innerHTML=`<img class="preview-img" alt="Document preview" src="${u}">`}else pv.textContent=f.name});
+  form.onsubmit=e=>submitForm(e,async v=>{
+    if(locked)throw new Error("Verified KYC is locked.");
+    const file=fi.files?.[0];if(!file)throw new Error("Choose a document first.");if(file.size>10*1024*1024)throw new Error("File must be 10 MB or smaller.");
+    const path=`${me.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
+    const up=await sb.storage.from("medifinder-partner-kyc").upload(path,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;
+    const ins=await sb.from("partner_kyc_documents").insert({partner_user_id:me.id,chamber_id:ch?.id||null,document_type:v.document_type,storage_path:path,original_file_name:file.name,mime_type:file.type,file_size_bytes:file.size,verification_status:"pending"});
+    if(ins.error){await sb.storage.from("medifinder-partner-kyc").remove([path]);throw ins.error}
+    toast("Document uploaded securely.");route();
+  });
+  $("#dl").querySelectorAll("[data-doc-open]").forEach(btn=>btn.onclick=async()=>{const {data,error}=await sb.storage.from("medifinder-partner-kyc").createSignedUrl(btn.dataset.docOpen,60);if(error){toast(error.message);return}window.open(data.signedUrl,"_blank","noopener")});
+  const submit=$("#submitKyc");
+  if(submit)submit.onclick=async()=>{
+    submit.disabled=true;submit.textContent="Submitting...";
     try{
-      const pr=await sb.from("chamber_partner_profiles").select("*").eq("user_id",user.id).maybeSingle();if(pr.error)throw pr.error;partnerProfile=pr.data;
-      if(!partnerProfile||partnerProfile.kyc_status!=="verified"){showPartnerGate(partnerProfile);return}
-      $("#partnerGate").classList.add("hidden");await loadBase();notice("Partner KYC verified. New doctor/chamber records remain pending until Medifinder Admin verifies professional and location documents.",true)
-    }
-    catch(e){notice("Database setup is incomplete or access was denied: "+(e.message||e));console.error(e)}
-  }
-  document.addEventListener("DOMContentLoaded",()=>start().catch(e=>{notice(e.message||"Portal initialization failed");console.error(e)}));
-})();
-  </script>
+      const {data:profile,error:pe}=await sb.from("chamber_partner_profiles").select("id,kyc_status").eq("user_id",me.id).maybeSingle();if(pe)throw pe;
+      if(!profile)throw new Error("Chamber Partner KYC profile is not created yet. Complete the registration details first.");
+      if(profile.kyc_status==="verified")throw new Error("KYC is already verified and locked.");
+      const {data:authRows,error:authVerifyError}=await sb.rpc("get_chamber_auth_verification");if(authVerifyError)throw authVerifyError;
+      const authVerify=Array.isArray(authRows)?(authRows[0]||{}):(authRows||{});
+      const emailMatches=!!authVerify.email_verified&&String(me.email||"").toLowerCase()===String(ch?.email||"").toLowerCase();
+      const phoneMatches=!!authVerify.phone_verified&&String(me.phone||"").replace(/\D/g,"").slice(-10)===String(ch?.phone||"").replace(/\D/g,"").slice(-10);
+      if(!emailMatches||!phoneMatches)throw new Error("Verify the Chamber email and phone by OTP first, then submit KYC.");
+      const required=["identity_front","profile_photo","chamber_address_proof"],types=new Set(docs.map(d=>d.document_type)),missing=required.filter(t=>!types.has(t));
+      if(missing.length)throw new Error("Please upload: "+missing.map(x=>x.replace(/_/g," ")).join(", "));
+      const {error}=await sb.from("chamber_partner_profiles").update({kyc_status:"pending",submitted_at:new Date().toISOString()}).eq("id",profile.id);if(error)throw error;
+      toast("KYC submitted for Admin review.");await init();route();
+    }catch(e){toast(e.message||"Could not submit KYC.");submit.disabled=false;submit.textContent="Submit KYC for Admin Review"}
+  };
+  icons();
+}
+async function pLoc(id){
+ $("#view").innerHTML=head(id,"Address and map pin.")+need();if(!ch)return;
+ $("#view").insertAdjacentHTML("beforeend",`<form class="card form" id="fm">${fld("address_line1","Road / building","text",1,`value="${esc(ch.address_line1)}"`)}${fld("locality","Area","text",0,`value="${esc(ch.locality)}"`)}${fld("city","City","text",1,`value="${esc(ch.city)}"`)}${fld("district","District","text",1,`value="${esc(ch.district)}"`)}${fld("state","State","text",1,`value="${esc(ch.state)}"`)}${fld("pincode","PIN code","text",1,`value="${esc(ch.pincode)}" pattern="[0-9]{6}" maxlength="6" inputmode="numeric"`)}${fld("latitude","Latitude","number",1,`step="any" value="${esc(ch.latitude)}"`)}${fld("longitude","Longitude","number",1,`step="any" value="${esc(ch.longitude)}"`)}<div class="qa"><button class="btn" type="button" id="gps"><i data-lucide="crosshair"></i>Use my location</button><button class="btn p" type="submit">Save</button></div></form>`);icons();
+ $("#gps").onclick=()=>navigator.geolocation.getCurrentPosition(p=>{$("[name=latitude]").value=p.coords.latitude.toFixed(6);$("[name=longitude]").value=p.coords.longitude.toFixed(6)},()=>toast("Location permission denied"));
+ $("#fm").onsubmit=e=>submitForm(e,async v=>{v.latitude=+v.latitude;v.longitude=+v.longitude;const {error}=await sb.from("chambers").update(v).eq("id",ch.id);if(error)throw error;Object.assign(ch,v);toast("Location saved");route()});
+}
+async function pDoctors(id){
+ $("#view").innerHTML=head(id,"Doctors linked to your chamber.")+need()+`<div class="card" id="dl">${skel(4)}</div>`;if(!ch)return;
+ const m=await doctorsMap();
+ $("#dl").innerHTML=m.length?tbl([["n","Doctor"],["s","Specialty"],["e","Experience"],["v","Verification"],["st","Link"],["f","Fee"]],m.map(r=>({n:r.doctors?.full_name,s:r.doctors?.specialty,e:r.doctors?.experience_years+" yrs",v:r.doctors?.admin_verified?"verified":"pending",st:r.status,f:"₹"+(r.consultation_fee??0)})),{v:r=>badge(r.v),st:r=>badge(r.st)}):empty("stethoscope","No doctors yet.","add-doctor","Add your first doctor");icons();
+}
+async function pAddDoc(id){
+ $("#view").innerHTML=head(id,"The doctor must consent and Admin must verify before public listing.")+need();if(!ch)return;
+ $("#view").insertAdjacentHTML("beforeend",`<form class="card form" id="fm"><h2>Personal</h2>${fld("full_name","Full name","text",1)}${fld("phone","Phone","tel",1,`pattern="[6-9][0-9]{9}" maxlength="10"`)}${fld("email","Email","email",1)}${sel("gender","Gender",[["","Select"],["male","Male"],["female","Female"],["other","Other"]])}
+ <h2>Professional</h2>${fld("qualification","Qualification","text",1)}${fld("specialty","Specialization","text",1)}${fld("experience_years","Experience (years)","number",1,`min="0" max="70"`)}${fld("registration_council","Medical council","text",1)}${fld("registration_number","Registration number","text",1)}${fld("registration_state","Registration state","text",1)}
+ <h2>Chamber</h2>${fld("consultation_fee","Consultation fee (₹)","number",1,`min="0"`)}${fld("assigned_room","Room","text")}<button class="btn p" type="submit">Save</button></form>`);
+ $("#fm").onsubmit=e=>submitForm(e,async v=>{
+  const d={full_name:v.full_name,phone:v.phone,email:v.email,gender:v.gender||null,qualification:v.qualification,specialty:v.specialty,experience_years:+v.experience_years,registration_council:v.registration_council,registration_number:v.registration_number,registration_state:v.registration_state,is_active:false,admin_verified:false};
+  const r=await sb.from("doctors").insert(d).select("id").single();if(r.error)throw r.error;
+  const m=await sb.from("chamber_memberships").insert({chamber_id:ch.id,doctor_id:r.data.id,invited_email:v.email,status:"invited",consent_status:"pending",consultation_fee:+v.consultation_fee,assigned_room:v.assigned_room||null});if(m.error)throw m.error;
+  toast("Doctor added. Waiting for doctor consent and Admin verification.");location.hash="doctors"});
+}
+async function pSched(id){
+ $("#view").innerHTML=head(id,"Weekly visiting schedule per doctor.")+need();if(!ch)return;
+ const m=(await doctorsMap()).filter(r=>r.doctors);
+ const {data,error}=await q("doctor_schedules",x=>x.order("day_of_week"));if(error)throw error;
+ const nm=Object.fromEntries(m.map(r=>[r.doctor_id,r.doctors.full_name]));
+ $("#view").insertAdjacentHTML("beforeend",`<div class="card" style="margin-bottom:14px"><h2>Current schedules</h2>${data.length?tbl([["d","Doctor"],["w","Day"],["t","Time"],["k","Tokens"],["f","Fee"],["a","Status"]],data.map(s=>({d:nm[s.doctor_id]||"–",w:DAYS[s.day_of_week],t:s.start_time.slice(0,5)+"–"+s.end_time.slice(0,5),k:s.max_tokens,f:"₹"+(s.consultation_fee??0),a:s.is_active?"active":"paused",id:s.id,on:s.is_active})),{a:r=>`${badge(r.a)} <button class="btn" style="height:32px;margin-left:6px" onclick="togSched('${r.id}',${!r.on})">${r.on?"Pause":"Resume"}</button>`}):empty("calendar-days","No schedule yet. Create one below.")}</div>
+ <form class="card form" id="fm"><h2>Add schedule</h2>${m.length?sel("doctor_id","Doctor",m.map(r=>[r.doctor_id,r.doctors.full_name]),1):"<p>Add a doctor first.</p>"}${sel("day_of_week","Day",DAYS.map((d,i)=>[i,d]),1)}${fld("start_time","Start time","time",1)}${fld("end_time","End time","time",1)}${fld("break_start","Break start","time")}${fld("break_end","Break end","time")}${fld("slot_minutes","Slot (minutes)","number",1,`min="5" value="15"`)}${fld("max_tokens","Maximum tokens","number",1,`min="1"`)}${fld("consultation_fee","Fee (₹)","number",1,`min="0"`)}${sel("consultation_mode","Mode",[["in_person","In person"],["online","Online"]],1)}<button class="btn p" type="submit" ${m.length?"":"disabled"}>Save</button></form>`);
+ $("#fm").onsubmit=e=>submitForm(e,async v=>{
+  if(v.end_time<=v.start_time)throw new Error("End time must be after start time");
+  const dup=data.find(s=>s.doctor_id===v.doctor_id&&s.day_of_week==v.day_of_week&&s.is_active&&!(v.end_time<=s.start_time||v.start_time>=s.end_time));if(dup)throw new Error("Conflicts with an existing schedule");
+  const row={...v,chamber_id:ch.id,day_of_week:+v.day_of_week,slot_minutes:+v.slot_minutes,max_tokens:+v.max_tokens,consultation_fee:+v.consultation_fee,break_start:v.break_start||null,break_end:v.break_end||null};
+  const {error}=await sb.from("doctor_schedules").insert(row);if(error)throw error;toast("Schedule saved");route()});
+}
+async function togSched(i,a){const {error}=await sb.from("doctor_schedules").update({is_active:a}).eq("id",i);error?toast(error.message):route()}
+async function setBk(i,st){const {error}=await sb.from("doctor_bookings").update({status:st}).eq("id",i);error?toast(error.message):route()}
+async function pAppt(id){
+ $("#view").innerHTML=head(id,"All bookings for your chamber.")+need()+`<div class="card" id="dl">${skel(5)}</div>`;if(!ch)return;
+ const {data,error}=await q("doctor_bookings",x=>x.order("appointment_date",{ascending:false}).limit(100));if(error)throw error;
+ const acts={requested:[["confirmed","Confirm"],["cancelled","Cancel"]],confirmed:[["completed","Complete"],["no_show","No show"],["cancelled","Cancel"]]};
+ $("#dl").innerHTML=data.length?tbl([["booking_code","ID"],["patient_name","Patient"],["appointment_date","Date"],["start_time","Time"],["payment_status","Payment"],["status","Status"],["x","Action"]],data,{start_time:r=>esc((r.start_time||"").slice(0,5)),payment_status:r=>badge(r.payment_status),status:r=>badge(r.status),x:r=>(acts[r.status]||[]).map(a=>`<button class="btn" style="height:32px;margin-right:4px" onclick="setBk('${r.id}','${a[0]}')">${a[1]}</button>`).join("")}):empty("clipboard-list","No appointments yet.");
+}
+async function qSet(i,st){const {error}=await sb.from("doctor_queue_entries").update({status:st}).eq("id",i);error?toast(error.message):route()}
+async function pQueue(id){
+ $("#view").innerHTML=head(id,"Today's queue, doctor wise.")+need()+`<div class="card" id="dl">${skel(4)}</div>`;if(!ch)return;
+ const {data,error}=await q("doctor_queue_entries",x=>x.eq("queue_date",today()).order("token_number"));if(error)throw error;
+ const nxt={waiting:[["serving","Call / Start"],["skipped","Skip"]],serving:[["completed","Complete"],["waiting","Recall"]]};
+ $("#dl").innerHTML=data.length?tbl([["token_number","Token"],["patient_name","Patient"],["source","Source"],["status","Status"],["x","Action"]],data,{status:r=>badge(r.status),x:r=>(nxt[r.status]||[]).map(a=>`<button class="btn" style="height:32px;margin-right:4px" onclick="qSet('${r.id}','${a[0]}')">${a[1]}</button>`).join("")}):empty("ticket","No tokens today.");
+}
+async function pPat(id){
+ $("#view").innerHTML=head(id,"Booking-level patient details only. Medical records stay with the doctor.")+need()+`<div class="card" id="dl">${skel(4)}</div>`;if(!ch)return;
+ const {data,error}=await q("doctor_bookings",x=>x.order("appointment_date",{ascending:false}).limit(500));if(error)throw error;
+ const m={};data.forEach(b=>{const k=b.patient_phone||b.patient_name;(m[k]=m[k]||{n:b.patient_name,p:b.patient_phone,v:0,l:b.appointment_date}).v++});
+ const rows=Object.values(m);$("#dl").innerHTML=rows.length?tbl([["n","Patient"],["p","Phone"],["v","Visits"],["l","Last visit"]],rows):empty("users","No patients yet.");
+}
+async function pPay(id){
+ $("#view").innerHTML=head(id,"Booking collections and secure bank settlement details. Refunds are handled by Admin.")+need()+`<div class="grid kpis" id="pk"></div><div class="card" id="dl">${skel(4)}</div>`;if(!ch)return;
+ const {data,error}=await q("doctor_bookings",x=>x.order("created_at",{ascending:false}).limit(200));if(error)throw error;
+ const sum=f=>"₹"+data.filter(f).reduce((a,b)=>a+Number(b.consultation_fee||0),0);
+ $("#pk").innerHTML=[["Today's collection",sum(b=>b.payment_status==="paid"&&b.appointment_date===today())],["Paid total",sum(b=>b.payment_status==="paid")],["Pending",sum(b=>b.payment_status==="pending")],["Failed",sum(b=>b.payment_status==="failed")]].map(c=>`<div class="card kpi"><span>${c[0]}</span><b>${c[1]}</b></div>`).join("");
+ $("#dl").innerHTML=data.length?tbl([["booking_code","Booking"],["patient_name","Patient"],["consultation_fee","Amount"],["payment_method","Mode"],["payment_status","Status"],["payment_reference","Reference"]],data,{payment_status:r=>badge(r.payment_status)}):empty("indian-rupee","No transactions yet.");
+ const locked=kycStatus==="verified";
+ const {data:accountRows,error:accountError}=await sb.rpc("get_chamber_payout_account",{p_chamber_id:ch.id});if(accountError)throw accountError;
+ const account=Array.isArray(accountRows)?accountRows[0]:accountRows;
+ $("#view").insertAdjacentHTML("beforeend",`<div class="card" style="margin-top:14px"><h2>Bank / UPI Settlement Account</h2><p class="section-note">Bank account number is encrypted in the database. The portal only displays the last four digits. Settlement activation is subject to Admin verification.</p>${account?`<div class="doc-row"><div><b>${esc(account.account_holder_name)}</b><div class="section-note">${esc(account.bank_name||"")} · A/C ending ${esc(account.account_last4)} · IFSC ${esc(account.ifsc_code||"–")}</div><div class="section-note">UPI: ${esc(account.upi_id||"–")}</div></div>${badge(account.verification_status)}</div>${account.admin_note?`<p class="section-note">Admin: ${esc(account.admin_note)}</p>`:""}`:empty("landmark","No settlement account added yet.")}
+ <form class="form" id="payoutForm" style="margin-top:14px"><div class="grid two">${fld("account_holder_name","Account holder name","text",1,`value="${esc(account?.account_holder_name||"")}"`)}${fld("bank_name","Bank name","text",0,`value="${esc(account?.bank_name||"")}"`)}${fld("branch_name","Branch","text",0,`value="${esc(account?.branch_name||"")}"`)}${fld("ifsc_code","IFSC code","text",0,`value="${esc(account?.ifsc_code||"")}" maxlength="11" pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}"`)}${fld("account_number","Bank account number","text",1,`inputmode="numeric" minlength="9" maxlength="18" autocomplete="off"`)}${fld("upi_id","UPI ID","text",0,`value="${esc(account?.upi_id||"")}"` )}</div><label class="f"><span>Bank QR / Cancelled Cheque / Passbook (optional)</span><input type="file" name="payout_doc" accept="image/jpeg,image/png,image/webp,application/pdf"><small class="section-note">Private upload · JPG, PNG, WEBP or PDF · Max 10 MB</small></label><button class="btn p" type="submit" ${locked?"disabled":""}>Save secure settlement details</button>${locked?`<p class="section-note">Verified KYC locks settlement details. Contact Admin for a correction request.</p>`:""}</form></div>`);
+ const pf=$("#payoutForm");if(pf)pf.onsubmit=e=>submitForm(e,async v=>{
+   if(locked)throw new Error("Verified chamber details are locked.");
+   let path=account?.qr_storage_path||null;const file=pf.querySelector('[name="payout_doc"]').files?.[0];
+   if(file){if(file.size>10*1024*1024)throw new Error("File must be 10 MB or smaller.");if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))throw new Error("Unsupported document type.");path=`${me.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;const up=await sb.storage.from("chamber-payout-docs").upload(path,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;}
+   const {data:save,error:saveError}=await sb.rpc("save_chamber_payout_account",{p_chamber_id:ch.id,p_account_holder_name:v.account_holder_name,p_bank_name:v.bank_name||null,p_branch_name:v.branch_name||null,p_ifsc_code:(v.ifsc_code||"").toUpperCase()||null,p_account_number:v.account_number,p_upi_id:v.upi_id||null,p_qr_storage_path:path});
+   if(saveError){if(file&&path)await sb.storage.from("chamber-payout-docs").remove([path]);throw saveError;}
+   toast("Bank details saved encrypted. Awaiting Admin verification.");route();
+ });
+}
+async function pNotifications(id){
+  $("#view").innerHTML=head(id,"Account alerts and chamber updates.")+`<div class="card" id="dl">${skel(4)}</div>`;
+  const {data,error}=await sb.from("notifications").select("*").eq("user_id",me.id).order("created_at",{ascending:false}).limit(100);if(error)throw error;
+  $("#dl").innerHTML=(data||[]).length?(data||[]).map(n=>`<div class="doc-row"><div><b>${esc(n.title)}</b><p class="section-note" style="margin:3px 0">${esc(n.message)}</p><small class="section-note">${new Date(n.created_at).toLocaleString("en-IN")}</small></div>${badge(n.is_read?"read":"unread")}</div>`).join(""):empty("bell","No notifications yet.");
+}
+async function pCampaigns(id){
+ if(!ch){$("#view").innerHTML=head(id,"Sponsored placement pricing.")+need();return;}
+ const locked=kycStatus!=="verified"||ch.admin_verified!==true||ch.status!=="active";
+ $("#view").innerHTML=head(id,"Create and track 24-hour sponsored placements.")+`<div class="grid two"><div class="card"><div class="qa" style="justify-content:space-between"><h2>Sponsored Product</h2>${badge("24 hours")}</div><b style="font-size:28px;color:var(--red)">₹10</b><p class="sub">One product placement for 24 hours.</p></div><div class="card"><div class="qa" style="justify-content:space-between"><h2>Sponsored Banner</h2>${badge("24 hours")}</div><b style="font-size:28px;color:var(--red)">₹20</b><p class="sub">One banner placement for 24 hours.</p></div></div>
+ <div class="card" style="margin-top:14px"><h2>Create campaign</h2>${locked?`<div class="alert-info">Paid campaigns unlock after Chamber KYC is verified and the chamber is Admin-approved and active. Current KYC: ${badge(kycStatus)} · Chamber: ${badge(ch.status)}</div>`:""}<form id="campaignForm" class="form"><div class="grid two">${sel("campaign_type","Campaign type",[["product","Sponsored Product — ₹10 / 24h"],["banner","Sponsored Banner — ₹20 / 24h"]],1)}${fld("title","Campaign title","text",1,`maxlength="120"`)}</div><label class="f"><span>Description (optional)</span><textarea name="description" rows="3" maxlength="1000"></textarea></label>${fld("target_url","Destination page on medifinderindia.com","url",0,`placeholder="https://www.medifinderindia.com/..."`)}<label class="f"><span>Banner image (required for Banner)</span><input type="file" name="campaign_image" accept="image/jpeg,image/png,image/webp"><small class="section-note">JPG, PNG or WEBP · Max 10 MB</small></label><button class="btn p" type="submit" ${locked?"disabled":""}>Continue to secure payment</button></form></div><div class="card" style="margin-top:14px"><h2>Campaign history</h2><div id="campaignList">${skel(3)}</div></div>`;
+ const load=async()=>{const {data,error}=await sb.functions.invoke("chamber-campaign-payment?action=list",{body:{chamber_id:ch.id}});if(error)throw error;const items=data?.items||[];$("#campaignList").innerHTML=items.length?items.map(c=>`<div class="doc-row"><div><b>${esc(c.title)}</b><div class="section-note">${esc(c.campaign_type)} · ₹${Number(c.amount).toFixed(0)} · ${new Date(c.created_at).toLocaleString("en-IN")}</div>${c.expires_at?`<div class="section-note">Expires: ${new Date(c.expires_at).toLocaleString("en-IN")}</div>`:""}</div>${badge(c.status)}${c.status==="gateway_opened"?`<button class="btn" data-campaign-status="${esc(c.id)}">Check payment</button>`:""}</div>`).join(""):empty("megaphone","No campaigns yet.");$("#campaignList").querySelectorAll("[data-campaign-status]").forEach(b=>b.onclick=async()=>{b.disabled=true;const {data,error}=await sb.functions.invoke("chamber-campaign-payment?action=status",{body:{chamber_id:ch.id,id:b.dataset.campaignStatus}});if(error){toast(error.message);b.disabled=false;return}toast("Campaign status: "+(data?.status||"pending"));await load()});};
+ try{await load()}catch(e){$("#campaignList").innerHTML=errBox(e.message)}
+ const form=$("#campaignForm");if(form&&!locked)form.onsubmit=e=>submitForm(e,async v=>{
+   const file=form.querySelector('[name="campaign_image"]').files?.[0];let imagePath=null;
+   if(v.campaign_type==="banner"&&!file)throw new Error("Upload a banner image first.");
+   if(file){if(file.size>10*1024*1024)throw new Error("Image must be 10 MB or smaller.");if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Only JPG, PNG or WEBP images are allowed.");imagePath=`${me.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;const up=await sb.storage.from("chamber-campaign-assets").upload(imagePath,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;}
+   const {data,error}=await sb.functions.invoke("chamber-campaign-payment?action=create",{body:{chamber_id:ch.id,campaign_type:v.campaign_type,title:v.title,description:v.description,target_url:v.target_url,image_storage_path:imagePath}});
+   if(error){if(imagePath)await sb.storage.from("chamber-campaign-assets").remove([imagePath]);throw error;}
+   if(data?.payment_url){location.href=data.payment_url;return;}
+   toast(data?.notice||data?.error||"Payment is being reconciled. Check campaign status before retrying.");await load();
+ });
+}
+async function pRep(id){
+ $("#view").innerHTML=head(id,"Counts from the same booking records.")+need();if(!ch)return;
+ const {data,error}=await q("doctor_bookings",x=>x.limit(1000));if(error)throw error;
+ const c=s=>data.filter(b=>b.status===s).length;
+ $("#view").insertAdjacentHTML("beforeend",`<div class="grid kpis">${[["Total bookings",data.length],["Completed",c("completed")],["Cancelled",c("cancelled")],["No show",c("no_show")]].map(x=>`<div class="card kpi"><span>${x[0]}</span><b>${x[1]}</b></div>`).join("")}</div>`);
+}
+async function pStaff(id){
+ $("#view").innerHTML=head(id,"Staff access is enforced by database permissions.")+need()+`<div class="card" id="dl">${skel(3)}</div>`;if(!ch)return;
+ const {data,error}=await q("chamber_staff");if(error)throw error;
+ $("#dl").innerHTML=(data.length?tbl([["invited_email","Email"],["role","Role"],["status","Status"]],data,{status:r=>badge(r.status)}):empty("user-cog","No staff added yet."))+`<form class="form" id="fm" style="margin-top:14px">${fld("invited_email","Staff email","email",1)}${sel("role","Role",[["receptionist","Receptionist"],["manager","Manager"],["billing","Billing staff"]],1)}<button class="btn p" type="submit">Invite staff</button></form>`;
+ $("#fm").onsubmit=e=>submitForm(e,async v=>{const {error}=await sb.from("chamber_staff").insert({chamber_id:ch.id,invited_email:v.invited_email,role:v.role,status:"invited"});if(error)throw error;toast("Invitation saved");route()});
+}
+function pSet(id){$("#view").innerHTML=head(id,"Appearance and account.")+`<div class="card"><h2>Appearance</h2><button class="btn" id="th">Toggle light / dark</button><h2 style="margin-top:18px">Account</h2><p class="sub">${esc(me?.email||"")}</p><button class="btn" id="pw">Send password reset email</button></div>`;
+ $("#th").onclick=()=>$("#theme").click();$("#pw").onclick=async()=>{const {error}=await sb.auth.resetPasswordForEmail(me.email);toast(error?error.message:"Reset email sent")}}
+function pHelp(id){$("#view").innerHTML=head(id,"We are here to help.")+`<div class="card"><p>Email: <a href="mailto:support@medifinderindia.com">support@medifinderindia.com</a></p><p>Helpline: <a href="tel:9593625498">9593625498</a></p></div>`}
+const buildNav=()=>{$("#side").innerHTML='<div class="brand">Medifinder India</div>'+NAV.map(([g,it])=>(g?`<div class="grp">${g}</div>`:"")+it.map(([i,l,ic])=>`<button class="nav" data-go="${i}"><i data-lucide="${ic}"></i>${l}</button>`).join("")).join("");
+ $("#bn").innerHTML=[["overview","Home","home"],["appointments","Appointments","clipboard-list"],["doctors","Doctors","stethoscope"],["queue","Queue","ticket"],["more","More","menu"]].map(([i,l,ic])=>`<button data-go="${i}"><i data-lucide="${ic}"></i>${l}</button>`).join("")};
+document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)location.hash=g.dataset.go});
+$("#menuBtn").onclick=()=>$("#side").classList.toggle("open");
+$("#theme").onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem("mf_theme",d.dataset.theme)}catch(_){}};
+try{const t=localStorage.getItem("mf_theme");if(t&&t!=="light")document.documentElement.dataset.theme=t}catch(_){}
+$("#gs").addEventListener("keydown",e=>{if(e.key==="Enter")location.hash="appointments"});
+addEventListener("hashchange",route);
+buildNav();icons();init().then(route);
+</script>
 </body>
 </html>
