@@ -65,7 +65,7 @@ Deno.serve(async (request: Request) => {
       readAll(
         admin,
         "gateway_payment_drafts",
-        "id,user_id,order_id,amount,gateway_amount,status,gateway_order_id,utr,verified_at,expires_at,created_at,checkout_started_at",
+        "id,user_id,order_id,amount,gateway_amount,status,gateway_order_id,utr,upi_intent,verified_at,expires_at,created_at,checkout_started_at",
       ),
       readAll(
         admin,
