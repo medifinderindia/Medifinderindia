@@ -1533,7 +1533,7 @@ console.log("marchent.js v15 loaded");
     if (!d) return false;
     if (key === 'store') return sectionComplete('store', d) &&
       /^[0-9]{10}$/.test(String(d.phone || '').replace(/\D/g, '')) &&
-      BUSINESS_CATEGORIES.some(c => c.label === d.category) && String(d.about || '').trim().length >= 10;
+      catInfo(d.category).types.length > 0 && String(d.about || '').trim().length >= 10;
     if (key === 'address') {
       const a = d.address || {};
       return sectionComplete('address', a) && /^[0-9]{6}$/.test(String(a.pincode || '')) && !!parseGpsInput(a.gps);
