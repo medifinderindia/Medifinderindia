@@ -1591,7 +1591,11 @@ console.log("marchent.js v15 loaded");
   }
   function hasKycSubmission(merchant) {
     const status = String(merchant && merchant.kyc && merchant.kyc.status || '').toLowerCase();
-    return !!(merchant && merchant.kyc && merchant.kyc.submittedOn && ['pending_review','verified','rejected'].includes(status));
+    const hasEnteredData = !!(merchant && (merchant.shopName || merchant.ownerName || merchant.email || merchant.phone ||
+      (merchant.address && merchant.address.fullAddress) || (merchant.identity && merchant.identity.idNumber) ||
+      (merchant.docs && merchant.docs.business && merchant.docs.business.doc) || (merchant.bank && merchant.bank.accountNumber)));
+    return !!(merchant && merchant.kyc && merchant.kyc.submittedOn && hasEnteredData &&
+      ['in_progress','pending_review','verified','rejected'].includes(status));
   }
   function kycPercent(merchant) {
     if (!hasKycSubmission(merchant)) return 0;
@@ -5365,7 +5369,7 @@ console.log("marchent.js v15 loaded");
       (m.kyc.rejectionReason ? '<div class="rejection-note">' + esc(m.kyc.rejectionReason) + '</div>' : '') +
       '<div class="kyc-submitted-grid">' + rows.map(r => '<div class="kyc-submitted-row"><span>' + esc(r[0]) + '</span><b>' + (String(r[1] || '').startsWith('<a ') || String(r[1] || '').startsWith('<span') ? r[1] : esc(r[1] || '—')) + '</b></div>').join('') + '</div>' +
       '<div class="modal-actions"><button class="btn btn-outline" data-route="profile">Back to profile</button>' +
-      (m.kyc.status === 'rejected' ? '<button class="btn btn-primary" data-route="kyc-wizard">Correct & resubmit</button>' : '') + '</div></div>';
+      (['rejected','in_progress'].includes(m.kyc.status) ? '<button class="btn btn-primary" data-route="kyc-wizard">Complete missing details / resubmit</button>' : '') + '</div></div>';
   };
 
   const WIZARD_STEPS = [
@@ -5382,7 +5386,7 @@ console.log("marchent.js v15 loaded");
     if (!state.wizard.draft) {
       // Only a rejected, previously submitted application may be prefilled for correction.
       // Signup/profile metadata must never appear as a submitted KYC preview.
-      const keepSubmittedValues = hasKycSubmission(m) && m.kyc.status === 'rejected';
+      const keepSubmittedValues = hasKycSubmission(m) && ['rejected','in_progress'].includes(m.kyc.status);
       const blankAddress = { fullAddress: '', city: '', district: '', state: '', pincode: '', gps: '', lat: null, lng: null };
       const blankDocs = { business: { type: '', doc: '' }, gst: { number: '', doc: '' }, trade: { number: '', doc: '' }, fssai: { number: '', expiry: '', doc: '' }, pharmacist: { number: '', doc: '' }, invoice: { brand: '', doc: '' }, extra: { number: '', doc: '' } };
       state.wizard.draft = keepSubmittedValues ? {
