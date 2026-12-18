@@ -2610,6 +2610,7 @@ async function loadPartnerExtras(){
   R.merchantKyc = await safeSelect("merchant_kyc");
   R.merchantWarehouses = await safeSelect("merchant_warehouses");
   R.riderKyc = await safeSelect("rider_kyc_application");
+  R.riderProfiles = await safeSelect("riders","id,full_name,name,bank_name,account_number,bank_account,ifsc_code,upi_id,bank_verified");
   R.nurseKyc = await safeSelect("nurse_kyc");
   R.collectorKyc = await safeSelect("collector_kyc");
   R.collectors = await safeSelect("sample_collectors", "*");
@@ -2623,6 +2624,8 @@ async function loadPartnerExtras(){
     gatewayOrderId:p.gateway_order_id||"", requestedAt:p.created_at||null, verifiedAt:p.verified_at||null, utr:p.utr||""
   }));
   const colKyc = {}; R.collectorKyc.forEach(k=>{ colKyc[k.collector_id] = k; });
+  const riderKycById = {}; R.riderKyc.forEach(k=>{ const id=String(k.rider_id); if(!riderKycById[id] || String(k.updated_at||k.created_at||"")>String(riderKycById[id].updated_at||riderKycById[id].created_at||"")) riderKycById[id]=k; });
+  const riderProfileById = {}; R.riderProfiles.forEach(r=>{ riderProfileById[String(r.id)]=r; });
   const drvById = {}; R.ambulance.forEach(d=>{ drvById[d.id] = d; });
 
   const bankLine = (upi, acct, ifsc, bank)=> upi ? `UPI · ${maskUpiId(upi)}` : (acct || bank) ? `Bank · ${bank?bank+" ":""}${acct?mask(acct):""}${ifsc?" · "+ifsc:""}` : "—";
@@ -2639,12 +2642,22 @@ async function loadPartnerExtras(){
   }));
   /* rider */
   const riderNames = {}; DATA.riders.forEach(r=>{ riderNames[r.id] = r.name; });
-  DATA.payouts.rider = (await safeSelect("admin_payout_requests")).filter(p=>p.rider_id!=null).map(p=>base({
-    kind:"rider", id:p.id, recipient: riderNames[p.rider_id] || ("Rider #"+p.rider_id),
-    period:(p.requested_at||p.created_at||"").slice(0,10), net:Number(p.total_payout_amount ?? p.amount ?? 0), gross:Number(p.total_payout_amount ?? p.amount ?? 0),
-    ref: p.active_duty_hours!=null ? `${p.active_duty_hours} duty hrs` : "", bank: bankLine(p.upi_id, p.bank_account, p.ifsc),
-    requestedAt:p.requested_at || p.created_at, paidAt:p.processed_at, txn:p.txn_ref, note:p.notes, status:normPayStatus(p.request_status || p.status), _src:"admin_payout_requests",
-  }));
+  DATA.payouts.rider = (await safeSelect("admin_payout_requests")).filter(p=>p.rider_id!=null).map(p=>{
+    const rp=riderProfileById[String(p.rider_id)]||{}, rk=riderKycById[String(p.rider_id)]||{};
+    const upi=p.upi_id||rp.upi_id||rk.upi_id||"";
+    const acct=p.bank_account||rp.account_number||rp.bank_account||rk.account_no||"";
+    const ifsc=p.ifsc||rp.ifsc_code||rk.ifsc_code||"";
+    const bankName=rp.bank_name||rk.branch||"";
+    const holder=rp.full_name||rp.name||rk.first_name||riderNames[p.rider_id]||("Rider #"+p.rider_id);
+    const bank=upi ? "UPI · "+upi : acct ? "Bank · "+(bankName?bankName+" · ":"")+mask(acct)+(ifsc?" · "+ifsc:"") : "Beneficiary details missing — do not pay";
+    return base({
+      kind:"rider", id:p.id, recipient:holder, beneficiary:holder,
+      period:(p.requested_at||p.created_at||"").slice(0,10), net:Number(p.total_payout_amount ?? p.amount ?? 0), gross:Number(p.total_payout_amount ?? p.amount ?? 0),
+      ref:p.active_duty_hours!=null ? `${p.active_duty_hours} duty hrs` : "", bank, upi, bankAccount:acct, ifsc, bankName,
+      beneficiaryVerified:!!(rp.bank_verified || ["approved","verified"].includes(String(rk.status||"").toLowerCase())),
+      requestedAt:p.requested_at || p.created_at, paidAt:p.processed_at, txn:p.txn_ref, note:p.notes, status:normPayStatus(p.request_status || p.status), _src:"admin_payout_requests",
+    });
+  });
   DATA.payouts.rider = DATA.payouts.rider.concat((await safeSelect("rider_payouts")).map(p=>base({
     kind:"rider", id:"rp-"+p.id, _src:"rider_payouts", _rawId:p.id, recipient: riderNames[p.rider_id] || p.name || ("Rider #"+p.rider_id),
     period:(p.created_at||"").slice(0,10), net:Number(p.amount||0), gross:Number(p.amount||0), ref: p.hours!=null ? `${p.hours} duty hrs` : "",
