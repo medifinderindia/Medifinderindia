@@ -2824,15 +2824,18 @@ console.log("marchent.js v15 loaded");
       const val = id => host.querySelector('#' + id).value.trim();
       const numVal = id => Number(val(id));
       const name = val('rxCustomName'), batch = val('rxCustomBatch'), expiry = val('rxCustomExpiry');
+      const expiryMonth = expiry ? new Date(expiry + '-01T00:00:00') : null;
+      const currentMonth = new Date(); currentMonth.setDate(1); currentMonth.setHours(0,0,0,0);
       const stock = numVal('rxCustomStock'), mrp = numVal('rxCustomMrp'), price = numVal('rxCustomPrice');
       const grams = numVal('rxCustomWeight'), length = numVal('rxCustomLength'), width = numVal('rxCustomWidth'), height = numVal('rxCustomHeight');
-      if (!name || !batch || !expiry || !Number.isInteger(stock) || stock < 1 || !(mrp > 0) || !(price > 0) || price > mrp || !(grams > 0) || !(length > 0) || !(width > 0) || !(height > 0)) {
+      if (!name || !batch || !expiry || !expiryMonth || expiryMonth < currentMonth || !Number.isInteger(stock) || stock < 1 || !(mrp > 0) || !(price > 0) || price > mrp || !(grams > 0) || !(length > 0) || !(width > 0) || !(height > 0) || length > 150 || width > 150 || height > 150) {
         showToast('Complete all required fields. Price must be positive and not exceed MRP; weight and all dimensions are required.', 'error'); return;
       }
       const line = {
         id: null, lineKey: 'custom-' + Date.now() + '-' + Math.random().toString(36).slice(2,7), custom: true,
         name, brand: val('rxCustomBrand'), composition: val('rxCustomComposition'), strength: val('rxCustomStrength'),
-        dosage_form: val('rxCustomFormType'), pack_size: val('rxCustomPack'), batch_number: batch, expiry_date: expiry + '-01',
+        dosage_form: val('rxCustomFormType'), pack_size: val('rxCustomPack'), batch_number: batch,
+        expiry_date: new Date(Date.UTC(Number(expiry.slice(0,4)), Number(expiry.slice(5,7)), 0)).toISOString().slice(0,10),
         stock, qty: 1, mrp, price, img: '', weight_kg: grams / 1000,
         length_cm: length, width_cm: width, height_cm: height
       };
