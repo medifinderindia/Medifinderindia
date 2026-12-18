@@ -4954,8 +4954,9 @@ console.log("marchent.js v15 loaded");
           const btn = form.querySelector('#kycCorrectionSubmit'); BtnState.start(btn, 'Uploading & submitting…');
           try {
             const url = file ? await uploadKycDoc('correction-' + field, file) : '';
-            await DB.createKycCorrectionTicket(field, value, url, reason);
-            await BtnState.ok(btn, 'Ticket submitted'); sh.close(); showToast('KYC correction sent to Admin'); render(true);
+            const ticketId = await DB.createKycCorrectionTicket(field, value, url, reason);
+            const ticketToken = 'MF-KYC-' + String(ticketId).replace(/-/g, '').slice(0, 8).toUpperCase();
+            await BtnState.ok(btn, 'Ticket submitted'); sh.close(); showToast('Correction submitted. Ticket: ' + ticketToken); render(true);
           } catch (err) {
             console.error(err); BtnState.fail(btn, 'Failed — Retry'); showToast(err.message || 'Could not submit correction', 'error');
           }
@@ -5047,7 +5048,7 @@ console.log("marchent.js v15 loaded");
       <div class="card kyc-card"><div class="kyc-progress-head"><h3>Verified KYC</h3><span class="pill pill-green">Verified</span></div>
         <p class="cell-muted" style="font-size:12.5px;margin:7px 0 10px">If any submitted detail or document is incorrect, request an Admin-reviewed correction. Your verified information stays locked until approval.</p>
         <button class="btn btn-outline" data-profile-action="kyc-correction">Request KYC correction</button>
-        ${kycCorrectionTickets.length ? `<div class="review-block" style="margin-top:12px"><h4>Correction requests</h4>${kycCorrectionTickets.map(t=>`<div class="review-row"><span>${esc(t.field_label)}<div class="cell-muted" style="font-size:11px">${fmtDate(t.created_at)} · ${esc(t.reason)}</div></span><span class="pill ${t.status==='approved'?'pill-green':t.status==='rejected'?'pill-red':'pill-amber'}">${esc(t.status)}</span></div>${t.admin_note?`<p class="cell-muted" style="font-size:12px">Admin: ${esc(t.admin_note)}</p>`:''}`).join('')}</div>` : ''}
+        ${kycCorrectionTickets.length ? `<div class="review-block" style="margin-top:12px"><h4>Correction requests</h4>${kycCorrectionTickets.map(t=>`<div class="review-row"><span>${esc(t.field_label)}<div class="cell-muted" style="font-size:11px">Ticket: MF-KYC-${String(t.id).replace(/-/g,'').slice(0,8).toUpperCase()} · ${fmtDate(t.created_at)} · ${esc(t.reason)}</div></span><span class="pill ${t.status==='approved'?'pill-green':t.status==='rejected'?'pill-red':'pill-amber'}">${esc(t.status)}</span></div>${t.admin_note?`<p class="cell-muted" style="font-size:12px">Admin: ${esc(t.admin_note)}</p>`:''}`).join('')}</div>` : ''}
       </div>` : '';
     const businessRows = [['store', 'store', 'Store Information'], ['address', 'pin', 'Business Address'], ['license', 'doc2', 'Documents'], ['identity', 'user', 'Identity'], ['bank', 'bank', 'Bank & Payment']].map(([key, ic, label]) => `
       <div class="profile-row card${locked ? ' locked' : ''}" ${locked ? '' : `data-route="kyc-detail" data-param="${key}"`}>
@@ -5819,6 +5820,11 @@ console.log("marchent.js v15 loaded");
     document.getElementById('wizardNext')?.addEventListener('click', async (e) => {
       const nb = e.currentTarget;
       if (!saveStepIntoDraft(state.wizard.step, state.wizard.draft)) return;
+      const currentStep = WIZARD_STEPS[state.wizard.step];
+      if (!stepComplete(currentStep.key, state.wizard.draft)) {
+        showToast(currentStep.key === 'store' ? 'Verify your email and mobile OTP before continuing.' : 'Complete all required fields and uploads in this section.', 'error');
+        return;
+      }
       BtnState.start(nb, 'Saving…'); await BtnState.ok(nb, 'Saved', 350);
       state.wizard.step += 1; redraw();
     });
