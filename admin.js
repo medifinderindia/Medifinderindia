@@ -1732,7 +1732,7 @@ VIEWS.finance = () => {
         const st=String(r._rawStatus||"");
         if(["pending_admin_review","needs_manual_review"].includes(st)) return `<div class="row-flex"><button class="btn sm primary" data-act="refund-review" data-to="approved" data-id="${esc(r.id)}">Approve</button><button class="btn sm danger" data-act="refund-reject-open" data-id="${esc(r.id)}">Reject</button></div>`;
         if(st==="approved") return `<button class="btn sm primary" data-act="refund-start" data-id="${esc(r.id)}">Start manual refund</button>`;
-        if(st==="refund_processing") return `<button class="btn sm primary" data-act="refund-record-open" data-id="${esc(r.id)}">Record sent refund</button>`;
+        if(st==="refund_processing") return `<button class="btn sm primary" data-act="refund-record-open" data-id="${esc(r.id)}">Payment Complete</button>`;
         if(st==="refunded") return '<span class="cell-sub">Reference recorded · completed</span>';
         if(st==="rejected") return '<span class="cell-sub">Closed</span>';
         return '<span class="cell-sub">Review required</span>';
@@ -5375,8 +5375,8 @@ Actions["refund-start"] = async (el)=>{
 Actions["refund-record-open"] = (el)=>{
   const id=el.dataset.id, row=DATA.refunds.find(x=>String(x.id)===String(id));
   if(!row || row._source!=="order_refund_requests" || row._rawStatus!=="refund_processing") return;
-  openModal("Record completed manual refund",`<p><b>Refund amount: ${money(row.amount)}</b></p><p>Only continue after the bank/UPI app confirms the transfer is successful.</p><div class="field"><label>Actual bank / UPI UTR or transaction reference</label><input id="refundActualRef" maxlength="128" autocomplete="off" placeholder="Enter actual transfer reference"></div><div class="field"><label>Admin note (optional)</label><textarea id="refundActualNote" rows="2" maxlength="500"></textarea></div><label class="check-row"><input id="refundSentConfirm" type="checkbox"> I confirm the refund transfer has succeeded in the bank/UPI app.</label>`,
-    `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="refund-record" data-id="${esc(id)}">Confirm refund record</button>`);
+  openModal("Payment Complete · Record UTR",`<p><b>Refund amount: ${money(row.amount)}</b></p><p>Only continue after the bank/UPI app confirms the transfer is successful.</p><div class="field"><label>Actual bank / UPI UTR or transaction reference</label><input id="refundActualRef" maxlength="128" autocomplete="off" placeholder="Enter actual transfer reference"></div><div class="field"><label>Admin note (optional)</label><textarea id="refundActualNote" rows="2" maxlength="500"></textarea></div><label class="check-row"><input id="refundSentConfirm" type="checkbox"> I confirm the refund transfer has succeeded in the bank/UPI app.</label>`,
+    `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="refund-record" data-id="${esc(id)}">Payment Complete</button>`);
 };
 Actions["refund-record"] = async (el)=>{
   const id=el.dataset.id, row=DATA.refunds.find(x=>String(x.id)===String(id));
