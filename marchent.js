@@ -749,6 +749,12 @@ console.log("marchent.js v15 loaded");
     submitKyc: async (d, files) => {
       const mid = await requireMerchantId();
       const cur = await loadMerchantRow(true);
+      const { data: authData, error: authError } = await sb.auth.getUser();
+      if (authError) throw authError;
+      const authUser = authData && authData.user;
+      if (!authUser || !authUser.email_confirmed_at || !authUser.phone_confirmed_at) throw new Error('Verify both your email and mobile number with OTP before KYC submission.');
+      if (String(authUser.email || '').toLowerCase() !== String(d.email || '').trim().toLowerCase()) throw new Error('Your verified email does not match the KYC email. Verify it again.');
+      if (String(authUser.phone || '').replace(/\D/g, '').slice(-10) !== String(d.phone || '').replace(/\D/g, '').slice(-10)) throw new Error('Your verified mobile number does not match the KYC mobile. Verify it again.');
       const docs = {};
       const missingStep = WIZARD_STEPS.find(s => s.key !== 'review' && !stepComplete(s.key, d));
       if (missingStep) throw new Error('Complete all required fields and upload required documents in: ' + missingStep.title + '.');
@@ -776,7 +782,7 @@ console.log("marchent.js v15 loaded");
       const tradeImg = docs.trade || (dd.trade && dd.trade.doc) || '';
       const fssaiImg = cat.fssai ? (docs.fssai || (dd.fssai && dd.fssai.doc) || '') : '';
       const patch = {
-        shop_name: d.shopName, merchant_name: d.shopName, owner_name: d.ownerName, phone: String(d.phone || cur.phone || '').trim(), business_category: d.category, about_shop: d.about || '',
+        shop_name: d.shopName, merchant_name: d.shopName, owner_name: d.ownerName, email: String(d.email || cur.email || '').trim().toLowerCase(), phone: String(d.phone || cur.phone || '').replace(/\D/g, ''), business_category: d.category, about_shop: d.about || '',
         address: d.address.fullAddress, resolved_address: d.address.fullAddress, city: d.address.city, district: d.address.district,
         state: d.address.state, pincode: d.address.pincode,
         license_id: hasLic ? d.license.number.trim() : '', license_img: licenseImg, license_expiry: hasLic ? (d.license.expiry || null) : null,
@@ -1522,6 +1528,8 @@ console.log("marchent.js v15 loaded");
     const c = catInfo(d.category), docs = d.docs || {};
     if (!d.category || !(BUSINESS_CATEGORIES.some(x => x.label === d.category) || d.category === 'Grocery & Packaged Food')) return false;
     if (!hasAll(docs.business, ['type', 'doc'])) return false;
+    const gstin = String((docs.gst || {}).number || '').trim().toUpperCase();
+    if (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) return false;
     if (c.drugReq && !hasAll(d.license, ['number', 'expiry', 'doc'])) return false;
     if (c.drug && !c.drugReq && String((d.license || {}).number || '').trim() && !hasAll(d.license, ['expiry', 'doc'])) return false;
     if (c.pharmacist && !hasAll(docs.pharmacist, ['number', 'doc'])) return false;
@@ -1532,7 +1540,9 @@ console.log("marchent.js v15 loaded");
   function stepComplete(key, d) {
     if (!d) return false;
     if (key === 'store') return sectionComplete('store', d) &&
-      /^[0-9]{10}$/.test(String(d.phone || '').replace(/\D/g, '')) &&
+      /^[6-9][0-9]{9}$/.test(String(d.phone || '').replace(/\D/g, '')) &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.email || '').trim()) &&
+      contactVerificationReady('phone', d.phone) && contactVerificationReady('email', d.email) &&
       catInfo(d.category).types.length > 0 && String(d.about || '').trim().length >= 10;
     if (key === 'address') {
       const a = d.address || {};
@@ -1550,7 +1560,7 @@ console.log("marchent.js v15 loaded");
       !!((d.signature && d.signature !== 'pending-upload') || state.wizard.files.signature);
     if (key === 'bank') return sectionComplete('bank', d.bank) &&
       /^[0-9]{9,18}$/.test(String(d.bank.accountNumber || '')) &&
-      /^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(String(d.bank.ifsc || '')) &&
+      /^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(d.bank.ifsc || '').toUpperCase()) &&
       !!((d.bank.doc && d.bank.doc !== 'pending-upload') || state.wizard.files.bank);
     return sectionComplete(key, d[key]);
   }
@@ -1579,7 +1589,7 @@ console.log("marchent.js v15 loaded");
 
   const state = {
     merchant: null,
-    wizard: { step: 1, draft: null, files: {} },
+    wizard: { step: 1, draft: null, files: {}, verification: { email: { sent: false, verified: false, target: '', otpType: 'email_change' }, phone: { sent: false, verified: false, target: '', otpType: 'phone_change' } } },
     filters: {
       orders: { status: 'all', q: '' },
       inventory: { q: '', status: 'all' },
@@ -5338,7 +5348,7 @@ console.log("marchent.js v15 loaded");
       const blankAddress = { fullAddress: '', city: '', district: '', state: '', pincode: '', gps: '', lat: null, lng: null };
       const blankDocs = { business: { type: '', doc: '' }, gst: { number: '', doc: '' }, trade: { number: '', doc: '' }, fssai: { number: '', expiry: '', doc: '' }, pharmacist: { number: '', doc: '' }, invoice: { brand: '', doc: '' }, extra: { number: '', doc: '' } };
       state.wizard.draft = keepSubmittedValues ? {
-        shopName: m.shopName || '', ownerName: m.ownerName || '', phone: m.phone || '', category: m.category || '', about: m.about || '',
+        shopName: m.shopName || '', ownerName: m.ownerName || '', email: m.email || '', phone: m.phone || '', category: m.category || '', about: m.about || '',
         address: { ...blankAddress, ...(m.address || {}) },
         warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false, ...(m.warehouse || {}) },
         license: { number: '', expiry: '', doc: '', ...(m.license || {}) },
@@ -5347,7 +5357,7 @@ console.log("marchent.js v15 loaded");
         bank: { accountHolder: '', accountNumber: '', ifsc: '', upi: '', doc: '', ...(m.bank || {}) },
         signature: m.signature || ''
       } : {
-        shopName: '', ownerName: '', phone: '', category: '', about: '',
+        shopName: '', ownerName: '', email: m.email || '', phone: m.phone || '', category: '', about: '',
         address: blankAddress,
         warehouse: { warehouseName: '', address: '', city: '', district: '', state: '', pincode: '', latitude: '', longitude: '', sameAsShop: false, proof: '' },
         license: { number: '', expiry: '', doc: '' },
@@ -5370,6 +5380,7 @@ console.log("marchent.js v15 loaded");
     }
     if (m.kyc.status === 'pending_review') return emptyBlock('lock', 'Under review', 'Your details are locked while our team reviews them.', `<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>`);
     ensureWizardDraft(m);
+    await initializeKycContactVerification(state.wizard.draft);
     return renderWizardShell();
   };
 
@@ -5395,7 +5406,24 @@ console.log("marchent.js v15 loaded");
         <label class="field"><span>Shop name*</span><input type="text" name="shopName" value="${esc(d.shopName)}" required></label>
         <label class="field"><span>Owner name*</span><input type="text" name="ownerName" value="${esc(d.ownerName)}" required></label>
       </div>
-      <label class="field"><span>Phone number*</span><input type="tel" name="phone" value="${esc(d.phone || '')}" required inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10-digit mobile number"></label>
+      <div class="form-row two">
+        <label class="field"><span>Email address*</span><input type="email" name="email" value="${esc(d.email || '')}" required maxlength="254" autocomplete="email" placeholder="name@example.com">
+          <span class="field-hint ${contactVerificationReady('email', d.email) ? 'kyc-verified-hint' : ''}" id="emailVerifyState">${contactVerificationReady('email', d.email) ? '✓ Email verified' : 'Verify ownership with a 6-digit OTP.'}</span>
+        </label>
+        <label class="field"><span>Mobile number*</span><input type="tel" name="phone" value="${esc(d.phone || '')}" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel-national">
+          <span class="field-hint ${contactVerificationReady('phone', d.phone) ? 'kyc-verified-hint' : ''}" id="phoneVerifyState">${contactVerificationReady('phone', d.phone) ? '✓ Mobile verified' : 'Verify ownership with a 6-digit OTP.'}</span>
+        </label>
+      </div>
+      <div class="kyc-otp-grid">
+        <div class="kyc-otp-panel">
+          <button type="button" class="btn btn-outline btn-sm" id="sendEmailOtp">${state.wizard.verification.email.verified && contactVerificationReady('email', d.email) ? 'Email verified' : 'Send email OTP'}</button>
+          ${state.wizard.verification.email.sent ? '<div class="kyc-otp-entry"><input type="text" name="emailOtp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit email OTP" autocomplete="one-time-code"><button type="button" class="btn btn-primary btn-sm" id="verifyEmailOtp">Verify</button></div>' : ''}
+        </div>
+        <div class="kyc-otp-panel">
+          <button type="button" class="btn btn-outline btn-sm" id="sendPhoneOtp">${state.wizard.verification.phone.verified && contactVerificationReady('phone', d.phone) ? 'Mobile verified' : 'Send SMS OTP'}</button>
+          ${state.wizard.verification.phone.sent ? '<div class="kyc-otp-entry"><input type="text" name="phoneOtp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit SMS OTP" autocomplete="one-time-code"><button type="button" class="btn btn-primary btn-sm" id="verifyPhoneOtp">Verify</button></div>' : ''}
+        </div>
+      </div>
       <label class="field"><span>Business category*</span>
         <select name="category" required><option value="">Select…</option>${BUSINESS_CATEGORIES.map(c => c.label).concat(d.category && !BUSINESS_CATEGORIES.some(c => c.label === d.category) ? [d.category] : []).map(c => `<option${d.category === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
         <span class="field-hint">The documents you upload next depend on this category.</span>
@@ -5483,7 +5511,7 @@ console.log("marchent.js v15 loaded");
       <label class="field"><span>ID type*</span>
         <select name="idType" required><option value="">Select ID type…</option>${['Aadhaar', 'PAN', 'Voter ID', 'Passport'].map(t => `<option value="${t}"${d.identity.idType === t ? ' selected' : ''}>${t}</option>`).join('')}</select>
       </label>
-      <label class="field"><span>ID number*</span><input type="text" name="idNumber" value="${esc(d.identity.idNumber)}" required></label>
+      <label class="field"><span>ID number*</span><input type="text" name="idNumber" value="${esc(d.identity.idNumber)}" required autocomplete="off" spellcheck="false" maxlength="${d.identity.idType === 'Aadhaar' ? 12 : d.identity.idType === 'Voter ID' ? 10 : d.identity.idType === 'PAN' ? 10 : 8}" pattern="${d.identity.idType === 'Aadhaar' ? '[2-9][0-9]{11}' : d.identity.idType === 'PAN' ? '[A-Z]{5}[0-9]{4}[A-Z]' : d.identity.idType === 'Voter ID' ? '[A-Z]{3}[0-9]{7}' : '[A-Z][0-9]{7}'}" placeholder="${d.identity.idType === 'Aadhaar' ? '12-digit Aadhaar number' : d.identity.idType === 'PAN' ? 'ABCDE1234F' : d.identity.idType === 'Voter ID' ? 'ABC1234567' : 'A1234567'}" style="text-transform:uppercase"></label>
       <label class="field"><span>ID document*</span><input type="file" name="doc" accept="image/*,.pdf"${d.identity.doc || state.wizard.files.identity ? '' : ' required'}>${fileHint(d.identity.doc, 'identity')}</label>
       <label class="field"><span>Receipt signature*</span><input type="file" name="signature" accept="image/png,image/jpeg,image/webp"${d.signature || state.wizard.files.signature ? '' : ' required'}>
         <span class="field-hint">${state.wizard.files.signature ? 'Selected: ' + esc(state.wizard.files.signature.name) : d.signature ? 'Previously submitted signature attached.' : 'Required: sign on white paper, take a clear photo and upload it.'}</span>
@@ -5491,8 +5519,8 @@ console.log("marchent.js v15 loaded");
     else if (s.key === 'bank') inner = `
       <p class="cell-muted" style="font-size:12.5px;margin-bottom:12px">Account holder: <b>${esc(d.ownerName || 'owner name')}</b> — must match your bank passbook.</p>
       <div class="form-row two">
-        <label class="field"><span>Account number*</span><input type="text" name="accountNumber" value="${esc(d.bank.accountNumber)}" required inputmode="numeric" pattern="[0-9]{9,18}" title="9–18 digits"></label>
-        <label class="field"><span>IFSC*</span><input type="text" name="ifsc" value="${esc(d.bank.ifsc)}" required pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" title="e.g. SBIN0004521" style="text-transform:uppercase"></label>
+        <label class="field"><span>Account number*</span><input type="text" name="accountNumber" value="${esc(d.bank.accountNumber)}" required inputmode="numeric" pattern="[0-9]{9,18}" minlength="9" maxlength="18" title="9–18 digits" autocomplete="off"></label>
+        <label class="field"><span>IFSC*</span><input type="text" name="ifsc" value="${esc(d.bank.ifsc)}" required pattern="[A-Z]{4}0[A-Z0-9]{6}" maxlength="11" title="e.g. SBIN0004521" autocomplete="off" style="text-transform:uppercase"></label>
       </div>
       <label class="field"><span>UPI ID <span class="field-hint">(optional)</span></span><input type="text" name="upi" value="${esc(d.bank.upi || '')}"></label>
       <label class="field"><span>Bank document*</span><input type="file" name="doc" accept="image/*,.pdf"${d.bank.doc || state.wizard.files.bank ? '' : ' required'}>${fileHint(d.bank.doc, 'bank')}</label>`;
@@ -5515,6 +5543,8 @@ console.log("marchent.js v15 loaded");
       <div class="review-block"><h4>Store Information</h4>
         <div class="review-row"><span>Shop name</span><span>${esc(d.shopName)}</span></div>
         <div class="review-row"><span>Owner name</span><span>${esc(d.ownerName)}</span></div>
+        <div class="review-row"><span>Email</span><span>${esc(d.email)} · ${contactVerificationReady('email', d.email) ? 'Verified' : 'Not verified'}</span></div>
+        <div class="review-row"><span>Mobile</span><span>${esc(d.phone)} · ${contactVerificationReady('phone', d.phone) ? 'Verified' : 'Not verified'}</span></div>
         <div class="review-row"><span>Category</span><span>${esc(d.category)}</span></div>
       </div>
       <div class="review-block"><h4>Address</h4>
@@ -5548,9 +5578,101 @@ console.log("marchent.js v15 loaded");
   }
 
   function validateIdNumber(type, num) {
-    const n = String(num || '').replace(/\s+/g, '').toUpperCase();
-    const rules = { Aadhaar: [/^[2-9][0-9]{11}$/, 'Aadhaar must be 12 digits'], PAN: [/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'PAN must look like ABCDE1234F'], 'Voter ID': [/^[A-Z]{3}[0-9]{7}$/, 'Voter ID must look like ABC1234567'], Passport: [/^[A-Z][0-9]{7}$/, 'Passport must look like A1234567'] };
-    const r = rules[type]; return r && !r[0].test(n) ? r[1] : '';
+    const raw = String(num || '').replace(/\s+/g, '');
+    const n = type === 'Aadhaar' ? raw : raw.toUpperCase();
+    const rules = {
+      Aadhaar: [/^[2-9][0-9]{11}$/, 'Aadhaar must contain exactly 12 digits'],
+      PAN: [/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'PAN must match ABCDE1234F'],
+      'Voter ID': [/^[A-Z]{3}[0-9]{7}$/, 'Voter ID must contain 3 letters followed by 7 digits'],
+      Passport: [/^[A-Z][0-9]{7}$/, 'Passport must match A1234567']
+    };
+    const r = rules[type]; return !r ? 'Select a valid ID type' : (!r[0].test(n) ? r[1] : '');
+  }
+  function contactVerificationReady(kind, value) {
+    const v = state.wizard.verification && state.wizard.verification[kind];
+    const target = kind === 'email' ? String(value || '').trim().toLowerCase() : '+91' + String(value || '').replace(/\D/g, '').slice(-10);
+    return !!(v && v.verified && v.target === target);
+  }
+  async function initializeKycContactVerification(draft) {
+    const { data, error } = await sb.auth.getUser();
+    if (error) throw error;
+    const u = data && data.user;
+    if (!u) throw new Error('Please sign in again before completing KYC.');
+    if (!draft.email) draft.email = String(u.email || '').toLowerCase();
+    if (!draft.phone) draft.phone = String((u.phone || '').replace(/^\+91/, '').replace(/\D/g, '') || '');
+    const emailTarget = String(draft.email || '').trim().toLowerCase();
+    const phoneTarget = '+91' + String(draft.phone || '').replace(/\D/g, '').slice(-10);
+    state.wizard.verification.email = {
+      sent: false, verified: !!(u.email_confirmed_at && String(u.email || '').toLowerCase() === emailTarget),
+      target: emailTarget, otpType: 'email_change'
+    };
+    state.wizard.verification.phone = {
+      sent: false, verified: !!(u.phone_confirmed_at && String(u.phone || '') === phoneTarget),
+      target: phoneTarget, otpType: 'phone_change'
+    };
+  }
+  async function sendKycContactOtp(kind) {
+    saveStepIntoDraftSilently();
+    const d = state.wizard.draft;
+    const v = state.wizard.verification[kind];
+    if (kind === 'email') {
+      const email = String(d.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address first.');
+      const { data, error } = await sb.auth.getUser();
+      if (error) throw error;
+      const user = data.user;
+      if (user && user.email_confirmed_at && String(user.email || '').toLowerCase() === email) {
+        Object.assign(v, { sent: false, verified: true, target: email });
+        return 'This email is already verified in your Medifinder account.';
+      }
+      if (user && String(user.email || '').toLowerCase() === email && !user.email_confirmed_at) {
+        const { error: resendError } = await sb.auth.resend({ type: 'signup', email });
+        if (resendError) throw resendError;
+        Object.assign(v, { sent: true, verified: false, target: email, otpType: 'signup' });
+      } else {
+        const { error: updateError } = await sb.auth.updateUser({ email });
+        if (updateError) throw updateError;
+        Object.assign(v, { sent: true, verified: false, target: email, otpType: 'email_change' });
+      }
+      return 'Email verification code sent. Check your inbox and spam folder.';
+    }
+    const phone = String(d.phone || '').replace(/\D/g, '');
+    if (!/^[6-9][0-9]{9}$/.test(phone)) throw new Error('Enter a valid 10-digit Indian mobile number.');
+    const target = '+91' + phone;
+    const { data, error } = await sb.auth.getUser();
+    if (error) throw error;
+    const user = data.user;
+    if (user && user.phone_confirmed_at && String(user.phone || '') === target) {
+      Object.assign(v, { sent: false, verified: true, target });
+      return 'This mobile number is already verified in your Medifinder account.';
+    }
+    const { error: updateError } = await sb.auth.updateUser({ phone: target });
+    if (updateError) throw updateError;
+    Object.assign(v, { sent: true, verified: false, target, otpType: 'phone_change' });
+    return 'SMS verification code sent to +91 ' + phone + '.';
+  }
+  async function verifyKycContactOtp(kind) {
+    const form = document.getElementById('wizardForm');
+    const code = String(form && form.querySelector('[name="' + kind + 'Otp"]')?.value || '').replace(/\D/g, '');
+    if (!/^[0-9]{6}$/.test(code)) throw new Error('Enter the 6-digit OTP.');
+    const v = state.wizard.verification[kind];
+    if (!v || !v.sent || !v.target) throw new Error('Send a new OTP first.');
+    const args = kind === 'email'
+      ? { email: v.target, token: code, type: v.otpType }
+      : { phone: v.target, token: code, type: v.otpType };
+    const { data, error } = await sb.auth.verifyOtp(args);
+    if (error) throw error;
+    const user = data && data.user;
+    if (!user) throw new Error('OTP was accepted but the verified account could not be confirmed. Please sign in again.');
+    if (kind === 'email') {
+      if (!user.email_confirmed_at || String(user.email || '').toLowerCase() !== v.target) throw new Error('Email verification is not complete for this address.');
+      state.wizard.draft.email = v.target;
+    } else {
+      if (!user.phone_confirmed_at || String(user.phone || '') !== v.target) throw new Error('Mobile verification is not complete for this number.');
+      state.wizard.draft.phone = v.target.slice(-10);
+    }
+    Object.assign(v, { sent: false, verified: true });
+    return kind === 'email' ? 'Email verified successfully.' : 'Mobile number verified successfully.';
   }
   function saveStepIntoDraft(step, d) {
     const form = document.getElementById('wizardForm');
@@ -5559,7 +5681,7 @@ console.log("marchent.js v15 loaded");
     const fd = new FormData(form);
     const s = WIZARD_STEPS[step].key;
     const file = fd.get('doc') && fd.get('doc').size ? fd.get('doc') : null;
-    if (s === 'store') { d.shopName = fd.get('shopName').trim(); d.ownerName = fd.get('ownerName').trim(); d.category = fd.get('category'); d.about = fd.get('about'); }
+    if (s === 'store') { d.shopName = fd.get('shopName').trim(); d.ownerName = fd.get('ownerName').trim(); d.email = String(fd.get('email') || '').trim().toLowerCase(); d.phone = String(fd.get('phone') || '').replace(/\D/g, ''); d.category = fd.get('category'); d.about = fd.get('about'); }
     else if (s === 'address') { d.address = { ...d.address, fullAddress: fd.get('fullAddress').trim(), city: fd.get('city').trim(), district: fd.get('district').trim(), state: fd.get('state').trim(), pincode: fd.get('pincode').trim(), gps: fd.get('gps').trim() }; }
     else if (s === 'warehouse') {
       const same = fd.get('sameAsShop') === 'on';
@@ -5700,6 +5822,56 @@ console.log("marchent.js v15 loaded");
       BtnState.start(nb, 'Saving…'); await BtnState.ok(nb, 'Saved', 350);
       state.wizard.step += 1; redraw();
     });
+    const kycForm = document.getElementById('wizardForm');
+    if (kycForm) {
+      const fmt = (el) => {
+        if (el.name === 'idNumber') {
+          const kind = kycForm.querySelector('[name="idType"]')?.value;
+          el.value = kind === 'Aadhaar' ? el.value.replace(/\D/g, '').slice(0, 12) : el.value.replace(/\s+/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, kind === 'Voter ID' || kind === 'PAN' ? 10 : 8);
+        } else if (['gstin','ifsc','tradeNo','pharmNo'].includes(el.name)) el.value = el.value.toUpperCase().replace(/\s+/g, '').slice(0, el.name === 'gstin' ? 15 : el.name === 'ifsc' ? 11 : 40);
+        else if (el.name === 'fssaiNo') el.value = el.value.replace(/\D/g, '').slice(0, 14);
+        else if (el.name === 'phone') el.value = el.value.replace(/\D/g, '').slice(0, 10);
+        else if (el.name === 'email') el.value = el.value.trim().toLowerCase();
+        else if (el.name === 'accountNumber') el.value = el.value.replace(/\D/g, '').slice(0, 18);
+      };
+      kycForm.addEventListener('input', (ev) => {
+        const el = ev.target;
+        if (!el || !el.name) return;
+        fmt(el);
+        if (el.name === 'email' || el.name === 'phone') {
+          const kind = el.name;
+          const target = kind === 'email' ? el.value.trim().toLowerCase() : '+91' + el.value.replace(/\D/g, '').slice(-10);
+          if (state.wizard.verification[kind].target !== target) {
+            Object.assign(state.wizard.verification[kind], { verified: false, sent: false, target });
+            const hint = document.getElementById(kind + 'VerifyState');
+            if (hint) { hint.textContent = 'Verify the updated contact with a new OTP.'; hint.classList.remove('kyc-verified-hint'); }
+          }
+        }
+      });
+      kycForm.querySelector('[name="idType"]')?.addEventListener('change', () => {
+        const id = kycForm.querySelector('[name="idNumber"]');
+        if (id) { id.value = ''; id.maxLength = kycForm.querySelector('[name="idType"]').value === 'Aadhaar' ? 12 : 10; id.placeholder = kycForm.querySelector('[name="idType"]').value === 'Aadhaar' ? '12-digit Aadhaar number' : kycForm.querySelector('[name="idType"]').value === 'PAN' ? 'ABCDE1234F' : kycForm.querySelector('[name="idType"]').value === 'Voter ID' ? 'ABC1234567' : 'A1234567'; id.pattern = kycForm.querySelector('[name="idType"]').value === 'Aadhaar' ? '[2-9][0-9]{11}' : kycForm.querySelector('[name="idType"]').value === 'PAN' ? '[A-Z]{5}[0-9]{4}[A-Z]' : kycForm.querySelector('[name="idType"]').value === 'Voter ID' ? '[A-Z]{3}[0-9]{7}' : '[A-Z][0-9]{7}'; }
+      });
+    }
+    const otpAction = async (kind, verify) => {
+      const btn = document.getElementById((verify ? 'verify' : 'send') + (kind === 'email' ? 'Email' : 'Phone') + 'Otp');
+      if (!btn) return;
+      BtnState.start(btn, verify ? 'Verifying…' : 'Sending OTP…');
+      try {
+        const msg = verify ? await verifyKycContactOtp(kind) : await sendKycContactOtp(kind);
+        if (verify) { showToast(msg); }
+        else showToast(msg);
+        redraw();
+      } catch (err) {
+        console.error('KYC OTP ERROR:', err);
+        BtnState.fail(btn, verify ? 'Verification failed — Retry' : 'OTP failed — Retry');
+        showToast(err.message || 'Could not complete OTP verification', 'error');
+      }
+    };
+    document.getElementById('sendEmailOtp')?.addEventListener('click', () => otpAction('email', false));
+    document.getElementById('sendPhoneOtp')?.addEventListener('click', () => otpAction('phone', false));
+    document.getElementById('verifyEmailOtp')?.addEventListener('click', () => otpAction('email', true));
+    document.getElementById('verifyPhoneOtp')?.addEventListener('click', () => otpAction('phone', true));
     const sameShop = document.querySelector('#wizardForm [name="sameAsShop"]');
     const warehouseFields = [
       ['warehouseAddress', 'fullAddress'], ['warehouseCity', 'city'],
@@ -5766,7 +5938,7 @@ console.log("marchent.js v15 loaded");
     const form = document.getElementById('wizardForm'); if (!form || form.reportValidity === undefined) return;
     try {
       const fd = new FormData(form), d = state.wizard.draft, s = WIZARD_STEPS[state.wizard.step].key;
-      if (s === 'store') { d.shopName = fd.get('shopName') || ''; d.ownerName = fd.get('ownerName') || ''; d.phone = String(fd.get('phone') || '').trim(); d.category = fd.get('category') || ''; d.about = fd.get('about') || ''; }
+      if (s === 'store') { d.shopName = fd.get('shopName') || ''; d.ownerName = fd.get('ownerName') || ''; d.email = String(fd.get('email') || '').trim().toLowerCase(); d.phone = String(fd.get('phone') || '').replace(/\D/g, ''); d.category = fd.get('category') || ''; d.about = fd.get('about') || ''; }
       else if (s === 'address') d.address = { ...d.address, fullAddress: fd.get('fullAddress') || '', city: fd.get('city') || '', district: fd.get('district') || '', state: fd.get('state') || '', pincode: fd.get('pincode') || '', gps: fd.get('gps') || '' };
       else if (s === 'warehouse') {
         const same = fd.get('sameAsShop') === 'on';
