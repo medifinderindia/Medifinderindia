@@ -793,7 +793,7 @@ console.log("marchent.js v15 loaded");
         gstin: (dd.gst && dd.gst.number ? String(dd.gst.number).toUpperCase() : null), gst_img: gstImg,
         trade_license_no: (dd.trade && dd.trade.number) || null, trade_license_img: tradeImg,
         fssai_no: cat.fssai ? ((dd.fssai && dd.fssai.number) || null) : null, fssai_expiry: cat.fssai ? ((dd.fssai && dd.fssai.expiry) || null) : null, fssai_img: fssaiImg,
-        id_proof_type: d.identity.idType, id_proof_number: d.identity.idNumber, id_proof_img: docs.identity || d.identity.doc || '',
+        id_proof_type: d.identity.idType, id_proof_number: d.identity.idType === 'Aadhaar' ? String(d.identity.idNumber || '').replace(/\D/g, '') : String(d.identity.idNumber || '').replace(/\s+/g, '').toUpperCase(), id_proof_img: docs.identity || d.identity.doc || '',
         bank_no: d.bank.accountNumber, ifsc_code: String(d.bank.ifsc || '').toUpperCase(), upi_id: d.bank.upi || '', bank_image: docs.bank || d.bank.doc || '',
         bank_account_holder: d.ownerName, signature_url: signatureUrl, signature_status: 'pending_review',
         kyc_status: 'pending_review', kyc_submitted_at: new Date().toISOString(), kyc_rejection_reason: ''
@@ -5851,7 +5851,7 @@ console.log("marchent.js v15 loaded");
           el.value = kind === 'Aadhaar' ? el.value.replace(/\D/g, '').slice(0, 12) : el.value.replace(/\s+/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, kind === 'Voter ID' || kind === 'PAN' ? 10 : 8);
         } else if (['gstin','ifsc','tradeNo','pharmNo'].includes(el.name)) el.value = el.value.toUpperCase().replace(/\s+/g, '').slice(0, el.name === 'gstin' ? 15 : el.name === 'ifsc' ? 11 : 40);
         else if (el.name === 'fssaiNo') el.value = el.value.replace(/\D/g, '').slice(0, 14);
-        else if (el.name === 'phone') el.value = el.value.replace(/\D/g, '').slice(0, 10);
+        else if (el.name === 'phone') el.value = el.value.replace(/\D/g, '').slice(-10);
         else if (el.name === 'email') el.value = el.value.trim().toLowerCase();
         else if (el.name === 'accountNumber') el.value = el.value.replace(/\D/g, '').slice(0, 18);
       };
