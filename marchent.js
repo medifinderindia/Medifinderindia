@@ -758,9 +758,8 @@ console.log("marchent.js v15 loaded");
           latitude: w.latitude == null ? '' : String(w.latitude), longitude: w.longitude == null ? '' : String(w.longitude),
           proof: w.proof_url || '', status: w.status || 'pending'
         };
-      const whFields = merchant.warehouse || {};
-      const whDetailsReady = ['warehouseName','address','city','state','pincode'].every(k => String(whFields[k] || '').trim()) && /^[0-9]{6}$/.test(String(whFields.pincode || '')) && !!whFields.proof;
-      if (merchant.kyc && ['verified','pending_review'].includes(merchant.kyc.status) && !whDetailsReady) merchant.kyc.status = 'in_progress';
+      // Warehouse verification is a separate delivery gate, not a merchant KYC status.
+      // A merchant may be KYC-verified while hyperlocal remains disabled.
       } catch (e) { console.warn('Warehouse details could not be loaded', e); }
       return merchant;
     },
