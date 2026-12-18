@@ -1450,7 +1450,7 @@ function svgPremiumRevenueChart(values, labels){
   return '<div class="finance-chart-wrap"><svg viewBox="0 0 '+w+" "+h+'" role="img" aria-label="Daily net company revenue for the last seven days"><defs><linearGradient id="mfRevenueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#E10600" stop-opacity=".22"/><stop offset="100%" stop-color="#E10600" stop-opacity="0"/></linearGradient></defs>'+grid+'<path d="'+area+'" fill="url(#mfRevenueFill)"/><path d="'+line+'" fill="none" stroke="#E10600" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>'+dots+xlabels+'</svg></div>';
 }
 VIEWS.finance = () => {
-  const state = vs("finance",{tab:"transactions"});
+  const state = vs("finance",{tab:"daily-revenue"});
   const gmv = DATA.orders.reduce((s,o)=>s+o.total,0);
   const platformFee = DATA.merchantSettlements.reduce((s,p)=>s+p.commission+p.deliveryRevenue+p.additionalRevenue,0);
   const courierExpense = DATA.merchantSettlements.reduce((s,p)=>s+p.courierExpense,0);
