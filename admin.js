@@ -1434,7 +1434,20 @@ VIEWS.prescriptions = () => {
 };
 
 /* ---- Finance ---- */
-const FIN_TABS=[{key:"transactions",label:"Transactions"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
+const FIN_TABS=[{key:"daily-revenue",label:"Daily Revenue"},{key:"transactions",label:"Transactions"},{key:"merchant-payouts",label:"Merchant Payouts"},{key:"settlements",label:"Settlements"},{key:"refunds",label:"Refunds"},{key:"ledger",label:"Settlement Ledger"}];
+function svgPremiumRevenueChart(values, labels){
+  const w=920,h=290,left=64,right=22,top=22,bottom=46,innerW=w-left-right,innerH=h-top-bottom;
+  const max=Math.max(100,...values.map(v=>Math.max(0,Number(v)||0)))*1.18;
+  const x=i=>left+(values.length<=1?0:i*innerW/(values.length-1));
+  const y=v=>top+innerH-(Math.max(0,Number(v)||0)/max)*innerH;
+  const pts=values.map((v,i)=>[x(i),y(v)]);
+  const line=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");
+  const area=line+" L"+x(values.length-1)+","+(top+innerH)+" L"+x(0)+","+(top+innerH)+" Z";
+  const grid=[0,.25,.5,.75,1].map(t=>{const yy=top+innerH-innerH*t;return '<line x1="'+left+'" y1="'+yy+'" x2="'+(w-right)+'" y2="'+yy+'" stroke="#e9edf2" stroke-dasharray="4 6"/><text x="'+(left-10)+'" y="'+(yy+4)+'" text-anchor="end" font-size="10" fill="#8b95a3">'+money(max*t)+'</text>';}).join("");
+  const dots=pts.map((p,i)=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4.5" fill="#fff" stroke="#E10600" stroke-width="2.5"><title>'+esc(labels[i])+": "+money(values[i])+'</title></circle>').join("");
+  const xlabels=labels.map((v,i)=>'<text x="'+x(i)+'" y="'+(h-13)+'" text-anchor="middle" font-size="11" fill="#697586">'+esc(v)+'</text>').join("");
+  return '<div class="finance-chart-wrap"><svg viewBox="0 0 '+w+" "+h+'" role="img" aria-label="Daily net company revenue for the last seven days"><defs><linearGradient id="mfRevenueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#E10600" stop-opacity=".22"/><stop offset="100%" stop-color="#E10600" stop-opacity="0"/></linearGradient></defs>'+grid+'<path d="'+area+'" fill="url(#mfRevenueFill)"/><path d="'+line+'" fill="none" stroke="#E10600" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>'+dots+xlabels+'</svg></div>';
+}
 VIEWS.finance = () => {
   const state = vs("finance",{tab:"transactions"});
   const gmv = DATA.orders.reduce((s,o)=>s+o.total,0);
@@ -1442,7 +1455,13 @@ VIEWS.finance = () => {
   const courierExpense = DATA.merchantSettlements.reduce((s,p)=>s+p.courierExpense,0);
   const companyNet = platformFee - courierExpense;
   let table;
-  if(state.tab==="transactions"){
+  if(state.tab==="daily-revenue"){
+    const days = Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(6-i));return d;});
+    const labels = days.map(d=>d.toLocaleDateString("en-IN",{weekday:"short",day:"numeric"}));
+    const daily = days.map(d=>{const key=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");return DATA.merchantSettlements.filter(p=>p.createdAt && new Date(p.createdAt).toLocaleDateString("en-CA")===key).reduce((sum,p)=>sum+p.commission+p.deliveryRevenue+p.additionalRevenue-p.courierExpense,0);});
+    const gross = DATA.merchantSettlements.reduce((sum,p)=>sum+p.commission+p.deliveryRevenue+p.additionalRevenue,0);
+    table = '<div class="finance-revenue-panel"><div class="finance-revenue-head"><div><span class="finance-eyebrow">LAST 7 DAYS</span><h2>Daily company revenue</h2><p>Commission + delivery and additional fees, less courier expenses.</p></div><span class="finance-live-dot">Live data</span></div><div class="finance-revenue-kpis"><div><small>Net company revenue</small><strong>'+money(daily.reduce((a,b)=>a+b,0))+'</strong></div><div><small>Gross company receipts</small><strong>'+money(gross)+'</strong></div></div>'+svgPremiumRevenueChart(daily,labels)+'<div class="finance-chart-legend"><span><i></i> Net company revenue</span><small>Based on saved merchant settlements</small></div></div>';
+  } else if(state.tab==="transactions"){
     table = renderTable("finance",[
       {key:"id",label:"Txn ID"},{key:"order",label:"Order"},{key:"type",label:"Type"},
       {key:"amount",label:"Amount",render:r=>money(r.amount)},{key:"method",label:"Method"},
