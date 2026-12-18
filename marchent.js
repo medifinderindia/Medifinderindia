@@ -1270,7 +1270,7 @@ console.log("marchent.js v15 loaded");
         let status = r.status;
         if (r.status === 'accepted') status = link ? 'ordered' : 'accepted';
         let image = r.prescription_url || '';
-        if (image && !/^https?:\\/\\//i.test(image)) {
+        if (image && !(image.startsWith('http://') || image.startsWith('https://'))) {
           try {
             if (image.startsWith('live_slips/')) {
               image = sb.storage.from('media').getPublicUrl(image).data?.publicUrl || '';
@@ -1379,7 +1379,7 @@ console.log("marchent.js v15 loaded");
         total_amount: subtotal, total: subtotal, total_bill: '₹' + subtotal.toFixed(2),
         payment_mode: cod ? 'COD' : 'ONLINE', payment_method: cod ? 'cod' : 'online', payment_status: cod ? 'Pending' : 'Payment pending',
         status: 'accepted', rx_verified: true, prescription_required: true, prescription_verified: true,
-        prescription_url: rx.image || '', rx_prescription_url: rx.storagePath || rx.image || '',
+        prescription_url: rx.storagePath || rx.image || '', rx_prescription_url: rx.storagePath || rx.image || '',
         delivery_secure_code: rx.otp || '', customer_otp: rx.otp || '',
         pharmacy_name: m.shop_name || m.merchant_name || '', shop_lat: m.latitude, shop_lng: m.longitude, pharmacy_lat: m.latitude, pharmacy_lon: m.longitude,
         date_string: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })
