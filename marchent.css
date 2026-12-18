@@ -213,7 +213,7 @@ body.kb-open .bottom-nav{transform:translateY(100%);pointer-events:none;}
 .page-head-actions{display:flex;gap:8px;}
 
 .btn{
-  height:40px;padding:0 16px;border-radius:var(--radius-s);
+  height:44px;padding:0 16px;border-radius:var(--radius-s);
   font-weight:700;font-size:13.5px;cursor:pointer;border:1px solid transparent;
   display:inline-flex;align-items:center;gap:6px;justify-content:center;white-space:nowrap;
 }
