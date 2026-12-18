@@ -750,6 +750,8 @@ console.log("marchent.js v15 loaded");
       const mid = await requireMerchantId();
       const cur = await loadMerchantRow(true);
       const docs = {};
+      const missingStep = WIZARD_STEPS.find(s => s.key !== 'review' && !stepComplete(s.key, d));
+      if (missingStep) throw new Error('Complete all required fields and upload required documents in: ' + missingStep.title + '.');
       const keepPreviousSubmission = String(cur.kyc_status || '').toLowerCase() === 'rejected' && !!cur.kyc_submitted_at;
       let signatureUrl = keepPreviousSubmission ? (cur.signature_url || '') : '';
       if (files && files.signature) {
@@ -762,8 +764,6 @@ console.log("marchent.js v15 loaded");
         signatureUrl = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
       }
       if (!signatureUrl) throw new Error('Receipt signature is required before KYC submission.');
-      const missingStep = WIZARD_STEPS.find(s => s.key !== 'review' && !stepComplete(s.key, d));
-      if (missingStep) throw new Error('Complete all required fields and upload required documents in: ' + missingStep.title + '.');
       for (const kind of ['license', 'business', 'gst', 'trade', 'fssai', 'pharmacist', 'invoice', 'extra', 'identity', 'bank', 'warehouse']) {
         if (files && files[kind]) docs[kind] = await uploadKycDoc(kind, files[kind]);
       }
