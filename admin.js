@@ -2253,9 +2253,11 @@ const Actions = {
   "admin-add": ()=>{
     if(!isSuperAdmin()){ toast("Only the Super Admin can invite admins","danger"); return; }
     openModal("Invite admin", `
-      <div class="field"><label>Name</label><input id="aName" autocomplete="off"></div>
-      <div class="field"><label>Gmail / email</label><input id="aEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@gmail.com">
-        <div class="hint">A secure setup link is emailed to this address. When they open it they must create a strong password, a phone number and a 6-digit code. All three are needed at every login.</div></div>
+      <div class="field"><label>Name</label><input id="aName" autocomplete="name" maxlength="100" required></div>
+      <div class="field"><label>Gmail / email</label><input id="aEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@gmail.com" maxlength="254" required>
+        <div class="hint">A secure setup link is emailed to this address. The invitee must use this email to set a password and complete phone + 6-digit security code setup.</div></div>
+      <div class="field"><label>Invitee mobile number</label><input id="aPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="14" placeholder="10-digit mobile number" required>
+        <div class="hint">This number is saved securely and must match when the invitee completes setup.</div></div>
       <div class="field"><label>Role</label><select id="aRole"><option>Operations Admin</option><option>Finance Admin</option><option>Support Admin</option><option>Read-only Admin</option></select></div>`,
       `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="admin-save">Send invite</button>`);
   },
@@ -2264,9 +2266,15 @@ const Actions = {
     const name=$("#aName").value.trim(); if(!name){ toast("Name required","danger"); return; }
     const email=$("#aEmail").value.trim().toLowerCase();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast("Enter a valid email address","danger"); return; }
+    const phone=$("#aPhone").value.trim();
+    if(!/^(?:\+?91[-\s]?)?[6-9]\d{9}$/.test(phone.replace(/[()]/g,""))){ toast("Enter a valid 10-digit Indian mobile number","danger"); return; }
     if(DATA.admins.some(a=>String(a.email||"").toLowerCase()===email)){ toast("This email is already an admin - use Resend link","danger"); return; }
-    const { error } = await supabase.from('admins').insert({ name, role:$("#aRole").value, email });
-    if(error){ toast("Failed to add admin: "+error.message,"danger"); return; }
+    // Use the guarded SECURITY DEFINER RPC: server-side Super Admin validation and private invite-phone storage.
+    const { data: invite, error } = await supabase.rpc('admin_create_invite', {
+      p_name:name, p_email:email, p_phone:phone, p_role:$("#aRole").value
+    });
+    if(error){ toast("Failed to create admin invite: "+error.message,"danger"); return; }
+    if(!invite || invite.ok!==true){ toast("The admin invite could not be created. Please retry.","danger"); return; }
     const mail = await sendAdminLoginLink(email);
     await loadAdminsFromDB(); await logAdminAction(`Invited admin ${name} (${email})`);
     closeModal(); render();
@@ -3194,7 +3202,7 @@ function trend(cur, prev, suffix){
 }
 
 DATA.counts = {}; DATA.recent = {today:[], yesterday:[]}; DATA.commissionRules = [];
-DATA.me = { name:"Admin", email:"", role:"Admin", lastLogin:"—", twofa:false };
+DATA.me = { name:"Admin", email:"", role:"Read-only Admin", status:"unknown", lastLogin:"—", twofa:false };
 Object.assign(STATE.emergency, { pauseNurse:false, pauseAmbulance:false, pauseLab:false });
 const MAIN_ADMIN_EMAIL = "medifinderindia@gmail.com";
 
@@ -3258,16 +3266,29 @@ async function loadCounts(){
 async function loadMe(){
   if(!supabase) return;
   try{
-    const { data:{ user } = {} } = await supabase.auth.getUser(); if(!user) return;
-    const email = user.email || "";
-    const a = DATA.admins.find(x=>(x.email||"").toLowerCase()===email.toLowerCase());
+    const { data:{ user } = {} } = await supabase.auth.getUser();
+    if(!user){ DATA.me = {name:"Admin",email:"",role:"Read-only Admin",status:"unknown",lastLogin:"—",twofa:false}; return; }
+    const email = String(user.email || "").trim().toLowerCase();
+    // Do not infer admin privileges from a missing/hidden admins-table row.
+    // This SECURITY DEFINER status RPC returns the caller's own role safely under RLS.
+    const { data: ownStatus, error: statusError } = await supabase.rpc("admin_my_status");
+    if(statusError || !ownStatus || ownStatus.invited!==true || ownStatus.status!=="active"){
+      DATA.me = {email,name:user.user_metadata?.full_name || user.user_metadata?.name || email.split("@")[0] || "Admin",role:"Read-only Admin",status:"unverified",lastLogin:"—",twofa:false};
+      return;
+    }
+    const a = DATA.admins.find(x=>(x.email||"").toLowerCase()===email);
+    const role = String(ownStatus.role || "Read-only Admin");
     DATA.me = {
       email,
-      name: (a && a.name && a.name!==a.email) ? a.name : (user.user_metadata?.full_name || user.user_metadata?.name || (email ? email.split("@")[0] : "Admin")),
-      role: a ? a.role : (email.toLowerCase()===MAIN_ADMIN_EMAIL ? "Super Admin" : "Admin"),
-      lastLogin: a ? a.lastLogin : "—", twofa: a ? a.twofa : false,
+      name: (ownStatus.name || (a && a.name) || user.user_metadata?.full_name || user.user_metadata?.name || email.split("@")[0] || "Admin"),
+      role,
+      status: ownStatus.status,
+      lastLogin: a ? a.lastLogin : "—",
+      twofa: a ? a.twofa : !!ownStatus.has_security,
     };
-  }catch(e){}
+  }catch(e){
+    DATA.me = {name:"Admin",email:"",role:"Read-only Admin",status:"unknown",lastLogin:"—",twofa:false};
+  }
 }
 function updateAdminChip(){
   const chip = document.querySelector(".admin-chip"); if(!chip) return;
@@ -4906,13 +4927,18 @@ const ROLE_RULES = {
 };
 const READ_SAFE = /^(logout|doc-open|fleet-|analytics-|report-|receipt-|invoice-|ledger-export|emg-goto|health-check|theme-)|-(view|detail|history)$/;
 function roleRule(){
-  const r = (DATA.me && DATA.me.role) || "Admin";
-  if(r==="Admin" || r==="Super Admin") return null;
+  const r = String((DATA.me && DATA.me.role) || "Read-only Admin");
+  const em = String((DATA.me && DATA.me.email) || "").trim().toLowerCase();
+  const status = String((DATA.me && DATA.me.status) || "").toLowerCase();
+  if(r==="Super Admin" && em===MAIN_ADMIN_EMAIL && status==="active") return null;
   return ROLE_RULES[r] || { readOnly:true, deny:["adminroles"] };
 }
 function isSuperAdmin(){
-  const em = String((DATA.me && DATA.me.email) || "").toLowerCase();
-  return em===MAIN_ADMIN_EMAIL || roleRule()===null;
+  const em = String((DATA.me && DATA.me.email) || "").trim().toLowerCase();
+  const role = String((DATA.me && DATA.me.role) || "");
+  const status = String((DATA.me && DATA.me.status) || "").toLowerCase();
+  // Only the active, database-verified owner account is Super Admin.
+  return em===MAIN_ADMIN_EMAIL && role==="Super Admin" && status==="active";
 }
 function navAllowed(id){
   const r = roleRule(); if(!r || id==="logout") return true;
