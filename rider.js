@@ -2018,8 +2018,30 @@ async function handlePayoutRequest() {
             return;
         }
 
+        // Save the destination with the request so Finance can see where to transfer.
+        const { data: payoutProfile, error: payoutProfileError } = await supabaseClient
+            .from('riders').select('upi_id, account_number, bank_account, ifsc_code')
+            .eq('id', riderBigIntId).maybeSingle();
+        if (payoutProfileError) throw payoutProfileError;
+        let payoutUpi = payoutProfile?.upi_id || '';
+        let payoutAccount = payoutProfile?.account_number || payoutProfile?.bank_account || '';
+        let payoutIfsc = payoutProfile?.ifsc_code || '';
+        if (!payoutUpi && !payoutAccount) {
+            const { data: kycProfile, error: kycProfileError } = await supabaseClient
+                .from('rider_kyc_application').select('upi_id, account_no, ifsc_code')
+                .eq('rider_id', riderBigIntId).order('updated_at', { ascending: false }).limit(1).maybeSingle();
+            if (kycProfileError) throw kycProfileError;
+            payoutUpi = kycProfile?.upi_id || '';
+            payoutAccount = kycProfile?.account_no || '';
+            payoutIfsc = payoutIfsc || kycProfile?.ifsc_code || '';
+        }
+        if (!payoutUpi && (!payoutAccount || !payoutIfsc)) {
+            showToast("Add a valid UPI ID or bank account with IFSC in your verified profile before requesting payout.", "error");
+            return;
+        }
         const { error } = await supabaseClient.from('admin_payout_requests').insert([{
             rider_id: riderBigIntId, total_payout_amount: st.available, amount: st.available,
+            upi_id: payoutUpi || null, bank_account: payoutAccount || null, ifsc: payoutIfsc || null,
             active_duty_hours: Math.floor(riderActiveMinutes / 60),
             request_status: 'pending', status: 'pending', requested_at: new Date().toISOString()
         }]);
