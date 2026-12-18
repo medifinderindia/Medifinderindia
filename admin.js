@@ -598,21 +598,38 @@ async function loadLegacyRiderPayouts(){
   const names = await loadRiderNameMap();
   DATA.riderPayouts = (DATA.riderPayouts||[]).filter(x=>!String(x.id).startsWith("rp-")).concat((data||[]).map(p=>({ id:"rp-"+p.id, rider:names[p.rider_id]||p.name||("Rider #"+p.rider_id), period:(p.created_at||"").slice(0,10), amount:Number(p.amount||0), status: p.paid ? "paid" : normPayStatus(p.status), requestedAt:(p.created_at||"").slice(0,16).replace("T"," "), paidAt:(p.paid_at||"").slice(0,16).replace("T"," ") })));
 }
+function mfRefundReceivingUpi(value){
+  const raw=String(value||"").trim();
+  if(!raw) return "";
+  try{
+    const parsed=new URL(raw);
+    const vpa=parsed.searchParams.get("pa")||parsed.searchParams.get("payee_vpa")||"";
+    if(vpa) return decodeURIComponent(vpa.replace(/\\+/g,"%20")).trim();
+  }catch(_){}
+  const match=raw.match(/[?&](?:pa|payee_vpa)=([^&]+)/i);
+  if(!match) return "";
+  try{return decodeURIComponent(match[1].replace(/\\+/g,"%20")).trim();}catch(_){return match[1].trim();}
+}
 async function loadRefundsFromDB(){
   if(!supabase) return;
-  const [requests, legacy] = await Promise.all([
+  const [requests, legacy, gatewayFeed] = await Promise.all([
     selectAllAdminRows('order_refund_requests','*',q=>q.order('created_at',{ascending:false})),
-    selectAllAdminRows('cancelled_orders','*',q=>q.order('created_at',{ascending:false}))
+    selectAllAdminRows('cancelled_orders','*',q=>q.order('created_at',{ascending:false})),
+    supabase.functions.invoke("admin-finance-read",{body:{}})
   ]);
   if(requests.error && legacy.error){ toast("Could not load refund records: "+requests.error.message+" · "+legacy.error.message,"danger"); return; }
   if(requests.error) toast("New refund requests could not be loaded: "+requests.error.message,"danger");
   if(legacy.error) toast("Legacy refund history could not be loaded: "+legacy.error.message,"danger");
+  const gatewayDrafts=gatewayFeed.error?[]:(gatewayFeed.data?.gateway_payment_drafts||[]);
+  if(gatewayFeed.error) console.warn("Refund gateway destination unavailable:",gatewayFeed.error.message);
   const current=(requests.data||[]).map(r=>({
     id:r.id, order:r.order_id, customer:r.customer_name||r.customer_email||"Customer",
     amount:Number(r.refund_amount||0), reason:r.cancellation_reason||"—",
     status:({refunded:"processed",refund_processing:"processing",approved:"approved",rejected:"rejected",needs_manual_review:"review",pending_admin_review:"pending"})[String(r.status||"").toLowerCase()]||"pending",
-    _source:"order_refund_requests", _gatewayOrderId:r.gateway_order_id||"", _gatewayPaymentReference:r.gateway_payment_reference||"",
-    _paymentMethod:r.payment_method||"", _refundReference:r.refund_reference||"", _created:r.created_at||""
+    _source:"order_refund_requests", _gatewayDraftId:r.gateway_draft_id||"",
+    _gatewayOrderId:r.gateway_order_id||"", _gatewayPaymentReference:r.gateway_payment_reference||"",
+    _paymentMethod:r.payment_method||"", _refundReference:r.refund_reference||"", _created:r.created_at||"",
+    _receivingUpi:(()=>{const draft=gatewayDrafts.find(d=>String(d.id)===String(r.gateway_draft_id||""));return mfRefundReceivingUpi(draft?.upi_intent);})()
   }));
   const currentOrders=new Set(current.map(r=>String(r.order||"")));
   const old=(legacy.data||[]).filter(r=>String(r.payment||"").toLowerCase()!=="cod"&&!currentOrders.has(String(r.order_id||""))).map(r=>({
@@ -5349,7 +5366,10 @@ Actions["refund-start"] = async (el)=>{
   if(error || !data?.length){toast("Could not start refund processing: "+(error?.message||"No row updated; refresh and verify the current status."),"danger");return;}
   await logAdminAction(`Refund ${id} moved to manual processing`);
   await loadRefundsFromDB();render();
-  openModal("Send refund manually",`<p><b>Refund due: ${money(row.amount)}</b></p><p>FamGateway does not debit your account or issue refunds. Send this amount to the customer from the original UPI/bank app. After the transfer succeeds, return here and record its actual UTR.</p><p class="hint">Do not mark this complete before the money is actually sent.</p>`,
+  const receivingUpi=String(row._receivingUpi||"").trim();
+  openModal("Send refund manually",`<p><b>Refund due: ${money(row.amount)}</b></p>
+    <div class="card" style="margin:12px 0"><div class="card-body"><div class="hint">Original gateway receiving UPI ID</div><div style="font-size:18px;font-weight:700;word-break:break-all">${receivingUpi?esc(receivingUpi):"Not available in the saved gateway payment record"}</div><p class="hint">${receivingUpi?"This is the payee UPI ID recorded in the original checkout intent. Confirm the settlement destination in your gateway/bank account before sending a refund.":"Do not guess the UPI ID. Check the FamGateway settlement account and proceed only after confirming the correct destination."}</p></div></div>
+    <p>FamGateway does not debit your account or issue refunds. Send the refund manually from your bank/UPI app, then record the actual UTR here.</p><p class="hint">Do not mark this complete before the transfer succeeds.</p>`,
     `<button class="btn primary" data-close-modal>Understood</button>`);
 };
 Actions["refund-record-open"] = (el)=>{
