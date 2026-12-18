@@ -468,32 +468,38 @@ console.log("marchent.js v15 loaded");
 
   function normalizeKyc(r) {
     const raw = String(r.kyc_status || '').toLowerCase();
-    let status = 'not_started';
-    if (raw === 'rejected') status = 'rejected';
-    else if (['pending', 'pending_review', 'submitted', 'under_review'].includes(raw)) status = 'pending_review';
-    else if (raw === 'verified' || raw === 'approved') status = 'verified';
-    else if (raw === 'in_progress') status = 'in_progress';
     const cat = catInfo(r.business_category || '');
-    const missing = !r.shop_name || !r.owner_name || !r.email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(r.email || '').trim()) ||
-      !r.phone || !r.address || !r.city || !r.district || !r.state || !/^[0-9]{6}$/.test(String(r.pincode || '')) ||
-      !r.business_category || !r.signature_url || String(r.signature_status || 'not_submitted').toLowerCase() !== 'verified' ||
-      !r.business_proof_img || !r.id_proof_type || !r.id_proof_number || !r.id_proof_img || !r.bank_account_holder || !r.bank_no || !r.ifsc_code || !r.bank_image ||
-      String(r.bank_status || '').toLowerCase() !== 'verified' ||
-      (cat.drug && (!r.license_id || !r.license_img || String(r.license_status || '').toLowerCase() !== 'verified')) ||
-      (cat.pharmacist && (!r.pharmacist_reg_no || !r.pharmacist_img)) ||
-      (cat.fssai && (!r.fssai_no || !r.fssai_img));
-    // A legacy status flag alone is not a KYC application. A blank KYC record
-    // remains Unverified; partial KYC data is In progress until submitted/reviewed.
+    const id = String(r.id_proof_number || '').toUpperCase().replace(/\s+/g, '');
+    const idValid = r.id_proof_type === 'Aadhaar' ? /^[2-9][0-9]{11}$/.test(id) :
+      r.id_proof_type === 'PAN' ? /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(id) :
+      r.id_proof_type === 'Voter ID' ? /^[A-Z]{3}[0-9]{7}$/.test(id) :
+      r.id_proof_type === 'Passport' ? /^[A-Z][0-9]{7}$/.test(id) : false;
+    const phoneDigits = String(r.phone || '').replace(/\D/g, '').slice(-10);
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(r.email || '').trim());
+    const bankValid = /^[0-9]{9,18}$/.test(String(r.bank_no || '')) &&
+      /^[A-Z]{4}0[A-Z0-9]{6}$/i.test(String(r.ifsc_code || '')) && !!r.bank_account_holder && !!r.bank_image;
+    const gstValid = !r.gstin || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(r.gstin).toUpperCase());
+    const today = new Date(); today.setHours(0,0,0,0);
+    const licenseExpiryValid = !cat.drug || (!!r.license_expiry && new Date(r.license_expiry + 'T00:00:00').getTime() >= today.getTime());
     const hasKycData = !!(r.id_proof_number || r.id_proof_img || r.business_proof_img ||
-      r.bank_no || r.bank_image || r.signature_url || r.license_id || r.license_img ||
-      r.pharmacist_reg_no || r.gstin || r.trade_license_no || r.fssai_no || r.extra_permit_no);
-    if (!hasKycData) status = 'not_started';
-    else if (status !== 'rejected' && missing) status = 'in_progress';
-    else if (status !== 'rejected' && status !== 'pending_review' &&
-      String(r.license_status || '').toLowerCase() === 'verified') status = 'verified';
-    return status;
-  }
+      r.bank_no || r.bank_image || r.signature_url || r.license_id || r.license_img || r.pharmacist_reg_no);
+    if (!hasKycData) return 'not_started';
 
+    const missing = !r.shop_name || !r.owner_name || !emailValid || phoneDigits.length !== 10 ||
+      !r.address || !r.city || !r.district || !r.state || !/^[0-9]{6}$/.test(String(r.pincode || '')) ||
+      !r.business_category || !r.signature_url || String(r.signature_status || 'not_submitted').toLowerCase() !== 'verified' ||
+      !r.business_proof_img || !idValid || !r.id_proof_img || !bankValid ||
+      String(r.bank_status || '').toLowerCase() !== 'verified' || !gstValid ||
+      (cat.drug && (!r.license_id || !r.license_img || !licenseExpiryValid || String(r.license_status || '').toLowerCase() !== 'verified')) ||
+      (cat.pharmacist && (!r.pharmacist_name || !r.pharmacist_reg_no || !r.pharmacist_img)) ||
+      (cat.drug && (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(String(r.proprietor_pan || '')) || !r.proprietor_pan_img)) ||
+      (cat.fssai && (!r.fssai_no || !r.fssai_img));
+    if (raw === 'rejected') return 'rejected';
+    if (missing) return 'in_progress';
+    if (['pending','pending_review','submitted','under_review'].includes(raw)) return 'pending_review';
+    if (raw === 'verified' || raw === 'approved' || String(r.license_status || '').toLowerCase() === 'verified') return 'verified';
+    return 'in_progress';
+  }
   function rowToMerchant(r, verifiedOn, email) {
     const lat = r.latitude, lng = r.longitude;
     return {
