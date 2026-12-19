@@ -1166,7 +1166,9 @@ if (loginForm) {
 
                 // Redirect based on the ACTUAL (verified) role
                 setTimeout(() => {
-                    if (finalRole === 'merchant') {
+                    if (finalRole === 'chamber_provider') {
+                        window.location.replace('chembar-portal.html');
+                    } else if (finalRole === 'merchant') {
                         window.location.replace('marchent.html');
                     } else if (finalRole === 'delivery') {
                         window.location.replace('rider.html');
