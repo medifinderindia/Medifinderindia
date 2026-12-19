@@ -11838,9 +11838,19 @@ function renderGrid(filter=""){
     .filter(testMatchesPincode);
 
   if(!visible.length){
-    grid.innerHTML = `<div class="empty-msg">${
-      allTests.length ? "No tests available for this pincode yet. Try another pincode or check back soon." : "New tests are being added — please check back shortly."
-    }</div>`;
+    const title = allTests.length ? "No lab tests for this pincode yet" : "Lab test packages coming soon";
+    const desc = allTests.length
+      ? "Try switching your location pincode from the top bar or check back soon for tests in your area."
+      : "We're onboarding certified diagnostic labs and health packages in your area. Check back shortly.";
+    grid.innerHTML = `<div class="lb-empty-card">
+      <div class="lb-empty-ico"><i class="fa-solid fa-flask-vial"></i></div>
+      <h3>${title}</h3>
+      <p>${desc}</p>
+      <div class="lb-empty-actions">
+        <button type="button" class="lb-empty-btn primary" onclick="navigateTo('doctor-consult')"><i class="fa-solid fa-user-doctor"></i> Consult a Doctor</button>
+        <button type="button" class="lb-empty-btn" onclick="navigateTo('home')"><i class="fa-solid fa-capsules"></i> Browse Medicines</button>
+      </div>
+    </div>`;
     return;
   }
 

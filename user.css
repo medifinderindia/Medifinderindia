@@ -12378,5 +12378,213 @@ html[data-theme="dark"] #nb_geoBox {
 }
 html[data-theme="dark"] #nb_geoStatus { color: #cbd5e1 !important; }
 
+/* =====================================================================================
+   LAB TEST PAGE UI ENHANCEMENT (#page-lab-test)
+   ===================================================================================== */
+#page-lab-test.app-page.active {
+  display: flex;
+  flex-direction: column;
+}
+#page-lab-test .main-content-scrollable {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: #f5f7fb;
+  padding-bottom: 0 !important;
+}
+#page-lab-test .content-wrap {
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+#page-lab-test .lb-tabs-wrap {
+  max-width: 1120px;
+  width: 100%;
+  margin: 14px auto 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+}
+#page-lab-test .lb-segmented-tabs {
+  position: static !important;
+  transform: none !important;
+  margin: 0 !important;
+  max-width: 380px;
+  width: 100%;
+}
+#page-lab-test .lb-hero-banner {
+  margin: 14px 14px 4px;
+  background: linear-gradient(125deg, #4c1d95 0%, #6d28d9 52%, #D6334A 100%);
+  border-radius: 20px;
+  padding: 20px;
+  color: #ffffff;
+  box-shadow: 0 10px 28px rgba(76, 29, 149, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#page-lab-test .lb-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.18);
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  margin-bottom: 8px;
+}
+#page-lab-test .lb-hero-copy h2 {
+  margin: 0 0 5px;
+  font-size: clamp(1.2rem, 3.2vw, 1.58rem);
+  font-weight: 800;
+}
+#page-lab-test .lb-hero-copy p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.9);
+  line-height: 1.45;
+  max-width: 560px;
+}
+#page-lab-test .lb-hero-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#page-lab-test .lb-hero-pills span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+#page-lab-test .lb-section-head {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 18px 14px 12px !important;
+}
+#page-lab-test .lb-section-head h2 {
+  margin: 0 0 3px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+#page-lab-test .lb-section-head p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+#page-lab-test .grid {
+  padding: 0 14px 28px !important;
+}
+#page-lab-test .lb-empty-card {
+  grid-column: 1 / -1;
+  background: #ffffff;
+  border: 1px solid #e6ebf3;
+  border-radius: 20px;
+  padding: 36px 20px;
+  text-align: center;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.045);
+}
+#page-lab-test .lb-empty-ico {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 14px;
+  border-radius: 18px;
+  background: #f3e8ff;
+  color: #7c3aed;
+  display: grid;
+  place-items: center;
+  font-size: 1.65rem;
+}
+#page-lab-test .lb-empty-card h3 {
+  margin: 0 0 6px;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+#page-lab-test .lb-empty-card p {
+  margin: 0 auto 18px;
+  max-width: 440px;
+  font-size: 0.86rem;
+  color: #64748b;
+  line-height: 1.5;
+}
+#page-lab-test .lb-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+#page-lab-test .lb-empty-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+#page-lab-test .lb-empty-btn.primary {
+  border-color: #D6334A;
+  background: #D6334A;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(214, 51, 74, 0.22);
+}
+#page-lab-test footer {
+  margin-top: auto !important;
+  padding-bottom: 24px !important;
+}
+@media (max-width: 1023px) {
+  #page-lab-test .main-content-scrollable {
+    padding-bottom: 84px !important;
+  }
+}
+@media (min-width: 768px) {
+  #page-lab-test .lb-tabs-wrap { padding: 0 24px; }
+  #page-lab-test .lb-hero-banner {
+    margin: 16px 24px 6px;
+    padding: 26px 28px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #page-lab-test .lb-hero-pills { justify-content: flex-end; max-width: 340px; }
+  #page-lab-test .lb-section-head { padding: 20px 24px 12px !important; }
+  #page-lab-test .grid { padding: 0 24px 32px !important; }
+}
+html[data-theme="dark"] #page-lab-test .lb-empty-card {
+  background: #131b2e !important;
+  border-color: #1f2a44 !important;
+}
+html[data-theme="dark"] #page-lab-test .lb-empty-ico {
+  background: rgba(124, 58, 237, 0.2) !important;
+  color: #c4b5fd !important;
+}
+html[data-theme="dark"] #page-lab-test .lb-section-head h2,
+html[data-theme="dark"] #page-lab-test .lb-empty-card h3 { color: #f1f5f9 !important; }
+html[data-theme="dark"] #page-lab-test .lb-section-head p,
+html[data-theme="dark"] #page-lab-test .lb-empty-card p { color: #94a3b8 !important; }
+html[data-theme="dark"] #page-lab-test .lb-empty-btn:not(.primary) {
+  background: #0f172a !important;
+  border-color: #26334a !important;
+  color: #e2e8f0 !important;
+}
+
 
 
