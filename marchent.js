@@ -2233,11 +2233,12 @@ console.log("marchent.js v15 loaded");
         <p class="cell-muted" style="font-size:13px;margin:5px 0 10px">Please verify your warehouse location. Confirm your saved warehouse address by OTP to enable dispatch. No separate Admin approval is needed after successful NimbusPost OTP verification.</p>
         <button class="btn btn-primary btn-sm" data-warehouse-verify>Verify warehouse location</button>
       </div>`;
+    const hasKycCorrection = !!(m && m.kyc && m.kyc.correction && m.kyc.correction.type === 'merchant_kyc_correction');
     const notVerifiedBanner = (m && m.kyc.status !== 'verified') ? `
     <div class="card alert-card-warn">
-      <b>Your products are hidden from customers</b>
-      <p class="cell-muted" style="font-size:13px;margin:4px 0 10px">${m.kyc.status === 'pending_review' ? 'Our team is verifying your documents. Your products appear on the home page once you are verified.' : 'Complete KYC and get verified. Until then your products do not appear on the home page.'}</p>
-      ${m.kyc.status === 'pending_review' ? '' : '<button class="btn btn-primary btn-sm" data-route="profile">Complete KYC</button>'}
+      <b>${hasKycCorrection ? 'Admin requested KYC corrections' : 'Your products are hidden from customers'}</b>
+      <p class="cell-muted" style="font-size:13px;margin:4px 0 10px">${hasKycCorrection ? 'Please open KYC Verification, update the fields or documents requested by Admin, and submit again. Your existing information is kept.' : m.kyc.status === 'pending_review' ? 'Our team is verifying your documents. Your products will appear on the home page once verification is complete.' : 'Complete KYC and get verified. Until then your products do not appear on the home page.'}</p>
+      ${m.kyc.status === 'pending_review' && !hasKycCorrection ? '' : '<button class="btn btn-primary btn-sm" data-route="kyc-wizard">${hasKycCorrection ? 'Update KYC &amp; resubmit' : 'Complete KYC'}</button>'}
     </div>` : '';
     return `
     ${notVerifiedBanner}
