@@ -679,7 +679,7 @@ if (signupForm) {
             options: {
                 data: Object.assign({ full_name: name, phone_number: phone, role: role }, _refCode ? { referral_code: _refCode } : {}),
                 // confirmation mail opens the login panel (not home) so the person lands on their role page after sign-in
-                emailRedirectTo: window.location.origin + '/auth.html?panel=login'
+                emailRedirectTo: window.location.origin + '/auth.html?panel=login' + (role === 'chamber_provider' ? '&next=chembar-portal.html' : '')
             }
         }));
 
