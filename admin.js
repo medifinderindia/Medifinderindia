@@ -1906,6 +1906,22 @@ const Actions = {
       supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Shop verified', message:'Your shop & drug licence have been verified. You are now live on MediFinder India.', type:'success', category:'kyc' })
     ]).catch(e=>console.warn("[admin] merchant approve follow-up", e));
   },
+  "merchant-request-correction": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
+    const fields=[["shopName","Shop name"],["ownerName","Owner name"],["phone","Phone number"],["category","Business category"],["about","About shop"],["fullAddress","Full address"],["city","City"],["district","District"],["state","State"],["pincode","PIN code"],["gps","Shop GPS location"],["bizType","Business proof type"],["docBusiness","Business proof document"],["number","Drug licence number"],["expiry","Drug licence expiry"],["docLicense","Drug licence document"],["pharmName","Pharmacist name"],["pharmNo","Pharmacist registration number"],["docPharm","Pharmacist proof"],["proprietorPan","Proprietor PAN number"],["docPan","Proprietor PAN document"],["docFssai","FSSAI certificate"],["idType","ID type"],["idNumber","ID number"],["doc","Identity document"],["accountNumber","Bank account number"],["ifsc","IFSC"],["docBank","Bank proof"],["signature","Receipt signature"]];
+    openModal("Request KYC correction — "+m.name,`<p class="hint">Select the fields/documents the merchant must correct. Existing correct details will remain saved.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:7px;margin:12px 0">${fields.map(([k,l])=>`<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" class="merchant-kyc-correction-field" value="${k}"> ${l}</label>`).join("")}</div><div class="field"><label>Correction instructions *</label><textarea id="merchantKycCorrectionNote" minlength="5" placeholder="Explain what needs to be corrected or re-uploaded"></textarea></div>`,
+      `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="merchant-request-correction-confirm" data-id="${m.id}">Send correction request</button>`);
+  },
+  "merchant-request-correction-confirm": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
+    const note=$("#merchantKycCorrectionNote")?.value.trim()||""; const fields=[...document.querySelectorAll(".merchant-kyc-correction-field:checked")].map(x=>x.value);
+    if(note.length<5){toast("Add clear correction instructions (at least 5 characters).","danger");return;}
+    if(!fields.length){toast("Select at least one field or document to correct.","danger");return;}
+    const payload={type:"merchant_kyc_correction",note,fields,requested_at:new Date().toISOString()};
+    const {error}=await supabase.from("merchants").update({status:"pending",partner_application_status:"pending",partner_status_reason:note,partner_status_updated_at:new Date().toISOString(),kyc_status:"rejected",kyc_rejection_reason:JSON.stringify(payload)}).eq("id",m.id);
+    if(error){toast("Correction request failed: "+error.message,"danger");return;}
+    await supabase.from("merchant_notifications").insert({merchant_id:m.id,title:"KYC correction required",message:note,type:"error",category:"kyc"});
+    await logAdminAction(`Requested merchant KYC correction for ${m.name}: ${fields.join(", ")}`);
+    closeModal();toast("Correction request sent to merchant","success");await refreshLiveData();render();
+  },
   "merchant-reject": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
     openModal(`Reject — ${m.name}`, `
       <div class="field"><div class="hint">The merchant will be notified with this reason.</div></div>
@@ -2818,6 +2834,7 @@ Object.assign(Actions, {
       <div class="hint" style="font-weight:600;margin:14px 0 4px">KYC history</div>
       ${detailRow("Submitted", esc(r.submitted||"—"))}${detailRow("Current status", r.kind==="merchant" && r.wasPreviouslyApproved && r.status==="pending" ? "Re-Approval Required" : statusBadge(r.status))}${r.reason ? detailRow("Reject reason", esc(r.reason)) : ""}`,
       `<button class="btn" data-close-modal>Close</button>` + (r.status==="pending" && r.kind!=="warehouse" ? `
+        ${r.kind==="merchant" ? `<button class="btn" data-act="merchant-request-correction" data-id="${esc(r.id)}">Request correction</button>` : ''}
         <button class="btn danger" data-act="kyc-reject" data-kind="${r.kind}" data-id="${esc(r.id)}">Reject</button>
         <button class="btn primary" data-act="kyc-approve" data-kind="${r.kind}" data-id="${esc(r.id)}">${r.kind==="merchant" && r.wasPreviouslyApproved ? "Re-Approve" : "Approve"}</button>` : ""));
     hydrateKycDocs(); // show the uploaded document images inline (pending AND verified/rejected)

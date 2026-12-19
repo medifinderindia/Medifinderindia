@@ -724,7 +724,7 @@ console.log("marchent.js v15 loaded");
       identity: { idType: r.id_proof_type || 'Aadhaar', idNumber: r.id_proof_number || '', doc: r.id_proof_img || '', status: normalizeKyc(r) },
       bank: { accountHolder: r.bank_account_holder || r.owner_name || '', accountNumber: r.bank_no || '', ifsc: r.ifsc_code || '', upi: r.upi_id || '', doc: r.bank_image || '', status: r.bank_status || 'unverified' },
       codEnabled: r.cod_available !== false,
-      kyc: { status: normalizeKyc(r), submittedOn: r.kyc_submitted_at, verifiedOn: verifiedOn || null, rejectionReason: r.kyc_rejection_reason || '' }
+      kyc: { status: normalizeKyc(r), submittedOn: r.kyc_submitted_at, verifiedOn: verifiedOn || null, rejectionReason: r.kyc_rejection_reason || '', correction: (() => { try { const v = JSON.parse(String(r.kyc_rejection_reason || '')); return v && v.type === 'merchant_kyc_correction' ? v : null; } catch (_) { return null; } })() }
     };
   }
 
@@ -2233,11 +2233,12 @@ console.log("marchent.js v15 loaded");
         <p class="cell-muted" style="font-size:13px;margin:5px 0 10px">Please verify your warehouse location. Confirm your saved warehouse address by OTP to enable dispatch. No separate Admin approval is needed after successful NimbusPost OTP verification.</p>
         <button class="btn btn-primary btn-sm" data-warehouse-verify>Verify warehouse location</button>
       </div>`;
+    const hasKycCorrection = !!(m && m.kyc && m.kyc.correction && m.kyc.correction.type === 'merchant_kyc_correction');
     const notVerifiedBanner = (m && m.kyc.status !== 'verified') ? `
     <div class="card alert-card-warn">
-      <b>Your products are hidden from customers</b>
-      <p class="cell-muted" style="font-size:13px;margin:4px 0 10px">${m.kyc.status === 'pending_review' ? 'Our team is verifying your documents. Your products appear on the home page once you are verified.' : 'Complete KYC and get verified. Until then your products do not appear on the home page.'}</p>
-      ${m.kyc.status === 'pending_review' ? '' : '<button class="btn btn-primary btn-sm" data-route="profile">Complete KYC</button>'}
+      <b>${hasKycCorrection ? 'Admin requested KYC corrections' : 'Your products are hidden from customers'}</b>
+      <p class="cell-muted" style="font-size:13px;margin:4px 0 10px">${hasKycCorrection ? 'Please open KYC Verification, update the fields or documents requested by Admin, and submit again. Your existing information is kept.' : m.kyc.status === 'pending_review' ? 'Our team is verifying your documents. Your products will appear on the home page once verification is complete.' : 'Complete KYC and get verified. Until then your products do not appear on the home page.'}</p>
+      ${m.kyc.status === 'pending_review' && !hasKycCorrection ? '' : `<button class="btn btn-primary btn-sm" data-route="kyc-wizard">${hasKycCorrection ? 'Update KYC &amp; resubmit' : 'Complete KYC'}</button>`}
     </div>` : '';
     return `
     ${notVerifiedBanner}
@@ -5310,8 +5311,9 @@ console.log("marchent.js v15 loaded");
       kycCard = `<div class="card kyc-card">
         <div class="kyc-progress-head"><h3>KYC Verification</h3><span class="kyc-progress-pct">${pct}%</span></div>
         <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:var(--red-500)"></div></div>
-        <div class="rejection-note" style="margin-top:12px"><strong>Reason for rejection:</strong> ${esc(m.kyc.rejectionReason || 'Please review and resubmit your documents.')}</div>
-        <button class="btn btn-primary" data-route="kyc-wizard">Fix &amp; resubmit</button>
+        <div class="rejection-note" style="margin-top:12px"><strong>${m.kyc.correction ? 'Correction requested:' : 'Reason for rejection:'}</strong> ${esc(m.kyc.correction ? (m.kyc.correction.note || 'Please update the highlighted fields and documents.') : (m.kyc.rejectionReason || 'Please review and resubmit your documents.'))}</div>
+        ${m.kyc.correction && m.kyc.correction.fields && m.kyc.correction.fields.length ? `<p style="font-size:12px;color:var(--red-600);margin:8px 0">Please check: ${esc(m.kyc.correction.fields.join(', '))}</p>` : ''}
+        <button class="btn btn-primary" data-route="kyc-wizard">Update KYC &amp; resubmit</button>
       </div>`;
     } else if (m.kyc.status !== 'verified') {
       kycCard = `<div class="card kyc-card">
@@ -5637,6 +5639,7 @@ console.log("marchent.js v15 loaded");
 
   PAGES['kyc-wizard'] = async () => {
     const m = await DB.getMerchant();
+    state.merchant = m;
     if (m.kyc.status === 'verified') {
       state.wizard.draft = null; state.wizard.files = {}; state.wizard.step = 0;
       try { history.replaceState(history.state, '', '#/profile'); } catch (e) {}
@@ -5657,11 +5660,20 @@ console.log("marchent.js v15 loaded");
       <div class="wizard-steps">${WIZARD_STEPS.map((s, i) => `<div class="wizard-step-dot${i < step ? ' done' : i === step ? ' current' : ''}"></div>`).join('')}</div>
       <span class="wizard-step-label">${step + 1} / ${WIZARD_STEPS.length}</span>
     </div>
-    <div class="card wizard-card" id="wizardBody">${renderWizardStepBody(step, d)}</div>`;
+    <div class="card wizard-card" id="wizardBody">
+      ${state.merchant && state.merchant.kyc && state.merchant.kyc.correction ? `<div class="rejection-note" style="margin:0 0 14px"><strong>Admin requested corrections</strong><p style="margin:5px 0 0">${esc(state.merchant.kyc.correction.note || 'Please update the requested information and documents.')}</p></div>` : ''}
+      <style>#wizardForm .field:has(input:required:invalid),#wizardForm .field:has(select:required:invalid),#wizardForm .field:has(textarea:required:invalid){border-left:3px solid var(--red-600);padding-left:9px}#wizardForm input:required:invalid,#wizardForm select:required:invalid,#wizardForm textarea:required:invalid{border-color:var(--red-600)!important;box-shadow:0 0 0 1px rgba(225,6,0,.08)}</style>
+      ${renderWizardStepBody(step, d)}</div>`;
   }
 
   const fileHint = (doc, kind) => state.wizard.files[kind] ? `<span class="field-hint">Selected: ${esc(state.wizard.files[kind].name)}</span>` : (doc ? `<span class="field-hint">Already uploaded — choose a file only to replace it.</span>` : '');
 
+  function kycCorrectionMissingFiles() {
+    const c = state.merchant && state.merchant.kyc && state.merchant.kyc.correction;
+    if (!c || !Array.isArray(c.fields)) return [];
+    const map = { docBusiness:'business', docLicense:'license', docPharm:'pharmacist', docPan:'pan', docFssai:'fssai', doc:'identity', docBank:'bank', signature:'signature' };
+    return c.fields.filter(name => map[name] && !(state.wizard.files && state.wizard.files[map[name]])).map(name => map[name]);
+  }
   function renderWizardStepBody(step, d) {
     const s = WIZARD_STEPS[step];
     let inner = '';
@@ -5784,7 +5796,7 @@ console.log("marchent.js v15 loaded");
     else if (s.key === 'review') inner = renderWizardReview(d);
 
     const isLast = step === WIZARD_STEPS.length - 1;
-    const wizardReady = WIZARD_STEPS.every(stepDef => stepDef.key === 'review' || stepComplete(stepDef.key, d));
+    const wizardReady = WIZARD_STEPS.every(stepDef => stepDef.key === 'review' || stepComplete(stepDef.key, d)) && kycCorrectionMissingFiles().length === 0;
     return `
       <h2>${s.title}</h2><p class="wizard-desc">${s.desc}</p>
       <form id="wizardForm">${inner}</form>
@@ -5977,10 +5989,35 @@ console.log("marchent.js v15 loaded");
   }
   AFTER['kyc-detail'] = (sec) => { if (sec === 'address') initReadonlyPin(); };
 
-  AFTER['kyc-wizard'] = () => wireWizardButtons();
+  AFTER['kyc-wizard'] = () => {
+    wireWizardButtons();
+    const correction = state.merchant && state.merchant.kyc && state.merchant.kyc.correction;
+    const form = document.getElementById('wizardForm');
+    if (!correction || !form) return;
+    (correction.fields || []).forEach((name) => {
+      const stepKey = WIZARD_STEPS[state.wizard.step] && WIZARD_STEPS[state.wizard.step].key;
+      if (name === 'docBank' && stepKey !== 'bank') return;
+      if (name === 'doc' && stepKey !== 'identity') return;
+      const selectorName = name === 'docBank' ? 'doc' : name;
+      const input = form.querySelector('[name="' + String(selectorName).replace(/"/g, '') + '"]');
+      if (!input) return;
+      if (input.type === 'file') input.required = true;
+      input.closest('.field')?.classList.add('kyc-correction-required');
+      input.setAttribute('aria-invalid', 'true');
+    });
+  };
   function wireWizardButtons() {
     const redraw = () => {
-      document.getElementById('wizardBody').innerHTML = renderWizardStepBody(state.wizard.step, state.wizard.draft); wireWizardButtons(); window.scrollTo(0, 0);
+      document.getElementById('wizardBody').innerHTML = renderWizardStepBody(state.wizard.step, state.wizard.draft); wireWizardButtons();
+      const c = state.merchant && state.merchant.kyc && state.merchant.kyc.correction;
+      const f = document.getElementById('wizardForm');
+      if (c && f) (c.fields || []).forEach(name => {
+        const key = WIZARD_STEPS[state.wizard.step] && WIZARD_STEPS[state.wizard.step].key;
+        if ((name === 'docBank' && key !== 'bank') || (name === 'doc' && key !== 'identity')) return;
+        const input = f.querySelector('[name="' + (name === 'docBank' ? 'doc' : String(name).replace(/"/g, '')) + '"]');
+        if (input) { if (input.type === 'file') input.required = true; input.closest('.field')?.classList.add('kyc-correction-required'); input.setAttribute('aria-invalid','true'); }
+      });
+      window.scrollTo(0, 0);
       // Keep the step progress in sync with the seven-step KYC wizard
       const st = state.wizard.step, dots = document.querySelector('.wizard-head .wizard-steps'), lbl = document.querySelector('.wizard-head .wizard-step-label');
       if (dots) dots.innerHTML = WIZARD_STEPS.map((x, i) => `<div class="wizard-step-dot${i < st ? ' done' : i === st ? ' current' : ''}"></div>`).join('');
@@ -6061,6 +6098,8 @@ console.log("marchent.js v15 loaded");
       const d = state.wizard.draft;
       const missing = WIZARD_STEPS.findIndex(s => s.key !== 'review' && !stepComplete(s.key, d));
       if (missing !== -1) { showToast(`Complete "${WIZARD_STEPS[missing].title}" first`, 'error'); state.wizard.step = missing; redraw(); return; }
+      const correctionFilesMissing = kycCorrectionMissingFiles();
+      if (correctionFilesMissing.length) { showToast('Replace the requested document(s): ' + correctionFilesMissing.join(', '), 'error'); return; }
       BtnState.start(btn, 'Submitting…');
       try {
         state.merchant = await DB.submitKyc(d, state.wizard.files);
