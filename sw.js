@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'medi-static-v71';
+const STATIC_CACHE = 'medi-static-v72';
 const DYNAMIC_CACHE = 'medi-dynamic-v35';
 const IMAGE_CACHE = 'medi-images-v30';
 

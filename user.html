@@ -50,7 +50,7 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-regular-400.woff2">
     <!-- stylesheets load without blocking first paint; the boot loader covers the page until the 2 big ones are applied -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
-    <link rel="stylesheet" href="user.min.css?v=3e1b0bf9" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
+    <link rel="stylesheet" href="user.min.css?v=475fa58c" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
     <link rel="stylesheet" href="offer.css?v=a3c74411" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sacramento&display=swap">
     <link rel="stylesheet" href="campaign-page.css?v=c3ef751b">
@@ -2114,188 +2114,186 @@
 <div id="page-nurse-booking" class="app-page pg-nurse">
 <main class="main-content-scrollable">
 
-
-<div class="ribbon"><div class="ribbon-track"><span class="ribbon-scroll">CERTIFIED HOME NURSES &nbsp;·&nbsp; VERIFIED & BACKGROUND CHECKED</span></div></div>
+<div class="ribbon"><div class="ribbon-track"><span class="ribbon-scroll">CERTIFIED HOME NURSES &nbsp;·&nbsp; VERIFIED &amp; BACKGROUND CHECKED</span></div></div>
 
 <header>
-  <div class="header-top-row">
-    <div class="brand">
-      <h1 class="page-title">Nurse Booking</h1>
+  <div class="nb-wrap">
+    <div class="header-top-row">
+      <div class="brand">
+        <h1 class="page-title">Nurse Booking</h1>
+      </div>
+      <a href="#" class="back-link" onclick="event.preventDefault(); navigateTo('home');"><i class="fa-solid fa-house"></i> Back to Home</a>
     </div>
-    <a href="#" class="back-link" onclick="event.preventDefault(); navigateTo('home');"><i class="fa-solid fa-house"></i> Back to Home</a>
-  </div>
-  <div class="cat-strip" id="nb_catStrip">
-    <a href="#" class="cat-item" data-cat="lab-test">
-      <div class="cat-icon" style="background:#6c5ce7"><i class="fa-solid fa-flask"></i></div>
-      <span>Lab Test</span>
-    </a>
-    <a href="#" class="cat-item" data-cat="doctor-consult">
-      <div class="cat-icon" style="background:#12b886"><i class="fa-solid fa-user-doctor"></i></div>
-      <span>Doctor Consult</span>
-    </a>
-    <a href="#" class="cat-item active" data-cat="nurse-booking">
-      <div class="cat-icon" style="background:#e8917a"><i class="fa-solid fa-user-nurse"></i></div>
-      <span>Nurse Booking</span>
-    </a>
-    <a href="#" class="cat-item" data-cat="body-checkup">
-      <div class="cat-icon" style="background:#f0616e"><i class="fa-solid fa-heart-pulse"></i></div>
-      <span>Body Checkup</span>
-    </a>
-    <a href="#" class="cat-item" data-cat="ambulance">
-      <div class="cat-icon" style="background:#e5383b"><i class="fa-solid fa-truck-medical"></i></div>
-      <span>Ambulance</span>
-    </a>
-    <a href="#" class="cat-item" data-cat="tablet-coin">
-      <div class="cat-icon" style="background:#ffa502"><i class="fa-solid fa-coins"></i></div>
-      <span>Tablet Coin</span>
-    </a>
   </div>
 </header>
 
-<div class="promo">
-  <span class="badge">HOME NURSE CARE</span>
-  <h2>Book a Verified Nurse at Home</h2>
-  <p>Trained nurses for injections, dressing, post-op care & more — right at your doorstep</p>
-  <button class="book-cta" id="nb_openBookBtn">📋 Book Nurse Now</button>
+<div class="nb-wrap nb-tabs-wrap">
+  <nav class="svc-tabs nb-segmented-tabs" data-svc="nurse" role="tablist" aria-label="Nurse Booking Views">
+    <button type="button" class="svc-tab active" data-tab="book" role="tab" aria-selected="true"><i class="fa-solid fa-user-nurse"></i><span>Book Nurse</span></button>
+    <button type="button" class="svc-tab" data-tab="history" role="tab" aria-selected="false"><i class="fa-solid fa-clock-rotate-left"></i><span>My Bookings</span></button>
+  </nav>
 </div>
 
-<div id="nb_liveSection" style="display:none;">
-  <div class="section-title"><h2>Live Booking</h2><p>Your running nurse request &mdash; status updates in real time</p></div>
-  <div class="bookings" id="nb_liveWrap"></div>
+<div class="nb-wrap nb-book-body">
+  <div class="nb-hero-banner">
+    <span class="badge"><i class="fa-solid fa-shield-halved"></i> HOME NURSE CARE</span>
+    <h2>Book a Verified Nurse at Home</h2>
+    <p>Trained, background-checked nurses for home care, injections, dressing &amp; post-op recovery</p>
+    <button class="book-cta nb-hidden-cta" id="nb_openBookBtn" type="button" style="display:none;">📋 Book Nurse Now</button>
+  </div>
+
+  <div id="nb_liveSection" style="display:none;">
+    <div class="section-title"><h2>Live Booking</h2><p>Your running nurse request &mdash; status updates in real time</p></div>
+    <div class="bookings" id="nb_liveWrap"></div>
+  </div>
+
+  <!-- Inline Booking Form (all nb_* IDs preserved for existing logic) -->
+  <div class="overlay nb-inline-form active" id="nb_overlay">
+    <div class="sheet nb-inline-sheet">
+      <div class="sheet-header nb-inline-sheet-hdr" style="display:none;">
+        <h3>Book a Nurse</h3>
+        <button class="close-x" id="nb_closeX" type="button">✕</button>
+      </div>
+      <div class="sheet-body nb-form-grid">
+        <div class="nb-form-main">
+
+          <section class="nb-card">
+            <div class="nb-card-head"><span class="nb-step-ico"><i class="fa-solid fa-user"></i></span><div><h3>Patient Details</h3><p>Basic details of the patient needing care</p></div></div>
+            <div class="field"><label>Full Name *</label><input type="text" id="nb_patientName" placeholder="e.g. Ramesh Das"></div>
+            <div class="row2">
+              <div class="field"><label>Age *</label><input type="number" id="nb_patientAge" placeholder="e.g. 62" min="0" max="120"></div>
+              <div class="field"><label>Religion (optional)</label><input type="text" id="nb_patientReligion" placeholder="e.g. Hindu / Muslim / Christian"></div>
+            </div>
+            <div class="field">
+              <label>Gender *</label>
+              <div class="gender-row">
+                <div class="gender-opt" data-val="Male"><i class="fa-solid fa-mars"></i> Male</div>
+                <div class="gender-opt" data-val="Female"><i class="fa-solid fa-venus"></i> Female</div>
+              </div>
+            </div>
+          </section>
+
+          <section class="nb-card">
+            <div class="nb-card-head"><span class="nb-step-ico"><i class="fa-solid fa-user-nurse"></i></span><div><h3>Service Needed *</h3><p>Choose the care type &amp; duration</p></div></div>
+            <div class="svc-list nb-svc-grid" id="nb_svcList"></div>
+            <div class="row2" style="margin-top:14px;">
+              <div class="field" id="nb_durationField">
+                <label id="nb_durationLabel">Number of Days *</label>
+                <input type="number" id="nb_duration" min="1" value="1">
+              </div>
+            </div>
+          </section>
+
+          <section class="nb-card">
+            <div class="nb-card-head"><span class="nb-step-ico"><i class="fa-solid fa-notes-medical"></i></span><div><h3>Medical Details</h3><p>Optional doctor &amp; prescription info</p></div></div>
+            <div class="field"><label>Doctor You Are Consulting</label><input type="text" id="nb_doctorName" placeholder="e.g. Dr. S. Bhattacharya"></div>
+            <div class="field">
+              <label>Prescription Image</label>
+              <div class="file-drop" id="nb_fileDrop">📎 Tap to upload prescription photo</div>
+              <input type="file" id="nb_rxFile" accept="image/*" style="display:none;">
+              <img class="rx-preview" id="nb_rxPreview" alt="Prescription preview">
+            </div>
+          </section>
+
+          <section class="nb-card">
+            <div class="nb-card-head"><span class="nb-step-ico"><i class="fa-regular fa-calendar-days"></i></span><div><h3>Schedule</h3><p>When should the nurse arrive?</p></div></div>
+            <div class="row2">
+              <div class="field"><label>Start Date *</label><input type="date" id="nb_bookDate"></div>
+              <div class="field"><label>Time *</label><input type="time" id="nb_bookTime"></div>
+            </div>
+          </section>
+
+          <section class="nb-card">
+            <div class="nb-card-head"><span class="nb-step-ico"><i class="fa-solid fa-location-dot"></i></span><div><h3>Address</h3><p>Exact home location for the nurse visit</p></div></div>
+            <div class="field"><label>House No. / Flat / Building *</label><input type="text" id="nb_addrHouse" placeholder="e.g. Flat 3B, Ganguly Apartments"></div>
+            <div class="field"><label>Street / Area / Locality *</label><input type="text" id="nb_addrStreet" placeholder="e.g. Netaji Subhas Road"></div>
+            <div class="field"><label>Landmark (optional)</label><input type="text" id="nb_addrLandmark" placeholder="e.g. Near Kali Mandir"></div>
+            <div class="row2">
+              <div class="field"><label>City / Town *</label><input type="text" id="nb_addrCity" placeholder="e.g. Howrah"></div>
+              <div class="field"><label>Pincode *</label><input type="text" id="nb_addrPincode" placeholder="e.g. 711101" inputmode="numeric" maxlength="6"></div>
+            </div>
+            <div class="pin-note" id="nb_pinNote">Enter your pincode to check nurse availability in your area.</div>
+            <div class="field">
+              <label>State</label>
+              <select id="nb_addrState"><option value="West Bengal" selected>West Bengal</option><option value="Other">Other</option></select>
+            </div>
+          </section>
+
+          <section class="nb-card">
+            <div class="nb-card-head"><span class="nb-step-ico"><i class="fa-solid fa-phone"></i></span><div><h3>Contact</h3><p>We'll send nurse assignment updates here</p></div></div>
+            <div class="row2">
+              <div class="field"><label>Contact No. *</label><input type="tel" id="nb_contactNo" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" autocomplete="tel-national" placeholder="10-digit mobile number"></div>
+              <div class="field"><label>WhatsApp No. *</label><input type="tel" id="nb_whatsappNo" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" autocomplete="tel-national" placeholder="10-digit mobile number"></div>
+            </div>
+          </section>
+
+        </div>
+
+        <aside class="nb-form-side">
+          <div class="nb-card nb-side-sticky">
+            <div class="nb-card-head"><span class="nb-step-ico"><i class="fa-solid fa-shield-halved"></i></span><div><h3>Payment Method</h3><p>Secure UPI payment &amp; instant request</p></div></div>
+
+            <div class="bill-box" id="nb_billBox" style="display:none;">
+              <div class="row-line"><span>Rate</span><b id="nb_billRate">—</b></div>
+              <div class="row-line"><span>Subtotal</span><b id="nb_billSubtotal">—</b></div>
+              <div class="row-line"><span>Service Charge (10%)</span><b id="nb_billCharge">—</b></div>
+              <div class="total-line"><span>Total Bill</span><span id="nb_billTotal">₹0</span></div>
+            </div>
+
+            <div class="upi-pay-box" id="nb_upiPayBox">
+              <div id="nb_upiStepAmount">
+                <div class="upi-amount-label">Amount to Pay</div>
+                <div class="upi-amount-value" id="nb_upiAmountValue">₹0.00</div>
+
+                <div class="upi-app-box">
+                  <div class="upi-app-label"><i class="fa-solid fa-mobile-screen"></i> Pay via UPI App</div>
+                  <a class="upi-pay-now-btn" id="nb_upiPayNowBtn" href="#"><i class="fa-solid fa-bolt"></i> PAY NOW</a>
+                </div>
+                <div class="upi-divider"><span>OR</span></div>
+
+                <div class="upi-qr-box">
+                  <div class="upi-qr-label"><i class="fa-solid fa-qrcode"></i> Pay via QR Code</div>
+                  <div class="upi-qr-card">
+                    <div class="upi-qr-merchant">MediFinder India</div>
+                    <img src="medifinderqr.jpeg" alt="MediFinder India UPI QR" class="upi-qr-img">
+                    <div class="upi-qr-id">9593625498@ibl</div>
+                  </div>
+                  <div class="upi-qr-hint">Scan this QR code using any UPI app</div>
+                </div>
+
+                <div class="err-msg" id="nb_errMsg">Please fill all required (*) fields.</div>
+                <button class="upi-done-btn" id="nb_upiDoneBtn" type="button"><i class="fa-solid fa-check"></i> I've Completed the Payment</button>
+              </div>
+
+              <div id="nb_upiStepConfirm" style="display:none;">
+                <p class="upi-confirm-q">Enter your UTR / Ref. No. after paying <span style="color:#e5575f">*</span></p>
+                <input type="text" id="nb_utrInput" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Enter 12-digit UTR / Ref. No." style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #dcdde1;border-radius:10px;font-size:15px;letter-spacing:2px;text-align:center;margin:0 0 10px;">
+                <p style="font-size:11px;color:#64748b;margin:-4px 0 10px;">You will find the UTR / UPI Ref. No. in your payment app after paying. Admin verifies it before your order/booking is accepted.</p>
+                <button class="upi-confirm-yes" id="nb_upiConfirmYes" type="button"><i class="fa-solid fa-check"></i> Confirm &amp; Submit Booking</button>
+                <button class="upi-confirm-back" id="nb_upiConfirmBack" type="button"><i class="fa-solid fa-arrow-left"></i> Go Back</button>
+              </div>
+            </div>
+            <div class="dc-coin-earn-note" id="nb_coinEarnNote" style="margin-top:12px;"><i class="fa-solid fa-gift"></i> Earn <b>+10 Tablet Coins</b> when your nurse visit is completed</div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
 </div>
 
-<div id="nb_histWrap">
-<div class="section-title">
-  <h2>Booking History</h2>
-  <p>All your nurse requests &mdash; Pending, Approved with nurse details, Completed</p>
-</div>
-
-<div class="bookings" id="nb_bookingsWrap"><div class="empty-state">Loading...</div></div>
+<div class="nb-wrap" id="nb_histWrap">
+  <div class="section-title">
+    <h2>Booking History</h2>
+    <p>All your nurse requests &mdash; Pending, Approved with nurse details, Completed</p>
+  </div>
+  <div class="bookings" id="nb_bookingsWrap"><div class="empty-state">Loading...</div></div>
 </div>
 
 <footer>© MediFinder India · Home Nurse Booking Network</footer>
 
 </main>
-<nav class="svc-tabs" data-svc="nurse">
-  <button type="button" class="svc-tab active" data-tab="book"><i class="fa-solid fa-user-nurse"></i><span>Book</span></button>
-  <button type="button" class="svc-tab" data-tab="history"><i class="fa-solid fa-clock-rotate-left"></i><span>History</span></button>
-</nav>
-<!-- Booking Form Sheet -->
-<div class="overlay" id="nb_overlay">
-  <div class="sheet">
-    <div class="sheet-header">
-      <h3>Book a Nurse</h3>
-      <button class="close-x" id="nb_closeX">✕</button>
-    </div>
-    <div class="sheet-body">
-
-      <div class="field-group-title">Patient Details</div>
-      <div class="field"><label>Full Name *</label><input type="text" id="nb_patientName" placeholder="e.g. Ramesh Das"></div>
-      <div class="row2">
-        <div class="field"><label>Age *</label><input type="number" id="nb_patientAge" placeholder="e.g. 62" min="0" max="120"></div>
-        <div class="field"><label>Religion (optional)</label><input type="text" id="nb_patientReligion" placeholder="e.g. Hindu / Muslim / Christian"></div>
-      </div>
-      <div class="field">
-        <label>Gender *</label>
-        <div class="gender-row">
-          <div class="gender-opt" data-val="Male">Male</div>
-          <div class="gender-opt" data-val="Female">Female</div>
-        </div>
-      </div>
-
-      <div class="field-group-title">Service Needed *</div>
-      <div class="svc-list" id="nb_svcList"></div>
-
-      <div class="row2" style="margin-top:12px;">
-        <div class="field" id="nb_durationField">
-          <label id="nb_durationLabel">Number of Days *</label>
-          <input type="number" id="nb_duration" min="1" value="1">
-        </div>
-      </div>
-      <div class="bill-box" id="nb_billBox" style="display:none;">
-        <div class="row-line"><span>Rate</span><b id="nb_billRate">—</b></div>
-        <div class="row-line"><span>Subtotal</span><b id="nb_billSubtotal">—</b></div>
-        <div class="row-line"><span>Service Charge (10%)</span><b id="nb_billCharge">—</b></div>
-        <div class="total-line"><span>Total Bill</span><span id="nb_billTotal">₹0</span></div>
-      </div>
-
-      <div class="field-group-title">Medical Details</div>
-      <div class="field"><label>Doctor You Are Consulting</label><input type="text" id="nb_doctorName" placeholder="e.g. Dr. S. Bhattacharya"></div>
-      <div class="field">
-        <label>Prescription Image</label>
-        <div class="file-drop" id="nb_fileDrop">📎 Tap to upload prescription photo</div>
-        <input type="file" id="nb_rxFile" accept="image/*" style="display:none;">
-        <img class="rx-preview" id="nb_rxPreview">
-      </div>
-
-      <div class="field-group-title">Schedule</div>
-      <div class="row2">
-        <div class="field"><label>Start Date *</label><input type="date" id="nb_bookDate"></div>
-        <div class="field"><label>Time *</label><input type="time" id="nb_bookTime"></div>
-      </div>
-
-      <div class="field-group-title">Address</div>
-      <div class="field"><label>House No. / Flat / Building *</label><input type="text" id="nb_addrHouse" placeholder="e.g. Flat 3B, Ganguly Apartments"></div>
-      <div class="field"><label>Street / Area / Locality *</label><input type="text" id="nb_addrStreet" placeholder="e.g. Netaji Subhas Road"></div>
-      <div class="field"><label>Landmark (optional)</label><input type="text" id="nb_addrLandmark" placeholder="e.g. Near Kali Mandir"></div>
-      <div class="row2">
-        <div class="field"><label>City / Town *</label><input type="text" id="nb_addrCity" placeholder="e.g. Howrah"></div>
-        <div class="field"><label>Pincode *</label><input type="text" id="nb_addrPincode" placeholder="e.g. 711101" inputmode="numeric" maxlength="6"></div>
-      </div>
-      <div class="pin-note" id="nb_pinNote">Enter your pincode to check nurse availability in your area.</div>
-      <div class="field">
-        <label>State</label>
-        <select id="nb_addrState"><option value="West Bengal" selected>West Bengal</option><option value="Other">Other</option></select>
-      </div>
-
-      <div class="field-group-title">Contact</div>
-      <div class="row2">
-        <div class="field"><label>Contact No. *</label><input type="tel" id="nb_contactNo" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" autocomplete="tel-national" placeholder="10-digit mobile number"></div>
-        <div class="field"><label>WhatsApp No. *</label><input type="tel" id="nb_whatsappNo" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" autocomplete="tel-national" placeholder="10-digit mobile number"></div>
-      </div>
-
-      <div class="field-group-title">Payment Method</div>
-      <div class="upi-pay-box" id="nb_upiPayBox">
-        <div id="nb_upiStepAmount">
-          <div class="upi-amount-label">Amount to Pay</div>
-          <div class="upi-amount-value" id="nb_upiAmountValue">₹0.00</div>
-
-          <div class="upi-app-box">
-            <div class="upi-app-label"><i class="fa-solid fa-mobile-screen"></i> Pay via UPI App</div>
-            <a class="upi-pay-now-btn" id="nb_upiPayNowBtn" href="#"><i class="fa-solid fa-bolt"></i> PAY NOW</a>
-          </div>
-          <div class="upi-divider"><span>OR</span></div>
-
-          <div class="upi-qr-box">
-            <div class="upi-qr-label"><i class="fa-solid fa-qrcode"></i> Pay via QR Code</div>
-            <div class="upi-qr-card">
-              <div class="upi-qr-merchant">MediFinder India</div>
-              <img src="medifinderqr.jpeg" alt="MediFinder India UPI QR" class="upi-qr-img">
-              <div class="upi-qr-id">9593625498@ibl</div>
-            </div>
-            <div class="upi-qr-hint">Scan this QR code using any UPI app</div>
-          </div>
-
-          <div class="err-msg" id="nb_errMsg">Please fill all required (*) fields.</div>
-          <button class="upi-done-btn" id="nb_upiDoneBtn" type="button"><i class="fa-solid fa-check"></i> I've Completed the Payment</button>
-        </div>
-
-        <div id="nb_upiStepConfirm" style="display:none;">
-          <p class="upi-confirm-q">Enter your UTR / Ref. No. after paying <span style="color:#e5575f">*</span></p>
-          <input type="text" id="nb_utrInput" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Enter 12-digit UTR / Ref. No." style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #dcdde1;border-radius:10px;font-size:15px;letter-spacing:2px;text-align:center;margin:0 0 10px;">
-          <p style="font-size:11px;color:#64748b;margin:-4px 0 10px;">You will find the UTR / UPI Ref. No. in your payment app after paying. Admin verifies it before your order/booking is accepted.</p>
-          <button class="upi-confirm-yes" id="nb_upiConfirmYes" type="button"><i class="fa-solid fa-check"></i> Confirm &amp; Submit Booking</button>
-          <button class="upi-confirm-back" id="nb_upiConfirmBack" type="button"><i class="fa-solid fa-arrow-left"></i> Go Back</button>
-        </div>
-      </div>
-      <div class="dc-coin-earn-note" id="nb_coinEarnNote" style="margin-top:10px;"><i class="fa-solid fa-gift"></i> Earn <b>+10 Tablet Coins</b> when your nurse visit is completed</div>
-    </div>
-  </div>
-</div>
 
 <div class="toast" id="nb_toast"></div>
-
-
 
 </div>
 
@@ -2785,7 +2783,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=620c7e39" defer></script>
-    <script src="user.js?v=ff119a0d" defer></script>
+    <script src="user.js?v=d539c7cc" defer></script>
     <script src="cart-merchant-guard.js?v=20261216-singlemerchant" defer></script>
 <script src="offer.js?v=2fa54b02" defer></script>
 <script src="campaign-page.js?v=348ecb95" defer></script>

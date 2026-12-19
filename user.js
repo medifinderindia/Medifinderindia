@@ -12765,8 +12765,26 @@ function resetForm(){
   errMsg.style.display = "none";
 }
 
-function openSheet(){ resetForm(); overlay.classList.add("active"); history.pushState({sheet:true}, ""); sheetOpenViaHistory = true; nbInjectGeoUI(); nbCaptureGps(true); }
-function closeSheetUI(){ overlay.classList.remove("active"); }
+function openSheet(){
+  if(overlay.classList.contains('nb-inline-form')){
+    nbInjectGeoUI();
+    if(!bookDate.value) bookDate.value = new Date().toISOString().split("T")[0];
+    if(!bookTime.value) bookTime.value = "09:00";
+    overlay.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  resetForm(); overlay.classList.add("active"); history.pushState({sheet:true}, ""); sheetOpenViaHistory = true; nbInjectGeoUI(); nbCaptureGps(true);
+}
+function closeSheetUI(){
+  if(overlay.classList.contains('nb-inline-form')) return;
+  overlay.classList.remove("active");
+}
+if(overlay && overlay.classList.contains('nb-inline-form')){
+  nbInjectGeoUI();
+  if(bookDate && !bookDate.value) bookDate.value = new Date().toISOString().split("T")[0];
+  if(bookTime && !bookTime.value) bookTime.value = "09:00";
+  nbSetGeoStatus('GPS not shared yet — tap the button below to pin the exact location.');
+}
 
 function nbInjectGeoUI(){
   if(document.getElementById('nb_geoBox')) return;
