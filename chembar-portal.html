@@ -131,7 +131,7 @@ async function submitForm(e,fn){e.preventDefault();const b=e.target.querySelecto
 const log=async()=>{};
 async function init(){
  const {data:{user}}=await sb.auth.getUser();me=user;
- if(!user){location.replace("auth.html?panel=login&next=chembar-portal.html");return}
+ if(!user){location.replace("auth.html?panel=login&partner=chamber_provider");return}
  const [c,p]=await Promise.all([sb.from("chambers").select("*").eq("owner_user_id",user.id).limit(1).maybeSingle(),sb.from("chamber_partner_profiles").select("kyc_status").eq("user_id",user.id).maybeSingle()]);
  ch=c.data;kycStatus=p.data?.kyc_status||(ch?.admin_verified?"verified":"required");
  $("#hName").textContent=ch?.chamber_name||"Chamber";$("#hKyc").textContent=kycStatus.replace(/_/g," ");$("#hKyc").className="badge "+sc(kycStatus);
@@ -143,7 +143,7 @@ async function route(){
  document.querySelectorAll("[data-go]").forEach(e=>e.classList.toggle("on",e.dataset.go===id&&(e.classList.contains("nav")||e.closest(".bottom"))));
  $("#side").classList.remove("open");
  if(id==="more"){$("#side").classList.add("open");return}
- if(!me){location.replace("auth.html?panel=login&next=chembar-portal.html");return}
+ if(!me){location.replace("auth.html?panel=login&partner=chamber_provider");return}
  const P={overview,chamber:pChamber,kyc:pKyc,location:pLoc,doctors:pDoctors,"add-doctor":pAddDoc,schedules:pSched,appointments:pAppt,queue:pQueue,patients:pPat,payments:pPay,campaigns:pCampaigns,reports:pRep,staff:pStaff,notifications:pNotifications,settings:pSet,help:pHelp};
  try{await (P[id]||overview)(id)}catch(e){$("#view").innerHTML=head(id)+`<div class="card">${errBox(e.message)}</div>`}
  icons();
