@@ -130,8 +130,10 @@ async function submitForm(e,fn){e.preventDefault();const b=e.target.querySelecto
  try{await fn(Object.fromEntries(new FormData(e.target)));}catch(x){toast(x.message||"Failed");b.disabled=false;b.textContent="Save";}}
 const log=async()=>{};
 async function init(){
- const {data:{user}}=await sb.auth.getUser();me=user;
- if(!user){location.replace("auth.html?panel=login&partner=chamber_provider");return}
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session?.user){location.replace("auth.html?panel=login&partner=chamber_provider");return}
+ const {data:{user},error:userError}=await sb.auth.getUser();me=user;
+ if(userError||!user){location.replace("auth.html?panel=login&partner=chamber_provider");return}
  const [c,p]=await Promise.all([sb.from("chambers").select("*").eq("owner_user_id",user.id).limit(1).maybeSingle(),sb.from("chamber_partner_profiles").select("kyc_status").eq("user_id",user.id).maybeSingle()]);
  ch=c.data;kycStatus=p.data?.kyc_status||(ch?.admin_verified?"verified":"required");
  $("#hName").textContent=ch?.chamber_name||"Chamber";$("#hKyc").textContent=kycStatus.replace(/_/g," ");$("#hKyc").className="badge "+sc(kycStatus);
