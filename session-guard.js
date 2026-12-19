@@ -58,6 +58,7 @@
         var role = localStorage.getItem('selected_role') || (user.user_metadata && user.user_metadata.role) || 'user';
         if (role === 'merchant') return 'marchent.html';
         if (role === 'delivery') return 'rider.html';
+        if (role === 'chamber_provider') return 'chembar-portal.html';
         if (role === 'service') {
             var st = localStorage.getItem('selected_service_type') || '';
             return EMS_PAGES[st] || null;       // unknown service type -> let the splash look it up
