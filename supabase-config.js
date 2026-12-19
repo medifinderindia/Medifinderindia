@@ -545,7 +545,23 @@ async function redirectUserBasedOnRole(user) {
         return;
     }
 
-    let role = user.user_metadata?.role || localStorage.getItem('selected_role') || 'user';
+    // The database profile is authoritative. Older accounts can have stale
+    // user_metadata.role="user" even when profiles.role is chamber_provider.
+    let profileRole = '';
+    try {
+        const { data: profile, error: profileError } = await supabaseClient
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .maybeSingle();
+        if (!profileError && profile?.role) profileRole = String(profile.role).toLowerCase();
+    } catch (e) {
+        console.warn('[MediFinder] Could not load profile role for redirect:', e);
+    }
+
+    const metadataRole = String(user.user_metadata?.role || '').toLowerCase();
+    const storedRole = String(localStorage.getItem('selected_role') || '').toLowerCase();
+    const role = profileRole || metadataRole || storedRole || 'user';
 
     if (role === 'chamber_provider') {
         window.location.replace('chembar-portal.html');
