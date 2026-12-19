@@ -11027,8 +11027,8 @@ function initVoiceSearch() {
             .truemeds-search-bar .truemads-mic-btn,
             .truemeds-search-bar .truemads-search-icon-btn { order: 3; transition: opacity .25s ease; }
             .truemeds-search-bar.mic-engaged .truemeds-avatar-wrapper { display: none; }
-            .truemeds-search-bar.mic-engaged .truemads-mic-btn { order: -1; display: flex !important; }
-            .truemeds-search-bar.mic-engaged .truemads-search-icon-btn { display: flex !important; }
+            .truemeds-search-bar.mic-engaged .truemads-mic-btn:not(.truemads-search-icon-btn) { order: -1; display: flex !important; }
+            .truemeds-search-bar.mic-engaged .truemads-search-icon-btn { display: none !important; }
         `;
         document.head.appendChild(style);
     }

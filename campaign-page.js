@@ -73,7 +73,7 @@
       (retry ? '<button class="cp-btn" data-cp="retry">Try again</button> ' : '') + '<button class="cp-btn ghost" data-cp="home">Go to Home</button></div>';
   }
   function load() {
-    var my = ++st.token; stopTimer(); skeleton(); $('cp-title').textContent = 'Offer';
+    var my = ++st.token; stopTimer(); skeleton(); if ($('cp-title')) $('cp-title').textContent = 'Offer';
     if (!sb()) { stateBox('fa-plug-circle-xmark', 'Can’t connect', 'The app could not reach MediFinder India. Check your connection.', true); return; }
     sb().rpc('mf_campaign_page', { p_ref: st.ref }).then(function (r) {
       if (my !== st.token) return;
@@ -81,7 +81,7 @@
       var d = r.data;
       if (!d || d.error) { stateBox('fa-circle-xmark', 'Offer not available', 'This offer link is invalid, or the offer is no longer published.', false); return; }
       st.data = d; st.offset = Date.parse(d.server_now) - Date.now();
-      $('cp-title').textContent = d.campaign.title || 'Offer';
+      if ($('cp-title')) $('cp-title').textContent = d.campaign.title || 'Offer';
       render(); track('impression');
     }, function () { if (my === st.token) stateBox('fa-plug-circle-xmark', 'Can’t connect', 'Check your internet connection and try again.', true); });
   }
@@ -295,7 +295,9 @@
     var ctx = canvas.getContext('2d');
     var colors = ['#ffffff', '#38bdf8', '#ef4444', '#60a5fa'];
     var rockets = [], bursts = [];
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var isMobile = window.innerWidth < 768;
+    var dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+    var maxActive = isMobile ? 6 : 10;
     var W = 0, H = 0;
 
     function resize() {
@@ -309,15 +311,16 @@
     resize();
 
     function spawnRocket(seedProgress) {
-      var x = W * (0.12 + Math.random() * 0.76);
-      var targetY = H * (0.18 + Math.random() * 0.42);
-      var y = seedProgress != null ? (H - (H - targetY) * seedProgress) : (H + 10);
+      var x = W * (0.08 + Math.random() * 0.84);
+      var targetY = H * (0.06 + Math.random() * 0.84);
+      var startY = Math.min(H + 10, targetY + 110 + Math.random() * 140);
+      var y = seedProgress != null ? (startY - (startY - targetY) * seedProgress) : startY;
       rockets.push({
         x: x,
         y: y,
         targetY: targetY,
-        vy: 3.4 + Math.random() * 2.2,
-        len: 26 + Math.random() * 20,
+        vy: isMobile ? (4.0 + Math.random() * 2.0) : (3.4 + Math.random() * 2.2),
+        len: 24 + Math.random() * 18,
         color: colors[Math.floor(Math.random() * colors.length)]
       });
     }
@@ -326,18 +329,19 @@
         x: x,
         y: y,
         color: color,
-        spokes: Math.random() > 0.45 ? 12 : 10,
-        maxR: 34 + Math.random() * 34,
+        spokes: isMobile ? 10 : (Math.random() > 0.45 ? 12 : 10),
+        maxR: 32 + Math.random() * 34,
         rot: Math.random() * Math.PI,
         p: seedP || 0,
-        speed: 0.015 + Math.random() * 0.008
+        speed: isMobile ? (0.022 + Math.random() * 0.01) : (0.015 + Math.random() * 0.008)
       });
     }
 
-    spawnBurst(W * 0.28, H * 0.36, '#ffffff', 0.25);
-    spawnBurst(W * 0.68, H * 0.32, '#ef4444', 0.55);
-    spawnRocket(0.4);
-    spawnRocket(0.1);
+    spawnBurst(W * 0.25, H * 0.16, '#ffffff', 0.22);
+    spawnBurst(W * 0.72, H * 0.48, '#ef4444', 0.5);
+    spawnBurst(W * 0.36, H * 0.78, '#38bdf8', 0.35);
+    spawnRocket(0.45);
+    spawnRocket(0.15);
 
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       drawFrame(true);
@@ -345,22 +349,21 @@
     }
 
     var lastTick = performance.now();
+    var lastDraw = lastTick;
     var spawnAcc = 0;
 
     function drawFrame(staticOnly) {
       ctx.clearRect(0, 0, W, H);
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
       for (var i = rockets.length - 1; i >= 0; i--) {
         var r = rockets[i];
-        ctx.save();
         ctx.strokeStyle = r.color;
-        ctx.lineWidth = 2;
-        ctx.lineCap = 'round';
         ctx.globalAlpha = 0.85;
         ctx.beginPath();
         ctx.moveTo(r.x, r.y);
         ctx.lineTo(r.x, r.y + r.len);
         ctx.stroke();
-        ctx.restore();
         if (!staticOnly) {
           r.y -= r.vy;
           if (r.y <= r.targetY) {
@@ -374,25 +377,22 @@
         var ease = 1 - Math.pow(1 - b.p, 3);
         var rOut = b.maxR * ease;
         var rIn = Math.max(4, b.maxR * Math.pow(b.p, 1.45) * 0.72);
-        var alpha = b.p < 0.7 ? 0.92 : Math.max(0, (1 - b.p) / 0.3);
-        ctx.save();
         ctx.strokeStyle = b.color;
-        ctx.lineWidth = 2;
-        ctx.lineCap = 'round';
-        ctx.globalAlpha = alpha;
+        ctx.globalAlpha = b.p < 0.7 ? 0.9 : Math.max(0, (1 - b.p) / 0.3);
+        ctx.beginPath();
         for (var k = 0; k < b.spokes; k++) {
           var a = b.rot + (k * Math.PI * 2) / b.spokes;
-          ctx.beginPath();
-          ctx.moveTo(b.x + Math.cos(a) * rIn, b.y + Math.sin(a) * rIn);
-          ctx.lineTo(b.x + Math.cos(a) * rOut, b.y + Math.sin(a) * rOut);
-          ctx.stroke();
+          var cos = Math.cos(a), sin = Math.sin(a);
+          ctx.moveTo(b.x + cos * rIn, b.y + sin * rIn);
+          ctx.lineTo(b.x + cos * rOut, b.y + sin * rOut);
         }
-        ctx.restore();
+        ctx.stroke();
         if (!staticOnly) {
           b.p += b.speed;
           if (b.p >= 1) bursts.splice(j, 1);
         }
       }
+      ctx.globalAlpha = 1;
     }
 
     function loop(nowTs) {
@@ -400,11 +400,16 @@
         fwRaf = null;
         return;
       }
-      if (canvas.clientWidth && Math.abs(canvas.clientWidth - W) > 4) resize();
-      var dt = Math.min(48, nowTs - lastTick);
+      if (isMobile && nowTs - lastDraw < 32) {
+        fwRaf = requestAnimationFrame(loop);
+        return;
+      }
+      lastDraw = nowTs;
+      if ((canvas.clientWidth && Math.abs(canvas.clientWidth - W) > 4) || (canvas.clientHeight && Math.abs(canvas.clientHeight - H) > 8)) resize();
+      var dt = Math.min(60, nowTs - lastTick);
       lastTick = nowTs;
       spawnAcc += dt;
-      if (spawnAcc >= 520 && rockets.length + bursts.length < 9) {
+      if (spawnAcc >= (isMobile ? 620 : 460) && rockets.length + bursts.length < maxActive) {
         spawnAcc = 0;
         spawnRocket();
       }

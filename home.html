@@ -181,7 +181,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
     <link rel="stylesheet" href="home.css?v=82fc8f3e">
     <link rel="stylesheet" href="offer.css?v=a3c74411">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sacramento&display=swap">
-    <link rel="stylesheet" href="campaign-page.css?v=1788ca09">
+    <link rel="stylesheet" href="campaign-page.css?v=c3ef751b">
 </head>
 <body>
 <script id="mf-boot-emergency-watchdog">
@@ -407,11 +407,11 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
                 <span class="mf-mob-rx-pill"><i class="fa-solid fa-bolt" aria-hidden="true"></i><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></span>
             </label>
             <div class="mf-hero-feature-grid" aria-label="MediFinder India highlights">
-                <button type="button" class="mf-hero-fcard" data-no-spin onclick="mfScrollToSection('mf-products')">
-                    <span class="mf-fcard-ico meds"><i class="fa-solid fa-capsules" aria-hidden="true"></i></span>
+                <button type="button" class="mf-hero-fcard" data-no-spin onclick="mfGoService('nurse-booking')">
+                    <span class="mf-fcard-ico meds"><i class="fa-solid fa-user-nurse" aria-hidden="true"></i></span>
                     <span class="mf-fcard-txt">
-                        <b>Get Genuine Medicines</b>
-                        <small>From licensed shop</small>
+                        <b>Book Nurse</b>
+                        <small>Home nursing &amp; patient care</small>
                     </span>
                 </button>
                 <button type="button" class="mf-hero-fcard" data-no-spin onclick="mfGoService('doctor-consult')">
@@ -428,11 +428,11 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
                         <small>Book diagnostic tests near you</small>
                     </span>
                 </button>
-                <button type="button" class="mf-hero-fcard" data-no-spin onclick="mfGoService('shops')">
-                    <span class="mf-fcard-ico trust"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+                <button type="button" class="mf-hero-fcard" data-no-spin onclick="mfGoService('tablet-coin')">
+                    <span class="mf-fcard-ico trust"><i class="fa-solid fa-coins" aria-hidden="true"></i></span>
                     <span class="mf-fcard-txt">
-                        <b>Trusted Quality</b>
-                        <small>Verified pharmacies &amp; genuine care</small>
+                        <b>Tablet Coin</b>
+                        <small>Earn &amp; redeem rewards</small>
                     </span>
                 </button>
             </div>
@@ -2787,7 +2787,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 <script src="push-notifications.js?v=9226bf7f" defer></script>
     <script async src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" onload="window.dispatchEvent(new Event('mf:leaflet-ready'))"></script>
     <script src="prod-utils.js?v=620c7e39"></script>
-    <script src="user.js?v=2f350e3d"></script>
+    <script src="user.js?v=93a2202f"></script>
     <script>
     function mfScrollToSection(id) {
         var el = document.getElementById(id);
@@ -3176,6 +3176,6 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 
 <script src="home.js?v=136a1851" defer></script>
 <script src="offer.js?v=2fa54b02" defer></script>
-<script src="campaign-page.js?v=04b47321" defer></script>
+<script src="campaign-page.js?v=348ecb95" defer></script>
 </body>
 </html>
