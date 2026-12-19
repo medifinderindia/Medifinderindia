@@ -1062,29 +1062,19 @@ if (loginForm) {
             loginBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Logging in...';
         }
 
-        // One email = one role. Check BEFORE signing in, so a wrong-role attempt never
-        // creates a session at all (nothing to leak into the next visit).
+        // Verify the actual profile after authentication. Avoid a separate role RPC
+        // before sign-in so a slow role lookup cannot hold the Login button spinning.
         window._mfLoginInFlight = true;
-        setTimeout(() => { window._mfLoginInFlight = false; }, 20000);
-        const _loginOwner = await getRegisteredRole(email, '');
-        if (_loginOwner && _loginOwner !== role) {
-            window._mfLoginInFlight = false;
-            showToast(`This email is registered as "${_loginOwner}". Please select the "${_loginOwner}" role and log in again.`, "error");
-            if (loginBtn) {
-                loginBtn.disabled = false;
-                loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login Now';
-            }
-            return;
-        }
         localStorage.setItem('selected_role', role);
 
         const { data, error } = await withTimeout(supabaseClient.auth.signInWithPassword({
             email: email,
             password: password,
-        }));
+        }), 15000);
 
         if (error) {
             if (error.message === '__TIMEOUT__') {
+                window._mfLoginInFlight = false;
                 showToast("Login is taking too long. Please check your connection and tap Retry.", "error");
                 setButtonRetryState(loginBtn, '<i class="fas fa-redo"></i> Retry Login');
                 return;
@@ -1117,11 +1107,20 @@ if (loginForm) {
         } else {
             const user = data.user;
             try {
-                const { data: existingProfile, error: _profReadErr } = await supabaseClient
-                    .from('profiles')
-                    .select('role, service_type')
-                    .eq('id', user.id)
-                    .maybeSingle();
+                const { data: existingProfile, error: _profReadErr } = await withTimeout(
+                    supabaseClient.from('profiles')
+                        .select('role, service_type')
+                        .eq('id', user.id)
+                        .maybeSingle(),
+                    8000
+                );
+                if (_profReadErr?.message === '__TIMEOUT__') {
+                    window._mfLoginInFlight = false;
+                    await supabaseClient.auth.signOut();
+                    showToast("Account verification timed out. Please retry when your connection is stable.", "error");
+                    if (loginBtn) { loginBtn.disabled = false; loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login Now'; }
+                    return;
+                }
 
                 // Could not read the profile -> do not guess a role and do not write anything.
                 if (_profReadErr) {
@@ -1180,7 +1179,14 @@ if (loginForm) {
                         updated_at: new Date().toISOString()
                     }, { onConflict: 'auth_user_id' }));
                 }
-                await Promise.all([profileUpsert, ...extraWrites]);
+                const writeResult = await withTimeout(Promise.all([profileUpsert, ...extraWrites]), 8000);
+                if (writeResult?.error?.message === '__TIMEOUT__') {
+                    window._mfLoginInFlight = false;
+                    await supabaseClient.auth.signOut();
+                    showToast("Account setup timed out. Please retry; no duplicate account will be created.", "error");
+                    if (loginBtn) { loginBtn.disabled = false; loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login Now'; }
+                    return;
+                }
 
                 localStorage.setItem('selected_role', finalRole);
                 if (finalServiceType) localStorage.setItem('selected_service_type', finalServiceType);
@@ -1769,6 +1775,8 @@ async function handleGoogleOAuthCallback() {
         target = 'marchent.html';
     } else if (role === 'delivery') {
         target = 'rider.html';
+    } else if (role === 'chamber_provider') {
+        target = 'chembar-portal.html';
     } else if (role === 'service') {
         target = getServiceRedirectTarget(serviceType || localStorage.getItem('selected_service_type') || '');
     }
