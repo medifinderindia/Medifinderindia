@@ -895,7 +895,7 @@ if (mfMenuToggle) {
         window._mfGoogleOAuthPending = ['google', 'facebook'].indexOf(window._mfOAuthProvider) !== -1;
 
         var partner = (params.get('partner') || '').toLowerCase();
-        var VALID_PARTNERS = ['merchant', 'delivery', 'nurse', 'phlebotomist', 'ambulance_driver'];
+        var VALID_PARTNERS = ['merchant', 'delivery', 'nurse', 'phlebotomist', 'ambulance_driver', 'chamber_provider'];
         window._mfPartnerParam = VALID_PARTNERS.indexOf(partner) !== -1 ? partner : '';
         window._mfReasonParam = params.get('reason') || '';
 
