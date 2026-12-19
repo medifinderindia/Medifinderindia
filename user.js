@@ -4480,17 +4480,53 @@ function promptRxUploadOnAdd(name) {
 async function mfStartBuyNowCheckout(product,quantity){if(!product||!product.id){showToast("This product could not be loaded. Please refresh and try again.","error");return}if(localStorage.getItem("mf_famgateway_pending")||localStorage.getItem("mf_powerpay_pending")){showToast("A payment verification is already pending. Please finish or check that payment before starting another checkout.","error");return}if(__mfBuyNowCheckout)mfRestoreBuyNowCart();const originalCart=JSON.parse(localStorage.getItem("medi_cart")||"[]"),id=String(product.id),isRx=product.isRx===true||product.isRx==="true"||product["data-is-rx"]==="true"||product.prescription_req==="Yes",existing=originalCart.find(i=>String(i.id)===id);if(isRx&&!(existing&&existing.rxVerified)){blockForMissingPrescription(product);return}const rawPrice=product.price??product.selling_price??product.unit_price??product.mrp,price=Number(String(rawPrice??"").replace(/[₹,\s]/g,"")),name=String(product.name||product.product_name||product.title||"").trim();if(!name||!Number.isFinite(price)||price<=0){showToast("Product price or details are unavailable. Please refresh the product.","error");return}const qty=Math.max(1,Math.floor(Number(quantity)||1)),item=existing&&isRx?{...existing,qty}:{id:product.id,name,price,mrp:Number(String(product.mrp??rawPrice).replace(/[₹,\s]/g,""))||price,img:product.img||product.image||product.image_url||product.product_image||"",qty,isRx,rxVerified:!isRx,merchantId:product.merchantId||product.merchant_id||product["data-merchant-id"]||"",weight:Number(product.weightKg||product.weight_kg)||.5,exempt_platform_fee:id==="p2",exempt_processing_charge:id==="p4",sponsorDiscountSlotId:product.sponsorDiscountSlotId||null};__mfBuyNowCheckout={originalCart,checkoutItems:[item],createdAt:Date.now()};localStorage.setItem("mf_buy_now_checkout",JSON.stringify(__mfBuyNowCheckout));currentCart=[item];appliedCouponInfo=null;discountAmount=0;coinUseApplied=0;window.__mfCoinDiscount=0;localStorage.removeItem("mf_coin_mode");const ci=document.getElementById("coupon-input"),cs=document.getElementById("coupon-status-msg");if(ci)ci.value="";if(cs)cs.textContent="";if(typeof window.navigateTo==="function")window.navigateTo("cart");if(typeof window.mfSetCartCheckoutStep==="function")window.mfSetCartCheckoutStep(0);renderCartPage();updateCartNavBadge()}
 
 function initCartCheckoutSteps(){
- const screen=document.querySelector('#page-cart .cart-screen'),heading=screen?.querySelector('.cart-page-heading'),items=document.getElementById('cart-items-container'),patient=document.getElementById('cart-patient-box'),address=document.getElementById('cart-address-list')?.closest('.verification-box'),speed=document.getElementById('delivery-speed-box'),coupon=document.querySelector('#page-cart .coupon-box:not(#coin-box)'),coins=document.getElementById('coin-box'),payment=document.querySelector('#page-cart .mf-payment-panel, #page-cart .payment-box'),bill=document.querySelector('#page-cart .price-breakdown');
+ const screen=document.querySelector('#page-cart .cart-screen'),heading=screen?.querySelector('.cart-page-heading'),items=document.getElementById('cart-items-container'),aovBox=document.getElementById('cart-aov-box'),headerBar=document.getElementById('cart-header-bar'),freeWrap=document.getElementById('free-delivery-progress'),patient=document.getElementById('cart-patient-box'),address=document.getElementById('cart-address-list')?.closest('.verification-box'),speed=document.getElementById('delivery-speed-box'),coupon=document.querySelector('#page-cart .coupon-box:not(#coin-box)'),coins=document.getElementById('coin-box'),payment=document.querySelector('#page-cart .mf-payment-panel, #page-cart .payment-box'),bill=document.querySelector('#page-cart .price-breakdown');
  if(!screen||!heading||!items||!patient||!address||!speed||!payment||!bill){return}
  let nav=screen.querySelector('#mf-cart-stepper');if(nav)nav.remove();
- const parts=[{title:'Address',nodes:[address,speed]},{title:'Order Summary',nodes:[items,patient,coupon,coins].filter(Boolean)},{title:'Payment',nodes:[payment,bill]}];
+ const parts=[
+  {title:'Cart',nodes:[headerBar,freeWrap,items,aovBox,patient,coupon,coins].filter(Boolean)},
+  {title:'Address',nodes:[address,speed].filter(Boolean)},
+  {title:'Payment',nodes:[payment,bill].filter(Boolean)}
+ ];
  let active=0;const original=new Map();parts.flatMap(p=>p.nodes).forEach(n=>original.set(n,n.style.display));
  nav=document.createElement('section');nav.id='mf-cart-stepper';nav.className='mf-cart-stepper';nav.innerHTML='<div class="mf-cart-step-track" aria-label="Checkout progress">'+parts.map((p,i)=>'<div class="mf-cart-step" data-step="'+i+'"><span class="mf-cart-step-number">'+(i+1)+'</span><span class="mf-cart-step-title">'+p.title+'</span></div>').join('')+'</div><div class="mf-cart-step-actions"><button type="button" class="mf-cart-back" id="mf-cart-back">Back</button><button type="button" class="mf-cart-next" id="mf-cart-next">Continue</button></div>';heading.insertAdjacentElement('afterend',nav);
  const sticky=document.getElementById('sticky-checkout-bar');
- const paint=()=>{parts.forEach((p,i)=>p.nodes.forEach(n=>{n.hidden=i!==active;n.style.display=i===active?(original.get(n)||''):'none'}));nav.querySelectorAll('.mf-cart-step').forEach((n,i)=>{n.classList.toggle('is-active',i===active);n.classList.toggle('is-complete',i<active);n.setAttribute('aria-current',i===active?'step':'false')});const back=nav.querySelector('#mf-cart-back'),next=nav.querySelector('#mf-cart-next');if(back)back.style.visibility=active===0?'hidden':'visible';if(next)next.textContent=active===2?'Place Order':active===1?'Continue to Payment':'Continue to Summary';if(sticky)sticky.style.display=active===2&&currentCart.length?'flex':'none';screen.dataset.checkoutStep=String(active+1)};
+ const paint=()=>{
+  const hasItems=Array.isArray(currentCart)&&currentCart.length>0;
+  if(!hasItems)active=0;
+  nav.style.display=hasItems?'':'none';
+  parts.forEach((p,i)=>p.nodes.forEach(n=>{
+   if(!hasItems){
+    const showEmpty=n===items;
+    n.hidden=!showEmpty;
+    n.style.display=showEmpty?'':'none';
+    return;
+   }
+   n.hidden=i!==active;
+   n.style.display=i===active?(original.get(n)||''):'none';
+  }));
+  nav.querySelectorAll('.mf-cart-step').forEach((n,i)=>{n.classList.toggle('is-active',i===active);n.classList.toggle('is-complete',i<active);n.setAttribute('aria-current',i===active?'step':'false')});
+  const back=nav.querySelector('#mf-cart-back'),next=nav.querySelector('#mf-cart-next');
+  if(back)back.style.visibility=active===0?'hidden':'visible';
+  if(next)next.textContent=active===2?'Place Order':active===1?'Continue to Payment':'Continue to Address';
+  if(sticky)sticky.style.display=hasItems&&active===2?'flex':'none';
+  screen.dataset.checkoutStep=String(active+1);
+ };
  window.mfSetCartCheckoutStep=step=>{active=Math.max(0,Math.min(2,Number(step)||0));paint()};
+ window.mfRefreshCartStepper=paint;
  nav.querySelector('#mf-cart-back').addEventListener('click',()=>{if(active>0){active--;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})}});
- nav.querySelector('#mf-cart-next').addEventListener('click',async()=>{if(active===0){const a=JSON.parse(localStorage.getItem('medi_delivery_address')||'null'),phone=String(a?.phone||'').replace(/\D/g,'');if(!a||!a.house||!a.name||!/^[6-9][0-9]{9}$/.test(phone)){showToast('Please select or save a complete delivery address with a valid 10-digit mobile number.','error');if(!a||!a.house)document.getElementById('cart-write-address-btn')?.click();else document.getElementById('address-form')?.scrollIntoView({behavior:'smooth',block:'center'});return}const zoneCheck=await checkPincodeServiceability(a.pincode);checkoutZoneBaseFee=zoneCheck.available?Number(zoneCheck.delivery_fee||0):0;recalculateBill();if(!zoneCheck.available){showToast(zoneCheck.reason||'Delivery is not available for this PIN code.','error');return}}else if(active===1){if(!currentCart.length){showToast('Your cart is empty.','error');return}const rx=currentCart.find(i=>(i.isRx===true||i.isRx==='true')&&!i.rxVerified);if(rx){pendingRxCartItemId=String(rx.id);const input=document.getElementById('cart-rx-file-input');if(rx.rxUploaded){showToast('Your prescription is already uploaded and awaiting pharmacy approval. Checkout will unlock only after verified approval.','info')}else if(input){showToast('Upload the prescription for '+rx.name+' to continue.','info');input.click()}else{showToast('Open the cart item and use Camera or Gallery to upload its prescription.','error')}return}}else{document.getElementById('place-order-final-btn')?.click();return}active++;paint();screen.scrollIntoView({behavior:'smooth',block:'start'})});
+ nav.querySelector('#mf-cart-next').addEventListener('click',async()=>{
+  if(active===0){
+   if(!currentCart.length){showToast('Your cart is empty.','error');return}
+   const rx=currentCart.find(i=>(i.isRx===true||i.isRx==='true')&&!i.rxVerified);
+   if(rx){pendingRxCartItemId=String(rx.id);const input=document.getElementById('cart-rx-file-input');if(rx.rxUploaded){showToast('Your prescription is already uploaded and awaiting pharmacy approval. Checkout will unlock only after verified approval.','info')}else if(input){showToast('Upload the prescription for '+rx.name+' to continue.','info');input.click()}else{showToast('Open the cart item and use Camera or Gallery to upload its prescription.','error')}return}
+  }else if(active===1){
+   const a=JSON.parse(localStorage.getItem('medi_delivery_address')||'null'),phone=String(a?.phone||'').replace(/\D/g,'');
+   if(!a||!a.house||!a.name||!/^[6-9][0-9]{9}$/.test(phone)){showToast('Please select or save a complete delivery address with a valid 10-digit mobile number.','error');if(!a||!a.house)document.getElementById('cart-write-address-btn')?.click();else document.getElementById('address-form')?.scrollIntoView({behavior:'smooth',block:'center'});return}
+   const zoneCheck=await checkPincodeServiceability(a.pincode);checkoutZoneBaseFee=zoneCheck.available?Number(zoneCheck.delivery_fee||0):0;recalculateBill();if(!zoneCheck.available){showToast(zoneCheck.reason||'Delivery is not available for this PIN code.','error');return}
+  }else{document.getElementById('place-order-final-btn')?.click();return}
+  active++;paint();screen.scrollIntoView({behavior:'smooth',block:'start'});
+ });
  const checked=document.querySelector('input[name="payment_method"]:checked');if(checked)selectedPaymentMethod=checked.value;recalculateBill();
  paint();
 }
@@ -5164,8 +5200,11 @@ function renderCartPage() {
         if (headerBar) headerBar.style.display = 'none';
         if (stickyBar) stickyBar.style.display = 'none';
         if (freeWrap) freeWrap.style.display = 'none';
+        const aovBox = document.getElementById('cart-aov-box');
+        if (aovBox) aovBox.style.display = 'none';
         recalculateBill();
         updateCartNavBadge();
+        if (typeof window.mfRefreshCartStepper === 'function') window.mfRefreshCartStepper();
         return;
     }
     const totalQty = currentCart.reduce((s, i) => s + i.qty, 0);
@@ -5236,6 +5275,161 @@ function renderCartPage() {
     refreshDeliveryDistanceAndBill();
     refreshShiprocketRateAndBill();
     updateCartNavBadge();
+    renderCartAovSuggestions();
+    if (typeof window.mfRefreshCartStepper === 'function') window.mfRefreshCartStepper();
+}
+
+function renderCartAovSuggestions() {
+    const box = document.getElementById('cart-aov-box');
+    if (!box) return;
+    if (!Array.isArray(currentCart) || currentCart.length === 0) {
+        box.style.display = 'none';
+        return;
+    }
+    const subtotal = currentCart.reduce((s, i) => s + (Number(i.price || 0) * Number(i.qty || 1)), 0);
+    const remaining = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
+    const inCartIds = new Set(currentCart.map(i => String(i.id)));
+    const activeMerchant = currentCart.find(i => i.merchantId)?.merchantId || '';
+
+    const cards = Array.from(document.querySelectorAll('#main-products-grid .product-card'));
+    const pool = [];
+    for (const card of cards) {
+        const d = card.dataset || {};
+        if (!d.id || inCartIds.has(String(d.id))) continue;
+        if (d.isRx === 'true') continue;
+        if (activeMerchant && d.merchantId && String(d.merchantId) !== String(activeMerchant)) continue;
+        const price = Number(String(d.price || '0').replace(/[₹,\s]/g, ''));
+        if (!Number.isFinite(price) || price <= 0) continue;
+        pool.push({
+            id: d.id,
+            name: d.name || 'Health Essential',
+            price,
+            mrp: Number(String(d.mrp || d.price || '0').replace(/[₹,\s]/g, '')) || price,
+            img: d.img || '',
+            merchantId: d.merchantId || activeMerchant,
+            isRx: false
+        });
+    }
+    if (!pool.length) {
+        box.style.display = 'none';
+        return;
+    }
+    pool.sort((a, b) => {
+        if (remaining > 0) {
+            const aFits = a.price >= remaining * 0.5 && a.price <= remaining + 120 ? 0 : 1;
+            const bFits = b.price >= remaining * 0.5 && b.price <= remaining + 120 ? 0 : 1;
+            if (aFits !== bFits) return aFits - bFits;
+        }
+        return a.price - b.price;
+    });
+    const picks = pool.slice(0, 8);
+    const pillText = remaining > 0
+        ? `Add ₹${Math.ceil(remaining)} for FREE delivery`
+        : 'Free Delivery Unlocked';
+
+    box.innerHTML = `
+        <div class="mf-aov-head">
+            <h3><i class="fa-solid fa-sparkles"></i> Complete Your Order</h3>
+            <span class="mf-aov-pill">${pillText}</span>
+        </div>
+        <div class="mf-aov-track">
+            ${picks.map((p, idx) => `
+                <div class="mf-aov-card">
+                    <div class="mf-aov-img">${p.img ? `<img src="${mfEsc(p.img)}" alt="${mfEsc(p.name)}" loading="lazy">` : '<i class="fa-solid fa-capsules" style="color:#cbd5e1;font-size:1.4rem;"></i>'}</div>
+                    <div class="mf-aov-name">${mfEsc(p.name)}</div>
+                    <div class="mf-aov-foot">
+                        <span class="mf-aov-price">₹${p.price}</span>
+                        <button type="button" class="mf-aov-add" data-aov-idx="${idx}">+ Add</button>
+                    </div>
+                </div>
+            `).join('')}
+        </div>`;
+    box.style.display = 'block';
+    box.querySelectorAll('.mf-aov-add').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const p = picks[Number(btn.dataset.aovIdx)];
+            if (p && typeof addToCart === 'function') addToCart(p);
+        });
+    });
+}
+
+function playOrderSuccessSound() {
+    try {
+        const audio = new Audio('order-confirm.mp3');
+        audio.volume = 0.85;
+        audio.play().catch(() => {});
+    } catch (e) {}
+}
+
+function initOrderScratchCard() {
+    const wrap = document.getElementById('mf-order-scratch-wrap');
+    const box = document.getElementById('mf-scratch-box');
+    const canvas = document.getElementById('mf-scratch-canvas');
+    if (!wrap || !box || !canvas || !canvas.getContext) return;
+    wrap.style.display = 'block';
+    canvas.classList.remove('is-revealed');
+
+    const w = box.clientWidth || 280;
+    const h = box.clientHeight || 112;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#D6334A');
+    grad.addColorStop(0.5, '#e11d48');
+    grad.addColorStop(1, '#f59e0b');
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    for (let x = 16; x < w; x += 28) {
+        for (let y = 14; y < h; y += 26) {
+            ctx.beginPath();
+            ctx.arc(x, y, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 14px Plus Jakarta Sans, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Scratch here to reveal', w / 2, h / 2);
+
+    let drawing = false;
+    let revealed = false;
+
+    function scratchAt(clientX, clientY) {
+        if (revealed) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = ((clientX - rect.left) / rect.width) * w;
+        const y = ((clientY - rect.top) / rect.height) * h;
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.arc(x, y, 18, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    function checkReveal() {
+        if (revealed) return;
+        try {
+            const data = ctx.getImageData(0, 0, w, h).data;
+            let cleared = 0;
+            const total = data.length / 16;
+            for (let i = 3; i < data.length; i += 16) {
+                if (data[i] < 128) cleared++;
+            }
+            if (cleared / total > 0.38) {
+                revealed = true;
+                canvas.classList.add('is-revealed');
+            }
+        } catch (e) {}
+    }
+
+    canvas.onpointerdown = (e) => { drawing = true; scratchAt(e.clientX, e.clientY); };
+    canvas.onpointermove = (e) => { if (drawing) scratchAt(e.clientX, e.clientY); };
+    window.addEventListener('pointerup', () => { if (drawing) { drawing = false; checkReveal(); } }, { passive: true });
 }
 
 let pendingRxCartItemId = null;
@@ -6112,6 +6306,8 @@ async function mfFinishFamGatewayOrder(orderId, draftId, provider) {
             if (otpBox) otpBox.style.display = "none";
             successModal.style.display = "flex";
             setTimeout(() => successModal.classList.add("modal-revealed"), 50);
+            playOrderSuccessSound();
+            setTimeout(initOrderScratchCard, 120);
         } else {
             showToast("Payment verified. Your order " + orderId + " is confirmed.", "success");
         }
@@ -6603,13 +6799,9 @@ async function processFinalOrderPayloadInternal() {
             successModal.style.display = 'flex';
             setTimeout(function(){ successModal.classList.add('modal-revealed'); }, 50);
             createConfetti();
-            // Auto-close the celebration within 5s instead of staying up
-            // until the person taps a button.
+            playOrderSuccessSound();
+            setTimeout(initOrderScratchCard, 120);
             clearTimeout(window.__successModalAutoCloseTimer);
-            window.__successModalAutoCloseTimer = setTimeout(function () {
-                successModal.classList.remove('modal-revealed');
-                successModal.style.display = 'none';
-            }, 5000);
         } else {
             showToast(selectedDeliverySpeed === 'manual' ? 'Order placed!' : `Order placed! Delivery Code: ${secureDeliveryOTP}`, "success");
         }

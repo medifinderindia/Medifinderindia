@@ -8240,7 +8240,12 @@ html[data-theme="dark"] {
   }
 
   /* Cart, Profile, Orders, Shops centered on tablet/desktop */
-  #page-cart .cart-screen,
+  #page-cart .cart-screen {
+    max-width: 1040px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 22px 24px 140px;
+  }
   #page-profile .profile-container,
   #page-shops .shops-container,
   #page-prescriptions > .main-content-scrollable > * {
@@ -11431,6 +11436,211 @@ html[data-theme="dark"] .mf-faq-list details p {
   color: #94a3b8 !important;
 }
 html[data-theme="dark"] .mf-info-card p b { color: #f8fafc !important; }
+
+/* Cart AOV Suggestions + Order Confirmed Green Tick + Scratch Card */
+.mf-aov-box {
+  background: #ffffff;
+  border: 1px solid #e6ebf3;
+  border-radius: 18px;
+  padding: 14px;
+  margin: 12px 0 16px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.045);
+}
+.mf-aov-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.mf-aov-head h3 {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mf-aov-head h3 i { color: #D6334A; }
+.mf-aov-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 999px;
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+.mf-aov-track {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.mf-aov-track::-webkit-scrollbar { display: none; }
+.mf-aov-card {
+  flex: 0 0 144px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mf-aov-img {
+  width: 100%;
+  height: 76px;
+  border-radius: 10px;
+  background: #ffffff;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.mf-aov-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 4px;
+}
+.mf-aov-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2em;
+}
+.mf-aov-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.mf-aov-price {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.mf-aov-add {
+  border: 0;
+  border-radius: 9px;
+  background: #D6334A;
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.mf-aov-add:active { transform: scale(0.96); }
+
+/* Prominent Green Tick & Scratch Card inside Order Confirmation Modal */
+.flipkart-checkmark-circle.mf-confirm-tick {
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: #ecfdf5;
+  display: grid;
+  place-items: center;
+  animation: mfTickPop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes mfTickPop {
+  0% { transform: scale(0.5); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.mf-scratch-wrap {
+  margin: 14px 0 16px;
+  text-align: left;
+}
+.mf-scratch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.mf-scratch-head i { color: #D6334A; margin-right: 4px; }
+.mf-scratch-head small {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748b;
+}
+.mf-scratch-box {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1.5px dashed #cbd5e1;
+  background: linear-gradient(135deg, #fff8eb 0%, #fef2f2 100%);
+  user-select: none;
+  touch-action: none;
+}
+.mf-scratch-reward {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+  gap: 4px;
+}
+.mf-scratch-reward i {
+  font-size: 1.45rem;
+  color: #f59e0b;
+}
+.mf-scratch-reward b {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.mf-scratch-reward span {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+.mf-scratch-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  transition: opacity 0.35s ease;
+}
+.mf-scratch-canvas.is-revealed {
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-theme="dark"] .mf-aov-box {
+  background: #131b2e !important;
+  border-color: #1f2a44 !important;
+}
+html[data-theme="dark"] .mf-aov-head h3,
+html[data-theme="dark"] .mf-aov-name,
+html[data-theme="dark"] .mf-aov-price { color: #f1f5f9 !important; }
+html[data-theme="dark"] .mf-aov-card {
+  background: #0f172a !important;
+  border-color: #1f2a44 !important;
+}
+html[data-theme="dark"] .mf-aov-img { background: #1e293b !important; }
+html[data-theme="dark"] .mf-scratch-head,
+html[data-theme="dark"] .mf-scratch-reward b { color: #f1f5f9 !important; }
+html[data-theme="dark"] .mf-scratch-box {
+  background: linear-gradient(135deg, #1e293b 0%, #271a22 100%) !important;
+  border-color: #334155 !important;
+}
 
 
 

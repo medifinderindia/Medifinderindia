@@ -50,7 +50,7 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-regular-400.woff2">
     <!-- stylesheets load without blocking first paint; the boot loader covers the page until the 2 big ones are applied -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
-    <link rel="stylesheet" href="user.min.css?v=60096436" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
+    <link rel="stylesheet" href="user.min.css?v=ea3dfb7e" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
     <link rel="stylesheet" href="offer.css?v=a3c74411" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sacramento&display=swap">
     <link rel="stylesheet" href="campaign-page.css?v=c3ef751b">
@@ -1196,6 +1196,8 @@
             </div>
         </div>
 
+        <div id="cart-aov-box" class="mf-aov-box" style="display:none;"></div>
+
         <div class="checkout-card">
 
             <div class="verification-box" id="cart-patient-box">
@@ -1363,29 +1365,13 @@
         <div class="flipkart-success-container">
             <div class="flipkart-confetti" id="confettiCanvas"></div>
             <div class="flipkart-success-card">
-                <div class="truck-delivery-anim">
-                    <div class="truck-road"></div>
-                    <div class="truck-parcel-box"><i class="fa-solid fa-box"></i></div>
-                    <div class="truck-wrap">
-                        <svg class="truck-svg" viewBox="0 0 120 60" xmlns="http://www.w3.org/2000/svg" width="120" height="60">
-                            <rect x="4" y="18" width="60" height="28" rx="3" fill="#D6334A"/>
-                            <rect x="64" y="26" width="30" height="20" rx="2" fill="#c4c4c4"/>
-                            <rect x="70" y="30" width="16" height="10" fill="#aee1f9"/>
-                            <circle cx="24" cy="48" r="7" fill="#222"/>
-                            <circle cx="80" cy="48" r="7" fill="#222"/>
-                            <circle cx="24" cy="48" r="3" fill="#666"/>
-                            <circle cx="80" cy="48" r="3" fill="#666"/>
-                            <rect class="truck-door" x="4" y="18" width="10" height="28" fill="#a80000"/>
-                        </svg>
-                    </div>
-                    <div class="flipkart-checkmark-circle post-truck-checkmark">
-                        <svg class="flipkart-checkmark-svg" viewBox="0 0 52 52">
-                            <circle class="flipkart-checkmark-circle-bg" cx="26" cy="26" r="25" fill="none"/>
-                            <path class="flipkart-checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
-                        </svg>
-                    </div>
+                <div class="flipkart-checkmark-circle mf-confirm-tick">
+                    <svg class="flipkart-checkmark-svg" viewBox="0 0 52 52">
+                        <circle class="flipkart-checkmark-circle-bg" cx="26" cy="26" r="25" fill="none"/>
+                        <path class="flipkart-checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+                    </svg>
                 </div>
-                <h2 class="flipkart-success-title">Order Placed!</h2>
+                <h2 class="flipkart-success-title">Order Confirmed!</h2>
                 <p class="flipkart-success-subtitle">Your medicines are being prepared</p>
                 <div class="flipkart-order-info-card">
                     <div class="flipkart-order-row">
@@ -1406,10 +1392,24 @@
                     <p class="flipkart-otp-code" id="success-otp-code">123456</p>
                     <p class="flipkart-otp-hint">Share this code with delivery partner</p>
                 </div>
+                <div class="mf-scratch-wrap" id="mf-order-scratch-wrap">
+                    <div class="mf-scratch-head">
+                        <span><i class="fa-solid fa-gift"></i> Scratch &amp; Win</span>
+                        <small>1 Reward Card</small>
+                    </div>
+                    <div class="mf-scratch-box" id="mf-scratch-box">
+                        <div class="mf-scratch-reward" id="mf-scratch-reward">
+                            <i class="fa-regular fa-face-smile-wink"></i>
+                            <b>Better luck next time!</b>
+                            <span>Thank you for ordering with MediFinder India</span>
+                        </div>
+                        <canvas class="mf-scratch-canvas" id="mf-scratch-canvas"></canvas>
+                    </div>
+                </div>
                 <button class="flipkart-track-btn" id="go-to-orders-after-success">
                     <i class="fas fa-route"></i> Track Order
                 </button>
-                <button class="flipkart-home-btn" onclick="navigateTo('home')">
+                <button class="flipkart-home-btn" onclick="navigateTo('home'); document.getElementById('success-animation-modal').style.display='none';">
                     <i class="fas fa-home"></i> Continue Shopping
                 </button>
             </div>
@@ -2756,7 +2756,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=620c7e39" defer></script>
-    <script src="user.js?v=93a2202f" defer></script>
+    <script src="user.js?v=4ed7d41f" defer></script>
     <script src="cart-merchant-guard.js?v=20261216-singlemerchant" defer></script>
 <script src="offer.js?v=2fa54b02" defer></script>
 <script src="campaign-page.js?v=348ecb95" defer></script>
