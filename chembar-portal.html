@@ -200,11 +200,9 @@ async function pKyc(id){
   const locked=kycStatus==="verified";
   const canSubmit=["draft","rejected","resubmission_required"].includes(kycStatus);
   const {data:partner,error:partnerError}=await sb.from("chamber_partner_profiles").select("id,kyc_status").eq("user_id",me.id).maybeSingle();if(partnerError)throw partnerError;
-  const {data:authRows,error:authVerifyError}=await sb.rpc("get_chamber_auth_verification");if(authVerifyError)throw authVerifyError;const authVerify=Array.isArray(authRows)?(authRows[0]||{}):(authRows||{});
   $("#view").innerHTML=head(id,"Secure identity and chamber document verification.")+
     `<div class="card"><div class="qa" style="justify-content:space-between;align-items:center"><div><b>Chamber KYC status</b><p class="section-note" style="margin:4px 0 0">Admin reviews uploaded documents.</p></div>${badge(kycStatus)}</div>
     ${locked?`<div class="alert-info">Your KYC is verified and locked. You do not need to submit it again. For any correction, contact Admin; verified information cannot be edited directly.</div>`:`<div class="alert-info">Upload clear original documents. Files are stored in a private bucket and are not publicly accessible. Maximum 10 MB per file. JPG, PNG, WEBP or PDF.</div>`}</div>
-    ${ch? `<div class="card" style="margin-top:14px"><h2>Contact verification</h2><div class="doc-row"><span>Email verification</span>${badge(authVerify.email_verified?"verified":"pending")}</div><div class="doc-row"><span>Phone verification</span>${badge(authVerify.phone_verified?"verified":"pending")}</div>${!authVerify.phone_verified?`<form id="chamberPhoneOtpForm" class="form" style="margin-top:12px"><label class="f"><span>Registered chamber phone</span><input name="phone" value="${esc(ch.phone||"")}" readonly></label><button class="btn" type="button" id="sendChamberPhoneOtp">Send phone OTP</button><div id="chamberPhoneOtpEntry" style="display:none"><label class="f"><span>6-digit OTP</span><input name="otp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code"></label><button class="btn p" type="submit">Verify phone number</button></div></form>`:`<p class="section-note" style="margin-top:8px">Your chamber phone number is verified.</p>`}</div>` : ""}
     ${!partner&&!locked?`<div class="card" style="margin-top:14px"><h2>Owner / Manager Identity Details</h2><p class="section-note">Enter only the last four characters of the ID number here. Upload the document image separately below. Do not enter a full Aadhaar number.</p><form class="form" id="partnerProfileForm">${fld("legal_name","Owner / Manager legal name","text",1)}${sel("identity_document_type","Identity document",[["masked_aadhaar","Masked Aadhaar"],["digilocker_aadhaar","DigiLocker Aadhaar"],["pan_card","PAN Card"],["voter_id","Voter ID"],["passport","Passport"],["driving_licence","Driving Licence"]],1)}${fld("identity_last4","Last 4 characters of document number","text",1,`maxlength="4" pattern="[0-9A-Za-z]{4}"`)}<label class="f"><span><input type="checkbox" name="consent_personal_data" required> I consent to secure processing of my KYC documents.</span></label><label class="f"><span><input type="checkbox" name="terms_accepted" required> I accept the Chamber Partner Terms and Privacy Policy.</span></label><button class="btn p" type="submit">Save identity details</button></form></div>`:""}
     <div class="card" style="margin-top:14px"><h2>Identity & Supporting Documents</h2><p class="section-note">Select the correct document type for each upload.</p>
     <form id="kycUpload" class="form">
@@ -221,24 +219,6 @@ async function pKyc(id){
   if(error)throw error;
   const docs=data||[];
   $("#dl").innerHTML=docs.length?docs.map(d=>`<div class="doc-row"><div style="min-width:0"><b>${esc(String(d.document_type).replace(/_/g," "))}</b><div class="section-note" style="margin:3px 0">${esc(d.original_file_name||"Uploaded file")} · ${new Date(d.created_at).toLocaleDateString("en-IN")}</div>${badge(d.verification_status)}${d.reviewer_notes?`<div class="section-note" style="margin:5px 0 0">Admin: ${esc(d.reviewer_notes)}</div>`:""}</div><button class="btn" type="button" data-doc-open="${esc(d.storage_path)}">View</button></div>`).join(""):empty("file-up","No documents uploaded yet.");
-  const sendChamberPhoneOtp=$("#sendChamberPhoneOtp");
-  if(sendChamberPhoneOtp)sendChamberPhoneOtp.onclick=async()=>{
-    const phone=String(ch?.phone||"").replace(/\D/g,"").slice(-10);
-    if(!/^[6-9]\d{9}$/.test(phone)){toast("Enter a valid 10-digit chamber phone number first.");return}
-    sendChamberPhoneOtp.disabled=true;sendChamberPhoneOtp.textContent="Sending OTP...";
-    const {error}=await sb.auth.updateUser({phone:"+91"+phone});
-    if(error){toast(error.message||"Could not send phone OTP.");sendChamberPhoneOtp.disabled=false;sendChamberPhoneOtp.textContent="Send phone OTP";return}
-    $("#chamberPhoneOtpEntry").style.display="block";sendChamberPhoneOtp.textContent="OTP sent";
-  };
-  const chamberPhoneOtpForm=$("#chamberPhoneOtpForm");
-  if(chamberPhoneOtpForm)chamberPhoneOtpForm.onsubmit=async e=>{
-    e.preventDefault();const phone=String(ch?.phone||"").replace(/\D/g,"").slice(-10),token=String(chamberPhoneOtpForm.elements.otp.value||"").trim();
-    if(!/^\d{6}$/.test(token)){toast("Enter the 6-digit OTP.");return}
-    const button=chamberPhoneOtpForm.querySelector('[type="submit"]');button.disabled=true;button.textContent="Verifying...";
-    const {error}=await sb.auth.verifyOtp({phone:"+91"+phone,token,type:"phone_change"});
-    if(error){toast(error.message||"Phone verification failed.");button.disabled=false;button.textContent="Verify phone number";return}
-    toast("Chamber phone verified successfully.");await init();route();
-  };
   const profileForm=$("#partnerProfileForm");
   if(profileForm)profileForm.onsubmit=e=>submitForm(e,async v=>{
     const now=new Date().toISOString();
