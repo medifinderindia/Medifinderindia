@@ -228,7 +228,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
 .divider{display:flex;align-items:center;gap:12px;margin:calc(var(--g)*1.2) 0 var(--g);font-size:13px;font-weight:600;color:#31487f}
 .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
 .social-group{display:flex;gap:10px;margin:0}
-.social-group .btn-social.alt{display:none}
+.social-group .btn-social.alt{display:flex}
 .btn-social{
     flex:1 1 0;min-width:0;height:max(40px,calc(var(--fh) - 2px));display:flex;align-items:center;justify-content:center;gap:6px;
     border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--navy);
@@ -249,6 +249,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
 .policy-role{display:none}
 .card:has(input[name="signup-role"][value="merchant"]:checked) .policy-role,
 .card:has(input[name="signup-role"][value="delivery"]:checked) .policy-role,
+.card:has(input[name="signup-role"][value="chamber_provider"]:checked) .policy-role,
 .card:has(#signup-role-service:checked) .policy-role{display:inline}
 
 /* phone OTP sheet (bottom sheet on mobile, centred dialog on desktop) */
@@ -500,6 +501,10 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
                     <input type="radio" name="login-role" value="delivery">
                     <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg><b>Delivery</b><small>(Delivery Partner)</small></div>
                 </label>
+                <label class="role-card">
+                    <input type="radio" name="login-role" value="chamber_provider">
+                    <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-steth"/></svg><b>Chamber Provider</b><small>(Doctor / Chamber)</small></div>
+                </label>
             </div>
             <input type="radio" name="login-role" value="service" id="login-role-service" style="display:none">
             <div class="ems-active-badge" id="login-ems-badge" style="display:none;">
@@ -625,6 +630,10 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
                 <input type="radio" name="signup-role" value="delivery">
                 <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg><b>Delivery</b><small>(Delivery Partner)</small></div>
             </label>
+                <label class="role-card">
+                    <input type="radio" name="signup-role" value="chamber_provider">
+                    <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-steth"/></svg><b>Chamber Provider</b><small>(Doctor / Chamber)</small></div>
+                </label>
         </div>
         <input type="radio" name="signup-role" value="service" id="signup-role-service" style="display:none">
         <div class="ems-active-badge" id="signup-ems-badge" style="display:none;">
@@ -1105,6 +1114,23 @@ function toggleMfPassword(inputId, btn){
 }
 </script>
 <script>
+<script>
+(function mfChamberProviderPreselect(){
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('next') !== 'chembar-portal.html') return;
+    const apply = () => {
+        ['login-role','signup-role'].forEach(name => {
+            const radio = document.querySelector('input[name="' + name + '"][value="chamber_provider"]');
+            if (radio) radio.checked = true;
+        });
+        try { localStorage.setItem('selected_role', 'chamber_provider'); } catch (e) {}
+        if (typeof showView === 'function') showView(params.get('panel') === 'signup' ? 'signup' : 'login');
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply, {once:true});
+    else apply();
+})();
+</script>
+
 function mfApplyPartnerParam(){
     var type = window._mfPartnerParam || '';
     if (!type) return;
