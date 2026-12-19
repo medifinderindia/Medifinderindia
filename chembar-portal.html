@@ -115,7 +115,7 @@ const NAV=[["",[["overview","Overview","layout-dashboard"]]],
 ["Doctors",[["doctors","All Doctors","stethoscope"],["add-doctor","Add Doctor","user-plus"],["schedules","Schedules","calendar-days"]]],
 ["Operations",[["appointments","Appointments","clipboard-list"],["queue","Live Token Queue","ticket"],["patients","Patients","users"]]],
 ["Business",[["payments","Payments & Collection","indian-rupee"],["campaigns","Campaigns","megaphone"],["reports","Reports & Analytics","bar-chart-3"]]],
-["Team & Settings",[["staff","Staff & Permissions","user-cog"],["notifications","Notifications","bell"],["settings","Settings","settings"],["help","Help & Support","life-buoy"],["logout","Logout","log-out"]]]];
+["Team & Settings",[["staff","Staff & Permissions","user-cog"],["notifications","Notifications","bell"],["settings","Settings","settings"],["help","Help & Support","life-buoy"]]]];
 const titleOf=id=>NAV.flatMap(g=>g[1]).find(n=>n[0]===id)?.[1]||id;
 const head=(id,sub)=>`<div class="crumb">Dashboard / ${esc(titleOf(id))}</div><h1>${esc(titleOf(id))}</h1><p class="sub">${esc(sub||"")}</p>`;
 const skel=n=>Array.from({length:n},()=>'<div class="sk" style="margin:10px 0"></div>').join("");
@@ -131,7 +131,7 @@ async function submitForm(e,fn){e.preventDefault();const b=e.target.querySelecto
 const log=async()=>{};
 async function init(){
  const {data:{user}}=await sb.auth.getUser();me=user;
- if(!user){$("#hKyc").textContent="Signed out";return}
+ if(!user){location.replace("auth.html?panel=login&next=chembar-portal.html");return}
  const [c,p]=await Promise.all([sb.from("chambers").select("*").eq("owner_user_id",user.id).limit(1).maybeSingle(),sb.from("chamber_partner_profiles").select("kyc_status").eq("user_id",user.id).maybeSingle()]);
  ch=c.data;kycStatus=p.data?.kyc_status||(ch?.admin_verified?"verified":"required");
  $("#hName").textContent=ch?.chamber_name||"Chamber";$("#hKyc").textContent=kycStatus.replace(/_/g," ");$("#hKyc").className="badge "+sc(kycStatus);
@@ -142,9 +142,8 @@ async function route(){
  const id=location.hash.slice(1)||"overview";$("#view").classList.remove("page-enter");void $("#view").offsetWidth;$("#view").classList.add("page-enter");
  document.querySelectorAll("[data-go]").forEach(e=>e.classList.toggle("on",e.dataset.go===id&&(e.classList.contains("nav")||e.closest(".bottom"))));
  $("#side").classList.remove("open");
- if(id==="logout"){try{await sb.auth.signOut()}finally{location.replace("home.html")}return}
  if(id==="more"){$("#side").classList.add("open");return}
- if(!me){$("#view").innerHTML=head(id)+`<div class="card">${empty("log-in","Please sign in to open your chamber workspace.")}<p style="text-align:center"><a class="btn p" href="auth.html?panel=login&amp;next=chembar-portal.html">Sign in</a></p></div>`;return icons()}
+ if(!me){location.replace("auth.html?panel=login&next=chembar-portal.html");return}
  const P={overview,chamber:pChamber,kyc:pKyc,location:pLoc,doctors:pDoctors,"add-doctor":pAddDoc,schedules:pSched,appointments:pAppt,queue:pQueue,patients:pPat,payments:pPay,campaigns:pCampaigns,reports:pRep,staff:pStaff,notifications:pNotifications,settings:pSet,help:pHelp};
  try{await (P[id]||overview)(id)}catch(e){$("#view").innerHTML=head(id)+`<div class="card">${errBox(e.message)}</div>`}
  icons();
