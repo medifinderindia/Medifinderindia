@@ -2281,9 +2281,15 @@ const Actions = {
     if(!isSuperAdmin()){ toast("Only the Super Admin can send invites","danger"); return; }
     const a=DATA.admins.find(x=>String(x.id)===String(el.dataset.id)); if(!a) return;
     if(isOwnerEmail(a.email)){ toast("The owner admin is protected","danger"); return; }
-    const r=await sendAdminLoginLink(a.email);
-    if(r.error){ toast("Could not send: "+r.error.message,"danger"); return; }
-    await logAdminAction(`Resent login link to ${a.email}`); toast("Login link sent to "+a.email);
+    const { data: invite, error } = await supabase.functions.invoke("admin-invite", {
+      body: { action:"resend", email:a.email }
+    });
+    if(error || !invite?.ok){
+      toast("Could not resend invitation: "+(invite?.error || error?.message || "Unknown error"),"danger"); return;
+    }
+    await loadAdminsFromDB();
+    await logAdminAction(`Resent admin invitation link to ${a.email}`);
+    render(); toast("Fresh admin invitation link sent to "+a.email);
   },
   "admin-suspend":  (el)=> adminManage(el.dataset.id, "suspended"),
   "admin-block":    (el)=> adminManage(el.dataset.id, "blocked"),
