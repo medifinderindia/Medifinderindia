@@ -5384,6 +5384,45 @@ function playOrderSuccessSound() {
     } catch (e) {}
 }
 
+function showOrderProcessingOverlay(title, sub) {
+    const ov = document.getElementById('mf-order-processing-overlay');
+    if (!ov) return;
+    ov.classList.remove('is-confirmed');
+    const tEl = document.getElementById('mf-fk-title');
+    const sEl = document.getElementById('mf-fk-sub');
+    if (tEl) tEl.textContent = title || 'Placing your order...';
+    if (sEl) sEl.textContent = sub || 'Confirming stock & pharmacy availability';
+    const tickPath = ov.querySelector('.mf-fk-tick path');
+    if (tickPath) {
+        tickPath.style.animation = 'none';
+        void tickPath.offsetHeight;
+        tickPath.style.animation = '';
+    }
+    ov.style.display = 'flex';
+}
+
+function hideOrderProcessingOverlay() {
+    const ov = document.getElementById('mf-order-processing-overlay');
+    if (!ov) return;
+    ov.classList.remove('is-confirmed');
+    ov.style.display = 'none';
+}
+
+function confirmOrderProcessingOverlay(onDone) {
+    const ov = document.getElementById('mf-order-processing-overlay');
+    if (!ov) { if (typeof onDone === 'function') onDone(); return; }
+    ov.style.display = 'flex';
+    const tEl = document.getElementById('mf-fk-title');
+    const sEl = document.getElementById('mf-fk-sub');
+    if (tEl) tEl.textContent = 'Order Confirmed!';
+    if (sEl) sEl.textContent = 'Preparing your medicines';
+    ov.classList.add('is-confirmed');
+    setTimeout(() => {
+        hideOrderProcessingOverlay();
+        if (typeof onDone === 'function') onDone();
+    }, 950);
+}
+
 function initOrderScratchCard() {
     const wrap = document.getElementById('mf-order-scratch-wrap');
     const box = document.getElementById('mf-scratch-box');
@@ -6323,10 +6362,13 @@ async function mfFinishFamGatewayOrder(orderId, draftId, provider) {
             if (idEl) idEl.textContent = orderId;
             if (payEl) payEl.textContent = (provider || "FamGateway") + " UPI — Verified";
             if (otpBox) otpBox.style.display = "none";
-            successModal.style.display = "flex";
-            setTimeout(() => successModal.classList.add("modal-revealed"), 50);
             playOrderSuccessSound();
-            setTimeout(initOrderScratchCard, 120);
+            confirmOrderProcessingOverlay(() => {
+                successModal.style.display = "flex";
+                setTimeout(() => successModal.classList.add("modal-revealed"), 50);
+                createConfetti();
+                setTimeout(initOrderScratchCard, 120);
+            });
         } else {
             showToast("Payment verified. Your order " + orderId + " is confirmed.", "success");
         }
@@ -6387,14 +6429,15 @@ async function processFinalOrderPayloadInternal() {
         showToast("Please enter your delivery address first!", "error");
         return;
     }
-    if (selectedDeliverySpeed === "manual") {
-        await refreshNimbusPostQuoteAndBill(false);
-    }
-
     const unverifiedRxItem = currentCart.find(item => (item.isRx === true || item.isRx === 'true') && !item.rxVerified);
     if (unverifiedRxItem) {
         showToast(`Order blocked! Upload prescription for "${unverifiedRxItem.name}" first.`, "error");
         return;
+    }
+
+    showOrderProcessingOverlay('Placing your order...', 'Confirming stock & pharmacy availability');
+    if (selectedDeliverySpeed === "manual") {
+        await refreshNimbusPostQuoteAndBill(false);
     }
 
     if (selectedDeliverySpeed !== 'manual') {
@@ -6815,12 +6858,15 @@ async function processFinalOrderPayloadInternal() {
             // Standard = courier delivery -> no OTP is shared with the customer
             const __otpBox = document.getElementById('success-otp-box');
             if (__otpBox) __otpBox.style.display = __isCourierOrder ? 'none' : '';
-            successModal.style.display = 'flex';
-            setTimeout(function(){ successModal.classList.add('modal-revealed'); }, 50);
-            createConfetti();
+            window.__mfKeepProcessingForConfirm = true;
             playOrderSuccessSound();
-            setTimeout(initOrderScratchCard, 120);
             clearTimeout(window.__successModalAutoCloseTimer);
+            confirmOrderProcessingOverlay(function () {
+                successModal.style.display = 'flex';
+                setTimeout(function(){ successModal.classList.add('modal-revealed'); }, 50);
+                createConfetti();
+                setTimeout(initOrderScratchCard, 120);
+            });
         } else {
             showToast(selectedDeliverySpeed === 'manual' ? 'Order placed!' : `Order placed! Delivery Code: ${secureDeliveryOTP}`, "success");
         }
@@ -6871,10 +6917,13 @@ async function processFinalOrderPayload() {
         return;
     }
     __mfOrderSubmitInFlight = true;
+    window.__mfKeepProcessingForConfirm = false;
     try {
         return await processFinalOrderPayloadInternal();
     } finally {
         __mfOrderSubmitInFlight = false;
+        if (!window.__mfKeepProcessingForConfirm) hideOrderProcessingOverlay();
+        window.__mfKeepProcessingForConfirm = false;
     }
 }
 
