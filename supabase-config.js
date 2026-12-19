@@ -234,10 +234,11 @@ function mfCanonicalEmail(email) {
 }
 async function getRegisteredRole(email, phone) {
     try {
-        const { data, error } = await supabaseClient.rpc('get_registered_role', {
+        const { data, error } = await withTimeout(supabaseClient.rpc('get_registered_role', {
             p_email: mfCanonicalEmail(email),
             p_phone: phone ? formatPhoneToE164(phone) : ''
-        });
+        }), 8000);
+        if (error) return null;
         if (error) return null;
         return data || null;
     } catch (e) { return null; }
@@ -1041,7 +1042,14 @@ if (loginForm) {
         const email = document.getElementById('login-email').value;
         const password = document.getElementById('login-password').value;
         const roleChecked = document.querySelector('input[name="login-role"]:checked');
-        const role = roleChecked ? roleChecked.value : 'user';
+        const requestedPartnerRole = new URLSearchParams(window.location.search).get('partner');
+        const role = requestedPartnerRole === 'chamber_provider' ? 'chamber_provider' : (roleChecked ? roleChecked.value : 'user');
+        if (requestedPartnerRole === 'chamber_provider') {
+            const chamberRoleInput = document.getElementById('login-role-chamber');
+            if (chamberRoleInput) chamberRoleInput.checked = true;
+            localStorage.setItem('selected_role', 'chamber_provider');
+            mfSyncAuthPolicy('chamber_provider');
+        }
 
         if (email === "medifinderindia@gmail.com") {
             showToast("Login Failed: Admin access is restricted. Use the Admin Panel.", "error");
