@@ -245,24 +245,27 @@ async function getRegisteredRole(email, phone) {
 
 const roleRadioButtons = document.querySelectorAll('input[name="signup-role"]');
 const dynamicPolicyLink = document.getElementById('dynamic-policy-link');
+const loginPolicyLink = document.getElementById('login-dynamic-policy-link');
+const loginPolicyRole = document.getElementById('login-policy-role');
 
-if (roleRadioButtons && dynamicPolicyLink) {
-    roleRadioButtons.forEach(radio => {
-        radio.addEventListener('change', (e) => {
-            const selectedRole = e.target.value;
-            if (selectedRole === 'merchant') {
-                dynamicPolicyLink.textContent = "Merchant Policy";
-                dynamicPolicyLink.href = "info.html#terms";
-            } else if (selectedRole === 'delivery') {
-                dynamicPolicyLink.textContent = "Delivery Partner Policy";
-                dynamicPolicyLink.href = "info.html#terms";
-            } else {
-                dynamicPolicyLink.textContent = "User Policy";
-                dynamicPolicyLink.href = "info.html#terms";
-            }
-        });
-    });
+function mfPolicyLabel(role) {
+    if (role === 'merchant') return 'Merchant Policy';
+    if (role === 'delivery') return 'Delivery Partner Policy';
+    if (role === 'chamber_provider') return 'Chamber Provider Policy';
+    if (role === 'service') return 'Healthcare Partner Policy';
+    return 'User Policy';
 }
+function mfSyncAuthPolicy(role) {
+    const label = mfPolicyLabel(role);
+    if (dynamicPolicyLink) dynamicPolicyLink.textContent = label;
+    if (loginPolicyLink) loginPolicyLink.textContent = label;
+    if (loginPolicyRole) loginPolicyRole.textContent = role === 'chamber_provider' ? 'Chamber Provider' : role === 'service' ? 'Healthcare Partner' : role.charAt(0).toUpperCase() + role.slice(1);
+}
+if (roleRadioButtons) roleRadioButtons.forEach(radio => radio.addEventListener('change', e => mfSyncAuthPolicy(e.target.value)));
+document.querySelectorAll('input[name="login-role"]').forEach(radio => radio.addEventListener('change', e => mfSyncAuthPolicy(e.target.value)));
+try {
+    if (new URLSearchParams(window.location.search).get('partner') === 'chamber_provider') mfSyncAuthPolicy('chamber_provider');
+} catch (e) {}
 
 // Helper Function: পলিসি টিক চেক করার জন্য
 function checkPolicyAgreement() {
