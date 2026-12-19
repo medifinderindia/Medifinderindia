@@ -724,7 +724,7 @@ console.log("marchent.js v15 loaded");
       identity: { idType: r.id_proof_type || 'Aadhaar', idNumber: r.id_proof_number || '', doc: r.id_proof_img || '', status: normalizeKyc(r) },
       bank: { accountHolder: r.bank_account_holder || r.owner_name || '', accountNumber: r.bank_no || '', ifsc: r.ifsc_code || '', upi: r.upi_id || '', doc: r.bank_image || '', status: r.bank_status || 'unverified' },
       codEnabled: r.cod_available !== false,
-      kyc: { status: normalizeKyc(r), submittedOn: r.kyc_submitted_at, verifiedOn: verifiedOn || null, rejectionReason: r.kyc_rejection_reason || '' }
+      kyc: { status: normalizeKyc(r), submittedOn: r.kyc_submitted_at, verifiedOn: verifiedOn || null, rejectionReason: r.kyc_rejection_reason || '', correction: (() => { try { const v = JSON.parse(String(r.kyc_rejection_reason || '')); return v && v.type === 'merchant_kyc_correction' ? v : null; } catch (_) { return null; } })() }
     };
   }
 
@@ -5310,8 +5310,9 @@ console.log("marchent.js v15 loaded");
       kycCard = `<div class="card kyc-card">
         <div class="kyc-progress-head"><h3>KYC Verification</h3><span class="kyc-progress-pct">${pct}%</span></div>
         <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:var(--red-500)"></div></div>
-        <div class="rejection-note" style="margin-top:12px"><strong>Reason for rejection:</strong> ${esc(m.kyc.rejectionReason || 'Please review and resubmit your documents.')}</div>
-        <button class="btn btn-primary" data-route="kyc-wizard">Fix &amp; resubmit</button>
+        <div class="rejection-note" style="margin-top:12px"><strong>${m.kyc.correction ? 'Correction requested:' : 'Reason for rejection:'}</strong> ${esc(m.kyc.correction ? (m.kyc.correction.note || 'Please update the highlighted fields and documents.') : (m.kyc.rejectionReason || 'Please review and resubmit your documents.'))}</div>
+        ${m.kyc.correction && m.kyc.correction.fields && m.kyc.correction.fields.length ? `<p style="font-size:12px;color:var(--red-600);margin:8px 0">Please check: ${esc(m.kyc.correction.fields.join(', '))}</p>` : ''}
+        <button class="btn btn-primary" data-route="kyc-wizard">Update KYC &amp; resubmit</button>
       </div>`;
     } else if (m.kyc.status !== 'verified') {
       kycCard = `<div class="card kyc-card">
@@ -5657,7 +5658,10 @@ console.log("marchent.js v15 loaded");
       <div class="wizard-steps">${WIZARD_STEPS.map((s, i) => `<div class="wizard-step-dot${i < step ? ' done' : i === step ? ' current' : ''}"></div>`).join('')}</div>
       <span class="wizard-step-label">${step + 1} / ${WIZARD_STEPS.length}</span>
     </div>
-    <div class="card wizard-card" id="wizardBody">${renderWizardStepBody(step, d)}</div>`;
+    <div class="card wizard-card" id="wizardBody">
+      ${state.merchant && state.merchant.kyc && state.merchant.kyc.correction ? `<div class="rejection-note" style="margin:0 0 14px"><strong>Admin requested corrections</strong><p style="margin:5px 0 0">${esc(state.merchant.kyc.correction.note || 'Please update the requested information and documents.')}</p></div>` : ''}
+      <style>#wizardForm .field:has(input:required:invalid),#wizardForm .field:has(select:required:invalid),#wizardForm .field:has(textarea:required:invalid){border-left:3px solid var(--red-600);padding-left:9px}#wizardForm input:required:invalid,#wizardForm select:required:invalid,#wizardForm textarea:required:invalid{border-color:var(--red-600)!important;box-shadow:0 0 0 1px rgba(225,6,0,.08)}</style>
+      ${renderWizardStepBody(step, d)}</div>`;
   }
 
   const fileHint = (doc, kind) => state.wizard.files[kind] ? `<span class="field-hint">Selected: ${esc(state.wizard.files[kind].name)}</span>` : (doc ? `<span class="field-hint">Already uploaded — choose a file only to replace it.</span>` : '');
