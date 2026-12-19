@@ -14,7 +14,7 @@ let alarmsData = JSON.parse(localStorage.getItem('medi_alarms')) || [];
 let systemNotifications = [];
 let savedAddresses = []; // Flipkart-style multi-address book, loaded from user_addresses table
 function mfRestoreBuyNowCart(){if(!__mfBuyNowCheckout){localStorage.removeItem("mf_buy_now_checkout");return}currentCart=Array.isArray(__mfBuyNowCheckout.originalCart)?__mfBuyNowCheckout.originalCart:[];localStorage.setItem("medi_cart",JSON.stringify(currentCart));localStorage.removeItem("mf_buy_now_checkout");__mfBuyNowCheckout=null;updateCartNavBadge()}
-function mfCompleteCheckoutCart(){if(__mfBuyNowCheckout)mfRestoreBuyNowCart();else{currentCart=[];localStorage.setItem("medi_cart","[]");localStorage.removeItem("mf_buy_now_checkout");mfSyncCartToServer([])}renderCartPage();updateCartNavBadge()}
+function mfCompleteCheckoutCart(){if(__mfBuyNowCheckout)mfRestoreBuyNowCart();else{currentCart=[];localStorage.setItem("medi_cart","[]");localStorage.removeItem("mf_buy_now_checkout");mfSyncCartToServer([])}if(typeof window.mfSetCartCheckoutStep==="function")window.mfSetCartCheckoutStep(0);renderCartPage();updateCartNavBadge()}
 
 
 let currentUserEmail = '';
@@ -4697,27 +4697,50 @@ function setupCartPageModules() {
         });
     }
 
+    function closeOrderSuccessModal() {
+        clearTimeout(window.__successModalAutoCloseTimer);
+        const sm = document.getElementById('success-animation-modal');
+        if (sm) {
+            sm.classList.remove('modal-revealed');
+            sm.style.display = 'none';
+            sm.querySelectorAll('.flipkart-checkmark-circle, .flipkart-checkmark-circle-bg, .flipkart-checkmark-check, .flipkart-success-card').forEach(el => {
+                el.style.animation = 'none';
+                void el.offsetHeight;
+                el.style.animation = '';
+            });
+        }
+        const pm = document.getElementById('payment-pending-modal');
+        if (pm) {
+            pm.classList.remove('modal-revealed');
+            pm.style.display = 'none';
+        }
+        const sc = document.getElementById('mf-scratch-canvas');
+        if (sc) sc.classList.remove('is-revealed');
+    }
+    window.closeOrderSuccessModal = closeOrderSuccessModal;
+
     const goOrdersBtn = document.getElementById('go-to-orders-after-success');
-    if (goOrdersBtn) goOrdersBtn.onclick = () => navigateTo('order');
+    if (goOrdersBtn) goOrdersBtn.onclick = () => { closeOrderSuccessModal(); navigateTo('order'); };
 
     const goOrdersAfterPendingBtn = document.getElementById('go-to-orders-after-payment-pending');
-    if (goOrdersAfterPendingBtn) goOrdersAfterPendingBtn.onclick = () => navigateTo('order');
+    if (goOrdersAfterPendingBtn) goOrdersAfterPendingBtn.onclick = () => { closeOrderSuccessModal(); navigateTo('order'); };
 
     const paymentPendingModal = document.getElementById('payment-pending-modal');
     if (paymentPendingModal) {
         paymentPendingModal.addEventListener('click', (e) => {
-            if (e.target === paymentPendingModal) paymentPendingModal.style.display = 'none';
+            if (e.target === paymentPendingModal) closeOrderSuccessModal();
         });
     }
 
     const successModal = document.getElementById('success-animation-modal');
     if (successModal) {
         successModal.addEventListener('click', (e) => {
-            if (e.target === successModal) {
-                successModal.classList.remove('modal-revealed');
-                setTimeout(() => { successModal.style.display = 'none'; }, 300);
-            }
+            if (e.target === successModal) closeOrderSuccessModal();
         });
+    }
+    if (!window.__mfSuccessModalPageGuard) {
+        window.__mfSuccessModalPageGuard = true;
+        window.addEventListener('mf:page-enter', closeOrderSuccessModal);
     }
 }
 
