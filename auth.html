@@ -573,7 +573,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
 
     <div class="foot-links">
         <p class="switch">Don't have an account? <a href="#" onclick="showView('signup');return false;">Create Account</a></p>
-        <p class="legal">By continuing, you agree to our <a href="info.html#terms" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> and <a href="info.html#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
+        <p class="legal">By continuing as <span id="login-policy-role">User</span>, you agree to our <a id="login-dynamic-policy-link" href="info.html#terms" target="_blank" rel="noopener noreferrer">User Policy</a>, <a href="info.html#terms" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> and <a href="info.html#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
     </div>
 
   </div>
@@ -1157,6 +1157,7 @@ function mfApplyPartnerParam(){
     // the real chamber_provider role for Supabase auth and role-based routing.
     if (type === 'chamber_provider') {
         openChamberProviderAuth('login');
+        try { localStorage.setItem('selected_role', 'chamber_provider'); } catch (e) {}
         return;
     }
 
