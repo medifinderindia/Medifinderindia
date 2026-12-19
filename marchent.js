@@ -2238,7 +2238,7 @@ console.log("marchent.js v15 loaded");
     <div class="card alert-card-warn">
       <b>${hasKycCorrection ? 'Admin requested KYC corrections' : 'Your products are hidden from customers'}</b>
       <p class="cell-muted" style="font-size:13px;margin:4px 0 10px">${hasKycCorrection ? 'Please open KYC Verification, update the fields or documents requested by Admin, and submit again. Your existing information is kept.' : m.kyc.status === 'pending_review' ? 'Our team is verifying your documents. Your products will appear on the home page once verification is complete.' : 'Complete KYC and get verified. Until then your products do not appear on the home page.'}</p>
-      ${m.kyc.status === 'pending_review' && !hasKycCorrection ? '' : '<button class="btn btn-primary btn-sm" data-route="kyc-wizard">${hasKycCorrection ? 'Update KYC &amp; resubmit' : 'Complete KYC'}</button>'}
+      ${m.kyc.status === 'pending_review' && !hasKycCorrection ? '' : `<button class="btn btn-primary btn-sm" data-route="kyc-wizard">${hasKycCorrection ? 'Update KYC &amp; resubmit' : 'Complete KYC'}</button>`}
     </div>` : '';
     return `
     ${notVerifiedBanner}
