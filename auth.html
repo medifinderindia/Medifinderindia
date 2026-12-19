@@ -501,10 +501,6 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
                     <input type="radio" name="login-role" value="delivery">
                     <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg><b>Delivery</b><small>(Delivery Partner)</small></div>
                 </label>
-                <label class="role-card">
-                    <input type="radio" name="login-role" value="chamber_provider">
-                    <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-steth"/></svg><b>Chamber Provider</b><small>(Doctor / Chamber)</small></div>
-                </label>
             </div>
             <input type="radio" name="login-role" value="service" id="login-role-service" style="display:none">
             <div class="ems-active-badge" id="login-ems-badge" style="display:none;">
@@ -630,10 +626,6 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
                 <input type="radio" name="signup-role" value="delivery">
                 <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg><b>Delivery</b><small>(Delivery Partner)</small></div>
             </label>
-                <label class="role-card">
-                    <input type="radio" name="signup-role" value="chamber_provider">
-                    <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-steth"/></svg><b>Chamber Provider</b><small>(Doctor / Chamber)</small></div>
-                </label>
         </div>
         <input type="radio" name="signup-role" value="service" id="signup-role-service" style="display:none">
         <div class="ems-active-badge" id="signup-ems-badge" style="display:none;">
@@ -1114,22 +1106,30 @@ function toggleMfPassword(inputId, btn){
 }
 </script>
 <script>
-<script>
-(function mfChamberProviderPreselect(){
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('next') !== 'chembar-portal.html') return;
-    const apply = () => {
-        ['login-role','signup-role'].forEach(name => {
-            const radio = document.querySelector('input[name="' + name + '"][value="chamber_provider"]');
-            if (radio) radio.checked = true;
-        });
-        try { localStorage.setItem('selected_role', 'chamber_provider'); } catch (e) {}
-        if (typeof showView === 'function') showView(params.get('panel') === 'signup' ? 'signup' : 'login');
-    };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply, {once:true});
-    else apply();
-})();
-</script>
+function openChamberProviderAuth(view){
+    window.MF_EMS_LABEL = 'Chamber Provider';
+    window.MF_EMS_ROLE = 'chamber_provider';
+    try { localStorage.setItem('selected_role', 'chamber_provider'); } catch(e) {}
+    try { localStorage.removeItem('selected_service_type'); } catch(e) {}
+    ['login-role','signup-role'].forEach(function(name){
+        var radio=document.querySelector('input[name="'+name+'"][value="chamber_provider"]');
+        if(radio) radio.checked=true;
+    });
+    ['login-role-container','signup-role-container'].forEach(function(id){
+        var el=document.getElementById(id); if(el) el.style.display='none';
+    });
+    ['login-ems-badge','signup-ems-badge'].forEach(function(id){
+        var el=document.getElementById(id); if(el) el.style.display='flex';
+    });
+    ['login-ems-badge-label','signup-ems-badge-label'].forEach(function(id){
+        var el=document.getElementById(id); if(el) el.textContent='Chamber Provider';
+    });
+    var lr=document.getElementById('login-role-service');
+    var sr=document.getElementById('signup-role-service');
+    if(lr) lr.checked=false;
+    if(sr) sr.checked=false;
+    showView(view === 'signup' ? 'signup' : 'login');
+}
 
 function mfApplyPartnerParam(){
     var type = window._mfPartnerParam || '';
@@ -1148,6 +1148,13 @@ function mfApplyPartnerParam(){
         });
         try { localStorage.setItem('selected_role', type); } catch (e) {}
         showView('login');
+        return;
+    }
+
+    // Chamber Provider uses the same focused EMS-style entry, but keeps
+    // the real chamber_provider role for Supabase auth and role-based routing.
+    if (type === 'chamber_provider') {
+        openChamberProviderAuth('login');
         return;
     }
 
