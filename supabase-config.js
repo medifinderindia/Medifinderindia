@@ -140,12 +140,13 @@ let loginOtpExpiresAt = 0;
 let signupOtpExpiresAt = 0;
 
 function withTimeout(promise, ms = 20000) {
+    let timer;
     return Promise.race([
-        promise,
+        Promise.resolve(promise),
         new Promise((resolve) => {
-            setTimeout(() => resolve({ data: null, error: { message: '__TIMEOUT__' } }), ms);
+            timer = setTimeout(() => resolve({ data: null, error: { message: '__TIMEOUT__' } }), ms);
         })
-    ]);
+    ]).finally(() => clearTimeout(timer));
 }
 
 // Resets a submit button back to a clickable "Retry" state after a timeout,
@@ -238,7 +239,6 @@ async function getRegisteredRole(email, phone) {
             p_email: mfCanonicalEmail(email),
             p_phone: phone ? formatPhoneToE164(phone) : ''
         }), 8000);
-        if (error) return null;
         if (error) return null;
         return data || null;
     } catch (e) { return null; }
@@ -696,6 +696,7 @@ if (signupForm) {
         }));
 
         if (error) {
+            window._mfLoginInFlight = false;
             if (error.message === '__TIMEOUT__') {
                 showToast("Signup is taking too long. Please check your connection and tap Retry.", "error");
                 window._mfLoginInFlight = false;
@@ -1208,6 +1209,7 @@ if (loginForm) {
                     }
                 }, 500);
             } catch (e) {
+                window._mfLoginInFlight = false;
                 showToast("Login error while verifying role. Please try again.", "error");
                 if (loginBtn) {
                     loginBtn.disabled = false;
