@@ -50,7 +50,7 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-regular-400.woff2">
     <!-- stylesheets load without blocking first paint; the boot loader covers the page until the 2 big ones are applied -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
-    <link rel="stylesheet" href="user.min.css?v=20638f26" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
+    <link rel="stylesheet" href="user.min.css?v=3e1b0bf9" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
     <link rel="stylesheet" href="offer.css?v=a3c74411" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sacramento&display=swap">
     <link rel="stylesheet" href="campaign-page.css?v=c3ef751b">
@@ -1362,17 +1362,30 @@
     </div>
 
     <div id="mf-order-processing-overlay" class="mf-fk-overlay" style="display:none;" aria-live="polite">
-        <div class="mf-fk-stage">
-            <div class="mf-fk-pulse-ring"></div>
-            <div class="mf-fk-pulse-ring delay"></div>
-            <div class="mf-fk-orb">
-                <div class="mf-fk-spinner" id="mf-fk-spinner"></div>
-                <i class="fa-solid fa-bag-shopping mf-fk-bag" id="mf-fk-bag"></i>
-                <svg class="mf-fk-tick" id="mf-fk-tick" viewBox="0 0 52 52" aria-hidden="true">
-                    <path fill="none" d="M14 27.2l7.2 7.2 16.8-16.8"/>
-                </svg>
+        <div class="mf-ord-stage">
+            <div class="mf-ord-road" id="mf-ord-road">
+                <div class="mf-ord-lines"></div>
+                <div class="mf-ord-box"></div>
+                <div class="mf-ord-truck">
+                    <div class="mf-ord-door top"></div>
+                    <div class="mf-ord-door bot"></div>
+                    <div class="mf-ord-trailer"></div>
+                    <div class="mf-ord-cab">
+                        <div class="mf-ord-windshield"></div>
+                    </div>
+                    <div class="mf-ord-lights">
+                        <span class="beam top"></span>
+                        <span class="beam bot"></span>
+                    </div>
+                </div>
+                <div class="mf-ord-success">
+                    <span>Order Placed</span>
+                    <svg viewBox="0 0 16 14" aria-hidden="true">
+                        <path d="M1.5 7.5L5.8 11.8L14.5 2"/>
+                    </svg>
+                </div>
             </div>
-            <h2 class="mf-fk-title" id="mf-fk-title">Placing your order...</h2>
+            <p class="mf-fk-title" id="mf-fk-title">Placing your order...</p>
             <p class="mf-fk-sub" id="mf-fk-sub">Confirming stock &amp; pharmacy availability</p>
         </div>
     </div>
@@ -2772,7 +2785,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
     <script src="prod-utils.js?v=620c7e39" defer></script>
-    <script src="user.js?v=d73bed18" defer></script>
+    <script src="user.js?v=ff119a0d" defer></script>
     <script src="cart-merchant-guard.js?v=20261216-singlemerchant" defer></script>
 <script src="offer.js?v=2fa54b02" defer></script>
 <script src="campaign-page.js?v=348ecb95" defer></script>

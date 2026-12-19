@@ -5393,23 +5393,20 @@ function showOrderProcessingOverlay(title, sub) {
     const ov = document.getElementById('mf-order-processing-overlay');
     if (!ov) return;
     ov.classList.remove('is-confirmed');
+    ov.classList.remove('is-processing');
+    void ov.offsetHeight;
+    ov.classList.add('is-processing');
     const tEl = document.getElementById('mf-fk-title');
     const sEl = document.getElementById('mf-fk-sub');
     if (tEl) tEl.textContent = title || 'Placing your order...';
     if (sEl) sEl.textContent = sub || 'Confirming stock & pharmacy availability';
-    const tickPath = ov.querySelector('.mf-fk-tick path');
-    if (tickPath) {
-        tickPath.style.animation = 'none';
-        void tickPath.offsetHeight;
-        tickPath.style.animation = '';
-    }
     ov.style.display = 'flex';
 }
 
 function hideOrderProcessingOverlay() {
     const ov = document.getElementById('mf-order-processing-overlay');
     if (!ov) return;
-    ov.classList.remove('is-confirmed');
+    ov.classList.remove('is-confirmed', 'is-processing');
     ov.style.display = 'none';
 }
 
@@ -5417,15 +5414,17 @@ function confirmOrderProcessingOverlay(onDone) {
     const ov = document.getElementById('mf-order-processing-overlay');
     if (!ov) { if (typeof onDone === 'function') onDone(); return; }
     ov.style.display = 'flex';
+    ov.classList.remove('is-processing', 'is-confirmed');
+    void ov.offsetHeight;
     const tEl = document.getElementById('mf-fk-title');
     const sEl = document.getElementById('mf-fk-sub');
-    if (tEl) tEl.textContent = 'Order Confirmed!';
-    if (sEl) sEl.textContent = 'Preparing your medicines';
+    if (tEl) tEl.textContent = 'Order Placed!';
+    if (sEl) sEl.textContent = 'Dispatching your medicines soon';
     ov.classList.add('is-confirmed');
     setTimeout(() => {
         hideOrderProcessingOverlay();
         if (typeof onDone === 'function') onDone();
-    }, 950);
+    }, 1550);
 }
 
 function initOrderScratchCard() {

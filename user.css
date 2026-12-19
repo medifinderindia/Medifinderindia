@@ -2990,124 +2990,304 @@ header {
     opacity: 0; transition: opacity 0.3s ease; padding: 16px;
 }
 
-/* Full-screen Flipkart-style Order Processing -> Confirmed Animation */
+/* Full-screen Top-Down Delivery Truck Road-Pill Animation (Order Processing -> Order Placed) */
 .mf-fk-overlay {
     position: fixed;
     inset: 0;
     z-index: 1000000 !important;
-    background: linear-gradient(155deg, #15803d 0%, #16a34a 52%, #0d9488 100%);
-    color: #ffffff;
+    background: #e9eef8;
+    color: #1b202d;
     display: none;
     align-items: center;
     justify-content: center;
     padding: 24px;
     text-align: center;
 }
-.mf-fk-stage {
-    position: relative;
+html[data-theme="dark"] .mf-fk-overlay {
+    background: #0b1120;
+    color: #f1f5f9;
+}
+.mf-ord-stage {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    max-width: 380px;
+    gap: 18px;
     width: 100%;
+    max-width: 360px;
 }
-.mf-fk-pulse-ring {
+.mf-ord-road {
+    position: relative;
+    width: 280px;
+    height: 76px;
+    border-radius: 999px;
+    background: #1b202d;
+    overflow: hidden;
+    box-shadow: 0 18px 42px rgba(27, 32, 45, 0.24);
+    transform: translateZ(0);
+}
+html[data-theme="dark"] .mf-ord-road {
+    background: #1e293b;
+    border: 1px solid #334155;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+}
+/* Dashed road center line */
+.mf-ord-lines {
     position: absolute;
-    top: 56px;
-    width: 112px;
-    height: 112px;
-    margin-top: -56px;
-    border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, 0.45);
-    animation: mfFkPulse 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 3px;
+    transform: translateY(-50%) scaleX(0);
+    transform-origin: left center;
+    background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.9) 0 10px, transparent 10px 19px);
+    opacity: 0;
+}
+/* Parcel box */
+.mf-ord-box {
+    position: absolute;
+    left: 24px;
+    top: 50%;
+    width: 24px;
+    height: 22px;
+    margin-top: -11px;
+    border-radius: 3px;
+    background: #d8a56a;
+    border: 1px solid #b58249;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    opacity: 0;
+    z-index: 2;
+}
+.mf-ord-box::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 5px;
+    margin-top: -2.5px;
+    background: #b98245;
+}
+/* Top-down truck */
+.mf-ord-truck {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 96px;
+    height: 46px;
+    margin-top: -23px;
+    transform: translateX(74px);
+    z-index: 3;
+    will-change: transform;
+}
+.mf-ord-trailer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 64px;
+    height: 46px;
+    border-radius: 4px 2px 2px 4px;
+    background: linear-gradient(90deg, #dce3f0 0%, #f8fafc 32%, #ffffff 74%, #cbd5e1 100%);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.8), inset 0 -2px 0 rgba(15, 23, 42, 0.08);
+    z-index: 2;
+}
+/* Rear swing doors */
+.mf-ord-door {
+    position: absolute;
+    left: 1px;
+    width: 24px;
+    height: 3.5px;
+    background: #f1f5f9;
+    border-radius: 2px;
+    transform-origin: right center;
+    z-index: 1;
+}
+.mf-ord-door.top {
+    top: 1px;
+    transform: rotate(0deg);
+}
+.mf-ord-door.bot {
+    bottom: 1px;
+    transform: rotate(0deg);
+}
+/* Blue truck cab */
+.mf-ord-cab {
+    position: absolute;
+    left: 63px;
+    top: 2px;
+    width: 31px;
+    height: 42px;
+    border-radius: 3px 13px 13px 3px;
+    background: linear-gradient(135deg, #3b6ff8 0%, #214ee6 60%, #1a3dc2 100%);
+    box-shadow: inset -2px 0 6px rgba(0, 0, 0, 0.22);
+    z-index: 2;
+}
+.mf-ord-windshield {
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    bottom: 6px;
+    width: 11px;
+    border-radius: 2px 7px 7px 2px;
+    background: linear-gradient(180deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+}
+/* Headlight beams */
+.mf-ord-lights {
+    position: absolute;
+    left: 93px;
+    top: 0;
+    bottom: 0;
+    width: 44px;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1;
+}
+.mf-ord-lights .beam {
+    position: absolute;
+    left: 0;
+    width: 44px;
+    height: 18px;
+    background: linear-gradient(90deg, rgba(254, 240, 138, 0.85) 0%, rgba(250, 204, 21, 0.28) 55%, transparent 100%);
+    clip-path: polygon(0 30%, 100% 0, 100% 100%, 0 70%);
+}
+.mf-ord-lights .beam.top { top: 4px; }
+.mf-ord-lights .beam.bot { bottom: 4px; }
+
+/* Final "Order Placed ✓" text inside pill */
+.mf-ord-success {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 0.01em;
+    opacity: 0;
+    transform: translateY(8px);
+    z-index: 4;
     pointer-events: none;
 }
-.mf-fk-pulse-ring.delay {
-    animation-delay: 0.8s;
+.mf-ord-success svg {
+    width: 17px;
+    height: 15px;
 }
-@keyframes mfFkPulse {
-    0% { transform: scale(1); opacity: 0.8; }
-    100% { transform: scale(2.1); opacity: 0; }
-}
-.mf-fk-orb {
-    position: relative;
-    width: 112px;
-    height: 112px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.16);
-    border: 2px solid rgba(255, 255, 255, 0.35);
-    display: grid;
-    place-items: center;
-    margin-bottom: 22px;
-    transition: background 0.35s ease, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease;
-}
-.mf-fk-spinner {
-    position: absolute;
-    inset: -5px;
-    border-radius: 50%;
-    border: 4px solid rgba(255, 255, 255, 0.22);
-    border-top-color: #ffffff;
-    animation: mfFkSpin 0.85s linear infinite;
-}
-@keyframes mfFkSpin {
-    to { transform: rotate(360deg); }
-}
-.mf-fk-bag {
-    font-size: 2.2rem;
-    color: #ffffff;
-    transition: opacity 0.25s ease, transform 0.25s ease;
-}
-.mf-fk-tick {
-    position: absolute;
-    width: 58px;
-    height: 58px;
-    opacity: 0;
-    transform: scale(0.6);
-    transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.mf-fk-tick path {
-    stroke: #16a34a;
-    stroke-width: 4.5;
+.mf-ord-success path {
+    fill: none;
+    stroke: #22c55e;
+    stroke-width: 2.6;
     stroke-linecap: round;
     stroke-linejoin: round;
-    stroke-dasharray: 48;
-    stroke-dashoffset: 48;
+    stroke-dasharray: 22;
+    stroke-dashoffset: 22;
 }
-.mf-fk-overlay.is-confirmed .mf-fk-orb {
-    background: #ffffff;
-    border-color: #ffffff;
-    transform: scale(1.08);
-    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.22);
+
+/* Processing loop: box slides in -> doors open/close -> truck nudges forward */
+.mf-fk-overlay.is-processing .mf-ord-box {
+    animation: mfOrdBoxLoop 2.2s ease-in-out infinite;
 }
-.mf-fk-overlay.is-confirmed .mf-fk-spinner,
-.mf-fk-overlay.is-confirmed .mf-fk-bag {
+.mf-fk-overlay.is-processing .mf-ord-door.top {
+    animation: mfOrdDoorTop 2.2s ease-in-out infinite;
+}
+.mf-fk-overlay.is-processing .mf-ord-door.bot {
+    animation: mfOrdDoorBot 2.2s ease-in-out infinite;
+}
+.mf-fk-overlay.is-processing .mf-ord-lights {
+    animation: mfOrdLightsLoop 2.2s ease-in-out infinite;
+}
+.mf-fk-overlay.is-processing .mf-ord-truck {
+    animation: mfOrdTruckIdle 2.2s ease-in-out infinite;
+}
+@keyframes mfOrdBoxLoop {
+    0%   { opacity: 0; transform: translateX(-16px) scale(0.85); }
+    16%  { opacity: 1; transform: translateX(0) scale(1); }
+    42%  { opacity: 1; transform: translateX(72px) scale(0.95); }
+    52%  { opacity: 0; transform: translateX(88px) scale(0.85); }
+    100% { opacity: 0; transform: translateX(88px) scale(0.85); }
+}
+@keyframes mfOrdDoorTop {
+    0%, 10%  { transform: rotate(0deg); }
+    22%, 44% { transform: rotate(-145deg); }
+    56%, 100%{ transform: rotate(0deg); }
+}
+@keyframes mfOrdDoorBot {
+    0%, 10%  { transform: rotate(0deg); }
+    22%, 44% { transform: rotate(145deg); }
+    56%, 100%{ transform: rotate(0deg); }
+}
+@keyframes mfOrdLightsLoop {
+    0%, 54%  { opacity: 0; }
+    64%, 92% { opacity: 1; }
+    100%     { opacity: 0.4; }
+}
+@keyframes mfOrdTruckIdle {
+    0%, 56%  { transform: translateX(78px); }
+    68%      { transform: translateX(72px); }
+    82%      { transform: translateX(92px); }
+    100%     { transform: translateX(78px); }
+}
+
+/* Confirmed state: lights ON, truck rockets right across road leaving dashed line, then "Order Placed ✓" */
+.mf-fk-overlay.is-confirmed .mf-ord-box,
+.mf-fk-overlay.is-confirmed .mf-ord-door.top,
+.mf-fk-overlay.is-confirmed .mf-ord-door.bot {
     opacity: 0;
-    transform: scale(0.5);
+    animation: none;
 }
-.mf-fk-overlay.is-confirmed .mf-fk-tick {
+.mf-fk-overlay.is-confirmed .mf-ord-lights {
     opacity: 1;
-    transform: scale(1);
+    animation: none;
 }
-.mf-fk-overlay.is-confirmed .mf-fk-tick path {
-    animation: mfFkTickDraw 0.42s 0.08s ease forwards;
+.mf-fk-overlay.is-confirmed .mf-ord-truck {
+    animation: mfOrdTruckDrive 0.92s cubic-bezier(0.55, 0.02, 0.4, 1) forwards;
 }
-@keyframes mfFkTickDraw {
-    to { stroke-dashoffset: 0; }
+.mf-fk-overlay.is-confirmed .mf-ord-lines {
+    opacity: 1;
+    animation: mfOrdLinesDraw 0.85s 0.05s cubic-bezier(0.4, 0, 0.2, 1) forwards,
+               mfOrdLinesFade 0.25s 0.92s ease forwards;
 }
+.mf-fk-overlay.is-confirmed .mf-ord-success {
+    animation: mfOrdSuccessIn 0.35s 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.mf-fk-overlay.is-confirmed .mf-ord-success path {
+    animation: mfOrdTickDraw 0.32s 1.12s ease forwards;
+}
+@keyframes mfOrdTruckDrive {
+    0%   { transform: translateX(78px); }
+    18%  { transform: translateX(62px); }
+    100% { transform: translateX(305px); }
+}
+@keyframes mfOrdLinesDraw {
+    0%   { transform: translateY(-50%) scaleX(0); }
+    100% { transform: translateY(-50%) scaleX(1); }
+}
+@keyframes mfOrdLinesFade {
+    to   { opacity: 0; }
+}
+@keyframes mfOrdSuccessIn {
+    to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes mfOrdTickDraw {
+    to   { stroke-dashoffset: 0; }
+}
+
 .mf-fk-title {
-    margin: 0 0 6px;
-    font-size: 1.45rem;
+    margin: 0;
+    font-size: 1.08rem;
     font-weight: 800;
-    color: #ffffff;
+    color: #1b202d;
     letter-spacing: -0.01em;
 }
 .mf-fk-sub {
-    margin: 0;
-    font-size: 0.9rem;
-    color: rgba(255, 255, 255, 0.88);
+    margin: -10px 0 0;
+    font-size: 0.82rem;
+    color: #64748b;
     font-weight: 500;
 }
+html[data-theme="dark"] .mf-fk-title { color: #f1f5f9; }
+html[data-theme="dark"] .mf-fk-sub { color: #94a3b8; }
 .modal-overlay-view.modal-revealed { opacity: 1; pointer-events: auto; }
 
 .flipkart-success-container {
