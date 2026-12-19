@@ -554,7 +554,9 @@ async function redirectUserBasedOnRole(user) {
 
     let role = user.user_metadata?.role || localStorage.getItem('selected_role') || 'user';
 
-    if (role === 'merchant') {
+    if (role === 'chamber_provider') {
+        window.location.replace('chembar-portal.html');
+    } else if (role === 'merchant') {
         localStorage.setItem('merchantSessionActive', 'true');
         window.location.replace('marchent.html');
     } else if (role === 'delivery') {
