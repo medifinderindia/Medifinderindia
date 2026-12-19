@@ -714,6 +714,8 @@ if (signupForm) {
                         phone: phone || '',
                         full_name: name,
                         role: role,
+                        terms_accepted: true,
+                        terms_accepted_at: new Date().toISOString(),
                         created_at: new Date().toISOString(),
                         updated_at: new Date().toISOString()
                     }, { onConflict: 'id', ignoreDuplicates: false }).then(() => {}).catch(() => {})
@@ -953,6 +955,8 @@ if (verifySignupOtpBtn) {
                         phone: formattedPhone,
                         full_name: name,
                         role: role,
+                        terms_accepted: true,
+                        terms_accepted_at: new Date().toISOString(),
                         created_at: new Date().toISOString(),
                         updated_at: new Date().toISOString()
                     }, { onConflict: 'id' });
