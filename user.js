@@ -4732,8 +4732,13 @@ function setupCartPageModules() {
         });
     }
 
+    const procOv = document.getElementById('mf-order-processing-overlay');
+    if (procOv && procOv.parentElement !== document.body) document.body.appendChild(procOv);
+    if (paymentPendingModal && paymentPendingModal.parentElement !== document.body) document.body.appendChild(paymentPendingModal);
+
     const successModal = document.getElementById('success-animation-modal');
     if (successModal) {
+        if (successModal.parentElement !== document.body) document.body.appendChild(successModal);
         successModal.addEventListener('click', (e) => {
             if (e.target === successModal) closeOrderSuccessModal();
         });
