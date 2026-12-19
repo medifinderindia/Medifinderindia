@@ -140,12 +140,13 @@ let loginOtpExpiresAt = 0;
 let signupOtpExpiresAt = 0;
 
 function withTimeout(promise, ms = 20000) {
+    let timer;
     return Promise.race([
-        promise,
+        Promise.resolve(promise),
         new Promise((resolve) => {
-            setTimeout(() => resolve({ data: null, error: { message: '__TIMEOUT__' } }), ms);
+            timer = setTimeout(() => resolve({ data: null, error: { message: '__TIMEOUT__' } }), ms);
         })
-    ]);
+    ]).finally(() => clearTimeout(timer));
 }
 
 // Resets a submit button back to a clickable "Retry" state after a timeout,
@@ -234,10 +235,10 @@ function mfCanonicalEmail(email) {
 }
 async function getRegisteredRole(email, phone) {
     try {
-        const { data, error } = await supabaseClient.rpc('get_registered_role', {
+        const { data, error } = await withTimeout(supabaseClient.rpc('get_registered_role', {
             p_email: mfCanonicalEmail(email),
             p_phone: phone ? formatPhoneToE164(phone) : ''
-        });
+        }), 8000);
         if (error) return null;
         return data || null;
     } catch (e) { return null; }
@@ -245,33 +246,34 @@ async function getRegisteredRole(email, phone) {
 
 const roleRadioButtons = document.querySelectorAll('input[name="signup-role"]');
 const dynamicPolicyLink = document.getElementById('dynamic-policy-link');
+const loginPolicyLink = document.getElementById('login-dynamic-policy-link');
+const loginPolicyRole = document.getElementById('login-policy-role');
 
-if (roleRadioButtons && dynamicPolicyLink) {
-    roleRadioButtons.forEach(radio => {
-        radio.addEventListener('change', (e) => {
-            const selectedRole = e.target.value;
-            if (selectedRole === 'merchant') {
-                dynamicPolicyLink.textContent = "Merchant Policy";
-                dynamicPolicyLink.href = "info.html#terms";
-            } else if (selectedRole === 'delivery') {
-                dynamicPolicyLink.textContent = "Delivery Partner Policy";
-                dynamicPolicyLink.href = "info.html#terms";
-            } else {
-                dynamicPolicyLink.textContent = "User Policy";
-                dynamicPolicyLink.href = "info.html#terms";
-            }
-        });
-    });
+function mfPolicyLabel(role) {
+    if (role === 'merchant') return 'Merchant Policy';
+    if (role === 'delivery') return 'Delivery Partner Policy';
+    if (role === 'chamber_provider') return 'Chamber Provider Policy';
+    if (role === 'service') return 'Healthcare Partner Policy';
+    return 'User Policy';
 }
+function mfSyncAuthPolicy(role) {
+    const label = mfPolicyLabel(role);
+    if (dynamicPolicyLink) dynamicPolicyLink.textContent = label;
+    if (loginPolicyLink) loginPolicyLink.textContent = label;
+    if (loginPolicyRole) loginPolicyRole.textContent = role === 'chamber_provider' ? 'Chamber Provider' : role === 'service' ? 'Healthcare Partner' : role.charAt(0).toUpperCase() + role.slice(1);
+}
+if (roleRadioButtons) roleRadioButtons.forEach(radio => radio.addEventListener('change', e => mfSyncAuthPolicy(e.target.value)));
+document.querySelectorAll('input[name="login-role"]').forEach(radio => radio.addEventListener('change', e => mfSyncAuthPolicy(e.target.value)));
+try {
+    if (new URLSearchParams(window.location.search).get('partner') === 'chamber_provider') mfSyncAuthPolicy('chamber_provider');
+} catch (e) {}
 
 // Helper Function: পলিসি টিক চেক করার জন্য
 function checkPolicyAgreement() {
     const policyCheckbox = document.getElementById('policy-agree-checkbox');
     if (policyCheckbox && !policyCheckbox.checked) {
         const currentRole = document.querySelector('input[name="signup-role"]:checked').value;
-        let roleName = "User Policy";
-        if(currentRole === 'merchant') roleName = "Merchant Policy";
-        if(currentRole === 'delivery') roleName = "Delivery Partner Policy";
+        let roleName = mfPolicyLabel(currentRole);
         
         showToast(`Failed: Please read and approve the ${roleName}, Terms & Conditions to proceed.`, "error");
         return false;
@@ -544,9 +546,27 @@ async function redirectUserBasedOnRole(user) {
         return;
     }
 
-    let role = user.user_metadata?.role || localStorage.getItem('selected_role') || 'user';
+    // The database profile is authoritative. Older accounts can have stale
+    // user_metadata.role="user" even when profiles.role is chamber_provider.
+    let profileRole = '';
+    try {
+        const { data: profile, error: profileError } = await supabaseClient
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .maybeSingle();
+        if (!profileError && profile?.role) profileRole = String(profile.role).toLowerCase();
+    } catch (e) {
+        console.warn('[MediFinder] Could not load profile role for redirect:', e);
+    }
 
-    if (role === 'merchant') {
+    const metadataRole = String(user.user_metadata?.role || '').toLowerCase();
+    const storedRole = String(localStorage.getItem('selected_role') || '').toLowerCase();
+    const role = profileRole || metadataRole || storedRole || 'user';
+
+    if (role === 'chamber_provider') {
+        window.location.replace('chembar-portal.html');
+    } else if (role === 'merchant') {
         localStorage.setItem('merchantSessionActive', 'true');
         window.location.replace('marchent.html');
     } else if (role === 'delivery') {
@@ -671,11 +691,12 @@ if (signupForm) {
             options: {
                 data: Object.assign({ full_name: name, phone_number: phone, role: role }, _refCode ? { referral_code: _refCode } : {}),
                 // confirmation mail opens the login panel (not home) so the person lands on their role page after sign-in
-                emailRedirectTo: window.location.origin + '/auth.html?panel=login'
+                emailRedirectTo: window.location.origin + '/auth.html?panel=login' + (role === 'chamber_provider' ? '&partner=chamber_provider&next=chembar-portal.html' : '')
             }
         }));
 
         if (error) {
+            window._mfLoginInFlight = false;
             if (error.message === '__TIMEOUT__') {
                 showToast("Signup is taking too long. Please check your connection and tap Retry.", "error");
                 window._mfLoginInFlight = false;
@@ -711,6 +732,8 @@ if (signupForm) {
                         phone: phone || '',
                         full_name: name,
                         role: role,
+                        terms_accepted: true,
+                        terms_accepted_at: new Date().toISOString(),
                         created_at: new Date().toISOString(),
                         updated_at: new Date().toISOString()
                     }, { onConflict: 'id', ignoreDuplicates: false }).then(() => {}).catch(() => {})
@@ -950,6 +973,8 @@ if (verifySignupOtpBtn) {
                         phone: formattedPhone,
                         full_name: name,
                         role: role,
+                        terms_accepted: true,
+                        terms_accepted_at: new Date().toISOString(),
                         created_at: new Date().toISOString(),
                         updated_at: new Date().toISOString()
                     }, { onConflict: 'id' });
@@ -994,8 +1019,10 @@ if (verifySignupOtpBtn) {
 
             verifySignupOtpBtn.innerHTML = '<i class="fas fa-check-circle"></i> Verified!';
 
-            // Redirect based on role
-            if (role === 'merchant') {
+            // Redirect based on the verified account role.
+            if (role === 'chamber_provider') {
+                window.location.replace('chembar-portal.html');
+            } else if (role === 'merchant') {
                 window.location.replace('marchent.html');
             } else if (role === 'delivery') {
                 window.location.replace('rider.html');
@@ -1016,7 +1043,14 @@ if (loginForm) {
         const email = document.getElementById('login-email').value;
         const password = document.getElementById('login-password').value;
         const roleChecked = document.querySelector('input[name="login-role"]:checked');
-        const role = roleChecked ? roleChecked.value : 'user';
+        const requestedPartnerRole = new URLSearchParams(window.location.search).get('partner');
+        const role = requestedPartnerRole === 'chamber_provider' ? 'chamber_provider' : (roleChecked ? roleChecked.value : 'user');
+        if (requestedPartnerRole === 'chamber_provider') {
+            const chamberRoleInput = document.getElementById('login-role-chamber');
+            if (chamberRoleInput) chamberRoleInput.checked = true;
+            localStorage.setItem('selected_role', 'chamber_provider');
+            mfSyncAuthPolicy('chamber_provider');
+        }
 
         if (email === "medifinderindia@gmail.com") {
             showToast("Login Failed: Admin access is restricted. Use the Admin Panel.", "error");
@@ -1029,29 +1063,19 @@ if (loginForm) {
             loginBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Logging in...';
         }
 
-        // One email = one role. Check BEFORE signing in, so a wrong-role attempt never
-        // creates a session at all (nothing to leak into the next visit).
+        // Verify the actual profile after authentication. Avoid a separate role RPC
+        // before sign-in so a slow role lookup cannot hold the Login button spinning.
         window._mfLoginInFlight = true;
-        setTimeout(() => { window._mfLoginInFlight = false; }, 20000);
-        const _loginOwner = await getRegisteredRole(email, '');
-        if (_loginOwner && _loginOwner !== role) {
-            window._mfLoginInFlight = false;
-            showToast(`This email is registered as "${_loginOwner}". Please select the "${_loginOwner}" role and log in again.`, "error");
-            if (loginBtn) {
-                loginBtn.disabled = false;
-                loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login Now';
-            }
-            return;
-        }
         localStorage.setItem('selected_role', role);
 
         const { data, error } = await withTimeout(supabaseClient.auth.signInWithPassword({
             email: email,
             password: password,
-        }));
+        }), 15000);
 
         if (error) {
             if (error.message === '__TIMEOUT__') {
+                window._mfLoginInFlight = false;
                 showToast("Login is taking too long. Please check your connection and tap Retry.", "error");
                 setButtonRetryState(loginBtn, '<i class="fas fa-redo"></i> Retry Login');
                 return;
@@ -1084,11 +1108,20 @@ if (loginForm) {
         } else {
             const user = data.user;
             try {
-                const { data: existingProfile, error: _profReadErr } = await supabaseClient
-                    .from('profiles')
-                    .select('role, service_type')
-                    .eq('id', user.id)
-                    .maybeSingle();
+                const { data: existingProfile, error: _profReadErr } = await withTimeout(
+                    supabaseClient.from('profiles')
+                        .select('role, service_type')
+                        .eq('id', user.id)
+                        .maybeSingle(),
+                    8000
+                );
+                if (_profReadErr?.message === '__TIMEOUT__') {
+                    window._mfLoginInFlight = false;
+                    await supabaseClient.auth.signOut();
+                    showToast("Account verification timed out. Please retry when your connection is stable.", "error");
+                    if (loginBtn) { loginBtn.disabled = false; loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login Now'; }
+                    return;
+                }
 
                 // Could not read the profile -> do not guess a role and do not write anything.
                 if (_profReadErr) {
@@ -1147,7 +1180,14 @@ if (loginForm) {
                         updated_at: new Date().toISOString()
                     }, { onConflict: 'auth_user_id' }));
                 }
-                await Promise.all([profileUpsert, ...extraWrites]);
+                const writeResult = await withTimeout(Promise.all([profileUpsert, ...extraWrites]), 8000);
+                if (writeResult?.error?.message === '__TIMEOUT__') {
+                    window._mfLoginInFlight = false;
+                    await supabaseClient.auth.signOut();
+                    showToast("Account setup timed out. Please retry; no duplicate account will be created.", "error");
+                    if (loginBtn) { loginBtn.disabled = false; loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login Now'; }
+                    return;
+                }
 
                 localStorage.setItem('selected_role', finalRole);
                 if (finalServiceType) localStorage.setItem('selected_service_type', finalServiceType);
@@ -1156,7 +1196,9 @@ if (loginForm) {
 
                 // Redirect based on the ACTUAL (verified) role
                 setTimeout(() => {
-                    if (finalRole === 'merchant') {
+                    if (finalRole === 'chamber_provider') {
+                        window.location.replace('chembar-portal.html');
+                    } else if (finalRole === 'merchant') {
                         window.location.replace('marchent.html');
                     } else if (finalRole === 'delivery') {
                         window.location.replace('rider.html');
@@ -1167,6 +1209,7 @@ if (loginForm) {
                     }
                 }, 500);
             } catch (e) {
+                window._mfLoginInFlight = false;
                 showToast("Login error while verifying role. Please try again.", "error");
                 if (loginBtn) {
                     loginBtn.disabled = false;
@@ -1417,7 +1460,9 @@ if (verifyOtpBtn) {
 
                 verifyOtpBtn.innerHTML = '<i class="fas fa-check-circle"></i> Verified!';
 
-                if (finalRole === 'merchant') {
+                if (finalRole === 'chamber_provider') {
+                    window.location.replace('chembar-portal.html');
+                } else if (finalRole === 'merchant') {
                     window.location.replace('marchent.html');
                 } else if (finalRole === 'delivery') {
                     window.location.replace('rider.html');
@@ -1433,6 +1478,14 @@ if (verifyOtpBtn) {
             }
         }
     });
+}
+
+function mfAuthOAuthRedirect(provider) {
+    const url = new URL(window.location.origin + '/auth.html');
+    url.searchParams.set('oauth', provider);
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next === 'chembar-portal.html') url.searchParams.set('next', next);
+    return url.toString();
 }
 
 async function loginWithGoogle(roleValue) {
@@ -1452,7 +1505,7 @@ async function loginWithGoogle(roleValue) {
     const { data, error } = await supabaseClient.auth.signInWithOAuth({
         provider: 'google',
         options: {
-            redirectTo: window.location.origin + '/auth.html?oauth=google'
+            redirectTo: mfAuthOAuthRedirect('google')
         }
     });
     if (error) showToast("Google Auth Error: " + error.message, "error");
@@ -1489,7 +1542,7 @@ async function loginWithFacebook(roleValue) {
         const { error } = await supabaseClient.auth.signInWithOAuth({
             provider: 'facebook',
             options: {
-                redirectTo: window.location.origin + '/auth.html?oauth=facebook',
+                redirectTo: mfAuthOAuthRedirect('facebook'),
                 scopes: 'public_profile,email'
             }
         });
@@ -1724,6 +1777,8 @@ async function handleGoogleOAuthCallback() {
         target = 'marchent.html';
     } else if (role === 'delivery') {
         target = 'rider.html';
+    } else if (role === 'chamber_provider') {
+        target = 'chembar-portal.html';
     } else if (role === 'service') {
         target = getServiceRedirectTarget(serviceType || localStorage.getItem('selected_service_type') || '');
     }

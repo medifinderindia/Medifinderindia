@@ -2265,21 +2265,31 @@ const Actions = {
     const email=$("#aEmail").value.trim().toLowerCase();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast("Enter a valid email address","danger"); return; }
     if(DATA.admins.some(a=>String(a.email||"").toLowerCase()===email)){ toast("This email is already an admin - use Resend link","danger"); return; }
-    const { error } = await supabase.from('admins').insert({ name, role:$("#aRole").value, email });
-    if(error){ toast("Failed to add admin: "+error.message,"danger"); return; }
-    const mail = await sendAdminLoginLink(email);
+    const role = $("#aRole").value;
+    const { data: invite, error } = await supabase.functions.invoke("admin-invite", {
+      body: { name, email, role }
+    });
+    if(error || !invite?.ok){
+      const message = invite?.error || error?.message || "Invitation could not be sent";
+      toast("Admin invitation failed: "+message,"danger"); return;
+    }
     await loadAdminsFromDB(); await logAdminAction(`Invited admin ${name} (${email})`);
     closeModal(); render();
-    if(mail.error) toast("Admin saved, but the email could not be sent: "+mail.error.message+" - use Resend link","danger");
-    else toast("Invite sent - login link emailed to "+email);
+    toast("Admin invitation link sent to "+email);
   },
   "admin-resend": async (el)=>{
     if(!isSuperAdmin()){ toast("Only the Super Admin can send invites","danger"); return; }
     const a=DATA.admins.find(x=>String(x.id)===String(el.dataset.id)); if(!a) return;
     if(isOwnerEmail(a.email)){ toast("The owner admin is protected","danger"); return; }
-    const r=await sendAdminLoginLink(a.email);
-    if(r.error){ toast("Could not send: "+r.error.message,"danger"); return; }
-    await logAdminAction(`Resent login link to ${a.email}`); toast("Login link sent to "+a.email);
+    const { data: invite, error } = await supabase.functions.invoke("admin-invite", {
+      body: { action:"resend", email:a.email }
+    });
+    if(error || !invite?.ok){
+      toast("Could not resend invitation: "+(invite?.error || error?.message || "Unknown error"),"danger"); return;
+    }
+    await loadAdminsFromDB();
+    await logAdminAction(`Resent admin invitation link to ${a.email}`);
+    render(); toast("Fresh admin invitation link sent to "+a.email);
   },
   "admin-suspend":  (el)=> adminManage(el.dataset.id, "suspended"),
   "admin-block":    (el)=> adminManage(el.dataset.id, "blocked"),

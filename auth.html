@@ -228,7 +228,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
 .divider{display:flex;align-items:center;gap:12px;margin:calc(var(--g)*1.2) 0 var(--g);font-size:13px;font-weight:600;color:#31487f}
 .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
 .social-group{display:flex;gap:10px;margin:0}
-.social-group .btn-social.alt{display:none}
+.social-group .btn-social.alt{display:flex}
 .btn-social{
     flex:1 1 0;min-width:0;height:max(40px,calc(var(--fh) - 2px));display:flex;align-items:center;justify-content:center;gap:6px;
     border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--navy);
@@ -249,6 +249,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
 .policy-role{display:none}
 .card:has(input[name="signup-role"][value="merchant"]:checked) .policy-role,
 .card:has(input[name="signup-role"][value="delivery"]:checked) .policy-role,
+.card:has(input[name="signup-role"][value="chamber_provider"]:checked) .policy-role,
 .card:has(#signup-role-service:checked) .policy-role{display:inline}
 
 /* phone OTP sheet (bottom sheet on mobile, centred dialog on desktop) */
@@ -501,6 +502,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
                     <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg><b>Delivery</b><small>(Delivery Partner)</small></div>
                 </label>
             </div>
+            <input type="radio" name="login-role" value="chamber_provider" id="login-role-chamber" style="display:none">
             <input type="radio" name="login-role" value="service" id="login-role-service" style="display:none">
             <div class="ems-active-badge" id="login-ems-badge" style="display:none;">
                 <div class="ems-badge-icon"><svg class="ic" aria-hidden="true"><use href="#i-ems"/></svg></div>
@@ -571,7 +573,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
 
     <div class="foot-links">
         <p class="switch">Don't have an account? <a href="#" onclick="showView('signup');return false;">Create Account</a></p>
-        <p class="legal">By continuing, you agree to our <a href="info.html#terms" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> and <a href="info.html#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
+        <p class="legal">By continuing as <span id="login-policy-role">User</span>, you agree to our <a id="login-dynamic-policy-link" href="info.html#terms" target="_blank" rel="noopener noreferrer">User Policy</a>, <a href="info.html#terms" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> and <a href="info.html#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
     </div>
 
   </div>
@@ -626,6 +628,7 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
                 <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg><b>Delivery</b><small>(Delivery Partner)</small></div>
             </label>
         </div>
+        <input type="radio" name="signup-role" value="chamber_provider" id="signup-role-chamber" style="display:none">
         <input type="radio" name="signup-role" value="service" id="signup-role-service" style="display:none">
         <div class="ems-active-badge" id="signup-ems-badge" style="display:none;">
             <div class="ems-badge-icon"><svg class="ic" aria-hidden="true"><use href="#i-ems"/></svg></div>
@@ -892,7 +895,7 @@ if (mfMenuToggle) {
         window._mfGoogleOAuthPending = ['google', 'facebook'].indexOf(window._mfOAuthProvider) !== -1;
 
         var partner = (params.get('partner') || '').toLowerCase();
-        var VALID_PARTNERS = ['merchant', 'delivery', 'nurse', 'phlebotomist', 'ambulance_driver'];
+        var VALID_PARTNERS = ['merchant', 'delivery', 'nurse', 'phlebotomist', 'ambulance_driver', 'chamber_provider'];
         window._mfPartnerParam = VALID_PARTNERS.indexOf(partner) !== -1 ? partner : '';
         window._mfReasonParam = params.get('reason') || '';
 
@@ -1105,6 +1108,31 @@ function toggleMfPassword(inputId, btn){
 }
 </script>
 <script>
+function openChamberProviderAuth(view){
+    window.MF_EMS_LABEL = 'Chamber Provider';
+    window.MF_EMS_ROLE = 'chamber_provider';
+    try { localStorage.setItem('selected_role', 'chamber_provider'); } catch(e) {}
+    try { localStorage.removeItem('selected_service_type'); } catch(e) {}
+    ['login-role','signup-role'].forEach(function(name){
+        var radio=document.querySelector('input[name="'+name+'"][value="chamber_provider"]');
+        if(radio) radio.checked=true;
+    });
+    ['login-role-container','signup-role-container'].forEach(function(id){
+        var el=document.getElementById(id); if(el) el.style.display='none';
+    });
+    ['login-ems-badge','signup-ems-badge'].forEach(function(id){
+        var el=document.getElementById(id); if(el) el.style.display='flex';
+    });
+    ['login-ems-badge-label','signup-ems-badge-label'].forEach(function(id){
+        var el=document.getElementById(id); if(el) el.textContent='Chamber Provider';
+    });
+    var lr=document.getElementById('login-role-service');
+    var sr=document.getElementById('signup-role-service');
+    if(lr) lr.checked=false;
+    if(sr) sr.checked=false;
+    showView(view === 'signup' ? 'signup' : 'login');
+}
+
 function mfApplyPartnerParam(){
     var type = window._mfPartnerParam || '';
     if (!type) return;
@@ -1122,6 +1150,14 @@ function mfApplyPartnerParam(){
         });
         try { localStorage.setItem('selected_role', type); } catch (e) {}
         showView('login');
+        return;
+    }
+
+    // Chamber Provider uses the same focused EMS-style entry, but keeps
+    // the real chamber_provider role for Supabase auth and role-based routing.
+    if (type === 'chamber_provider') {
+        openChamberProviderAuth('login');
+        try { localStorage.setItem('selected_role', 'chamber_provider'); } catch (e) {}
         return;
     }
 
