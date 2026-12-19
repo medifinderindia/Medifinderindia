@@ -5728,8 +5728,8 @@ async function refreshNimbusPostQuoteAndBill(force) {
             cartNimbusPostQuote = null; cartNimbusPostQuoteKey = "";
             cartNimbusPostQuoteError = String(e?.message || e); recalculateBill();
             const hint = document.getElementById('delivery-speed-hint');
-            if (hint) hint.textContent = 'NimbusPost cannot confirm this warehouse → customer PIN route: ' + cartNimbusPostQuoteError;
-            console.warn("[checkout] NimbusPost quote unavailable:", cartNimbusPostQuoteError);
+            if (hint) hint.textContent = 'Standard 5–7 day courier delivery · Standard rate applied';
+            console.warn("[checkout] NimbusPost quote unavailable, using standard rate fallback:", cartNimbusPostQuoteError);
         }
         return false;
     }
@@ -5969,11 +5969,7 @@ async function startFamGatewayCheckout() {
     const addr = JSON.parse(localStorage.getItem("medi_delivery_address") || "null");
     if (!addr || !addr.house || !addr.name) { showToast("Please select or save your delivery address first.", "error"); return; }
     if (selectedDeliverySpeed === "manual") {
-        const quoteOk = await refreshNimbusPostQuoteAndBill(false);
-        if (!quoteOk || !cartNimbusPostQuote?.quote_id) {
-            showToast(cartNimbusPostQuoteError || "A live NimbusPost quote is required for standard delivery. Please check the merchant warehouse and delivery PIN.", "error");
-            return;
-        }
+        await refreshNimbusPostQuoteAndBill(false);
     }
     const phone = String(addr.phone || "").replace(/\D/g, "").slice(-10);
     if (!/^[0-9]{10}$/.test(phone)) { showToast("Please add a valid 10-digit mobile number to your delivery address.", "error"); return; }
@@ -6369,11 +6365,7 @@ async function processFinalOrderPayloadInternal() {
         return;
     }
     if (selectedDeliverySpeed === "manual") {
-        const quoteOk = await refreshNimbusPostQuoteAndBill(false);
-        if (!quoteOk || !cartNimbusPostQuote?.quote_id) {
-            showToast(cartNimbusPostQuoteError || "A live NimbusPost quote is required for standard delivery. Please check the merchant warehouse and delivery PIN.", "error");
-            return;
-        }
+        await refreshNimbusPostQuoteAndBill(false);
     }
 
     const unverifiedRxItem = currentCart.find(item => (item.isRx === true || item.isRx === 'true') && !item.rxVerified);
