@@ -6618,11 +6618,15 @@ async function processFinalOrderPayloadInternal() {
             try { refreshOrdersFromServer(); } catch (e) {}
             pushUserNotification(currentUserId, "order_placed", "Order Placed", `Your order ${orderId} has been placed successfully.`, orderId);
         } catch (e) {
-            activeOrdersSystem = activeOrdersSystem.filter(o => o.order_id !== orderId);
-            localStorage.setItem("medi_active_orders", JSON.stringify(activeOrdersSystem));
-            console.error("[checkout] atomic COD order failed", e);
-            showToast("Order was not placed: " + (e?.message || "Please review your address, stock, coupon and payment details."), "error");
-            return;
+            if (/nimbuspost quote/i.test(String(e?.message || ''))) {
+                console.warn("[checkout] atomic COD RPC requires NimbusPost quote; falling back to direct order insert");
+            } else {
+                activeOrdersSystem = activeOrdersSystem.filter(o => o.order_id !== orderId);
+                localStorage.setItem("medi_active_orders", JSON.stringify(activeOrdersSystem));
+                console.error("[checkout] atomic COD order failed", e);
+                showToast("Order was not placed: " + (e?.message || "Please review your address, stock, coupon and payment details."), "error");
+                return;
+            }
         }
     }
 
