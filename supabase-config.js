@@ -544,6 +544,14 @@ async function redirectUserBasedOnRole(user) {
         return;
     }
 
+    // Explicit, allow-listed return path for the Chamber Provider portal.
+    // This only applies when a user deliberately started sign-in from that portal.
+    const mfNext = new URLSearchParams(window.location.search).get('next');
+    if (mfNext === 'chembar-portal.html') {
+        window.location.replace('chembar-portal.html');
+        return;
+    }
+
     let role = user.user_metadata?.role || localStorage.getItem('selected_role') || 'user';
 
     if (role === 'merchant') {
@@ -1435,6 +1443,14 @@ if (verifyOtpBtn) {
     });
 }
 
+function mfAuthOAuthRedirect(provider) {
+    const url = new URL(window.location.origin + '/auth.html');
+    url.searchParams.set('oauth', provider);
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next === 'chembar-portal.html') url.searchParams.set('next', next);
+    return url.toString();
+}
+
 async function loginWithGoogle(roleValue) {
     localStorage.setItem('selected_role', roleValue);
     try { sessionStorage.setItem('mf_oauth_role', roleValue); localStorage.setItem('mf_oauth_role', roleValue); } catch (e) {}
@@ -1452,7 +1468,7 @@ async function loginWithGoogle(roleValue) {
     const { data, error } = await supabaseClient.auth.signInWithOAuth({
         provider: 'google',
         options: {
-            redirectTo: window.location.origin + '/auth.html?oauth=google'
+            redirectTo: mfAuthOAuthRedirect('google')
         }
     });
     if (error) showToast("Google Auth Error: " + error.message, "error");
@@ -1489,7 +1505,7 @@ async function loginWithFacebook(roleValue) {
         const { error } = await supabaseClient.auth.signInWithOAuth({
             provider: 'facebook',
             options: {
-                redirectTo: window.location.origin + '/auth.html?oauth=facebook',
+                redirectTo: mfAuthOAuthRedirect('facebook'),
                 scopes: 'public_profile,email'
             }
         });
