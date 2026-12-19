@@ -997,8 +997,10 @@ if (verifySignupOtpBtn) {
 
             verifySignupOtpBtn.innerHTML = '<i class="fas fa-check-circle"></i> Verified!';
 
-            // Redirect based on role
-            if (role === 'merchant') {
+            // Redirect based on the verified account role.
+            if (role === 'chamber_provider') {
+                window.location.replace('chembar-portal.html');
+            } else if (role === 'merchant') {
                 window.location.replace('marchent.html');
             } else if (role === 'delivery') {
                 window.location.replace('rider.html');
@@ -1422,7 +1424,9 @@ if (verifyOtpBtn) {
 
                 verifyOtpBtn.innerHTML = '<i class="fas fa-check-circle"></i> Verified!';
 
-                if (finalRole === 'merchant') {
+                if (finalRole === 'chamber_provider') {
+                    window.location.replace('chembar-portal.html');
+                } else if (finalRole === 'merchant') {
                     window.location.replace('marchent.html');
                 } else if (finalRole === 'delivery') {
                     window.location.replace('rider.html');
