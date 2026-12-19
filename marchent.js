@@ -5638,6 +5638,7 @@ console.log("marchent.js v15 loaded");
 
   PAGES['kyc-wizard'] = async () => {
     const m = await DB.getMerchant();
+    state.merchant = m;
     if (m.kyc.status === 'verified') {
       state.wizard.draft = null; state.wizard.files = {}; state.wizard.step = 0;
       try { history.replaceState(history.state, '', '#/profile'); } catch (e) {}
@@ -5981,7 +5982,19 @@ console.log("marchent.js v15 loaded");
   }
   AFTER['kyc-detail'] = (sec) => { if (sec === 'address') initReadonlyPin(); };
 
-  AFTER['kyc-wizard'] = () => wireWizardButtons();
+  AFTER['kyc-wizard'] = () => {
+    wireWizardButtons();
+    const correction = state.merchant && state.merchant.kyc && state.merchant.kyc.correction;
+    const form = document.getElementById('wizardForm');
+    if (!correction || !form) return;
+    (correction.fields || []).forEach((name) => {
+      const input = form.querySelector('[name="' + String(name).replace(/"/g, '') + '"]');
+      if (!input) return;
+      if (input.type === 'file') input.required = true;
+      input.closest('.field')?.classList.add('kyc-correction-required');
+      input.setAttribute('aria-invalid', 'true');
+    });
+  };
   function wireWizardButtons() {
     const redraw = () => {
       document.getElementById('wizardBody').innerHTML = renderWizardStepBody(state.wizard.step, state.wizard.draft); wireWizardButtons(); window.scrollTo(0, 0);
