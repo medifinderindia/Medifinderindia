@@ -142,9 +142,9 @@ async function route(){
  const id=location.hash.slice(1)||"overview";$("#view").classList.remove("page-enter");void $("#view").offsetWidth;$("#view").classList.add("page-enter");
  document.querySelectorAll("[data-go]").forEach(e=>e.classList.toggle("on",e.dataset.go===id&&(e.classList.contains("nav")||e.closest(".bottom"))));
  $("#side").classList.remove("open");
- if(id==="logout"){await sb.auth.signOut();location.hash="overview";return location.reload()}
+ if(id==="logout"){try{await sb.auth.signOut()}finally{location.replace("home.html")}return}
  if(id==="more"){$("#side").classList.add("open");return}
- if(!me){$("#view").innerHTML=head(id)+`<div class="card">${empty("log-in","Please sign in to open your chamber workspace.")}<p style="text-align:center"><a class="btn p" href="auth.html">Sign in</a></p></div>`;return icons()}
+ if(!me){$("#view").innerHTML=head(id)+`<div class="card">${empty("log-in","Please sign in to open your chamber workspace.")}<p style="text-align:center"><a class="btn p" href="auth.html?panel=login&amp;next=chembar-portal.html">Sign in</a></p></div>`;return icons()}
  const P={overview,chamber:pChamber,kyc:pKyc,location:pLoc,doctors:pDoctors,"add-doctor":pAddDoc,schedules:pSched,appointments:pAppt,queue:pQueue,patients:pPat,payments:pPay,campaigns:pCampaigns,reports:pRep,staff:pStaff,notifications:pNotifications,settings:pSet,help:pHelp};
  try{await (P[id]||overview)(id)}catch(e){$("#view").innerHTML=head(id)+`<div class="card">${errBox(e.message)}</div>`}
  icons();
