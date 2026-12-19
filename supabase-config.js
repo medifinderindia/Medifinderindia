@@ -269,9 +269,7 @@ function checkPolicyAgreement() {
     const policyCheckbox = document.getElementById('policy-agree-checkbox');
     if (policyCheckbox && !policyCheckbox.checked) {
         const currentRole = document.querySelector('input[name="signup-role"]:checked').value;
-        let roleName = "User Policy";
-        if(currentRole === 'merchant') roleName = "Merchant Policy";
-        if(currentRole === 'delivery') roleName = "Delivery Partner Policy";
+        let roleName = mfPolicyLabel(currentRole);
         
         showToast(`Failed: Please read and approve the ${roleName}, Terms & Conditions to proceed.`, "error");
         return false;
@@ -544,14 +542,6 @@ async function redirectUserBasedOnRole(user) {
         return;
     }
 
-    // Explicit, allow-listed return path for the Chamber Provider portal.
-    // This only applies when a user deliberately started sign-in from that portal.
-    const mfNext = new URLSearchParams(window.location.search).get('next');
-    if (mfNext === 'chembar-portal.html') {
-        window.location.replace('chembar-portal.html');
-        return;
-    }
-
     let role = user.user_metadata?.role || localStorage.getItem('selected_role') || 'user';
 
     if (role === 'chamber_provider') {
@@ -681,7 +671,7 @@ if (signupForm) {
             options: {
                 data: Object.assign({ full_name: name, phone_number: phone, role: role }, _refCode ? { referral_code: _refCode } : {}),
                 // confirmation mail opens the login panel (not home) so the person lands on their role page after sign-in
-                emailRedirectTo: window.location.origin + '/auth.html?panel=login' + (role === 'chamber_provider' ? '&next=chembar-portal.html' : '')
+                emailRedirectTo: window.location.origin + '/auth.html?panel=login' + (role === 'chamber_provider' ? '&partner=chamber_provider&next=chembar-portal.html' : '')
             }
         }));
 
