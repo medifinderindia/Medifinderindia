@@ -5667,6 +5667,12 @@ console.log("marchent.js v15 loaded");
 
   const fileHint = (doc, kind) => state.wizard.files[kind] ? `<span class="field-hint">Selected: ${esc(state.wizard.files[kind].name)}</span>` : (doc ? `<span class="field-hint">Already uploaded — choose a file only to replace it.</span>` : '');
 
+  function kycCorrectionMissingFiles() {
+    const c = state.merchant && state.merchant.kyc && state.merchant.kyc.correction;
+    if (!c || !Array.isArray(c.fields)) return [];
+    const map = { docBusiness:'business', docLicense:'license', docPharm:'pharmacist', docPan:'pan', docFssai:'fssai', doc:'identity', docBank:'bank', signature:'signature' };
+    return c.fields.filter(name => map[name] && !(state.wizard.files && state.wizard.files[map[name]])).map(name => map[name]);
+  }
   function renderWizardStepBody(step, d) {
     const s = WIZARD_STEPS[step];
     let inner = '';
@@ -5789,7 +5795,7 @@ console.log("marchent.js v15 loaded");
     else if (s.key === 'review') inner = renderWizardReview(d);
 
     const isLast = step === WIZARD_STEPS.length - 1;
-    const wizardReady = WIZARD_STEPS.every(stepDef => stepDef.key === 'review' || stepComplete(stepDef.key, d));
+    const wizardReady = WIZARD_STEPS.every(stepDef => stepDef.key === 'review' || stepComplete(stepDef.key, d)) && kycCorrectionMissingFiles().length === 0;
     return `
       <h2>${s.title}</h2><p class="wizard-desc">${s.desc}</p>
       <form id="wizardForm">${inner}</form>
@@ -5988,7 +5994,11 @@ console.log("marchent.js v15 loaded");
     const form = document.getElementById('wizardForm');
     if (!correction || !form) return;
     (correction.fields || []).forEach((name) => {
-      const input = form.querySelector('[name="' + String(name).replace(/"/g, '') + '"]');
+      const stepKey = WIZARD_STEPS[state.wizard.step] && WIZARD_STEPS[state.wizard.step].key;
+      if (name === 'docBank' && stepKey !== 'bank') return;
+      if (name === 'doc' && stepKey !== 'identity') return;
+      const selectorName = name === 'docBank' ? 'doc' : name;
+      const input = form.querySelector('[name="' + String(selectorName).replace(/"/g, '') + '"]');
       if (!input) return;
       if (input.type === 'file') input.required = true;
       input.closest('.field')?.classList.add('kyc-correction-required');
@@ -5997,7 +6007,16 @@ console.log("marchent.js v15 loaded");
   };
   function wireWizardButtons() {
     const redraw = () => {
-      document.getElementById('wizardBody').innerHTML = renderWizardStepBody(state.wizard.step, state.wizard.draft); wireWizardButtons(); window.scrollTo(0, 0);
+      document.getElementById('wizardBody').innerHTML = renderWizardStepBody(state.wizard.step, state.wizard.draft); wireWizardButtons();
+      const c = state.merchant && state.merchant.kyc && state.merchant.kyc.correction;
+      const f = document.getElementById('wizardForm');
+      if (c && f) (c.fields || []).forEach(name => {
+        const key = WIZARD_STEPS[state.wizard.step] && WIZARD_STEPS[state.wizard.step].key;
+        if ((name === 'docBank' && key !== 'bank') || (name === 'doc' && key !== 'identity')) return;
+        const input = f.querySelector('[name="' + (name === 'docBank' ? 'doc' : String(name).replace(/"/g, '')) + '"]');
+        if (input) { if (input.type === 'file') input.required = true; input.closest('.field')?.classList.add('kyc-correction-required'); input.setAttribute('aria-invalid','true'); }
+      });
+      window.scrollTo(0, 0);
       // Keep the step progress in sync with the seven-step KYC wizard
       const st = state.wizard.step, dots = document.querySelector('.wizard-head .wizard-steps'), lbl = document.querySelector('.wizard-head .wizard-step-label');
       if (dots) dots.innerHTML = WIZARD_STEPS.map((x, i) => `<div class="wizard-step-dot${i < st ? ' done' : i === st ? ' current' : ''}"></div>`).join('');
@@ -6078,6 +6097,8 @@ console.log("marchent.js v15 loaded");
       const d = state.wizard.draft;
       const missing = WIZARD_STEPS.findIndex(s => s.key !== 'review' && !stepComplete(s.key, d));
       if (missing !== -1) { showToast(`Complete "${WIZARD_STEPS[missing].title}" first`, 'error'); state.wizard.step = missing; redraw(); return; }
+      const correctionFilesMissing = kycCorrectionMissingFiles();
+      if (correctionFilesMissing.length) { showToast('Replace the requested document(s): ' + correctionFilesMissing.join(', '), 'error'); return; }
       BtnState.start(btn, 'Submitting…');
       try {
         state.merchant = await DB.submitKyc(d, state.wizard.files);
