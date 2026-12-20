@@ -1145,7 +1145,7 @@ document.addEventListener("keydown", (e)=>{ if(e.key === "Escape" && _pageOpen) 
 /* Simple SVG bar chart */
 function svgBarChart(values, labels, opts={}){
   const w = opts.width || 640, h = opts.height || 200, pad = 28;
-  const max = Math.max(...values) * 1.15;
+  const max = Math.max(1, ...values) * 1.15;
   const bw = (w - pad*2) / values.length - 10;
   const bars = values.map((v,i)=>{
     const bh = (v/max) * (h - pad*2);
