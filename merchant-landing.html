@@ -177,7 +177,34 @@ footer{border-top:1px solid var(--bd);padding:48px 0 28px;margin-top:80px}
 }
 @media(max-width:400px){.brand b{font-size:.92rem}.stat-grid{gap:10px}.stat{padding:16px}.stat b{font-size:1.35rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}.toast{opacity:1;position:static;display:none}.rv{opacity:1;transform:none}}
-</style>
+
+    /* Premium motion layer: gentle, consistent animation across interactive UI */
+    @keyframes mfFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+    @keyframes mfSoftPulse{0%,100%{box-shadow:0 10px 24px #e106002e}50%{box-shadow:0 14px 34px #e1060050}}
+    @keyframes mfShimmer{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+    @keyframes mfHeart{0%,28%,100%{transform:scale(1)}8%,18%{transform:scale(1.055)}13%{transform:scale(1.025)}}
+    @keyframes mfGlow{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:1;transform:scale(1.06)}}
+    @keyframes mfIconBob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(-3deg)}}
+    .brand-mark{animation:mfHeart 3.8s ease-in-out infinite}
+    .visual-glow{animation:mfGlow 6s ease-in-out infinite}
+    .float-card.top{animation:mfFloat 5s ease-in-out infinite}
+    .float-card.bottom{animation:mfFloat 5.8s ease-in-out infinite reverse}
+    .cat-icon{transition:transform .3s cubic-bezier(.2,.8,.2,1),background .3s,box-shadow .3s}
+    .category:hover .cat-icon,.benefit:hover .cat-icon{transform:translateY(-4px) rotate(-5deg) scale(1.06);background:#ffe2df;box-shadow:0 8px 22px #e1060018}
+    .btn-red{animation:mfSoftPulse 4s ease-in-out infinite}
+    .btn-red:hover{animation:none}
+    .step:before{transition:transform .3s}
+    .step:hover:before{transform:translateX(5px) scale(1.08)}
+    .dashboard{transition:transform .5s,box-shadow .5s}
+    .dashboard:hover{transform:perspective(1200px) rotateY(0) translateY(-5px);box-shadow:0 34px 90px #1c243526}
+    .faq details{transition:border-color .25s,box-shadow .25s,transform .25s}
+    .faq details:hover{border-color:#f1b7b2;transform:translateY(-2px)}
+    .cta .btn-white{transition:transform .25s,box-shadow .25s}
+    .cta .btn-white:hover{box-shadow:0 12px 30px #57000040}
+    .reveal{will-change:opacity,transform}
+    @media(prefers-reduced-motion:reduce){.brand-mark,.visual-glow,.float-card.top,.float-card.bottom,.btn-red{animation:none!important}}
+
+  </style>
 </head>
 <body>
 
