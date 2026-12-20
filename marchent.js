@@ -384,6 +384,38 @@ console.log("marchent.js v15 loaded");
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
+  /* ===== Premium interaction audio: generated locally, no external audio files ===== */
+  const MFSound = (() => {
+    let audio = null;
+    function context() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      try { if (!audio) audio = new Ctx(); if (audio.state === 'suspended') audio.resume(); return audio; }
+      catch (e) { return null; }
+    }
+    function tone(freq, start, duration, volume, wave) {
+      const ctx = context(); if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = wave || 'sine'; osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime + start);
+        gain.gain.exponentialRampToValueAtTime(volume || 0.035, ctx.currentTime + start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + duration);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + start); osc.stop(ctx.currentTime + start + duration + 0.025);
+      } catch (e) { /* audio is optional */ }
+    }
+    return {
+      click() {
+        if (!loadSettings().buttonSounds) return;
+        tone(660, 0, .055, .018); tone(880, .045, .075, .014);
+      },
+      notification() {
+        if (!loadSettings().notificationSounds) return;
+        tone(784, 0, .12, .045); tone(988, .14, .13, .04); tone(1175, .30, .19, .035);
+      }
+    };
+  })();
   function showToast(msg, type) {
     const t = document.getElementById('toast');
     t.textContent = msg;
@@ -671,7 +703,7 @@ console.log("marchent.js v15 loaded");
   function loadSettings() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') || {}; } catch (e) { s = {}; }
-    return Object.assign({ notifOrders: true, notifRx: true, notifStock: true, notifPayout: true, language: 'English' }, s);
+    return Object.assign({ notifOrders: true, notifRx: true, notifStock: true, notifPayout: true, buttonSounds: true, notificationSounds: true, language: 'English' }, s);
   }
   function persistSettings(patch) {
     const s = Object.assign(loadSettings(), patch);
@@ -2062,12 +2094,12 @@ console.log("marchent.js v15 loaded");
     try {
       rtChannel = sb.channel('merchant-live-' + mid)
         .on('postgres_changes', cfg('orders', `merchant_id=eq.${mid}`), (p) => {
-          if (p.eventType === 'INSERT') showToast('New order received');
+          if (p.eventType === 'INSERT') { MFSound.notification(); showToast('New order received'); }
           rtRefresh();
         })
-        .on('postgres_changes', cfg('prescription_orders', null, 'INSERT'), () => { showToast('New prescription request'); rtRefresh(); })
+        .on('postgres_changes', cfg('prescription_orders', null, 'INSERT'), () => { MFSound.notification(); showToast('New prescription request'); rtRefresh(); })
         .on('postgres_changes', cfg('prescription_orders', null, 'UPDATE'), () => rtRefresh())
-        .on('postgres_changes', cfg('returns', `merchant_id=eq.${mid}`), (p) => { if (p.eventType === 'INSERT') showToast('New return request'); rtRefresh(); })
+        .on('postgres_changes', cfg('returns', `merchant_id=eq.${mid}`), (p) => { if (p.eventType === 'INSERT') { MFSound.notification(); showToast('New return request'); } rtRefresh(); })
         .on('postgres_changes', cfg('merchant_notifications', `merchant_id=eq.${mid}`, 'INSERT'), () => rtRefresh())
         .subscribe();
     } catch (e) { console.warn('realtime unavailable', e); }
@@ -5257,6 +5289,12 @@ console.log("marchent.js v15 loaded");
       ${settingsSwitch('notifStock', 'Stock alerts', s.notifStock)}
       ${settingsSwitch('notifPayout', 'Payout updates', s.notifPayout)}
     </div>
+      <div class="card panel mf-glass-panel">
+      <div class="panel-head"><h3>Sound & feedback</h3></div>
+      <p class="settings-row-sub" style="margin:-4px 0 10px">Choose whether the portal plays a soft premium sound for your actions and incoming alerts.</p>
+      \${settingsSwitch('buttonSounds', 'Button interaction sounds', s.buttonSounds)}
+      \${settingsSwitch('notificationSounds', 'New order & notification alert', s.notificationSounds)}
+    </div>
     <div class="card panel">
       <div class="panel-head"><h3>Order settings</h3></div>
       <div class="settings-row"><div><div class="settings-row-label">Cash on delivery</div><div class="settings-row-sub">Allow customers to pay COD</div></div><button class="switch${s.codEnabled ? ' on' : ''}" data-setting="codEnabled" aria-label="Cash on delivery"></button></div>
@@ -6280,6 +6318,10 @@ console.log("marchent.js v15 loaded");
   });
 
   function bindGlobalUI() {
+    document.addEventListener('click', (e) => {
+      const target = e.target && e.target.closest && e.target.closest('button, [role="button"], a.btn');
+      if (target && !target.disabled && !target.hasAttribute('data-silent-sound')) MFSound.click();
+    }, true);
     document.addEventListener('click', (e) => {
       const moreBtn = e.target.closest('#moreBtn');
       if (moreBtn) { openDrawer(); return; }
