@@ -927,14 +927,6 @@ if (mfMenuToggle) {
             showView(panel);
         } else if (window._mfPartnerParam) {
             showView('login'); // partner cards land on LOGIN first (they can switch to Register from there)
-        } else if (!window._mfGoogleOAuthPending
-                   && !window.location.search
-                   && !window.location.hash) {
-            // A bare auth.html visit has nothing to do: the real public landing /
-            // shopping page is home.html. Anything carrying query/hash params
-            // (OAuth return, email-confirm / recovery links) is left untouched.
-            window.location.replace('home.html');
-            return;
         } else {
             showView('login');
         }
