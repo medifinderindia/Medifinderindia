@@ -204,7 +204,67 @@ footer{border-top:1px solid var(--bd);padding:48px 0 28px;margin-top:80px}
     .reveal{will-change:opacity,transform}
     @media(prefers-reduced-motion:reduce){.brand-mark,.visual-glow,.float-card.top,.float-card.bottom,.btn-red{animation:none!important}}
 
-  </style>
+  
+/* =========================================================
+   FINAL PREMIUM MERCHANT LANDING — GLASS + MOTION SYSTEM
+========================================================= */
+:root{--glass:rgba(255,255,255,.62);--glass-line:rgba(255,255,255,.82);--shadow-soft:0 22px 65px rgba(24,38,68,.12)}
+body{background:radial-gradient(ellipse at 12% 8%,rgba(255,225,230,.55),transparent 34%),radial-gradient(ellipse at 92% 18%,rgba(218,239,250,.65),transparent 32%),#fbfcff}
+header{background:rgba(255,255,255,.72);backdrop-filter:blur(22px) saturate(1.35);-webkit-backdrop-filter:blur(22px) saturate(1.35);border-bottom:1px solid rgba(255,255,255,.85);box-shadow:0 8px 28px rgba(20,35,65,.045)}
+.btn{position:relative;overflow:hidden;border-radius:14px;isolation:isolate;transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s,background .3s,border-color .3s;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.btn:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.38) 48%,transparent 72%);transform:translateX(-130%);transition:transform .7s}
+.btn:hover:before{transform:translateX(130%)}
+.btn-pri{background:linear-gradient(135deg,#ed5368 0%,#d6334a 52%,#b92340 100%);border:1px solid rgba(255,255,255,.38);box-shadow:0 12px 28px rgba(214,51,74,.24),inset 0 1px 0 rgba(255,255,255,.35);animation:mfCtaBreathe 4.8s ease-in-out infinite}
+.btn-pri:hover{background:linear-gradient(135deg,#f05b70,#c72b45);transform:translateY(-3px);box-shadow:0 18px 38px rgba(214,51,74,.32)}
+.btn-out{background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.9);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 22px rgba(25,42,70,.07)}
+.btn-out:hover{background:rgba(255,255,255,.82);color:var(--pri);border-color:rgba(214,51,74,.28);transform:translateY(-3px);box-shadow:0 14px 32px rgba(25,42,70,.12)}
+@keyframes mfCtaBreathe{0%,100%{box-shadow:0 12px 28px rgba(214,51,74,.22),inset 0 1px 0 rgba(255,255,255,.35)}50%{box-shadow:0 15px 36px rgba(214,51,74,.34),inset 0 1px 0 rgba(255,255,255,.5)}}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(120deg,rgba(255,255,255,.35),rgba(255,240,243,.55),rgba(235,247,252,.62))}
+.hero:before,.hero:after{content:"";position:absolute;z-index:-1;border-radius:50%;pointer-events:none;filter:blur(2px)}
+.hero:before{width:380px;height:380px;right:-90px;top:-160px;background:radial-gradient(circle,rgba(224,49,75,.17),transparent 68%);animation:mfOrb 9s ease-in-out infinite alternate}
+.hero:after{width:300px;height:300px;left:-140px;bottom:-160px;background:radial-gradient(circle,rgba(38,145,185,.13),transparent 70%);animation:mfOrb 11s ease-in-out infinite alternate-reverse}
+@keyframes mfOrb{to{transform:translate3d(25px,22px,0) scale(1.14)}}
+.badge,.pill,.live{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+.badge{animation:mfBadgeIn .7s both}
+@keyframes mfBadgeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.hero h1{animation:mfTextIn .8s .08s both}
+.hero p.sub{animation:mfTextIn .8s .16s both}
+.hero .cta-row{animation:mfTextIn .8s .24s both}
+.hero .trust{animation:mfTextIn .8s .32s both}
+@keyframes mfTextIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.mock{border:1px solid rgba(255,255,255,.88);background:rgba(255,255,255,.66);backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3);box-shadow:0 28px 80px rgba(28,40,68,.15),inset 0 1px 0 #fff;animation:mfMockFloat 7s ease-in-out infinite}
+@keyframes mfMockFloat{0%,100%{transform:translateY(0) rotateX(0)}50%{transform:translateY(-9px) rotateX(1deg)}}
+.m-card,.m-item,.stat,.card,.step,.check,.qa{background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.92);box-shadow:0 10px 34px rgba(28,40,68,.055),inset 0 1px 0 rgba(255,255,255,.95);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.stat{display:flex;align-items:center;gap:14px;min-height:104px;transition:transform .35s,box-shadow .35s}
+.stat b{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:16px;background:linear-gradient(145deg,#fff0f2,#ffe0e5);font-size:1.2rem;box-shadow:inset 0 1px 0 #fff,0 8px 18px rgba(214,51,74,.09)}
+.stat span{font-weight:700;color:var(--ink)}
+.stat:hover,.card:hover,.step:hover{transform:translateY(-7px);box-shadow:0 22px 48px rgba(28,40,68,.12)}
+.card,.step,.stat,.qa,.check,.m-item{transition:transform .38s cubic-bezier(.2,.8,.2,1),box-shadow .38s,border-color .38s}
+.card .ic,.m-item .ic{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 18px rgba(30,50,80,.06);transition:transform .35s,box-shadow .35s}
+.card:hover .ic,.m-item:hover .ic{transform:translateY(-4px) rotate(-7deg) scale(1.08);box-shadow:0 12px 24px rgba(214,51,74,.13)}
+.step:before{box-shadow:0 9px 20px rgba(214,51,74,.22);animation:mfStepPulse 4s ease-in-out infinite}
+@keyframes mfStepPulse{50%{box-shadow:0 12px 26px rgba(214,51,74,.36)}}
+.check li i{box-shadow:0 6px 14px rgba(28,130,170,.2);transition:transform .25s}
+.check li:hover i{transform:scale(1.13) rotate(8deg)}
+.qa{overflow:hidden}
+.qa button{transition:color .25s}
+.qa button:hover{color:var(--pri)}
+.banner{background:linear-gradient(120deg,#171a2e,#29233a 65%,#401e32);box-shadow:0 26px 70px rgba(22,24,44,.2);isolation:isolate}
+.banner:after{content:"";position:absolute;z-index:-1;width:360px;height:360px;left:-160px;bottom:-230px;border-radius:50%;background:radial-gradient(circle,rgba(44,160,196,.3),transparent 70%);animation:mfOrb 10s ease-in-out infinite alternate}
+footer .brand img,footer .logo-fb{filter:drop-shadow(0 6px 12px rgba(214,51,74,.15))}
+.links a,.f-links a,.mobile a{transition:color .25s,transform .25s,background .25s}
+.links a:hover,.f-links a:hover{transform:translateY(-2px)}
+.burger{background:rgba(255,255,255,.65);backdrop-filter:blur(12px);transition:transform .25s,box-shadow .25s}
+.burger:hover{transform:scale(1.06);box-shadow:0 8px 20px rgba(26,26,46,.1)}
+.rv{opacity:0;transform:translateY(24px) scale(.985);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
+.rv.in{opacity:1;transform:none}
+.f-grid .card:nth-child(2),.steps .step:nth-child(2){transition-delay:.06s}
+.f-grid .card:nth-child(3),.steps .step:nth-child(3){transition-delay:.12s}
+.f-grid .card:nth-child(4){transition-delay:.18s}.f-grid .card:nth-child(5){transition-delay:.24s}.f-grid .card:nth-child(6){transition-delay:.3s}
+@media(max-width:700px){.mock{animation-duration:8s}.stat{min-height:92px}.stat b{width:42px;height:42px}.btn{min-height:48px}}
+@media(prefers-reduced-motion:reduce){.btn-pri,.hero:before,.hero:after,.hero h1,.hero p.sub,.hero .cta-row,.hero .trust,.mock,.step:before,.banner:after{animation:none!important}.rv{opacity:1;transform:none}}
+
+</style>
 </head>
 <body>
 
@@ -234,32 +294,32 @@ footer{border-top:1px solid var(--bd);padding:48px 0 28px;margin-top:80px}
 <section class="hero">
  <div class="wrap hero-grid">
   <div>
-   <span class="badge"><i class="fa-solid fa-shield-heart"></i> India's Trusted Hyperlocal Pharmacy Network</span>
+   <span class="badge"><i class="fa-solid fa-shield-heart"></i> A digital platform for local pharmacy partners</span>
    <h1>Grow Your Pharmacy Online with <span>MediFinder India</span></h1>
-   <p class="sub">Receive nearby medicine orders, manage prescriptions digitally, track inventory, and get fast payouts — all from one simple dashboard.</p>
+   <p class="sub">Connect with nearby customers, review prescription requests, manage your own product availability and track orders from one merchant dashboard.</p>
    <div class="cta-row">
     <a class="btn btn-pri btn-lg" href="merchant-auth.html?panel=signup">Register Your Pharmacy</a>
     <a class="btn btn-out btn-lg" href="merchant-auth.html?panel=login">Merchant Sign In</a>
    </div>
    <div class="trust">
-    <span><i class="fa-solid fa-circle-check"></i>Free Onboarding</span>
-    <span><i class="fa-solid fa-circle-check"></i>Verified Pharmacies Only</span>
-    <span><i class="fa-solid fa-circle-check"></i>Fast Payouts</span>
+    <span><i class="fa-solid fa-circle-check"></i>Partner Registration</span>
+    <span><i class="fa-solid fa-circle-check"></i>KYC-Based Verification</span>
+    <span><i class="fa-solid fa-circle-check"></i>Order &amp; Payout Visibility</span>
    </div>
   </div>
 
   <div class="mock" role="img" aria-label="Illustrative preview of the merchant dashboard">
-   <div class="toast" aria-hidden="true"><i class="fa-solid fa-bell"></i>New order received</div>
-   <div class="mock-top"><div class="dots"><i></i><i></i><i></i></div><span class="live">Live Orders</span></div>
+   <div class="toast" aria-hidden="true"><i class="fa-solid fa-bell"></i>Illustrative order alert</div>
+   <div class="mock-top"><div class="dots"><i></i><i></i><i></i></div><span class="live">Dashboard Preview</span></div>
    <div class="m-row">
-    <div class="m-card"><small>Today's Sales</small><strong id="sales">₹ 18,450</strong>
+    <div class="m-card"><small>Sample sales overview</small><strong id="sales">₹ 18,450</strong>
      <div class="bars"><i style="height:35%"></i><i style="height:55%"></i><i style="height:45%"></i><i style="height:75%"></i><i style="height:60%"></i><i style="height:95%"></i></div></div>
-    <div class="m-card"><small>Orders in Progress</small><strong>12</strong><small style="margin-top:8px;color:var(--teal)">3 awaiting pickup</small></div>
+    <div class="m-card"><small>Order overview</small><strong>—</strong><small style="margin-top:8px;color:var(--teal)">View requests in your portal</small></div>
    </div>
    <div class="m-list">
     <div class="m-item"><span class="ic r"><i class="fa-solid fa-file-prescription"></i></span><div><b>New prescription request</b><span>Review and confirm items</span></div><span class="tag">Review</span></div>
     <div class="m-item"><span class="ic t"><i class="fa-solid fa-bell"></i></span><div><b>Low stock alert</b><span>Restock before it runs out</span></div><span class="tag">Alert</span></div>
-    <div class="m-item"><span class="ic t"><i class="fa-solid fa-indian-rupee-sign"></i></span><div><b>Payout status</b><span>Settled to your bank account</span></div><span class="tag g">Paid</span></div>
+    <div class="m-item"><span class="ic t"><i class="fa-solid fa-indian-rupee-sign"></i></span><div><b>Payout status</b><span>View settlement information</span></div><span class="tag g">Paid</span></div>
    </div>
   </div>
  </div>
@@ -278,10 +338,10 @@ footer{border-top:1px solid var(--bd);padding:48px 0 28px;margin-top:80px}
  <div class="wrap">
   <div class="sec-head"><h2>Everything Your Pharmacy Needs</h2><p>One dashboard to run online orders, prescriptions, stock and payments.</p></div>
   <div class="f-grid">
-   <div class="card rv"><span class="ic r"><i class="fa-solid fa-bell"></i></span><h3>Instant Order Alerts</h3><p>Get notified the moment a nearby customer places an order, so you can accept it quickly.</p></div>
+   <div class="card rv"><span class="ic r"><i class="fa-solid fa-bell"></i></span><h3>Instant Order Alerts</h3><p>Receive order notifications and review customer requests from your merchant portal.</p></div>
    <div class="card rv"><span class="ic t"><i class="fa-solid fa-file-prescription"></i></span><h3>Digital Prescription Review</h3><p>View uploaded prescriptions, confirm available medicines and flag substitutions in one place.</p></div>
-   <div class="card rv"><span class="ic r"><i class="fa-solid fa-boxes-stacked"></i></span><h3>Smart Inventory Management</h3><p>Update stock, track expiry dates and mark items unavailable in a few taps.</p></div>
-   <div class="card rv"><span class="ic t"><i class="fa-solid fa-wallet"></i></span><h3>Fast &amp; Transparent Payouts</h3><p>See every order, deduction and settlement clearly, with earnings sent to your bank or UPI.</p></div>
+   <div class="card rv"><span class="ic r"><i class="fa-solid fa-boxes-stacked"></i></span><h3>Smart Inventory Management</h3><p>Manage your product availability and stock information in your merchant account.</p></div>
+   <div class="card rv"><span class="ic t"><i class="fa-solid fa-wallet"></i></span><h3>Fast &amp; Transparent Payouts</h3><p>Review available payout information and track order-related settlement details in your account.</p></div>
    <div class="card rv"><span class="ic r"><i class="fa-solid fa-rotate-left"></i></span><h3>Return &amp; Refund Control</h3><p>Review return requests and manage refunds with a clear record for every order.</p></div>
    <div class="card rv"><span class="ic t"><i class="fa-solid fa-chart-line"></i></span><h3>Business Analytics &amp; Reports</h3><p>Understand sales, top-selling medicines and peak hours with simple reports.</p></div>
   </div>
@@ -290,7 +350,7 @@ footer{border-top:1px solid var(--bd);padding:48px 0 28px;margin-top:80px}
 
 <section id="how" class="alt">
  <div class="wrap">
-  <div class="sec-head"><h2>How It Works</h2><p>Go live in three simple steps.</p></div>
+  <div class="sec-head"><h2>How It Works</h2><p>Complete partner registration and verification before you start receiving eligible customer requests.</p></div>
   <div class="steps">
    <div class="step rv"><h3>Create Merchant Account</h3><p>Sign up in 2 minutes.</p></div>
    <div class="step rv"><h3>Complete KYC Verification</h3><p>Submit drug license &amp; shop details.</p></div>
@@ -303,7 +363,7 @@ footer{border-top:1px solid var(--bd);padding:48px 0 28px;margin-top:80px}
  <div class="wrap docs">
   <div>
    <h2>Documents Required for Onboarding</h2>
-   <p style="margin:12px 0 24px">Keep these ready to finish verification faster. Only verified pharmacies go live on MediFinder India.</p>
+   <p style="margin:12px 0 24px">Keep these ready to finish verification faster. Your submitted details and applicable documents are reviewed before partner activation.</p>
    <a class="btn btn-pri btn-lg" href="merchant-auth.html?panel=signup">Register Pharmacy</a>
   </div>
   <ul class="check rv">
@@ -320,9 +380,9 @@ footer{border-top:1px solid var(--bd);padding:48px 0 28px;margin-top:80px}
  <div class="wrap">
   <div class="sec-head"><h2>Frequently Asked Questions</h2></div>
   <div class="faq">
-   <div class="qa"><button aria-expanded="false">Is there a joining fee?<i class="fa-solid fa-chevron-down"></i></button><div class="ans"><p>Onboarding is free. Any commission or service charges that apply to orders are shown in your dashboard before you go live.</p></div></div>
+   <div class="qa"><button aria-expanded="false">Is there a joining fee?<i class="fa-solid fa-chevron-down"></i></button><div class="ans"><p>Registration and any applicable commission or service charges are governed by the current merchant agreement. Review the terms before activating your account.</p></div></div>
    <div class="qa"><button aria-expanded="false">How long does KYC approval take?<i class="fa-solid fa-chevron-down"></i></button><div class="ans"><p>Once you submit all documents, our team reviews them and updates your status in the portal. Clear, complete documents help speed this up.</p></div></div>
-   <div class="qa"><button aria-expanded="false">How do payouts work?<i class="fa-solid fa-chevron-down"></i></button><div class="ans"><p>Earnings from completed orders are settled to the bank account or UPI ID you add during onboarding. You can track each payout in the dashboard.</p></div></div>
+   <div class="qa"><button aria-expanded="false">How do payouts work?<i class="fa-solid fa-chevron-down"></i></button><div class="ans"><p>Payout timing and settlement terms depend on the applicable merchant agreement. Available payout information can be reviewed in your dashboard.</p></div></div>
    <div class="qa"><button aria-expanded="false">How are prescription orders handled?<i class="fa-solid fa-chevron-down"></i></button><div class="ans"><p>Customers upload prescriptions digitally. You review the prescription, confirm the medicines you can supply, and then accept the order.</p></div></div>
    <div class="qa"><button aria-expanded="false">How do I get support?<i class="fa-solid fa-chevron-down"></i></button><div class="ans"><p>Visit our <a href="info.html#contact" style="color:var(--pri);font-weight:700">Contact Support</a> page to reach the merchant support team.</p></div></div>
   </div>
