@@ -1724,9 +1724,17 @@ console.log("marchent.js v15 loaded");
       const mid = await requireMerchantId();
       const [orders, products] = await Promise.all([DB.getOrders(), DB.getProducts()]);
       const { data: items } = await sb.from('order_items').select('product_name,medicine_id,quantity,order_id').eq('merchant_id', mid).limit(3000);
-      const live = new Set(orders.filter(o => o.status !== 'cancelled').map(o => o.code));
+      const live = new Set();
+      orders.filter(o => o.status !== 'cancelled').forEach(o => {
+        if (o.id != null) live.add(String(o.id));
+        if (o.code != null) live.add(String(o.code));
+      });
+      const productNameById = new Map(products.map(p => [String(p.id), p.name]));
       const sold = {};
-      (items || []).filter(i => live.has(i.order_id)).forEach(i => { const k = i.product_name || 'Item'; sold[k] = (sold[k] || 0) + (num(i.quantity) || 1); });
+      (items || []).filter(i => live.has(String(i.order_id))).forEach(i => {
+        const productName = i.product_name || productNameById.get(String(i.medicine_id)) || 'Item';
+        sold[productName] = (sold[productName] || 0) + (num(i.quantity) || 1);
+      });
       const ranked = Object.entries(sold).map(([name, n]) => ({ name, sold: n })).sort((a, b) => b.sold - a.sold);
       const days = [], labels = [];
       for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(localDate(d)); labels.push(d.toLocaleDateString('en-IN', { weekday: 'short' })); }
@@ -2287,16 +2295,27 @@ console.log("marchent.js v15 loaded");
         </div>
         <div class="card panel">
           <div class="panel-head"><h3>Order statistics <span class="cell-muted" style="font-weight:600;font-size:12px">· 7 days</span></h3></div>
-          ${os ? `<div class="ranked-list">
-            ${orderStatRow('Delivered', os.completed, '#1e9e6b', os)}
-            ${orderStatRow('Cancelled', os.cancelled, '#d6334a', os)}
-            ${orderStatRow('Pending', os.pending, '#c77b12', os)}
-            ${orderStatRow('In delivery', os.preparing, '#0e7c86', os)}
+          ${os ? `<div class="mf-order-stat-layout">
+            ${progressRing(os.completed + os.cancelled + os.pending + os.preparing ? Math.round(os.completed / (os.completed + os.cancelled + os.pending + os.preparing) * 100) : 0, 'Delivered orders', 'Share of all orders · last 7 days')}
+            <div class="ranked-list">
+              ${orderStatRow('Delivered', os.completed, '#087A50', os)}
+              ${orderStatRow('Cancelled', os.cancelled, '#B91C1C', os)}
+              ${orderStatRow('Pending', os.pending, '#D97706', os)}
+              ${orderStatRow('In delivery', os.preparing, '#2563EB', os)}
+            </div>
           </div>` : inlineError(weekFailed ? 'Order statistics could not be loaded.' : 'No order statistics are available yet.')}
         </div>
       </div>
     </div>`;
   };
+
+  function progressRing(percent, label, caption) {
+    const safe = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    return `<div class="mf-ring-layout">
+      <div class="mf-ring" style="--mf-ring-value:${safe}" role="img" aria-label="${safe}% ${esc(label)}"><strong>${safe}%</strong></div>
+      <div class="mf-ring-copy"><b>${esc(label)}</b><span>${esc(caption)}</span></div>
+    </div>`;
+  }
 
   function orderStatRow(label, val, color, os) {
     const max = Math.max(os.completed, os.cancelled, os.pending, os.preparing, 1);
@@ -5007,6 +5026,10 @@ console.log("marchent.js v15 loaded");
         <div class="panel-head"><h3>Top selling medicines</h3></div>
         ${a.topProducts.length ? `<div class="ranked-list">${a.topProducts.map((p, i) => `<div class="ranked-row"><span class="rank-num">${i + 1}</span><span class="rank-name cell-strong">${esc(p.name)}</span><div class="rank-bar-track"><div class="rank-bar-fill" style="width:${p.sold / maxTop * 100}%"></div></div><span class="rank-value">${p.sold} sold</span></div>`).join('')}</div>` : emptyBlock('chart', 'No sales yet', 'Your best sellers will show up here.')}
       </div>
+    </div>
+    <div class="card panel">
+      <div class="panel-head"><h3>Profit &amp; margin tracking</h3><span class="pill pill-amber">Cost data required</span></div>
+      <p class="cell-muted" style="font-size:13px;line-height:1.6">Verified profit is not displayed yet because this report does not have a confirmed product-cost snapshot for each order at the time of sale. Sales minus the 2% platform commission is not the same as profit. Once order-time product cost, delivery expense and refund adjustments are stored, this section can calculate actual profit and margin.</p>
     </div>
     <div class="card panel">
       <div class="panel-head"><h3>Low performing products</h3></div>
