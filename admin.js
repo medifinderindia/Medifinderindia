@@ -3408,11 +3408,11 @@ function biItems(o){
  return Number(o&&o._raw&&(o._raw.item_count??o._raw.items_count))||0;
 }
 function biChart(rows,p,field){
- const count=p==="year"?12:p==="month"?30:7,labels=[],vals=[],now=new Date();
+ const count=p==="year"?12:p==="month"?new Date(now.getFullYear(),now.getMonth()+1,0).getDate():7,labels=[],vals=[],now=new Date();
  for(let i=count-1;i>=0;i--){
-  const d=new Date(now);
+  const d=p==="month"?new Date(now.getFullYear(),now.getMonth(),count-i):new Date(now);
   if(p==="year"){d.setDate(1);d.setMonth(now.getMonth()-i);labels.push(d.toLocaleDateString("en-IN",{month:"short"}));}
-  else{d.setDate(now.getDate()-i);labels.push(p==="week"?d.toLocaleDateString("en-IN",{weekday:"short"}):String(d.getDate()));}
+  else{if(p==="week")d.setDate(now.getDate()-i);labels.push(p==="week"?d.toLocaleDateString("en-IN",{weekday:"short"}):String(d.getDate()));}
   const key=p==="year"?String(d.getMonth()):localDayStr(d);
   vals.push(rows.reduce((sum,r)=>{const dt=biDate(r.created);const k=dt?(p==="year"?String(dt.getMonth()):localDayStr(dt)):"";return sum+(k===key?(field?Number(r[field])||0:1):0)},0));
  }
