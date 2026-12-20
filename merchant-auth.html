@@ -1144,7 +1144,8 @@ function mfApplyPartnerParam(){
             }
         });
         try { localStorage.setItem('selected_role', type); } catch (e) {}
-        showView('login');
+        var requestedPanel = new URLSearchParams(window.location.search).get('panel');
+        showView(requestedPanel === 'signup' ? 'signup' : 'login');
         return;
     }
 
