@@ -348,7 +348,19 @@ console.log("marchent.js v15 loaded");
     zap: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
     percent: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="17" r="2.2"/>',
-    steth: '<path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v2a5 5 0 0 0 10 0v-1"/><circle cx="20" cy="12" r="2"/>'
+    steth: '<path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v2a5 5 0 0 0 10 0v-1"/><circle cx="20" cy="12" r="2"/>,
+    shoppingBag: '<path d="M5 8h14l1 13H4L5 8z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    coins: '<ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v5c0 1.7 2.7 3 6 3"/><path d="M3 11v5c0 1.7 2.7 3 6 3"/><ellipse cx="16" cy="15" rx="5" ry="3"/><path d="M11 15v4c0 1.7 2.2 3 5 3s5-1.3 5-3v-4"/>',
+    trending: '<path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/>',
+    activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+    shieldCheck: '<path d="M12 3l8 3v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="M8.5 12l2.3 2.3 4.8-5"/>',
+    packageCheck: '<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/><path d="M8 15l2 2 4-4"/>',
+    chartPie: '<path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1 1 9 3.5"/>',
+    walletCards: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M7 15h4"/>',
+    truckFast: '<path d="M2 7h12v10H2z"/><path d="M14 10h4l4 4v3h-8z"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M5 11h5M5 14h3"/>',
+    sparkles: '<path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/><path d="M19 14l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>'
+'
   };
   function icon(name, extraClass) {
     return `<svg class="${extraClass || ''}" viewBox="0 0 24 24">${ICONS[name] || ''}</svg>`;
@@ -2257,28 +2269,44 @@ console.log("marchent.js v15 loaded");
       </div>
     </div>
 
-    <div class="stat-grid">
-      <div class="card stat-card"><div class="stat-label">Today's orders</div><div class="stat-value">${todayOrders.length}</div>${delta(todayOrders.length, yOrders.length)}</div>
-      <div class="card stat-card"><div class="stat-label">New orders</div><div class="stat-value">${pending.length}</div><div class="stat-delta">${pending.length ? 'Needs action' : 'All caught up'}</div></div>
-      <div class="card stat-card accent"><div class="stat-label">Today's sales</div><div class="stat-value">${money(sum(todayOrders))}</div>${delta(sum(todayOrders), sum(yOrders))}</div>
-      <div class="card stat-card"><div class="stat-label">Pending payout</div><div class="stat-value">${payoutFailed ? '—' : money(pendingPayout)}</div><div class="stat-delta${payoutFailed ? ' down' : ''}">${payoutFailed ? "Couldn't load" : 'Settled to your bank'}</div></div>
+    <div class="stat-grid mf-kpi-grid">
+      <div class="card stat-card mf-kpi-card mf-kpi-red">
+        <div class="mf-kpi-top"><span class="mf-kpi-icon">${icon('shoppingBag')}</span><span class="mf-kpi-chip">TODAY</span></div>
+        <div class="stat-label">Today's orders</div><div class="stat-value">${todayOrders.length}</div>
+        <div class="mf-kpi-foot">${delta(todayOrders.length, yOrders.length)}</div>
+      </div>
+      <div class="card stat-card mf-kpi-card mf-kpi-violet">
+        <div class="mf-kpi-top"><span class="mf-kpi-icon">${icon('zap')}</span><span class="mf-kpi-chip">ACTION</span></div>
+        <div class="stat-label">New orders</div><div class="stat-value">${pending.length}</div>
+        <div class="mf-kpi-foot"><span class="mf-kpi-note">${pending.length ? 'Needs your attention' : 'All caught up'}</span></div>
+      </div>
+      <div class="card stat-card mf-kpi-card mf-kpi-green">
+        <div class="mf-kpi-top"><span class="mf-kpi-icon">${icon('trending')}</span><span class="mf-kpi-chip">REVENUE</span></div>
+        <div class="stat-label">Today's sales</div><div class="stat-value">${money(sum(todayOrders))}</div>
+        <div class="mf-kpi-foot">${delta(sum(todayOrders), sum(yOrders))}</div>
+      </div>
+      <div class="card stat-card mf-kpi-card mf-kpi-blue">
+        <div class="mf-kpi-top"><span class="mf-kpi-icon">${icon('walletCards')}</span><span class="mf-kpi-chip">PAYOUT</span></div>
+        <div class="stat-label">Pending payout</div><div class="stat-value">${payoutFailed ? '—' : money(pendingPayout)}</div>
+        <div class="mf-kpi-foot"><span class="mf-kpi-note">${payoutFailed ? "Couldn't load payout data" : 'Bank settlement status'}</span></div>
+      </div>
     </div>
 
     <div class="section-grid">
       <div>
         <div class="card panel">
-          <div class="panel-head"><h3>Recent orders</h3><button class="link" data-route="orders">View all</button></div>
+          <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-red">${icon('shoppingBag')}</span><div><h3>Recent orders</h3><small>Latest customer activity</small></div></div><button class="link" data-route="orders">View all</button></div>
           ${recent.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>When</th></tr></thead><tbody>${recentRows}</tbody></table></div>
           <div class="item-cards">${recentCards}</div>` : emptyBlock('orders', 'No orders yet', 'New orders from customers will appear here.')}
         </div>
         <div class="card panel">
-          <div class="panel-head"><h3>Sales overview — last 7 days</h3></div>
+          <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-green">${icon('chart')}</span><div><h3>Sales overview</h3><small>Daily revenue · Last 7 days</small></div></div><span class="mf-live-tag">7 DAYS</span></div>
           ${week ? barChart(week.salesByDay, week.dayLabels) : inlineError(weekFailed ? 'Sales data could not be loaded.' : 'No sales data is available yet.')}
         </div>
       </div>
       <div>
         <div class="card panel">
-          <div class="panel-head"><h3>Quick actions</h3></div>
+          <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-violet">${icon('zap')}</span><div><h3>Quick actions</h3><small>Shortcuts for daily work</small></div></div></div>
           <div style="display:flex;flex-direction:column;gap:8px">
             <button class="btn btn-outline" data-route="add-product" style="justify-content:flex-start">${icon('plus')}<span>Add a product</span></button>
             <button class="btn btn-outline" data-route="prescription" style="justify-content:flex-start">${icon('rx')}<span>Review prescriptions ${rxPending ? `(${rxPending})` : ''}</span></button>
@@ -2286,7 +2314,7 @@ console.log("marchent.js v15 loaded");
           </div>
         </div>
         <div class="card panel">
-          <div class="panel-head"><h3>Low stock alerts</h3><button class="link" data-route="inventory">Manage</button></div>
+          <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-amber">${icon('box')}</span><div><h3>Low stock alerts</h3><small>Inventory health monitor</small></div></div><button class="link" data-route="inventory">Manage</button></div>
           ${lowStock.length ? lowStock.slice(0, 6).map(p => `
             <div class="notif-item" style="padding:10px 0;border-bottom:1px solid var(--ink-50)">
               <div class="notif-icon">${icon('box')}</div>
@@ -2294,7 +2322,7 @@ console.log("marchent.js v15 loaded");
             </div>`).join('') : emptyBlock('check', 'Stock levels look healthy', 'No products are below their minimum stock alert right now.')}
         </div>
         <div class="card panel">
-          <div class="panel-head"><h3>Order statistics <span class="cell-muted" style="font-weight:600;font-size:12px">· 7 days</span></h3></div>
+          <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-blue">${icon('chartPie')}</span><div><h3>Order statistics</h3><small>Status breakdown · 7 days</small></div></div></div>
           ${os ? `<div class="mf-order-stat-layout">
             ${progressRing(os.completed + os.cancelled + os.pending + os.preparing ? Math.round(os.completed / (os.completed + os.cancelled + os.pending + os.preparing) * 100) : 0, 'Delivered orders', 'Share of tracked statuses · last 7 days')}
             <div class="ranked-list">
@@ -2313,7 +2341,7 @@ console.log("marchent.js v15 loaded");
     const safe = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
     return `<div class="mf-ring-layout">
       <div class="mf-ring" style="--mf-ring-value:${safe}" role="img" aria-label="${safe}% ${esc(label)}"><strong>${safe}%</strong></div>
-      <div class="mf-ring-copy"><b>${esc(label)}</b><span>${esc(caption)}</span></div>
+      <div class="mf-ring-copy"><b>${esc(label)}</b><span>${esc(caption)}</span><span class="mf-ring-track"><i style="width:${safe}%"></i></span></div>
     </div>`;
   }
 
@@ -2325,8 +2353,15 @@ console.log("marchent.js v15 loaded");
   }
   function barChart(values, labels) {
     const max = Math.max(...values, 1);
-    return `<div class="bar-chart">${values.map(v => `<div class="bar${v === max && v > 0 ? ' peak' : ''}" style="height:${Math.max(4, v / max * 100)}%" title="${money(v)}"></div>`).join('')}</div>
-      <div class="bar-chart-labels">${labels.map(l => `<span>${l}</span>`).join('')}</div>`;
+    const palette = ['#E10600','#7C3AED','#0891B2','#16A34A','#D97706','#2563EB','#DB2777'];
+    return `<div class="mf-chart-summary"><span>Daily sales performance</span><b>${money(values.reduce((total, value) => total + Number(value || 0), 0))}</b></div>
+      <div class="bar-chart mf-colour-bars">${values.map((v, i) => {
+        const amount = Math.max(0, Number(v) || 0);
+        const height = Math.max(4, amount / max * 100);
+        const colour = palette[i % palette.length];
+        return `<div class="mf-bar-column" title="${esc(labels[i] || '')}: ${money(amount)}"><span class="mf-bar-value">${amount > 0 ? money(amount) : '—'}</span><div class="bar mf-colour-bar" style="height:${height}%;--bar-colour:${colour};--bar-colour-soft:${colour}22"></div></div>`;
+      }).join('')}</div>
+      <div class="bar-chart-labels mf-chart-labels">${labels.map(l => `<span>${esc(l)}</span>`).join('')}</div>`;
   }
 
   const STATUS_PILL_MAP = {
@@ -5012,27 +5047,59 @@ console.log("marchent.js v15 loaded");
   PAGES.analytics = async () => {
     const a = await DB.getAnalytics();
     const maxTop = Math.max(...a.topProducts.map(p => p.sold), 1);
+    const os = a.orderStatus || { completed: 0, cancelled: 0, pending: 0, preparing: 0 };
+    const totalTracked = os.completed + os.cancelled + os.pending + os.preparing;
+    const deliveredPct = totalTracked ? Math.round(os.completed / totalTracked * 100) : 0;
+    const statusSegments = [
+      { label: 'Delivered', value: os.completed, color: '#087A50' },
+      { label: 'Cancelled', value: os.cancelled, color: '#B91C1C' },
+      { label: 'Pending', value: os.pending, color: '#D97706' },
+      { label: 'In progress', value: os.preparing, color: '#2563EB' }
+    ];
+    let angle = 0;
+    const donutStops = statusSegments.map(item => {
+      const start = angle;
+      angle += totalTracked ? item.value / totalTracked * 100 : 0;
+      return item.color + ' ' + start + '% ' + angle + '%';
+    });
+    const donutStyle = totalTracked ? 'conic-gradient(' + donutStops.join(',') + ')' : 'conic-gradient(var(--ink-100) 0 100%)';
+    const palette = ['#E10600','#7C3AED','#0891B2','#16A34A','#D97706'];
     return `
-    <div class="page-head"><div><h1>Analytics</h1><p class="page-sub">Last 7 days</p></div></div>
-    <div class="stat-grid">
-      <div class="card stat-card"><div class="stat-label">Avg. order value</div><div class="stat-value">${money(a.avgOrderValue)}</div></div>
-      <div class="card stat-card"><div class="stat-label">Delivered</div><div class="stat-value">${a.orderStatus.completed}</div></div>
-      <div class="card stat-card"><div class="stat-label">Cancelled</div><div class="stat-value">${a.orderStatus.cancelled}</div></div>
-      <div class="card stat-card"><div class="stat-label">In progress</div><div class="stat-value">${a.orderStatus.pending + a.orderStatus.preparing}</div></div>
+    <div class="page-head"><div><h1>Analytics &amp; Performance</h1><p class="page-sub">Understand sales, order health and product performance · Last 7 days</p></div><span class="mf-live-tag">LIVE REPORT</span></div>
+    <div class="stat-grid mf-kpi-grid mf-analytics-kpis">
+      <div class="card stat-card mf-kpi-card mf-kpi-violet"><div class="mf-kpi-top"><span class="mf-kpi-icon">${icon('wallet')}</span><span class="mf-kpi-chip">AVERAGE</span></div><div class="stat-label">Avg. order value</div><div class="stat-value">${money(a.avgOrderValue)}</div><div class="mf-kpi-foot"><span class="mf-kpi-note">Average value per order</span></div></div>
+      <div class="card stat-card mf-kpi-card mf-kpi-green"><div class="mf-kpi-top"><span class="mf-kpi-icon">${icon('packageCheck')}</span><span class="mf-kpi-chip">SUCCESS</span></div><div class="stat-label">Delivered orders</div><div class="stat-value">${os.completed}</div><div class="mf-kpi-foot"><span class="mf-kpi-note">Successfully completed</span></div></div>
+      <div class="card stat-card mf-kpi-card mf-kpi-red"><div class="mf-kpi-top"><span class="mf-kpi-icon">${icon('undo')}</span><span class="mf-kpi-chip">CANCELLED</span></div><div class="stat-label">Cancelled orders</div><div class="stat-value">${os.cancelled}</div><div class="mf-kpi-foot"><span class="mf-kpi-note">Cancelled in this period</span></div></div>
+      <div class="card stat-card mf-kpi-card mf-kpi-blue"><div class="mf-kpi-top"><span class="mf-kpi-icon">${icon('activity')}</span><span class="mf-kpi-chip">ACTIVE</span></div><div class="stat-label">In progress</div><div class="stat-value">${os.pending + os.preparing}</div><div class="mf-kpi-foot"><span class="mf-kpi-note">Pending + delivery</span></div></div>
     </div>
-    <div class="section-grid">
-      <div class="card chart-card"><div class="panel-head"><h3>Revenue — daily</h3></div>${barChart(a.salesByDay, a.dayLabels)}</div>
-      <div class="card panel">
-        <div class="panel-head"><h3>Top selling medicines</h3></div>
-        ${a.topProducts.length ? `<div class="ranked-list">${a.topProducts.map((p, i) => `<div class="ranked-row"><span class="rank-num">${i + 1}</span><span class="rank-name cell-strong">${esc(p.name)}</span><div class="rank-bar-track"><div class="rank-bar-fill" style="width:${p.sold / maxTop * 100}%"></div></div><span class="rank-value">${p.sold} sold</span></div>`).join('')}</div>` : emptyBlock('chart', 'No sales yet', 'Your best sellers will show up here.')}
+    <div class="mf-analytics-grid">
+      <div class="card chart-card mf-analytics-chart">
+        <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-green">${icon('chart')}</span><div><h3>Revenue trend</h3><small>Daily sales value · Last 7 days</small></div></div><span class="mf-live-tag">₹ INR</span></div>
+        ${barChart(a.salesByDay, a.dayLabels)}
+      </div>
+      <div class="card panel mf-status-card">
+        <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-blue">${icon('chartPie')}</span><div><h3>Order health</h3><small>Distribution by status</small></div></div></div>
+        <div class="mf-donut-layout"><div class="mf-donut" style="background:${donutStyle}"><div class="mf-donut-hole"><b>${totalTracked}</b><span>ORDERS</span></div></div>
+          <div class="mf-donut-legend">${statusSegments.map(item => `<div class="mf-legend-row"><i style="--legend-colour:${item.color}"></i><span>${item.label}</span><b>${item.value}</b></div>`).join('')}</div>
+        </div>
+        <div class="mf-delivery-rate"><span>Delivery completion rate</span><b>${deliveredPct}%</b></div>
+        <div class="mf-delivery-track"><i style="width:${deliveredPct}%"></i></div>
       </div>
     </div>
-    <div class="card panel">
-      <div class="panel-head"><h3>Profit &amp; margin tracking</h3><span class="pill pill-amber">Cost data required</span></div>
-      <p class="cell-muted" style="font-size:13px;line-height:1.6">Verified profit is not displayed yet because this report does not have a confirmed product-cost snapshot for each order at the time of sale. Sales minus the 2% platform commission is not the same as profit. Once order-time product cost, delivery expense and refund adjustments are stored, this section can calculate actual profit and margin.</p>
+    <div class="card panel mf-products-performance">
+      <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-violet">${icon('pill')}</span><div><h3>Top selling medicines</h3><small>Best performing products by units sold</small></div></div><span class="mf-live-tag">TOP PRODUCTS</span></div>
+      ${a.topProducts.length ? `<div class="mf-product-rank-list">${a.topProducts.map((p, i) => {
+        const colour = palette[i % palette.length];
+        const sold = Math.max(0, Number(p.sold) || 0);
+        return `<div class="mf-product-rank"><span class="mf-product-rank-number" style="--rank-colour:${colour}">${i + 1}</span><div class="mf-product-rank-info"><div class="mf-product-rank-head"><b>${esc(p.name)}</b><span>${sold} sold</span></div><div class="mf-product-track"><i style="width:${Math.min(100, sold / maxTop * 100)}%;--rank-colour:${colour}"></i></div></div></div>`;
+      }).join('')}</div>` : emptyBlock('chart', 'No sales yet', 'Your best sellers will show up here.')}
+    </div>
+    <div class="card panel mf-profit-notice">
+      <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-amber">${icon('coins')}</span><div><h3>Profit &amp; margin tracking</h3><small>Actual profitability report</small></div></div><span class="pill pill-amber">Cost data required</span></div>
+      <p class="cell-muted" style="font-size:13px;line-height:1.7">Verified profit is not displayed yet because this report does not have a confirmed product-cost snapshot for each order at the time of sale. Sales minus the 2% platform commission is not the same as profit. Once order-time product cost, delivery expense and refund adjustments are stored, this section can calculate actual profit and margin.</p>
     </div>
     <div class="card panel">
-      <div class="panel-head"><h3>Low performing products</h3></div>
+      <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-red">${icon('activity')}</span><div><h3>Low performing products</h3><small>Products that may need attention</small></div></div></div>
       ${a.lowPerforming.length ? a.lowPerforming.map(p => `<div class="review-row"><span>${esc(p.name)}</span><span>${p.sold} sold</span></div>`).join('') : emptyBlock('chart', 'Nothing here', 'Add products to see how they perform.')}
     </div>`;
   };
