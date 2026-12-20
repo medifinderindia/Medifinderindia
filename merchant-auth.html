@@ -415,6 +415,44 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
     .hero-img{height:70%}
 }
 
+
+/* =========================================================
+   MEDIFINDER AUTH MOTION — heartbeat + smooth premium effects
+========================================================= */
+@keyframes mfAuthHeartbeat{
+  0%,34%,100%{transform:scale(1)}
+  8%{transform:scale(1.075)}
+  16%{transform:scale(1.025)}
+  23%{transform:scale(1.06)}
+}
+@keyframes mfAuthGlow{
+  0%,100%{opacity:.55;filter:blur(0)}
+  50%{opacity:1;filter:blur(2px)}
+}
+@keyframes mfEcgMove{from{stroke-dashoffset:0}to{stroke-dashoffset:-420}}
+@keyframes mfAuthRise{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes mfAuthFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.auth-view{animation:mfAuthRise .48s cubic-bezier(.2,.75,.25,1) both}
+.auth-shell{background:linear-gradient(145deg,#fff 0%,#fbfcff 48%,#fff7f7 100%);background-size:180% 180%;animation:mfAuthBg 12s ease infinite}
+@keyframes mfAuthBg{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.btn-premium{transform-origin:center;animation:mfAuthHeartbeat 3.4s ease-in-out infinite;transition:transform .25s,box-shadow .25s,filter .25s}
+.btn-premium:hover{transform:translateY(-2px);filter:brightness(1.04);box-shadow:0 14px 30px rgba(214,51,74,.38)}
+.btn-premium:active{transform:scale(.97)}
+.btn-social,.btn-phone-otp{transition:transform .25s,box-shadow .25s,border-color .25s}
+.btn-social:hover,.btn-phone-otp:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(22,42,80,.12)}
+.mf-med-icon{animation:mfAuthHeartbeat 4.2s ease-in-out infinite;transform-origin:center}
+.mf-med-icon:nth-of-type(2n){animation-delay:.7s}
+.mf-glow{animation:mfAuthGlow 6s ease-in-out infinite}
+.mf-ecg path{stroke-dasharray:420;animation:mfEcgMove 9s linear infinite}
+.auth-shell .brand-logo{animation:mfAuthHeartbeat 4.8s ease-in-out infinite;transform-origin:center}
+.auth-shell input,.auth-shell select{transition:border-color .22s,box-shadow .22s,background .22s}
+.auth-shell input:focus,.auth-shell select:focus{box-shadow:0 0 0 4px rgba(214,51,74,.09)}
+.auth-shell .foot-links a{transition:color .2s}
+.auth-shell .foot-links a:hover{color:#d6334a}
+@media(prefers-reduced-motion:reduce){
+ .auth-view,.auth-shell,.btn-premium,.mf-med-icon,.mf-glow,.mf-ecg path,.auth-shell .brand-logo{animation:none!important}
+}
+
 </style>
 <script src="app-env.js?v=3e6894c8"></script>
 <link rel="stylesheet" href="design-system.css?v=c5673466">
