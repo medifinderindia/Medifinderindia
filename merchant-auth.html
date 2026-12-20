@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+    <link rel="stylesheet" href="btn-loading.css?v=9704c951">
+    <script src="btn-loading.js?v=3386d887"></script>
+    <title>Merchant Portal Login or Sign Up | MediFinder India</title>
+    <meta name="description" content="Log in or register your pharmacy on MediFinder India Merchant Portal.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="canonical" href="https://merchant.medifinderindia.com/">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="MediFinder India">
+    <meta property="og:locale" content="en_IN">
+    <meta property="og:url" content="https://merchant.medifinderindia.com/">
+    <meta property="og:title" content="Merchant Portal Login or Sign Up | MediFinder India">
+    <meta property="og:description" content="Log in or register your pharmacy on MediFinder India Merchant Portal.">
+    <meta property="og:image" content="https://medifinderindia.com/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Merchant Portal Login or Sign Up | MediFinder India">
+    <meta name="twitter:description" content="Log in or register your pharmacy on MediFinder India Merchant Portal.">
+    <meta name="twitter:image" content="https://medifinderindia.com/og-image.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta name="theme-color" content="#D6334A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://rnpbglinkpsikeszcjcl.supabase.co">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script>try{localStorage.setItem('selected_role','merchant');}catch(e){}</script>
+<script src="session-guard.js?v=merchant-sub-20261220"></script>
+    <script src="permission-every.js?v=efefec8d"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+<script src="supabase-constants.js"></script>
+<style>
+:root{
+    --navy:#1a1a2e; --blue:#1c82aa; --blue-2:#2a9bc7; --red:#D6334A; --red-2:#ff4d4d;
+    --muted:#5f6577; --line:#e4e7eb; --field:#f7f9fb; --soft:#e8f4f9;
+    --primary-color:#D6334A; --text-main:#1a1a2e; --text-muted:#5f6577; --border-color:#e4e7eb;
+    /* viewport-driven sizing so everything fits the screen height */
+    --vh:1vh;
+    --g:12px; --fh:50px; --btn:52px; --logo:56px;
+}
+@supports (height:1dvh){:root{--vh:1dvh}}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%}
+html{-webkit-text-size-adjust:100%}
+body{
+    font-family:'Plus Jakarta Sans','Noto Sans Bengali','Noto Sans Devanagari',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    color:var(--navy);
+    background:
+        radial-gradient(700px 360px at 12% -8%,#ffe9e9 0,transparent 62%),
+        radial-gradient(760px 480px at 100% 0,#e3f3f9 0,transparent 58%),
+        linear-gradient(#f7fafc,#fff 62%);
+}
+body.mf-view-auth{overflow-x:hidden}
+button,input,select{font-family:inherit}
+a{color:var(--blue)}
+.hidden-section{display:none}
+:focus-visible{outline:2px solid var(--blue-2);outline-offset:2px}
+
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+.ic{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.125em}
+
+.auth-view{display:none;min-height:calc(var(--vh)*100);justify-content:center;overflow-x:hidden}
+.auth-shell{
+    width:100%;max-width:440px;min-height:calc(var(--vh)*100);position:relative;overflow:hidden;
+    display:flex;flex-direction:column;background:#fafcfd;
+}
+@media(min-width:560px) and (max-width:899px){
+    .auth-view{align-items:center}
+    .auth-shell{min-height:calc(var(--vh)*100 - 40px);border-radius:28px;border:1px solid #e8edf1;box-shadow:0 22px 60px rgba(16,40,111,.14)}
+}
+
+.auth-top{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--g)*1.2) 18px 0;position:relative;z-index:3}
+.brand{display:flex;align-items:center;gap:8px;text-decoration:none}
+.brand-logo{width:var(--logo);height:var(--logo);object-fit:contain;flex:none}
+.brand-words{display:flex;flex-direction:column;line-height:1}
+.brand-name{font-size:calc(var(--logo)*.43);font-weight:800;color:var(--navy);letter-spacing:-.5px}
+.brand-india{font-size:calc(var(--logo)*.34);font-weight:800;color:var(--red);margin-top:1px}
+.brand-tag{font-size:max(8px,calc(var(--logo)*.15));font-weight:700;letter-spacing:2px;color:var(--navy);margin-top:calc(var(--logo)*.09);text-transform:uppercase}
+.lang-pill{
+    display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:#fff;
+    border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--navy);
+    box-shadow:0 4px 12px rgba(16,40,111,.07);user-select:none;
+}
+.lang-pill .ic{font-size:15px}
+.lang-pill .chev{font-size:11px;color:var(--muted)}
+
+.hero{position:relative;padding:calc(var(--g)*.8) 18px 8px;--hh:200px;--lift:10px;min-height:var(--hh);height:auto}
+.hero-signup{--hh:155px;--lift:14px}
+.hero::before{
+    content:"";position:absolute;right:-34px;top:0;width:240px;height:100%;border-radius:50%;z-index:0;
+    background:radial-gradient(circle at 50% 50%,#cde1ff 0,#e5efff 52%,transparent 72%);
+}
+.hero h1{position:relative;z-index:2;max-width:56%;font-size:clamp(22px,6vw,27px);line-height:1.12;font-weight:800;letter-spacing:-.6px;color:var(--navy)}
+.hero h1 em{font-style:normal;color:var(--red)}
+.hero p{position:relative;z-index:2;max-width:54%;margin-top:8px;font-size:13px;line-height:1.38;font-weight:500;color:#3b4f7d}
+.hero-img{position:absolute;right:6px;bottom:4px;z-index:1;height:calc(var(--hh) - 6px);width:auto;max-width:42%;object-fit:contain;object-position:right bottom;pointer-events:none;border-radius:20px;-webkit-mask-image:radial-gradient(ellipse 82% 84% at 50% 52%,#000 58%,transparent 98%);mask-image:radial-gradient(ellipse 82% 84% at 50% 52%,#000 58%,transparent 98%)}
+.hero-signup h1{max-width:58%;font-size:clamp(20px,5.6vw,26px);white-space:normal}
+.hero-signup p{max-width:54%}
+.hero-signup .hero-img{max-width:39%}
+
+.card{
+    position:relative;z-index:3;margin:0 14px;padding:calc(var(--g)*1.3) 16px calc(var(--g)*1.4);background:#fff;border-radius:22px;
+    border:1px solid #eef1f4;box-shadow:0 14px 40px rgba(26,26,46,.10);
+}
+.card-label{font-size:clamp(15px,calc(var(--vh)*2.4),17px);font-weight:800;color:var(--navy);margin-bottom:calc(var(--g)*.8)}
+
+.role-container{display:flex;gap:10px;margin-bottom:var(--g)}
+.role-card{position:relative;flex:1 1 0;min-width:0;display:block;cursor:pointer}
+.role-card input{position:absolute;opacity:0;pointer-events:none}
+.role-content{
+    height:100%;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;
+    padding:clamp(6px,calc(var(--vh)*1.4),12px) 4px clamp(5px,calc(var(--vh)*1.2),10px);
+    border:1.5px solid var(--line);border-radius:16px;background:#fbfdff;
+    transition:border-color .15s,background .15s,box-shadow .15s;
+}
+.role-content .ic{font-size:clamp(18px,calc(var(--vh)*2.9),23px);color:#17306f;margin-bottom:2px}
+.role-content b{font-size:clamp(12.5px,calc(var(--vh)*1.9),14px);font-weight:800;color:var(--navy)}
+.role-content small{font-size:10.5px;line-height:1.2;font-weight:500;color:var(--muted)}
+.role-card input:checked + .role-content{
+    border-color:var(--blue-2);background:var(--soft);
+    box-shadow:inset 0 0 0 1px var(--blue-2),0 6px 14px rgba(28,130,170,.16);
+}
+.role-card input:checked + .role-content .ic{color:var(--blue)}
+.role-card input:focus-visible + .role-content{outline:2px solid var(--blue-2);outline-offset:2px}
+
+.ems-active-badge{align-items:center;gap:10px;padding:10px 12px;margin-bottom:var(--g);border:1.5px solid #bfe0ed;background:var(--soft);border-radius:14px}
+.ems-badge-icon{width:34px;height:34px;border-radius:11px;background:var(--blue);color:#fff;display:grid;place-items:center;flex:none;font-size:19px}
+.ems-badge-text{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.ems-badge-text strong{font-size:13px;color:var(--navy)}
+.ems-badge-text span{font-size:12px;font-weight:700;color:var(--blue)}
+.ems-badge-change{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:6px 11px;font-size:12px;font-weight:700;color:var(--navy);cursor:pointer}
+.service-type-wrap{display:none}
+
+/* inputs */
+.input-group{position:relative;margin-bottom:var(--g)}
+.input-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:18px;color:#1b3573;pointer-events:none}
+.input-group input{
+    width:100%;height:var(--fh);padding:0 14px 0 44px;border:1.5px solid var(--line);border-radius:14px;
+    background:var(--field);font-size:16px;font-weight:500;color:var(--navy);outline:none;
+    transition:border-color .15s,box-shadow .15s,background .15s;
+}
+.input-group input::placeholder{color:#8fa0c0}
+.input-group input:focus{border-color:var(--blue-2);background:#fff;box-shadow:0 0 0 4px rgba(28,130,170,.15)}
+.input-group.has-toggle input{padding-right:46px}
+.toggle-password-btn{
+    position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;
+    background:none;color:#17306f;font-size:18px;cursor:pointer;display:grid;place-items:center;
+}
+.field-row{display:flex;gap:8px}
+.field-row .input-group{flex:1 1 0;min-width:0}
+.field-row .input-icon{left:11px;font-size:16px}
+.field-row .input-group input{padding-left:34px}
+.field-row .input-group.has-toggle input{padding-right:40px}
+.field-row .toggle-password-btn{width:32px;right:2px}
+.referral-group input{padding-right:90px}
+.btn-verify{letter-spacing:.2px;
+    position:absolute;right:6px;top:50%;transform:translateY(-50%);height:calc(var(--fh) - 12px);padding:0 16px;border:0;border-radius:11px;
+    background:var(--soft);color:var(--blue);font-size:14px;font-weight:800;cursor:pointer;
+}
+.btn-verify:disabled{opacity:.6}
+.referral-message{display:block;margin:-4px 4px var(--g);font-size:12px;font-weight:600}
+.referral-message:empty{display:none}
+
+
+/* +91 phone field */
+.phone-group .input-icon{display:none}
+.phone-group .cc{
+    position:absolute;left:1.5px;top:1.5px;bottom:1.5px;display:flex;align-items:center;gap:7px;padding:0 10px 0 12px;
+    border-right:1.5px solid var(--line);border-radius:12.5px 0 0 12.5px;background:#fff;pointer-events:none;
+    font-size:15px;font-weight:700;color:var(--navy);
+}
+.phone-group .cc svg{width:22px;height:15px;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.12);flex:none}
+.phone-group input{padding-left:92px !important;letter-spacing:.4px}
+.field-row .phone-group input{padding-left:92px}
+
+
+/* language switcher */
+.lang-pill{position:relative;cursor:pointer}
+.lang-menu{position:absolute;top:calc(100% + 8px);right:0;min-width:150px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 36px rgba(26,26,46,.16);display:none;z-index:20}
+.lang-menu.open{display:block}
+.lang-menu button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:0;border-radius:11px;background:none;font-size:14px;font-weight:700;color:var(--navy);cursor:pointer;text-align:left}
+.lang-menu button:hover{background:var(--soft)}
+.lang-menu button.on{background:var(--soft);color:var(--blue)}
+.lang-menu button.on::after{content:"\2713";font-weight:800}
+html[lang="bn"] .hero h1,html[lang="hi"] .hero h1{font-size:clamp(19px,5.4vw,24px);line-height:1.25;letter-spacing:0}
+html[lang="bn"] .hero-signup h1,html[lang="hi"] .hero-signup h1{white-space:normal;max-width:62%}
+html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
+
+/* checkbox rows */
+.row-between{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 var(--g)}
+.check{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:500;color:#1b3573;cursor:pointer}
+.check input{
+    appearance:none;-webkit-appearance:none;flex:none;width:20px;height:20px;border:1.8px solid #2b4a8f;border-radius:5px;
+    background:#fff;display:grid;place-items:center;cursor:pointer;margin:0;
+}
+.check input:checked{background:var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/14px no-repeat;border-color:var(--blue)}
+.check.terms{align-items:flex-start;font-size:12.5px;line-height:1.4;margin:2px 0 var(--g)}
+.check.terms input{margin-top:1px}
+.check.terms a{font-weight:700;text-decoration:none}
+#forgot-password-link{font-size:14px;font-weight:700;color:var(--blue);text-decoration:none}
+
+/* buttons */
+.btn-premium{
+    width:100%;height:var(--btn);border:0;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:10px;
+    background:linear-gradient(90deg,#D6334A,#ff4d4d);color:#fff;font-size:clamp(15px,calc(var(--vh)*2.4),17px);font-weight:700;cursor:pointer;letter-spacing:.2px;
+    box-shadow:0 10px 24px rgba(214,51,74,.30),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .12s,box-shadow .12s;
+}
+.btn-premium:active{transform:scale(.985)}
+.btn-premium:disabled{opacity:.7;cursor:not-allowed}
+.btn-premium.red{background:linear-gradient(90deg,#D6334A,#ff4d4d);box-shadow:0 10px 24px rgba(214,51,74,.30),inset 0 1px 0 rgba(255,255,255,.25)}
+.btn-premium.secondary{height:46px;margin-top:2px;font-size:15px;background:#fff;color:var(--blue);border:1.5px solid var(--blue);box-shadow:none}
+
+.divider{display:flex;align-items:center;gap:12px;margin:calc(var(--g)*1.2) 0 var(--g);font-size:13px;font-weight:600;color:#31487f}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.social-group{display:flex;gap:10px;margin:0}
+.social-group .btn-social.alt{display:flex}
+.btn-social{
+    flex:1 1 0;min-width:0;height:max(40px,calc(var(--fh) - 2px));display:flex;align-items:center;justify-content:center;gap:6px;
+    border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--navy);
+    font-size:13.5px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(16,40,111,.05);padding:0 4px;
+}
+.btn-social .ic{font-size:20px}
+.btn-social.btn-phone{color:var(--blue);border-color:#bfe0ed;background:var(--soft)}
+
+.btn-phone-otp{
+    width:100%;margin-top:10px;height:var(--fh);display:flex;align-items:center;gap:12px;padding:0 14px 0 8px;
+    border:1.5px solid #bfe0ed;border-radius:14px;background:#fff;color:var(--navy);cursor:pointer;
+    font-weight:600;box-shadow:0 3px 10px rgba(16,40,111,.06);text-align:left;
+}
+.btn-phone-otp .phone-otp-icon{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#2a9bc7,#1c82aa);color:#fff;display:grid;place-items:center;flex:none;font-size:19px}
+.btn-phone-otp .phone-otp-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}
+.btn-phone-otp .phone-otp-brand{font-size:12.5px;font-weight:800;font-style:italic;letter-spacing:-.3px;color:#1c82aa}
+.btn-phone-otp .phone-otp-arrow{font-size:16px;color:#17306f}
+.policy-role{display:none}
+.card:has(input[name="signup-role"][value="merchant"]:checked) .policy-role,
+.card:has(input[name="signup-role"][value="delivery"]:checked) .policy-role,
+.card:has(input[name="signup-role"][value="chamber_provider"]:checked) .policy-role,
+.card:has(#signup-role-service:checked) .policy-role{display:inline}
+
+/* phone OTP sheet (bottom sheet on mobile, centred dialog on desktop) */
+#phone-section,#phone-signup-section{
+    position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));
+    border-radius:24px 24px 0 0;max-height:88dvh;max-height:88vh;overflow:auto;
+    box-shadow:0 0 0 200vmax rgba(8,25,70,.5);
+}
+@supports (height:1dvh){#phone-section,#phone-signup-section{max-height:88dvh}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.sheet-head b{font-size:18px;font-weight:800;color:var(--navy)}
+.sheet-close{width:36px;height:36px;border:0;border-radius:50%;background:var(--soft);color:var(--navy);font-size:18px;display:grid;place-items:center;cursor:pointer}
+.sub-note{font-size:13.5px;line-height:1.45;color:var(--muted);margin:0 0 14px}
+#phone-section .input-group,#phone-signup-section .input-group{margin-bottom:10px}
+#phone-section input,#phone-signup-section input{height:50px}
+.otp-input-group{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.otp-field .input-icon{display:none}
+.otp-field input{padding:0 14px;text-align:center;font-size:22px;font-weight:800;letter-spacing:.45em;text-indent:.45em}
+.otp-field input::placeholder{font-size:14px;font-weight:500;letter-spacing:0;text-indent:0}
+.otp-timer-row{display:flex;justify-content:space-between;font-size:13px;margin:0 4px 10px;color:var(--muted)}
+.otp-timer-row a{color:var(--red);font-weight:700;text-decoration:none}
+.login-otp-timer{text-align:center;font-size:13px;color:var(--muted);margin-top:10px}
+.login-resend-otp{display:block;text-align:center;font-size:13px;color:var(--red);text-decoration:underline;cursor:pointer;margin-top:6px}
+
+/* footer: trust + help + links */
+.trust{display:flex;align-items:center;gap:6px;margin:auto 14px 0;padding-top:calc(var(--g)*1.2);position:relative;z-index:2}
+.trust-items{display:flex;flex:1;min-width:0}
+.trust-item{flex:1;padding:2px 6px;text-align:center;font-size:11.5px;font-weight:600;line-height:1.25;color:#1f3a7d}
+.trust-item .ic{display:block;margin:0 auto 4px;font-size:20px;color:#1a4aa8}
+.trust-item + .trust-item{border-left:1px solid #d3e1f6}
+.help{position:relative;display:flex;align-items:flex-end;gap:2px;flex:none;text-decoration:none}
+.help-bubble{
+    margin-bottom:26px;padding:6px 9px;border:1px solid var(--line);border-radius:12px;background:#fff;
+    font-size:9.5px;font-weight:800;line-height:1.25;color:var(--navy);box-shadow:0 4px 10px rgba(16,40,111,.08);
+}
+.help-bot{
+    position:relative;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:24px;
+    background:linear-gradient(145deg,#2a8cf2,#10286f);box-shadow:0 8px 16px rgba(16,40,111,.28);
+}
+.help-bot em{
+    position:absolute;top:-3px;right:-3px;width:18px;height:18px;border-radius:50%;background:var(--red);color:#fff;
+    font-size:10px;font-style:normal;font-weight:800;display:grid;place-items:center;border:2px solid #fff;
+}
+.foot-links{position:relative;z-index:2;padding:calc(var(--g)*.9) 0 calc(var(--g)*1.2);margin-top:auto}
+.trust + .foot-links{margin-top:0}
+.switch{text-align:center;font-size:13.5px;color:#31487f}
+.switch a{font-weight:700;text-decoration:none}
+.legal{margin:8px 18px 0;text-align:center;font-size:11px;line-height:1.45;color:var(--muted)}
+.legal a{text-decoration:none}
+
+/* phones/tablets: same look as the design, page scrolls on short screens */
+@media(max-width:899px){
+    .role-content{padding:12px 4px 10px}
+    .role-content .ic{font-size:24px}
+    .role-content b{font-size:14px}
+    .card-label{font-size:17px;margin-bottom:10px}
+    .btn-premium{font-size:17px}
+    .foot-links{padding-bottom:18px}
+    .trust{padding-bottom:4px}
+}
+@media(max-width:360px){
+    .trust-item{font-size:10.5px}
+    .help-bubble{display:none}
+    .btn-social .ic{font-size:18px}
+}
+
+.admin-modal-box h3{font-size:17px;color:var(--navy);display:flex;align-items:center;gap:8px}
+.admin-step .step-desc{font-size:14px;color:var(--muted);margin-bottom:14px}
+.admin-step.hidden-section{display:none}
+.admin-modal-box .input-group input{height:48px}
+.close-modal-btn{color:var(--navy)}
+
+.mf-medical-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;isolation:isolate;
+  background:linear-gradient(145deg,#f8fbff 0%,#fff 48%,#eef6ff 100%)}
+.mf-glow{position:absolute;width:clamp(180px,35vw,360px);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,rgba(87,160,255,.16),rgba(87,160,255,.04) 48%,transparent 72%);
+  filter:blur(8px);animation:mf-glow-drift 14s ease-in-out infinite alternate}
+.mf-glow-one{top:5%;right:-12%}
+.mf-glow-two{bottom:4%;left:-14%;animation-delay:-7s}
+.mf-ecg{position:absolute;width:100%;height:90px;top:24%;left:0;opacity:.42}
+.mf-ecg path{fill:none;stroke:#66aaff;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:12 9;animation:mf-ecg-flow 7s linear infinite}
+.mf-med-icon{position:absolute;width:clamp(30px,4vw,46px);height:clamp(30px,4vw,46px);color:#6fa6ea;opacity:.38;animation:mf-icon-float 8s ease-in-out infinite}
+.mf-med-icon svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.mf-cross{top:9%;left:7%}
+.mf-capsule{top:34%;right:7%;animation-delay:-2s}
+.mf-heart{top:60%;left:5%;width:clamp(34px,4.4vw,52px);height:clamp(34px,4.4vw,52px);animation-delay:-4s}
+.mf-steth{right:9%;bottom:9%;animation-delay:-5s}
+.mf-shield{top:17%;right:30%;width:clamp(26px,3vw,36px);height:clamp(26px,3vw,36px);animation-delay:-3s}
+.mf-tablet{bottom:20%;left:30%;width:clamp(24px,3vw,34px);height:clamp(24px,3vw,34px);animation-delay:-6s}
+.mf-orbit{position:absolute;width:150px;height:150px;border:1px solid rgba(94,157,235,.14);border-radius:50%}
+.mf-orbit-one{top:13%;right:-55px}
+.mf-orbit-two{bottom:17%;left:-75px;width:190px;height:190px}
+@keyframes mf-icon-float{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-12px,0)}}
+@keyframes mf-glow-drift{from{transform:translate3d(-8px,0,0) scale(.96)}to{transform:translate3d(10px,12px,0) scale(1.04)}}
+@keyframes mf-ecg-flow{to{stroke-dashoffset:-168}}
+@media(max-width:600px){
+  .mf-ecg{top:17%;height:65px;opacity:.25}
+  .mf-med-icon{opacity:.26}
+  .mf-glow{filter:none}
+  .mf-orbit{opacity:.65}
+}
+@media(prefers-reduced-motion:reduce){
+  .mf-medical-bg *{animation:none!important}
+  *{transition:none!important}
+}
+@media(max-width:380px){
+    .brand-tag{letter-spacing:1.4px}
+    .role-content small{font-size:9.5px}
+    .btn-social{font-size:12.5px}
+}
+
+@media(min-width:900px){
+    :root{
+        --g:clamp(8px,calc(var(--vh)*1.25),13px);
+        --fh:clamp(40px,calc(var(--vh)*5.4),50px);
+        --btn:clamp(44px,calc(var(--vh)*5.8),54px);
+        --logo:68px;
+    }
+    body{background:radial-gradient(900px 500px at 8% 0,#ffe9ec 0,transparent 60%),radial-gradient(900px 600px at 100% 100%,#dbe9ff 0,transparent 60%),#eef4fd}
+    .auth-view{align-items:center;padding:20px}
+    .auth-shell{
+        max-width:1180px;height:auto;min-height:min(calc(var(--vh)*100 - 40px),780px);display:grid;
+        grid-template-columns:1.08fr .92fr;grid-template-rows:auto 1fr auto;
+        grid-template-areas:"top top" "hero card" "trust links";
+        border-radius:34px;border:1px solid #e0eafa;box-shadow:0 30px 80px rgba(16,40,111,.16);
+    }
+    .mf-medical-bg{background:linear-gradient(100deg,#e2eeff 0%,#f4f9ff 54%,#fbfdff 54%,#f6faff 100%)}
+    .mf-ecg{top:30%;height:110px;opacity:.38}
+    .auth-top{grid-area:top;padding:24px 44px 0;position:relative;z-index:12}
+    .lang-pill{position:relative;top:auto;right:auto;z-index:12}
+    .lang-menu{z-index:30}
+    .hero{grid-area:hero;padding:22px 48px 0;height:auto;min-height:0}
+    .hero::before{right:auto;left:8%;width:70%;height:80%;top:auto;bottom:0;min-height:0}
+    .hero h1{font-size:clamp(34px,3.4vw,50px);letter-spacing:-1.2px;line-height:1.1}
+    .hero p{display:block;max-width:46%;font-size:17px;line-height:1.5;margin-top:16px}
+    .hero-img{height:58%;max-width:62%;right:28px;bottom:0;border-radius:22px;-webkit-mask-image:radial-gradient(ellipse 80% 82% at 50% 52%,#000 56%,transparent 98%);mask-image:radial-gradient(ellipse 80% 82% at 50% 52%,#000 56%,transparent 98%)}
+    .hero h1,.hero-signup h1{max-width:none}
+    .hero-signup h1{white-space:normal}
+    .hero-signup .hero-img{max-width:62%}
+    .hero-signup p{max-width:46%}
+    .hero-signup{min-height:0}
+    .hero-signup h1{font-size:clamp(32px,3.2vw,46px)}
+    .card{grid-area:card;align-self:center;margin:10px 44px 12px;padding:calc(var(--g)*1.7) 28px}
+    .card-label{font-size:18px}
+    .trust{grid-area:trust;position:static;margin:0;padding:0 48px 26px;gap:16px}
+    .trust-items{display:flex}
+    .trust-item{font-size:13px}
+    .help{gap:8px}
+    .help-bubble{display:block;white-space:nowrap}
+    .help-bot{width:52px;height:52px;font-size:26px}
+    .foot-links{grid-area:links;padding:0 44px 24px;margin:0}
+    .legal{margin-left:0;margin-right:0}
+    #phone-section,#phone-signup-section{
+        left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(420px,92vw);border-radius:24px;padding:24px;
+    }
+}
+@media(min-width:900px) and (max-height:700px){
+    .hero p{display:none}
+    .trust-items{display:none}
+    .trust{padding-bottom:18px}
+    .hero-img{height:70%}
+}
+
+</style>
+<script src="app-env.js?v=3e6894c8"></script>
+<link rel="stylesheet" href="design-system.css?v=c5673466">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M3 9l1.6-5h14.8L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v9h14v-9"/><path d="M10 21v-5h4v5"/></symbol>
+<symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6h12v10H2z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="6.5" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></symbol>
+<symbol id="i-ems" viewBox="0 0 24 24"><path d="M2 6h12v10H2z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="6.5" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/><path d="M8 8.5v5M5.5 11h5"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7.5 8.5 6 8.5-6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4"/><path d="M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7c1.8 0 3.4-.5 4.8-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18.5h2"/></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v9H5v-9"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2"/><path d="m17 6 3 3"/><path d="m14 9 2 2"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14 14 0 0 1 0 19 14 14 0 0 1 0-19z"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.5l8 3v6c0 5-3.4 9.2-8 10.9-4.6-1.7-8-5.9-8-10.9v-6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+<symbol id="i-steth" viewBox="0 0 24 24"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M5 3h2M13 3h2"/><path d="M10 13v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="11" r="2"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3.5"/><path d="M12 8V5"/><circle cx="12" cy="4" r="1"/><path d="M2 13v3M22 13v3"/><circle cx="9" cy="13.5" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1" fill="currentColor" stroke="none"/><path d="M9.5 17h5"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m8 12.3 2.7 2.7L16 9.5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.9-3.5.9s-1.8-.8-3-.8C6.9 7.4 5.4 8.3 4.6 9.7c-1.7 2.9-.4 7.2 1.2 9.6.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.1.8c1.3 0 2.1-1.2 2.9-2.3.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.8-1.1-2.8-4.1zM14.1 5.5c.6-.8 1.1-1.8.9-2.9-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.8-1.3z"/></symbol>
+<symbol id="i-fb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1877f2" stroke="none"/><path fill="#fff" stroke="none" d="M13.4 21v-7h2.3l.4-2.8h-2.7V9.4c0-.8.3-1.4 1.4-1.4h1.4V5.5c-.3 0-1.1-.1-2-.1-2.1 0-3.5 1.3-3.5 3.6v2.2H8.4V14h2.3v7z"/></symbol>
+<symbol id="i-google" viewBox="0 0 48 48"><path fill="#EA4335" stroke="none" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" stroke="none" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" stroke="none" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" stroke="none" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></symbol>
+<symbol id="i-user-f" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4.3" fill="currentColor" stroke="none"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-mail-f" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 6.5A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5v.4l-9 5.7-9-5.7zM3 9.3l9 5.7 9-5.7v8.2a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></symbol>
+<symbol id="i-lock-f" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5" fill="currentColor" stroke="none"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke-width="2.3"/><circle cx="12" cy="15.7" r="1.5" fill="#fff" stroke="none"/></symbol>
+<symbol id="i-handset-f" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+<symbol id="i-gift-f" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4.5" rx="1" fill="currentColor" stroke="none"/><path d="M5 13.5h14V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z" fill="currentColor" stroke="none"/><path d="M12 8v13" stroke="#fff" stroke-width="1.6"/><path d="M7.5 8a2.3 2.3 0 0 1 0-4.6C10.5 3.4 12 8 12 8s1.5-4.6 4.5-4.6a2.3 2.3 0 0 1 0 4.6"/></symbol>
+<symbol id="i-store-f" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3.4 3.5h17.2l1.4 5.3a3.2 3.2 0 0 1-6 1.5 3.2 3.2 0 0 1-6 0 3.2 3.2 0 0 1-6-1.5z"/><path fill="currentColor" stroke="none" d="M4.5 12.3V21h15v-8.7a4.6 4.6 0 0 1-3 .1 4.6 4.6 0 0 1-3.5.7 4.6 4.6 0 0 1-3.5-.7 4.6 4.6 0 0 1-4.5-.1z"/><rect x="10" y="15.5" width="4" height="5.5" rx=".6" fill="#fff" stroke="none"/></symbol>
+<symbol id="i-truck-f" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 6.5A1.5 1.5 0 0 1 3.5 5H14v11.5H2zM15 8.5h3.5l3 3.3v4.7H15z"/><circle cx="6.5" cy="18" r="2.3" fill="currentColor" stroke="none"/><circle cx="17.5" cy="18" r="2.3" fill="currentColor" stroke="none"/><circle cx="6.5" cy="18" r=".9" fill="#fff" stroke="none"/><circle cx="17.5" cy="18" r=".9" fill="#fff" stroke="none"/></symbol>
+<symbol id="i-shield-f" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2.5l8 3v6c0 5-3.4 9.2-8 10.9-4.6-1.7-8-5.9-8-10.9v-6z"/><path d="M12 8v7.5M8.25 11.75h7.5" stroke="#fff" stroke-width="2.2"/></symbol>
+</defs></svg>
+
+<div id="view-login" class="auth-view">
+  <div class="auth-shell">
+    <div class="mf-medical-bg" aria-hidden="true">
+      <span class="mf-glow mf-glow-one"></span>
+      <span class="mf-glow mf-glow-two"></span>
+      <svg class="mf-ecg" viewBox="0 0 600 100" preserveAspectRatio="none"><path d="M0 50 H130 L155 50 L175 20 L195 80 L220 10 L245 70 L265 50 H360 L380 50 L400 35 L420 65 L440 50 H600"/></svg>
+      <span class="mf-med-icon mf-cross"><svg viewBox="0 0 48 48"><path d="M19 6h10v13h13v10H29v13H19V29H6V19h13z" fill="currentColor" fill-opacity=".12"/></svg></span>
+      <span class="mf-med-icon mf-capsule"><svg viewBox="0 0 48 48"><g transform="rotate(-40 24 24)"><rect x="5" y="15" width="38" height="18" rx="9"/><path d="M24 15v18"/><path d="M24 15h10a9 9 0 0 1 0 18H24z" fill="currentColor" fill-opacity=".18" stroke="none"/></g></svg></span>
+      <span class="mf-med-icon mf-heart"><svg viewBox="0 0 48 48"><path d="M24 41C10 31 6 23 6 17a9.5 9.5 0 0 1 18-4.3A9.5 9.5 0 0 1 42 17c0 6-4 14-18 24z"/><path d="M12 24h7l3-6 4 11 3-5h7"/></svg></span>
+      <span class="mf-med-icon mf-steth"><svg viewBox="0 0 48 48"><path d="M12 6v14a8 8 0 0 0 16 0V6"/><path d="M10 6h4M26 6h4"/><path d="M20 28v4a8 8 0 0 0 16 0v-6"/><circle cx="36" cy="22" r="4"/></svg></span>
+      <span class="mf-med-icon mf-shield"><svg viewBox="0 0 48 48"><path d="M24 5l16 6v12c0 10-7 18-16 21C15 41 8 33 8 23V11z"/><path d="M24 17v14M17 24h14"/></svg></span>
+      <span class="mf-med-icon mf-tablet"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15"/><path d="M13.4 34.6 34.6 13.4"/><path d="M24 9a15 15 0 0 1 10.6 4.4L13.4 34.6A15 15 0 0 1 24 9z" fill="currentColor" fill-opacity=".16" stroke="none"/></svg></span>
+      <span class="mf-orbit mf-orbit-one"></span>
+      <span class="mf-orbit mf-orbit-two"></span>
+    </div>
+    <div class="auth-top">
+        <a href="merchant-auth.html" class="brand" aria-label="MediFinder India Merchant Portal">
+            <img src="favicon.png" alt="MediFinder India logo" class="brand-logo" onerror="this.style.display='none'">
+            <span class="brand-words">
+                <span class="brand-name">MediFinder</span>
+                <span class="brand-india">India</span>
+                <span class="brand-tag">Search • Connect • Care</span>
+            </span>
+        </a>
+        <span class="lang-pill" aria-label="Language: English"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg> EN <svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></span>
+    </div>
+
+    <section class="hero">
+        <h1>Merchant<br><em>Partner Portal</em></h1>
+        <p>Manage medicine orders, inventory, payouts, and customer prescriptions from one dashboard.</p>
+        <img class="hero-img" src="Drimg.png" alt="" onerror="this.style.display='none'">
+    </section>
+
+    <div class="card">
+        <div style="display:inline-flex;align-items:center;gap:6px;background:#fff1f3;color:#D6334A;border:1px solid #ffd6dd;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;margin-bottom:14px;"><i class="fas fa-store"></i> Pharmacy / Merchant Login</div>
+        <form id="login-form">
+            <div class="card-label" style="display:none">Login As</div>
+            <div class="role-container" id="login-role-container" style="display:none">
+                <label class="role-card">
+                    <input type="radio" name="login-role" value="user">
+                    <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-user-f"/></svg><b>User</b><small>(Patient)</small></div>
+                </label>
+                <label class="role-card">
+                    <input type="radio" name="login-role" value="merchant" checked>
+                    <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-store-f"/></svg><b>Merchant</b><small>(Pharmacy/Shop)</small></div>
+                </label>
+                <label class="role-card">
+                    <input type="radio" name="login-role" value="delivery">
+                    <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg><b>Delivery</b><small>(Delivery Partner)</small></div>
+                </label>
+            </div>
+            <input type="radio" name="login-role" value="chamber_provider" id="login-role-chamber" style="display:none">
+            <input type="radio" name="login-role" value="service" id="login-role-service" style="display:none">
+            <div class="ems-active-badge" id="login-ems-badge" style="display:none;">
+                <div class="ems-badge-icon"><svg class="ic" aria-hidden="true"><use href="#i-ems"/></svg></div>
+                <div class="ems-badge-text"><strong>EMS Partner Login</strong><span id="login-ems-badge-label"></span></div>
+                <button type="button" class="ems-badge-change" onclick="exitEmsPartnerMode()">Change</button>
+            </div>
+
+            <div class="input-group">
+                <svg class="ic input-icon" aria-hidden="true"><use href="#i-mail-f"/></svg>
+                <input type="email" id="login-email" placeholder="Email Address" aria-label="Email address" autocomplete="username" required>
+            </div>
+
+            <div class="input-group has-toggle">
+                <svg class="ic input-icon" aria-hidden="true"><use href="#i-lock-f"/></svg>
+                <input type="password" id="login-password" placeholder="Password" aria-label="Password" required autocomplete="current-password">
+                <button type="button" class="toggle-password-btn" aria-label="Show password" onclick="toggleMfPassword('login-password', this)"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
+            </div>
+
+            <div class="row-between">
+                <label class="check"><input type="checkbox" id="remember-me"> Remember me</label>
+                <a href="#" id="forgot-password-link">Forgot Password?</a>
+            </div>
+
+            <button type="submit" class="btn-premium">Log In <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </form>
+
+        <div class="divider"><span>Or Login With</span></div>
+
+        <div class="social-group">
+            <button type="button" class="btn-social btn-google" id="google-btn" aria-label="Continue with Google"><svg class="ic" aria-hidden="true"><use href="#i-google"/></svg><span class="lbl">Google</span></button>
+            <button type="button" class="btn-social alt" id="apple-btn" aria-label="Continue with Apple" onclick="mfComingSoon('Apple')"><svg class="ic" aria-hidden="true"><use href="#i-apple"/></svg><span class="lbl">Apple</span></button>
+            <button type="button" class="btn-social alt" id="facebook-btn" aria-label="Continue with Facebook"><svg class="ic" aria-hidden="true"><use href="#i-fb"/></svg><span class="lbl">Facebook</span></button>
+        </div>
+        <button type="button" class="btn-phone-otp" id="phone-auth-toggle" aria-label="Continue with phone OTP"><span class="phone-otp-icon"><svg class="ic" aria-hidden="true"><use href="#i-handset-f"/></svg></span><span class="phone-otp-label">Continue with Phone OTP</span><svg class="ic phone-otp-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+
+        <div id="phone-section" class="hidden-section" role="dialog" aria-label="Login with phone OTP">
+            <div class="sheet-head"><b>Login with Phone OTP</b><button type="button" class="sheet-close" aria-label="Close" onclick="mfCloseSheet('phone-section')"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+            <p class="sub-note">Enter your 10-digit mobile number. We will send a 6-digit code by SMS.</p>
+            <div class="input-group phone-group">
+                <span class="cc" aria-hidden="true"><svg viewBox="0 0 22 15"><rect width="22" height="5" fill="#FF9933"/><rect y="5" width="22" height="5" fill="#fff"/><rect y="10" width="22" height="5" fill="#138808"/><circle cx="11" cy="7.5" r="1.9" fill="none" stroke="#000080" stroke-width=".7"/></svg>+91</span>
+                <input type="tel" inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" data-mf-phone="1" autocomplete="tel-national" id="phone-number" placeholder="10-digit mobile number" aria-label="Mobile number (10 digits, +91)">
+            </div>
+            <button type="button" class="btn-premium secondary" id="send-otp-btn">Send OTP</button>
+
+            <div class="otp-input-group hidden-section" id="otp-input-wrapper">
+                <div class="input-group otp-field">
+                    <svg class="ic input-icon" aria-hidden="true"><use href="#i-key"/></svg>
+                    <input type="text" id="otp-code" placeholder="Enter 6-digit code" aria-label="6-digit OTP" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
+                </div>
+                <button type="button" class="btn-premium" id="verify-otp-btn"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Verify &amp; Login</button>
+            </div>
+            <div id="login-otp-timer" class="login-otp-timer" style="display:none;"></div>
+            <a href="#" id="login-resend-otp" class="login-resend-otp" style="display:none;">Resend OTP</a>
+        </div>
+    </div>
+
+    <div class="trust">
+        <div class="trust-items">
+            <div class="trust-item"><svg class="ic" aria-hidden="true"><use href="#i-shield-f"/></svg>Verified<br>Pharmacies</div>
+            <div class="trust-item"><svg class="ic" aria-hidden="true"><use href="#i-user-f"/></svg>Trusted<br>Doctors</div>
+            <div class="trust-item"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg>Fast<br>Delivery</div>
+        </div>
+        <a class="help" href="info.html#contact" aria-label="Need help? Contact support">
+            <span class="help-bubble">Need help?<br>I'm here!</span>
+            <span class="help-bot"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg><em>1</em></span>
+        </a>
+    </div>
+
+    <div class="foot-links">
+        <p class="switch">Don't have an account? <a href="#" onclick="showView('signup');return false;">Create Account</a></p>
+        <p class="legal">By continuing as <span id="login-policy-role">Merchant</span>, you agree to our <a id="login-dynamic-policy-link" href="marchentt_c.html" target="_blank" rel="noopener noreferrer">Merchant Policy</a>, <a href="info.html#terms" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> and <a href="info.html#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
+    </div>
+
+  </div>
+</div>
+
+<div id="view-signup" class="auth-view">
+  <div class="auth-shell">
+    <div class="mf-medical-bg" aria-hidden="true">
+      <span class="mf-glow mf-glow-one"></span>
+      <span class="mf-glow mf-glow-two"></span>
+      <svg class="mf-ecg" viewBox="0 0 600 100" preserveAspectRatio="none"><path d="M0 50 H130 L155 50 L175 20 L195 80 L220 10 L245 70 L265 50 H360 L380 50 L400 35 L420 65 L440 50 H600"/></svg>
+      <span class="mf-med-icon mf-cross"><svg viewBox="0 0 48 48"><path d="M19 6h10v13h13v10H29v13H19V29H6V19h13z" fill="currentColor" fill-opacity=".12"/></svg></span>
+      <span class="mf-med-icon mf-capsule"><svg viewBox="0 0 48 48"><g transform="rotate(-40 24 24)"><rect x="5" y="15" width="38" height="18" rx="9"/><path d="M24 15v18"/><path d="M24 15h10a9 9 0 0 1 0 18H24z" fill="currentColor" fill-opacity=".18" stroke="none"/></g></svg></span>
+      <span class="mf-med-icon mf-heart"><svg viewBox="0 0 48 48"><path d="M24 41C10 31 6 23 6 17a9.5 9.5 0 0 1 18-4.3A9.5 9.5 0 0 1 42 17c0 6-4 14-18 24z"/><path d="M12 24h7l3-6 4 11 3-5h7"/></svg></span>
+      <span class="mf-med-icon mf-steth"><svg viewBox="0 0 48 48"><path d="M12 6v14a8 8 0 0 0 16 0V6"/><path d="M10 6h4M26 6h4"/><path d="M20 28v4a8 8 0 0 0 16 0v-6"/><circle cx="36" cy="22" r="4"/></svg></span>
+      <span class="mf-med-icon mf-shield"><svg viewBox="0 0 48 48"><path d="M24 5l16 6v12c0 10-7 18-16 21C15 41 8 33 8 23V11z"/><path d="M24 17v14M17 24h14"/></svg></span>
+      <span class="mf-med-icon mf-tablet"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15"/><path d="M13.4 34.6 34.6 13.4"/><path d="M24 9a15 15 0 0 1 10.6 4.4L13.4 34.6A15 15 0 0 1 24 9z" fill="currentColor" fill-opacity=".16" stroke="none"/></svg></span>
+      <span class="mf-orbit mf-orbit-one"></span>
+      <span class="mf-orbit mf-orbit-two"></span>
+    </div>
+    <div class="auth-top">
+        <a href="merchant-auth.html" class="brand" aria-label="MediFinder India Merchant Portal">
+            <img src="favicon.png" alt="MediFinder India logo" class="brand-logo" onerror="this.style.display='none'">
+            <span class="brand-words">
+                <span class="brand-name">MediFinder</span>
+                <span class="brand-india">India</span>
+                <span class="brand-tag">Search • Connect • Care</span>
+            </span>
+        </a>
+        <span class="lang-pill" aria-label="Language: English"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg> EN <svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></span>
+    </div>
+
+    <section class="hero hero-signup">
+        <h1>Register Your Pharmacy</h1>
+        <p>Partner with MediFinder India to receive nearby medicine orders and grow your pharmacy sales.</p>
+        <img class="hero-img" src="create.png" alt="" onerror="this.style.display='none'">
+    </section>
+
+    <div class="card">
+        <div style="display:inline-flex;align-items:center;gap:6px;background:#fff1f3;color:#D6334A;border:1px solid #ffd6dd;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;margin-bottom:14px;"><i class="fas fa-store"></i> Pharmacy / Merchant Sign Up</div>
+        <div class="card-label" style="display:none">Register As</div>
+        <div class="role-container" id="signup-role-container" style="display:none">
+            <label class="role-card">
+                <input type="radio" name="signup-role" value="user">
+                <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-user-f"/></svg><b>User</b><small>(Patient)</small></div>
+            </label>
+            <label class="role-card">
+                <input type="radio" name="signup-role" value="merchant" checked>
+                <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-store-f"/></svg><b>Merchant</b><small>(Pharmacy/Shop)</small></div>
+            </label>
+            <label class="role-card">
+                <input type="radio" name="signup-role" value="delivery">
+                <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg><b>Delivery</b><small>(Delivery Partner)</small></div>
+            </label>
+        </div>
+        <input type="radio" name="signup-role" value="chamber_provider" id="signup-role-chamber" style="display:none">
+        <input type="radio" name="signup-role" value="service" id="signup-role-service" style="display:none">
+        <div class="ems-active-badge" id="signup-ems-badge" style="display:none;">
+            <div class="ems-badge-icon"><svg class="ic" aria-hidden="true"><use href="#i-ems"/></svg></div>
+            <div class="ems-badge-text"><strong>Registering as EMS Partner</strong><span id="signup-ems-badge-label"></span></div>
+            <button type="button" class="ems-badge-change" onclick="exitEmsPartnerMode()">Change</button>
+        </div>
+
+        <!-- Service Provider Type: hidden data carrier for the chosen EMS service -->
+        <div class="service-type-wrap" id="signup-service-wrap">
+            <select id="signup-service-type" class="service-type-select" name="signup-service-type" style="display:none">
+                <option value="">Choose your service</option>
+                <option value="nurse">Nurse</option>
+                <option value="ambulance_driver">Ambulance Driver</option>
+                <option value="phlebotomist">Phlebotomist / Blood Collector</option>
+            </select>
+            <input type="hidden" id="signup-service-role" name="signup-service-role" value="">
+        </div>
+
+        <form id="signup-form">
+            <div class="input-group">
+                <svg class="ic input-icon" aria-hidden="true"><use href="#i-user-f"/></svg>
+                <input type="text" id="signup-name" placeholder="Full Name" aria-label="Full name" autocomplete="name" required>
+            </div>
+            <div class="input-group">
+                <svg class="ic input-icon" aria-hidden="true"><use href="#i-mail-f"/></svg>
+                <input type="email" id="signup-email" placeholder="Email Address" aria-label="Email address" autocomplete="email" required>
+            </div>
+            <div class="input-group phone-group">
+                <span class="cc" aria-hidden="true"><svg viewBox="0 0 22 15"><rect width="22" height="5" fill="#FF9933"/><rect y="5" width="22" height="5" fill="#fff"/><rect y="10" width="22" height="5" fill="#138808"/><circle cx="11" cy="7.5" r="1.9" fill="none" stroke="#000080" stroke-width=".7"/></svg>+91</span>
+                <input type="tel" inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" data-mf-phone="1" autocomplete="tel-national" id="signup-phone" placeholder="10-digit mobile number" aria-label="Mobile number (10 digits, +91)" required>
+            </div>
+            <div class="input-group has-toggle">
+                    <svg class="ic input-icon" aria-hidden="true"><use href="#i-lock-f"/></svg>
+                    <input type="password" id="signup-password" placeholder="Password" aria-label="Password" autocomplete="new-password" required>
+                    <button type="button" class="toggle-password-btn" aria-label="Show password" onclick="toggleMfPassword('signup-password', this)"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
+                </div>
+            <div class="input-group has-toggle">
+                    <svg class="ic input-icon" aria-hidden="true"><use href="#i-lock-f"/></svg>
+                    <input type="password" id="signup-confirm-password" placeholder="Confirm Password" aria-label="Confirm password" autocomplete="new-password" required>
+                    <button type="button" class="toggle-password-btn" aria-label="Show password" onclick="toggleMfPassword('signup-confirm-password', this)"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
+                </div>
+
+            <div class="referral-section">
+                <div class="input-group referral-group">
+                    <svg class="ic input-icon" aria-hidden="true"><use href="#i-gift-f"/></svg>
+                    <input type="text" id="referral-code" placeholder="Referral Code (Optional)" aria-label="Referral code (optional)" autocapitalize="characters" autocomplete="off" spellcheck="false" style="text-transform:uppercase">
+                    <button type="button" id="verify-referral-btn" class="btn-verify">Apply</button>
+                </div>
+                <span id="referral-msg" class="referral-message"></span>
+            </div>
+
+            <!-- dynamic-policy-link text/href is updated by supabase-config.js when the role changes -->
+            <label class="check terms">
+                <input type="checkbox" id="policy-agree-checkbox">
+                <span>I agree to the <span class="policy-role"><a id="dynamic-policy-link" href="marchentt_c.html" target="_blank" rel="noopener noreferrer">Merchant Policy</a>, </span><a href="info.html#terms" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> and <a href="info.html#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></span>
+            </label>
+
+            <button type="submit" class="btn-premium red">Create Account <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </form>
+
+        <div class="divider"><span>Or Register With</span></div>
+
+        <div class="social-group">
+            <button type="button" class="btn-social btn-google" id="google-signup-btn" aria-label="Continue with Google"><svg class="ic" aria-hidden="true"><use href="#i-google"/></svg><span class="lbl">Google</span></button>
+            <button type="button" class="btn-social alt" id="apple-signup-btn" aria-label="Continue with Apple" onclick="mfComingSoon('Apple')"><svg class="ic" aria-hidden="true"><use href="#i-apple"/></svg><span class="lbl">Apple</span></button>
+            <button type="button" class="btn-social alt" id="facebook-signup-btn" aria-label="Continue with Facebook"><svg class="ic" aria-hidden="true"><use href="#i-fb"/></svg><span class="lbl">Facebook</span></button>
+        </div>
+        <button type="button" class="btn-phone-otp" id="phone-signup-toggle" aria-label="Continue with phone OTP"><span class="phone-otp-icon"><svg class="ic" aria-hidden="true"><use href="#i-handset-f"/></svg></span><span class="phone-otp-label">Continue with Phone OTP</span><svg class="ic phone-otp-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+
+        <div id="phone-signup-section" class="hidden-section" role="dialog" aria-label="Register with phone OTP">
+            <div class="sheet-head"><b>Register with Phone OTP</b><button type="button" class="sheet-close" aria-label="Close" onclick="mfCloseSheet('phone-signup-section')"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+            <p class="sub-note">Enter your 10-digit mobile number to get an OTP.</p>
+            <div class="input-group">
+                <svg class="ic input-icon" aria-hidden="true"><use href="#i-user-f"/></svg>
+                <input type="text" id="otp-name" placeholder="Your Full Name" aria-label="Your full name" autocomplete="name">
+            </div>
+            <div class="input-group phone-group">
+                <span class="cc" aria-hidden="true"><svg viewBox="0 0 22 15"><rect width="22" height="5" fill="#FF9933"/><rect y="5" width="22" height="5" fill="#fff"/><rect y="10" width="22" height="5" fill="#138808"/><circle cx="11" cy="7.5" r="1.9" fill="none" stroke="#000080" stroke-width=".7"/></svg>+91</span>
+                <input type="tel" inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" data-mf-phone="1" autocomplete="tel-national" id="phone-signup-number" placeholder="10-digit mobile number" aria-label="Mobile number (10 digits, +91)">
+            </div>
+            <button type="button" class="btn-premium secondary" id="send-signup-otp-btn">Send Verification OTP</button>
+
+            <div class="otp-input-group hidden-section" id="signup-otp-wrapper">
+                <div class="input-group otp-field">
+                    <svg class="ic input-icon" aria-hidden="true"><use href="#i-key"/></svg>
+                    <input type="text" id="signup-otp-code" placeholder="Enter 6-digit code" aria-label="6-digit OTP" inputmode="numeric" autocomplete="one-time-code">
+                </div>
+                <div class="otp-timer-row">
+                    <span id="otp-timer-text">Resend available in: <b id="countdown-timer">60</b>s</span>
+                    <a href="#" id="resend-otp-link" style="display:none;">Resend OTP</a>
+                </div>
+                <button type="button" class="btn-premium" id="verify-signup-otp-btn">Verify &amp; Create Account</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="trust">
+        <div class="trust-items">
+            <div class="trust-item"><svg class="ic" aria-hidden="true"><use href="#i-shield-f"/></svg>Verified<br>Pharmacies</div>
+            <div class="trust-item"><svg class="ic" aria-hidden="true"><use href="#i-user-f"/></svg>Trusted<br>Doctors</div>
+            <div class="trust-item"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg>Fast<br>Delivery</div>
+        </div>
+        <a class="help" href="info.html#contact" aria-label="Need help? Contact support">
+            <span class="help-bubble">Need help?<br>I'm here!</span>
+            <span class="help-bot"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg><em>1</em></span>
+        </a>
+    </div>
+
+    <div class="foot-links">
+        <p class="switch">Already have an account? <a href="#" onclick="showView('login');return false;">Log In</a></p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* 10-digit Indian mobile fields: digits only, max 10, pasted +91 / 91 / 0 prefix is stripped */
+(function(){
+    function clean(v){
+        var d=String(v||'').replace(/\D/g,'');
+        if(d.length>10 && d.indexOf('91')===0) d=d.slice(2);
+        if(d.length>10 && d.charAt(0)==='0') d=d.slice(1);
+        return d.slice(0,10);
+    }
+    document.addEventListener('input',function(e){
+        var t=e.target;
+        if(t && t.getAttribute && t.getAttribute('data-mf-phone')){
+            var c=clean(t.value); if(t.value!==c) t.value=c;
+        }
+    },true);
+    window.mfCleanPhone=clean;
+    window.mfValidIndianPhone=function(v){return /^[6-9]\d{9}$/.test(clean(v));};
+})();
+</script>
+
+<!-- Helpers: Apple placeholder + closing the phone OTP sheet -->
+<script>
+function mfComingSoon(name){
+    var msg = name + ' sign-in is coming soon. Please use Google or Phone OTP for now.';
+    if (typeof showToast === 'function') showToast(msg, 'info'); else alert(msg);
+}
+function mfCloseSheet(id){
+    var el = document.getElementById(id);
+    if (el) el.classList.add('hidden-section');
+}
+document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape') { mfCloseSheet('phone-section'); mfCloseSheet('phone-signup-section'); }
+});
+</script>
+
+
+<!-- Forgot Password modal + Admin verification modal (from former Login.html, unchanged) -->
+<div id="forgot-modal" class="admin-modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 9999;">
+        <div class="admin-modal-box" style="background: white; padding: 25px; border-radius: 12px; width: 90%; max-width: 400px; position: relative;">
+            <div class="admin-modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3 style="margin: 0;"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> Reset Password</h3>
+                <button type="button" id="close-forgot-modal" class="close-modal-btn" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
+            </div>
+            <div class="admin-step">
+                <p class="step-desc" style="font-size: 0.9rem; color: #555; margin-bottom: 15px;">Enter your registered email to receive a password reset link.</p>
+                <div class="input-group">
+                    <svg class="ic input-icon" aria-hidden="true"><use href="#i-mail-f"/></svg>
+                    <input type="email" id="reset-email" placeholder="Your Email Address" style="width: 100%;">
+                </div>
+                <button type="button" class="btn-premium" id="send-reset-link-btn" style="margin-top: 15px; width: 100%;">Send Reset Link</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="admin-modal" class="admin-modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 9999;">
+        <div class="admin-modal-box" style="background: white; padding: 25px; border-radius: 12px; width: 90%; max-width: 400px; position: relative;">
+            <div class="admin-modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3 style="margin: 0;"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg> Admin Verification</h3>
+                <button type="button" id="close-admin-modal" class="close-modal-btn" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
+            </div>
+
+            <div id="admin-step-1" class="admin-step">
+                <p class="step-desc">Step 1: Enter Secure Admin Password</p>
+                <form onsubmit="return false">
+                <div class="input-group">
+                    <svg class="ic input-icon" aria-hidden="true"><use href="#i-key"/></svg>
+                    <input type="password" id="admin-password" placeholder="Enter Security Password" autocomplete="current-password">
+                </div>
+                </form>
+                <button type="button" class="btn-premium" id="admin-btn-step-1" style="margin-top: 10px; width: 100%;">Verify Password</button>
+                <p style="text-align:center; margin-top:12px; font-size:13px;"><a href="#" id="admin-switch-invited" style="color:#D6334A; font-weight:600; text-decoration:none;">Invited admin? Sign in with your email</a></p>
+            </div>
+
+            <div id="admin-step-1b" class="admin-step hidden-section">
+                <p class="step-desc">Step 1: Enter your Admin Email &amp; Password</p>
+                <form onsubmit="return false">
+                <div class="input-group">
+                    <svg class="ic input-icon" aria-hidden="true"><use href="#i-mail-f"/></svg>
+                    <input type="email" id="admin-invited-email" placeholder="Your admin email" autocomplete="username" inputmode="email">
+                </div>
+                <div class="input-group" style="margin-top: 10px;">
+                    <svg class="ic input-icon" aria-hidden="true"><use href="#i-key"/></svg>
+                    <input type="password" id="admin-invited-password" placeholder="Your password" autocomplete="current-password">
+                </div>
+                </form>
+                <button type="button" class="btn-premium" id="admin-btn-step-1b" style="margin-top: 10px; width: 100%;">Continue</button>
+                <p style="text-align:center; margin-top:12px; font-size:13px;"><a href="#" id="admin-switch-owner" style="color:#555; font-weight:600; text-decoration:none;">&larr; Back</a></p>
+            </div>
+
+            <div id="admin-step-2" class="admin-step hidden-section">
+                <p class="step-desc">Step 2: Enter OTP sent to Admin Email</p>
+                <div class="input-group">
+                    <svg class="ic input-icon" aria-hidden="true"><use href="#i-mail-f"/></svg>
+                    <input type="text" id="admin-email-otp" placeholder="Enter 6-Digit Email OTP">
+                </div>
+                <button type="button" class="btn-premium" id="admin-btn-step-2" style="margin-top: 10px; width: 100%;">Verify Email OTP</button>
+            </div>
+
+            <div id="admin-step-3" class="admin-step hidden-section">
+                <p class="step-desc">Step 3: Enter Admin Phone Number &amp; OTP</p>
+                <div class="input-group">
+                    <svg class="ic input-icon" aria-hidden="true"><use href="#i-handset-f"/></svg>
+                    <input type="text" id="admin-phone-otp" placeholder="Admin phone number">
+                </div>
+                <div class="input-group" style="margin-top: 10px;">
+                    <svg class="ic input-icon" aria-hidden="true"><use href="#i-shield"/></svg>
+                    <input type="text" id="admin-fixed-otp" placeholder="Enter 6-Digit OTP" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+                </div>
+                <button type="button" class="btn-premium" id="admin-btn-step-3" style="margin-top: 10px; width: 100%;">Finalize & Login</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+function showView(view){
+    ['login','signup'].forEach(function(v){
+        var el = document.getElementById('view-' + v);
+        if (el) el.style.display = (v !== view) ? 'none' : 'flex';
+    });
+    document.body.classList.add('mf-view-auth');
+    closeMobileMenu();
+    if (!window._mfGoogleOAuthPending) {
+        try {
+            var url = window.location.pathname + '?panel=' + view;
+            history.replaceState(null, '', url);
+        } catch (e) {}
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function closeMobileMenu(){
+    var m = document.getElementById('mfMobileMenu');
+    if (m) m.classList.remove('open');
+}
+
+var mfMenuToggle = document.getElementById('mfMenuToggle');
+if (mfMenuToggle) {
+    mfMenuToggle.addEventListener('click', function(){
+        var m = document.getElementById('mfMobileMenu');
+        if (m) m.classList.toggle('open');
+    });
+}
+
+(function(){
+    try {
+        var params = new URLSearchParams(window.location.search);
+
+        window._mfOAuthProvider = (params.get('oauth') || '').toLowerCase();
+        window._mfGoogleOAuthPending = ['google', 'facebook'].indexOf(window._mfOAuthProvider) !== -1;
+
+        var partner = (params.get('partner') || '').toLowerCase();
+        var VALID_PARTNERS = ['merchant', 'delivery', 'nurse', 'phlebotomist', 'ambulance_driver', 'chamber_provider'];
+        window._mfPartnerParam = VALID_PARTNERS.indexOf(partner) !== -1 ? partner : '';
+        window._mfReasonParam = params.get('reason') || '';
+
+        // Coming back from Google: cover the page IMMEDIATELY (before anything paints) so the
+        // visitor never sees auth.html's landing/home view. supabase-config.js removes the cover
+        // only if sign-in fails; on success the browser jumps straight to the role page.
+        if (window._mfGoogleOAuthPending) {
+            var cv = document.createElement('div');
+            cv.id = 'mf-auth-cover';
+            cv.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#fff;display:flex;align-items:center;justify-content:center;';
+            cv.innerHTML = '<div style="width:46px;height:46px;border:4px solid #fde2e2;border-top-color:#D6334A;border-radius:50%;animation:mfspin .8s linear infinite"></div><style>@keyframes mfspin{to{transform:rotate(360deg)}}</style>';
+            document.body.appendChild(cv);
+            // safety net: never leave the cover up forever
+            setTimeout(function(){ var c = document.getElementById('mf-auth-cover'); if (c) { c.remove(); showView('login'); } }, 15000);
+        }
+
+        // Footer-logo secret trigger (home.html): open login view + admin modal
+        window._mfAdminOpen = params.get('admin') === '1';
+
+        var panel = params.get('panel');
+        if (window._mfGoogleOAuthPending) {
+            showView('login'); // hidden under the cover; no URL rewrite while OAuth is pending
+        } else if (window._mfAdminOpen) {
+            showView('login');
+        } else if (panel === 'login' || panel === 'signup') {
+            showView(panel);
+        } else if (window._mfPartnerParam) {
+            showView('login'); // partner cards land on LOGIN first (they can switch to Register from there)
+        } else if (!window._mfGoogleOAuthPending
+                   && !window.location.search
+                   && !window.location.hash) {
+            // A bare auth.html visit has nothing to do: the real public landing /
+            // shopping page is home.html. Anything carrying query/hash params
+            // (OAuth return, email-confirm / recovery links) is left untouched.
+            window.location.replace('home.html');
+            return;
+        } else {
+            showView('login');
+        }
+    } catch (e) {
+        showView('login');
+    }
+})();
+</script>
+
+
+<script>
+(function () {
+    const SERVICE_KEY = 'mf_signup_service_type';
+
+    function getSelectedSignupRole() {
+        const el = document.querySelector('input[name="signup-role"]:checked');
+        return el ? el.value : 'user';
+    }
+
+    function syncServiceUI() {
+        const role = getSelectedSignupRole();
+        const wrap = document.getElementById('signup-service-wrap');
+        const select = document.getElementById('signup-service-type');
+        const hidden = document.getElementById('signup-service-role');
+        if (!wrap || !select || !hidden) return;
+
+        const isService = role === 'service';
+        wrap.classList.toggle('show', isService);
+        select.required = isService;
+
+        if (!isService) {
+            select.value = '';
+            hidden.value = '';
+            sessionStorage.removeItem(SERVICE_KEY);
+            window.MF_SERVICE_TYPE = '';
+        } else {
+            const saved = sessionStorage.getItem(SERVICE_KEY) || '';
+            if (saved && !select.value) select.value = saved;
+            hidden.value = select.value || '';
+            window.MF_SERVICE_TYPE = select.value || '';
+        }
+
+        window.MF_SELECTED_ROLE = role;
+        window.MF_SERVICE_PROFILE = {
+            role: role,
+            service_type: isService ? (select.value || '') : ''
+        };
+    }
+
+    document.addEventListener('change', function (e) {
+        if (e.target && e.target.name === 'signup-role') {
+            syncServiceUI();
+        }
+
+        if (e.target && e.target.id === 'signup-service-type') {
+            const value = e.target.value || '';
+            const hidden = document.getElementById('signup-service-role');
+            if (hidden) hidden.value = value;
+            if (value) sessionStorage.setItem(SERVICE_KEY, value);
+            else sessionStorage.removeItem(SERVICE_KEY);
+
+            window.MF_SERVICE_TYPE = value;
+            window.MF_SERVICE_PROFILE = {
+                role: getSelectedSignupRole(),
+                service_type: value
+            };
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+        syncServiceUI();
+
+        const signupForm = document.getElementById('signup-form');
+        if (signupForm) {
+            signupForm.addEventListener('submit', function (e) {
+                syncServiceUI();
+                if (getSelectedSignupRole() === 'service') {
+                    const select = document.getElementById('signup-service-type');
+                    if (!select || !select.value) {
+                        e.preventDefault();
+                        select && select.focus();
+                        alert('Please select your service: Nurse, Ambulance Driver, or Phlebotomist / Blood Collector.');
+                        return false;
+                    }
+                }
+            }, true);
+        }
+    });
+
+    // Public helpers for the existing auth/Supabase script.
+    window.getMediFinderServiceProfile = function () {
+        const role = getSelectedSignupRole();
+        const select = document.getElementById('signup-service-type');
+        return {
+            role: role,
+            service_type: role === 'service' ? ((select && select.value) || window.MF_SERVICE_TYPE || '') : ''
+        };
+    };
+
+    window.getMediFinderServiceType = function () {
+        return window.getMediFinderServiceProfile().service_type;
+    };
+})();
+</script>
+
+<script>
+const EMS_LABELS = {
+    ambulance_driver: 'Ambulance Driver',
+    nurse: 'Nurse',
+    phlebotomist: 'Blood Collector'
+};
+
+function applyEmsUiState(){
+    const label = window.MF_EMS_LABEL || '';
+    const active = !!label;
+
+    const loginServiceRadio = document.getElementById('login-role-service');
+    const signupServiceRadio = document.getElementById('signup-role-service');
+    if (loginServiceRadio) loginServiceRadio.checked = active;
+    if (signupServiceRadio) signupServiceRadio.checked = active;
+
+    const loginRoles = document.getElementById('login-role-container');
+    const signupRoles = document.getElementById('signup-role-container');
+    if (loginRoles) loginRoles.style.display = active ? 'none' : 'flex';
+    if (signupRoles) signupRoles.style.display = active ? 'none' : 'flex';
+
+    const loginBadge = document.getElementById('login-ems-badge');
+    const signupBadge = document.getElementById('signup-ems-badge');
+    if (loginBadge) loginBadge.style.display = active ? 'flex' : 'none';
+    if (signupBadge) signupBadge.style.display = active ? 'flex' : 'none';
+    const loginLabelEl = document.getElementById('login-ems-badge-label');
+    const signupLabelEl = document.getElementById('signup-ems-badge-label');
+    if (loginLabelEl) loginLabelEl.textContent = label;
+    if (signupLabelEl) signupLabelEl.textContent = label;
+
+    const select = document.getElementById('signup-service-type');
+    const hidden = document.getElementById('signup-service-role');
+    if (select) select.value = window.MF_SERVICE_TYPE || '';
+    if (hidden) hidden.value = window.MF_SERVICE_TYPE || '';
+}
+
+function openEmsPartnerAuth(serviceType, view){
+    const label = EMS_LABELS[serviceType] || 'EMS Partner';
+    try { sessionStorage.setItem('mf_signup_service_type', serviceType); } catch(e){}
+    try { localStorage.setItem('selected_service_type', serviceType); } catch(e){}
+    window.MF_SERVICE_TYPE = serviceType;
+    window.MF_EMS_LABEL = label;
+    applyEmsUiState();
+    showView(view === 'signup' ? 'signup' : 'login');
+}
+
+function exitEmsPartnerMode(){
+    window.MF_SERVICE_TYPE = '';
+    window.MF_EMS_LABEL = '';
+    try { sessionStorage.removeItem('mf_signup_service_type'); } catch(e){}
+    try { localStorage.removeItem('selected_service_type'); } catch(e){}
+    const lr = document.querySelector('input[name="login-role"][value="user"]');
+    if (lr) lr.checked = true;
+    const sr = document.querySelector('input[name="signup-role"][value="user"]');
+    if (sr) sr.checked = true;
+    applyEmsUiState();
+}
+</script>
+
+<script>
+function toggleMfPassword(inputId, btn){
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const showing = input.type === 'text';
+    input.type = showing ? 'password' : 'text';
+    const use = btn.querySelector('use');
+    if (use) use.setAttribute('href', showing ? '#i-eye' : '#i-eye-off');
+    btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+}
+</script>
+<script>
+function openChamberProviderAuth(view){
+    window.MF_EMS_LABEL = 'Chamber Provider';
+    window.MF_EMS_ROLE = 'chamber_provider';
+    try { localStorage.setItem('selected_role', 'chamber_provider'); } catch(e) {}
+    try { localStorage.removeItem('selected_service_type'); } catch(e) {}
+    ['login-role','signup-role'].forEach(function(name){
+        var radio=document.querySelector('input[name="'+name+'"][value="chamber_provider"]');
+        if(radio) radio.checked=true;
+    });
+    ['login-role-container','signup-role-container'].forEach(function(id){
+        var el=document.getElementById(id); if(el) el.style.display='none';
+    });
+    ['login-ems-badge','signup-ems-badge'].forEach(function(id){
+        var el=document.getElementById(id); if(el) el.style.display='flex';
+    });
+    ['login-ems-badge-label','signup-ems-badge-label'].forEach(function(id){
+        var el=document.getElementById(id); if(el) el.textContent='Chamber Provider';
+    });
+    var lr=document.getElementById('login-role-service');
+    var sr=document.getElementById('signup-role-service');
+    if(lr) lr.checked=false;
+    if(sr) sr.checked=false;
+    showView(view === 'signup' ? 'signup' : 'login');
+}
+
+function mfApplyPartnerParam(){
+    var type = window._mfPartnerParam || '';
+    if (!type) return;
+    window._mfPartnerParam = '';
+
+    if (type === 'merchant' || type === 'delivery') {
+        // Clear any stale EMS state first so the normal role cards come back.
+        if (typeof exitEmsPartnerMode === 'function') exitEmsPartnerMode();
+        ['login-role', 'signup-role'].forEach(function (name) {
+            var radio = document.querySelector('input[name="' + name + '"][value="' + type + '"]');
+            if (radio) {
+                radio.checked = true;
+                radio.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+        try { localStorage.setItem('selected_role', type); } catch (e) {}
+        showView('login');
+        return;
+    }
+
+    // Chamber Provider uses the same focused EMS-style entry, but keeps
+    // the real chamber_provider role for Supabase auth and role-based routing.
+    if (type === 'chamber_provider') {
+        openChamberProviderAuth('login');
+        try { localStorage.setItem('selected_role', 'chamber_provider'); } catch (e) {}
+        return;
+    }
+
+    // Nurse / Ambulance Driver / Phlebotomist -> EMS partner mode, LOGIN first.
+    if (typeof openEmsPartnerAuth === 'function') {
+        openEmsPartnerAuth(type, 'login');
+        var sr = document.getElementById('signup-role-service');
+        if (sr) sr.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+}
+
+/* Friendly one-line reason when the login gate sent the visitor here
+   (e.g. auth.html?panel=login&reason=checkout). */
+function mfShowAuthReason(){
+    var reason = window._mfReasonParam || '';
+    window._mfReasonParam = '';
+    var messages = {
+        checkout: 'Please log in or register to continue with your order.',
+        order: 'Please log in or register to continue with your order.',
+        booking: 'Please log in or register to confirm your booking.',
+        account: 'Please log in or register to access your account.'
+    };
+    if (messages[reason] && typeof showToast === 'function') showToast(messages[reason], 'info');
+}
+
+(function () {
+    function run() { mfApplyPartnerParam(); mfShowAuthReason(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+    else run();
+})();
+</script>
+<script>
+/* Language switcher: English / বাংলা / हिन्दी (works on login + signup, saved in this browser) */
+(function(){
+    var T = {
+      "Search • Connect • Care":{bn:"খুঁজুন • যুক্ত হন • যত্ন নিন",hi:"खोजें • जुड़ें • देखभाल"},
+      "Welcome Back":{bn:"আবার স্বাগতম",hi:"फिर से स्वागत है"},
+      "to":{bn:"",hi:""},
+      "Your health in safe hands — find trusted pharmacies, doctors, hospitals and healthcare services all in one place.":{bn:"আপনার স্বাস্থ্য নিরাপদ হাতে — বিশ্বস্ত ফার্মেসি, ডাক্তার, হাসপাতাল ও স্বাস্থ্যসেবা সব এক জায়গায়।",hi:"आपकी सेहत सुरक्षित हाथों में — भरोसेमंद फार्मेसी, डॉक्टर, अस्पताल और हेल्थकेयर सेवाएँ एक ही जगह।"},
+      "Login As":{bn:"এই ভূমিকায় লগইন করুন",hi:"इस रूप में लॉगिन करें"},
+      "Register As":{bn:"এই ভূমিকায় রেজিস্টার করুন",hi:"इस रूप में रजिस्टर करें"},
+      "User":{bn:"ইউজার",hi:"यूज़र"},"(Patient)":{bn:"(রোগী)",hi:"(मरीज़)"},
+      "Merchant":{bn:"মার্চেন্ট",hi:"मर्चेंट"},"(Pharmacy/Shop)":{bn:"(ফার্মেসি/দোকান)",hi:"(फार्मेसी/दुकान)"},
+      "Delivery":{bn:"ডেলিভারি",hi:"डिलीवरी"},"(Delivery Partner)":{bn:"(ডেলিভারি পার্টনার)",hi:"(डिलीवरी पार्टनर)"},
+      "Email Address":{bn:"ইমেইল ঠিকানা",hi:"ईमेल पता"},
+      "Password":{bn:"পাসওয়ার্ড",hi:"पासवर्ड"},
+      "Confirm Password":{bn:"পাসওয়ার্ড নিশ্চিত করুন",hi:"पासवर्ड की पुष्टि करें"},
+      "Remember me":{bn:"আমাকে মনে রাখুন",hi:"मुझे याद रखें"},
+      "Forgot Password?":{bn:"পাসওয়ার্ড ভুলে গেছেন?",hi:"पासवर्ड भूल गए?"},
+      "Log In":{bn:"লগইন",hi:"लॉगिन"},
+      "Or Login With":{bn:"অথবা এর মাধ্যমে লগইন করুন",hi:"या इनसे लॉगिन करें"},
+      "Or Register With":{bn:"অথবা এর মাধ্যমে রেজিস্টার করুন",hi:"या इनसे रजिस्टर करें"},
+      "Continue with Phone OTP":{bn:"ফোন OTP দিয়ে চালিয়ে যান",hi:"फ़ोन OTP से जारी रखें"},
+      "Login with Phone OTP":{bn:"ফোন OTP দিয়ে লগইন",hi:"फ़ोन OTP से लॉगिन"},
+      "Register with Phone OTP":{bn:"ফোন OTP দিয়ে রেজিস্টার",hi:"फ़ोन OTP से रजिस्टर"},
+      "Enter your 10-digit mobile number. We will send a 6-digit code by SMS.":{bn:"আপনার ১০ সংখ্যার মোবাইল নম্বর দিন। আমরা SMS-এ ৬ সংখ্যার কোড পাঠাব।",hi:"अपना 10 अंकों का मोबाइल नंबर डालें। हम SMS से 6 अंकों का कोड भेजेंगे।"},
+      "Enter your 10-digit mobile number to get an OTP.":{bn:"OTP পেতে আপনার ১০ সংখ্যার মোবাইল নম্বর দিন।",hi:"OTP पाने के लिए अपना 10 अंकों का मोबाइल नंबर डालें।"},
+      "10-digit mobile number":{bn:"১০ সংখ্যার মোবাইল নম্বর",hi:"10 अंकों का मोबाइल नंबर"},
+      "Send OTP":{bn:"OTP পাঠান",hi:"OTP भेजें"},
+      "Enter 6-digit code":{bn:"৬ সংখ্যার কোড দিন",hi:"6 अंकों का कोड डालें"},
+      "Verify & Login":{bn:"ভেরিফাই করে লগইন",hi:"वेरिफ़ाई करें और लॉगिन"},
+      "Verified":{bn:"ভেরিফায়েড",hi:"वेरिफ़ाइड"},"Pharmacies":{bn:"ফার্মেসি",hi:"फार्मेसी"},
+      "Trusted":{bn:"বিশ্বস্ত",hi:"भरोसेमंद"},"Doctors":{bn:"ডাক্তার",hi:"डॉक्टर"},"Fast":{bn:"দ্রুত",hi:"तेज़"},
+      "Need help?":{bn:"সাহায্য লাগবে?",hi:"मदद चाहिए?"},"I'm here!":{bn:"আমি আছি!",hi:"मैं यहाँ हूँ!"},
+      "Don't have an account?":{bn:"অ্যাকাউন্ট নেই?",hi:"खाता नहीं है?"},
+      "Already have an account?":{bn:"আগে থেকে অ্যাকাউন্ট আছে?",hi:"पहले से खाता है?"},
+      "Create Account":{bn:"অ্যাকাউন্ট খুলুন",hi:"खाता बनाएँ"},
+      "By continuing, you agree to our":{bn:"চালিয়ে গেলে আপনি এগুলোতে সম্মত হচ্ছেন:",hi:"जारी रखने पर आप इनसे सहमत होते हैं:"},
+      "I agree to the":{bn:"আমি সম্মত:",hi:"मैं सहमत हूँ:"},
+      "Terms & Conditions":{bn:"শর্তাবলী",hi:"नियम और शर्तें"},
+      "and":{bn:"ও",hi:"और"},
+      "Privacy Policy":{bn:"গোপনীয়তা নীতি",hi:"गोपनीयता नीति"},
+      "User Policy":{bn:"ইউজার পলিসি",hi:"यूज़र पॉलिसी"},
+      "Merchant Policy":{bn:"মার্চেন্ট পলিসি",hi:"मर्चेंट पॉलिसी"},
+      "Delivery Partner Policy":{bn:"ডেলিভারি পার্টনার পলিসি",hi:"डिलीवरी पार्टनर पॉलिसी"},
+      "Join MediFinder India":{bn:"MediFinder India-তে যোগ দিন",hi:"MediFinder India से जुड़ें"},
+      "Create your account and get access to trusted healthcare services, offers and more.":{bn:"অ্যাকাউন্ট খুলুন এবং বিশ্বস্ত স্বাস্থ্যসেবা, অফার ও আরও অনেক কিছু পান।",hi:"अपना खाता बनाएँ और भरोसेमंद हेल्थकेयर सेवाओं, ऑफ़र और बहुत कुछ पाएँ।"},
+      "Full Name":{bn:"পুরো নাম",hi:"पूरा नाम"},
+      "Your Full Name":{bn:"আপনার পুরো নাম",hi:"आपका पूरा नाम"},
+      "Referral Code (Optional)":{bn:"রেফারাল কোড (ঐচ্ছিক)",hi:"रेफ़रल कोड (वैकल्पिक)"},
+      "Apply":{bn:"প্রয়োগ করুন",hi:"लागू करें"},
+      "Send Verification OTP":{bn:"ভেরিফিকেশন OTP পাঠান",hi:"वेरिफ़िकेशन OTP भेजें"},
+      "Resend available in:":{bn:"আবার পাঠানো যাবে:",hi:"दोबारा भेजने में:"},
+      "Resend OTP":{bn:"OTP আবার পাঠান",hi:"OTP दोबारा भेजें"},
+      "Verify & Create Account":{bn:"ভেরিফাই করে অ্যাকাউন্ট খুলুন",hi:"वेरिफ़ाई करें और खाता बनाएँ"}
+    };
+    var LABEL={en:'EN',bn:'বাং',hi:'हिं'}, NAMES={en:'English',bn:'বাংলা',hi:'हिन्दी'};
+    var lang='en', busy=false, queued=false;
+    try{ var s=localStorage.getItem('mf_lang'); if(s && NAMES[s]) lang=s; }catch(e){}
+
+    function tr(orig){ var m=T[orig]; return (lang!=='en' && m && m[lang]!==undefined) ? m[lang] : orig; }
+    function node(n){
+        var v=n.nodeValue, st=n.__mf, o=(st && st.t===v) ? st.o : v;
+        var m=/^(\s*)([\s\S]*?)(\s*)$/.exec(o);
+        if(!m[2] || !T[m[2]]){ if(st) n.__mf=null; return; }
+        var out=m[1]+tr(m[2])+m[3];
+        n.__mf={o:o,t:out};
+        if(n.nodeValue!==out) n.nodeValue=out;
+    }
+    function attrs(el){
+        ['placeholder','aria-label'].forEach(function(a){
+            var cur=el.getAttribute(a); if(cur===null) return;
+            var k='data-mf-o-'+a, o=el.getAttribute(k), last=el.getAttribute(k+'-t');
+            if(o===null || last!==cur){ o=cur; el.setAttribute(k,o); }
+            var out=T[o]?tr(o):o;
+            if(cur!==out) el.setAttribute(a,out);
+            if(last!==out) el.setAttribute(k+'-t',out);
+        });
+    }
+    function apply(){
+        busy=true;
+        ['view-login','view-signup'].forEach(function(id){
+            var root=document.getElementById(id); if(!root) return;
+            var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null), n;
+            while((n=w.nextNode())){ var p=n.parentNode&&n.parentNode.nodeName; if(p==='SCRIPT'||p==='STYLE'||(n.parentNode.closest&&n.parentNode.closest('.lang-pill'))) continue; node(n); }
+            root.querySelectorAll('[placeholder],[aria-label]').forEach(function(el){ if(!el.closest('.lang-pill')) attrs(el); });
+        });
+        document.documentElement.setAttribute('lang',lang);
+        document.querySelectorAll('.lang-pill').forEach(function(p){
+            var l=p.querySelector('.lang-label'); if(l) l.textContent=LABEL[lang];
+            p.setAttribute('aria-label','Language: '+NAMES[lang]);
+            p.querySelectorAll('.lang-menu button').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-l')===lang); });
+        });
+        busy=false;
+    }
+    function schedule(){ if(queued) return; queued=true; requestAnimationFrame(function(){ queued=false; apply(); }); }
+    function setLang(l){ lang=l; try{localStorage.setItem('mf_lang',l);}catch(e){} apply(); }
+    window.mfSetLang=setLang;
+
+    function build(){
+        document.querySelectorAll('.lang-pill').forEach(function(p){
+            p.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg> <span class="lang-label">EN</span> <svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg>'+
+              '<div class="lang-menu" role="menu"><button type="button" data-l="en">English</button><button type="button" data-l="bn">বাংলা</button><button type="button" data-l="hi">हिन्दी</button></div>';
+            p.setAttribute('role','button'); p.setAttribute('tabindex','0');
+            var menu=p.querySelector('.lang-menu');
+            p.addEventListener('click',function(e){
+                var b=e.target.closest('button[data-l]');
+                if(b){ setLang(b.getAttribute('data-l')); menu.classList.remove('open'); e.stopPropagation(); return; }
+                var wasOpen=menu.classList.contains('open');
+                document.querySelectorAll('.lang-menu.open').forEach(function(m){m.classList.remove('open');});
+                if(!wasOpen) menu.classList.add('open');
+            });
+            p.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); p.click(); } });
+        });
+        document.addEventListener('click',function(e){ if(!e.target.closest('.lang-pill')) document.querySelectorAll('.lang-menu.open').forEach(function(m){m.classList.remove('open');}); });
+        apply();
+        var mo=new MutationObserver(function(){ if(!busy) schedule(); });
+        ['view-login','view-signup'].forEach(function(id){ var r=document.getElementById(id); if(r) mo.observe(r,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label']}); });
+    }
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',build); else build();
+})();
+</script>
+<script src="push-notifications.js?v=9226bf7f" defer></script>
+<script src="prod-utils.js?v=620c7e39"></script>
+<script src="supabase-config.js?v=merchant-sub-20261220"></script>
+
+</body>
+</html>

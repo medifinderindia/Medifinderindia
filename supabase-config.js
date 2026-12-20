@@ -324,7 +324,7 @@ supabaseClient.auth.onAuthStateChange(async (event, session) => {
                 else {
                     showToast("Password updated successfully! Please log in.", "success");
                     supabaseClient.auth.signOut();
-                    window.location.href = "auth.html?panel=login";
+                    window.location.href = (window.location.pathname.includes('merchant-auth') || /^merchant\./i.test(window.location.hostname)) ? "merchant-auth.html?panel=login" : "auth.html?panel=login";
                 }
             });
         }
@@ -691,7 +691,7 @@ if (signupForm) {
             options: {
                 data: Object.assign({ full_name: name, phone_number: phone, role: role }, _refCode ? { referral_code: _refCode } : {}),
                 // confirmation mail opens the login panel (not home) so the person lands on their role page after sign-in
-                emailRedirectTo: window.location.origin + '/auth.html?panel=login' + (role === 'chamber_provider' ? '&partner=chamber_provider&next=chembar-portal.html' : '')
+                emailRedirectTo: window.location.origin + ((window.location.pathname.includes('merchant-auth') || /^merchant\./i.test(window.location.hostname)) ? '/merchant-auth.html' : '/auth.html') + '?panel=login' + (role === 'chamber_provider' ? '&partner=chamber_provider&next=chembar-portal.html' : '')
             }
         }));
 
@@ -1481,7 +1481,8 @@ if (verifyOtpBtn) {
 }
 
 function mfAuthOAuthRedirect(provider) {
-    const url = new URL(window.location.origin + '/auth.html');
+    const authPath = (window.location.pathname.includes('merchant-auth') || /^merchant\./i.test(window.location.hostname)) ? '/merchant-auth.html' : '/auth.html';
+    const url = new URL(window.location.origin + authPath);
     url.searchParams.set('oauth', provider);
     const next = new URLSearchParams(window.location.search).get('next');
     if (next === 'chembar-portal.html') url.searchParams.set('next', next);
@@ -1746,7 +1747,7 @@ async function handleGoogleOAuthCallback() {
         // Role mismatch: handleOAuthUserRoleUpdate() already signed the user
         // out and showed the toast — just land back on a clean login panel.
         // (notice is parked in sessionStorage and shown on the fresh auth page)
-        window.location.replace("auth.html?panel=login");
+        window.location.replace((window.location.pathname.includes('merchant-auth') || /^merchant\./i.test(window.location.hostname)) ? "merchant-auth.html?panel=login" : "auth.html?panel=login");
         return;
     }
 
@@ -2298,7 +2299,7 @@ window.getRedirectPathForUser = async function (user) {
             await handleOAuthUserRoleUpdate(user);
         } catch (e) {
             try { sessionStorage.removeItem('mf_oauth_pending'); } catch (e2) {}
-            return 'auth.html?panel=login';
+            return (window.location.pathname.includes('merchant-auth') || /^merchant\./i.test(window.location.hostname)) ? 'merchant-auth.html?panel=login' : 'auth.html?panel=login';
         }
         try { sessionStorage.removeItem('mf_oauth_pending'); } catch (e) {}
     }

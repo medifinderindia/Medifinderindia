@@ -78,6 +78,8 @@
     // ---- public API for every page ----
     window.mfRouteFromCache = function () { return routeFor(readUser()); };
     window.mfHasSession = function () { return sbKeys().length > 0; };
+    var _isMerchantHost = /^merchant\./i.test(location.hostname);
+    var _authEntry = _isMerchantHost ? 'merchant-auth.html' : 'home.html';
     window.mfLogout = async function (redirectTo) {
         try {
             var c = window.supabaseClient;
@@ -87,12 +89,12 @@
         } catch (e) {}
         try { sbKeys().forEach(function (k) { _rm.call(localStorage, k); }); } catch (e) {}   // even if network failed
         wipeLoginTraces();
-        location.replace(redirectTo || 'home.html');
+        location.replace(redirectTo || _authEntry);
     };
 
     var p = location.pathname.toLowerCase();
     var isHome = /(^|\/)home\.html$/.test(p);
-    var isPublic = /(^|\/)(home|auth|index)\.html$/.test(p) || /\/$/.test(p);
+    var isPublic = /(^|\/)(home|auth|merchant-auth|index)\.html$/.test(p) || /\/$/.test(p);
 
     try {
         var keys = sbKeys();
@@ -103,7 +105,7 @@
             keys.forEach(function (k) { _rm.call(localStorage, k); });
             wipeLoginTraces();
             try { sessionStorage.setItem('mf_auth_notice', JSON.stringify({ msg: 'You were logged out automatically because you did not use MediFinder India for ' + MF_MAX_IDLE_DAYS + ' days. Please log in again.', type: 'error' })); } catch (e) {}
-            if (!isPublic) { location.replace('home.html'); }
+            if (!isPublic) { location.replace(_authEntry); }
         } else if (keys.length) {
             touch();
             // (2) home.html is PUBLIC ONLY: a logged-in person is sent to their own page.
@@ -121,7 +123,7 @@
     window.addEventListener('pageshow', function (ev) {
         if (!ev.persisted) return;
         var has = sbKeys().length > 0;
-        if (!isPublic && !has) { go('home.html'); }
+        if (!isPublic && !has) { go(_authEntry); }
         else if (isHome && has) { go(routeFor(readUser()) || 'index.html'); }
     });
 

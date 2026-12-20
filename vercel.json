@@ -1,6 +1,66 @@
 {
   "rewrites": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-auth.html"
+    },
+    {
+      "source": "/login",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-auth.html"
+    },
+    {
+      "source": "/signup",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-auth.html?panel=signup"
+    },
+    {
+      "source": "/dashboard",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/marchent.html"
+    },
+    {
+      "source": "/auth.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-auth.html"
+    },
+    {
+      "source": "/home.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-auth.html"
+    },
+    {
       "source": "/about",
       "destination": "/about.html"
     },
