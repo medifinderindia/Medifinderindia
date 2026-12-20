@@ -3389,9 +3389,9 @@ function biBounds(p){
  if(p==="week"){s.setDate(n.getDate()-6);s.setHours(0,0,0,0);}
  else if(p==="year"){s.setMonth(0,1);s.setHours(0,0,0,0);}
  else{s.setDate(1);s.setHours(0,0,0,0);}
- const pe=new Date(s.getTime()-1),ps=new Date(s);
+ const ps=new Date(s);
  if(p==="week")ps.setDate(ps.getDate()-7);else if(p==="year")ps.setFullYear(ps.getFullYear()-1);else ps.setMonth(ps.getMonth()-1);
- ps.setHours(0,0,0,0);return{start:s,end:e,previousStart:ps,previousEnd:pe};
+ ps.setHours(0,0,0,0);const pe=new Date(ps.getTime()+(e.getTime()-s.getTime()));return{start:s,end:e,previousStart:ps,previousEnd:pe};
 }
 function biIn(v,s,e){const d=biDate(v);return !!d&&d>=s&&d<=e;}
 function biMoney(v){return "₹"+Math.round(Number(v)||0).toLocaleString("en-IN");}
