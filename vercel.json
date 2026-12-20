@@ -8,7 +8,7 @@
           "value": "merchant.medifinderindia.com"
         }
       ],
-      "destination": "/merchant-auth.html",
+      "destination": "/merchant-landing.html",
       "permanent": false
     },
     {
@@ -19,7 +19,7 @@
           "value": "merchant.medifinderindia.com"
         }
       ],
-      "destination": "/merchant-auth.html",
+      "destination": "/merchant-landing.html",
       "permanent": false
     },
     {
@@ -30,7 +30,7 @@
           "value": "merchant.medifinderindia.com"
         }
       ],
-      "destination": "/merchant-auth.html",
+      "destination": "/merchant-landing.html",
       "permanent": false
     },
     {
@@ -41,7 +41,7 @@
           "value": "merchant.medifinderindia.com"
         }
       ],
-      "destination": "/merchant-auth.html",
+      "destination": "/merchant-landing.html",
       "permanent": false
     },
     {
@@ -52,7 +52,7 @@
           "value": "merchant.medifinderindia.com"
         }
       ],
-      "destination": "/merchant-auth.html",
+      "destination": "/merchant-auth.html?panel=login",
       "permanent": false
     },
     {

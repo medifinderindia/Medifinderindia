@@ -79,7 +79,7 @@
     window.mfRouteFromCache = function () { return routeFor(readUser()); };
     window.mfHasSession = function () { return sbKeys().length > 0; };
     var _isMerchantHost = /^merchant\./i.test(location.hostname);
-    var _authEntry = _isMerchantHost ? 'merchant-auth.html' : 'home.html';
+    var _authEntry = _isMerchantHost ? 'merchant-landing.html' : 'home.html';
     window.mfLogout = async function (redirectTo) {
         try {
             var c = window.supabaseClient;
@@ -94,14 +94,14 @@
 
     var p = location.pathname.toLowerCase();
     var isHome = /(^|\/)home\.html$/.test(p);
-    var isPublic = /(^|\/)(home|auth|merchant-auth|index)\.html$/.test(p) || /\/$/.test(p);
+    var isPublic = /(^|\/)(home|auth|merchant-auth|merchant-landing|index)\.html$/.test(p) || /\/$/.test(p);
 
     // Merchant subdomain: never show the consumer home/index/auth pages
     if (_isMerchantHost && (isHome || /(^|\/)(index|auth)\.html$/.test(p) || /\/$/.test(p))) {
         if (sbKeys().length > 0 && routeFor(readUser()) === 'marchent.html') {
             go('marchent.html');
         } else {
-            go('merchant-auth.html' + (location.search || ''));
+            go('merchant-landing.html');
         }
         return;
     }

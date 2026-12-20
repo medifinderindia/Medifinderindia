@@ -2172,7 +2172,7 @@ console.log("marchent.js v15 loaded");
     });
   }
   // Signed out (or never signed in): there is no merchant sign-in card any more — always go to the main login/home page.
-  function goHome() { location.replace(/^merchant\./i.test(location.hostname) ? 'merchant-auth.html' : 'home.html'); }
+  function goHome() { location.replace(/^merchant\./i.test(location.hostname) ? 'merchant-landing.html' : 'home.html'); }
   async function doSignOut() {
     stopRealtime();
     try { if (sb) await sb.auth.signOut(); } catch (e) { console.warn('signOut failed', e); }
