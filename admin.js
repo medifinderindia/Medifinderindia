@@ -41,7 +41,7 @@ async function loadRiderNameMap(){
 
 async function loadUsersFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('profiles').select('*').or('role.eq.user,role.is.null').order('created_at', { ascending:false }).limit(500);
+  const { data, error } = await fetchAdminAllRows((from,to)=>supabase.from('profiles').select('*').or('role.eq.user,role.is.null').order('created_at', { ascending:false }).range(from,to));
   if(error){ toast("Could not load users: "+error.message, "danger"); return; }
   const orderCounts = {};
   DATA.orders.forEach(o=>{ if(o._userId) orderCounts[o._userId] = (orderCounts[o._userId]||0)+1; });
@@ -254,9 +254,20 @@ async function loadMerchantsFromDB(){
   });
 }
 
+async function fetchAdminAllRows(makeQuery){
+  const rows=[];let offset=0;
+  while(true){
+    const result=await makeQuery(offset,offset+999);
+    if(result.error)return{data:rows,error:result.error};
+    const page=result.data||[];rows.push(...page);
+    if(page.length<1000)break;
+    offset+=1000;
+  }
+  return{data:rows,error:null};
+}
 async function loadOrdersFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('orders').select('*').order('created_at', { ascending:false }).limit(1000);
+  const { data, error } = await fetchAdminAllRows((from,to)=>supabase.from('orders').select('*').order('created_at', { ascending:false }).range(from,to));
   if(error){ toast("Could not load orders: "+error.message, "danger"); return; }
   const riderNames = await loadRiderNameMap();
   DATA.orders = (data || []).map(o=>({
@@ -386,7 +397,7 @@ async function loadMerchantSettlementsFromDB(){
   if(!supabase) return;
   const { error: refreshError } = await supabase.rpc('refresh_merchant_settlements');
   if(refreshError) console.warn('[admin] settlement refresh:', refreshError.message);
-  const { data, error } = await supabase.from('merchant_payouts').select('*').order('created_at',{ascending:false}).limit(500);
+  const { data, error } = await fetchAdminAllRows((from,to)=>supabase.from('merchant_payouts').select('*').order('created_at',{ascending:false}).range(from,to));
   if(error){ toast("Could not load merchant settlements: "+error.message,"danger"); return; }
   const names = {}; DATA.merchants.forEach(m=>{ names[String(m.id)] = m.name; });
   DATA.merchantSettlements = (data||[]).map(p=>({
@@ -3461,7 +3472,7 @@ VIEWS.dashboard = function(){
  '<section class="card bi-chart-card"><div class="card-head"><div><h3>Sales revenue trend</h3><span class="sub">Order value by '+(p==="year"?"month":"day")+'</span></div></div><div class="card-body">'+svgBarChart(salesChart.values,salesChart.labels,{height:220})+'</div></section></div>'+
  '<div class="bi-chart-grid"><section class="card"><div class="card-head"><div><h3>Service growth</h3><span class="sub">Bookings by service type · '+periodLabel+'</span></div></div><div class="card-body bi-service-list">'+serviceHtml+'</div></section>'+
  '<section class="card"><div class="card-head"><div><h3>Company earnings breakdown</h3><span class="sub">Settlement ledger · '+periodLabel+'</span></div></div><div class="card-body bi-profit-breakdown">'+ledgerHtml+'</div></section></div>'+
- '<div class="bi-data-note">Analytics use records currently loaded by the admin console. Historical comparisons may be limited by existing database fetch limits. Profit/loss is calculated from the company settlement ledger, not total customer order value.</div>'+
+ '<div class="bi-data-note">Analytics use paginated order, customer and settlement records plus service bookings loaded by the admin console. Profit/loss is calculated from the company settlement ledger, not total customer order value.</div>'+
  '<div class="card"><div class="card-head"><h3>Recent orders</h3><span class="sub">Newest first</span></div><div class="card-body pad0">'+renderTable("dash-orders",[{key:"id",label:"Order",render:r=>'<span class="id-cell">'+esc(r.id)+'</span>'},{key:"customer",label:"Customer"},{key:"merchant",label:"Pharmacy"},{key:"total",label:"Total",render:r=>money(r.total)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},{key:"date",label:"Placed"}],DATA.orders.slice(0,8))+'</div></div>';
 };
 document.addEventListener("click",function(e){
