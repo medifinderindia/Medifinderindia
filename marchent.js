@@ -2363,6 +2363,32 @@ console.log("marchent.js v15 loaded");
       <div class="bar-chart-labels mf-chart-labels">${labels.map(l => `<span>${esc(l)}</span>`).join('')}</div>`;
   }
 
+  // Cumulative sales ogive: each point is the running total of verified daily sales.
+  function ogiveChart(values, labels) {
+    const nums = values.map(v => Math.max(0, Number(v) || 0));
+    const cumulative = nums.map((_, i) => nums.slice(0, i + 1).reduce((sum, value) => sum + value, 0));
+    const max = Math.max(...cumulative, 1);
+    const width = 640, height = 220, left = 42, right = 18, top = 18, bottom = 42;
+    const plotW = width - left - right, plotH = height - top - bottom;
+    const points = cumulative.map((v, i) => ({
+      x: left + (nums.length <= 1 ? plotW / 2 : i * plotW / (nums.length - 1)),
+      y: top + plotH - (v / max) * plotH,
+      value: v,
+      label: labels[i] || ''
+    }));
+    const line = points.map(p => p.x + ',' + p.y).join(' ');
+    const area = left + ',' + (top + plotH) + ' ' + line + ' ' + points[points.length - 1]?.x + ',' + (top + plotH);
+    const grid = [0, .25, .5, .75, 1].map(p => {
+      const y = top + plotH - p * plotH;
+      return '<line x1="' + left + '" y1="' + y + '" x2="' + (width-right) + '" y2="' + y + '" class="mf-ogive-grid"/><text x="' + (left-8) + '" y="' + (y+4) + '" text-anchor="end" class="mf-ogive-axis">' + Math.round(max*p).toLocaleString('en-IN') + '</text>';
+    }).join('');
+    return '<div class="mf-ogive-summary"><span>Cumulative revenue</span><b>' + money(cumulative[cumulative.length-1] || 0) + '</b><small>Running total across the selected 7 days</small></div>' +
+      '<div class="mf-ogive-wrap"><svg class="mf-ogive-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Cumulative sales ogive chart">' +
+      grid + '<polygon points="' + area + '" class="mf-ogive-area"/><polyline points="' + line + '" class="mf-ogive-line"/>' +
+      points.map(p => '<circle cx="' + p.x + '" cy="' + p.y + '" r="5" class="mf-ogive-point"><title>' + esc(p.label) + ': ' + money(p.value) + '</title></circle><text x="' + p.x + '" y="' + (height-17) + '" text-anchor="middle" class="mf-ogive-axis">' + esc(p.label) + '</text>').join('') +
+      '</svg></div>';
+  }
+
   const STATUS_PILL_MAP = {
     pending: ['pill-amber', 'New'], accepted: ['pill-teal', 'Accepted'], shipped: ['pill-teal', 'Dispatched'],
     picked_up: ['pill-teal', 'Out for delivery'], delivered: ['pill-green', 'Delivered'], cancelled: ['pill-red', 'Cancelled'],
@@ -5063,6 +5089,15 @@ console.log("marchent.js v15 loaded");
     });
     const donutStyle = totalTracked ? 'conic-gradient(' + donutStops.join(',') + ')' : 'conic-gradient(var(--ink-100) 0 100%)';
     const palette = ['#E10600','#7C3AED','#0891B2','#16A34A','#D97706'];
+    const salesValues = (Array.isArray(a.salesByDay) ? a.salesByDay : []).map(v => Math.max(0, Number(v) || 0));
+    const salesLabels = (Array.isArray(a.dayLabels) ? a.dayLabels : []).map(v => String(v || ''));
+    const salesTotal = salesValues.reduce((sum, value) => sum + value, 0);
+    let runningSales = 0;
+    const salesTableRows = salesValues.map((value, index) => {
+      runningSales += value;
+      const share = salesTotal ? value / salesTotal * 100 : 0;
+      return `<tr data-date="${esc(salesLabels[index] || 'Day ' + (index + 1))}" data-sales="${value}" data-cumulative="${runningSales}" data-share="${share.toFixed(2)}"><td>${esc(salesLabels[index] || 'Day ' + (index + 1))}</td><td class="cell-mono">${money(value)}</td><td class="cell-mono">${money(runningSales)}</td><td class="cell-mono">${share.toFixed(1)}%</td></tr>`;
+    }).join('');
     return `
     <div class="page-head"><div><h1>Analytics &amp; Performance</h1><p class="page-sub">Understand sales, order health and product performance · Last 7 days</p></div><span class="mf-live-tag">LIVE REPORT</span></div>
     <div class="stat-grid mf-kpi-grid mf-analytics-kpis">
@@ -5070,6 +5105,16 @@ console.log("marchent.js v15 loaded");
       <div class="card stat-card mf-kpi-card mf-kpi-green"><div class="mf-kpi-top"><span class="mf-kpi-icon">${icon('packageCheck')}</span><span class="mf-kpi-chip">SUCCESS</span></div><div class="stat-label">Delivered orders</div><div class="stat-value">${os.completed}</div><div class="mf-kpi-foot"><span class="mf-kpi-note">Successfully completed</span></div></div>
       <div class="card stat-card mf-kpi-card mf-kpi-red"><div class="mf-kpi-top"><span class="mf-kpi-icon">${icon('undo')}</span><span class="mf-kpi-chip">CANCELLED</span></div><div class="stat-label">Cancelled orders</div><div class="stat-value">${os.cancelled}</div><div class="mf-kpi-foot"><span class="mf-kpi-note">Cancelled in this period</span></div></div>
       <div class="card stat-card mf-kpi-card mf-kpi-blue"><div class="mf-kpi-top"><span class="mf-kpi-icon">${icon('activity')}</span><span class="mf-kpi-chip">ACTIVE</span></div><div class="stat-label">In progress</div><div class="stat-value">${os.pending + os.preparing}</div><div class="mf-kpi-foot"><span class="mf-kpi-note">Pending + delivery</span></div></div>
+    </div>
+    <div class="card panel mf-ogive-card">
+      <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-violet">${icon('trending')}</span><div><h3>Cumulative sales · Ogive</h3><small>Running revenue total, day by day</small></div></div><span class="mf-live-tag">CUMULATIVE</span></div>
+      ${salesValues.length ? ogiveChart(salesValues, salesLabels) : emptyBlock('chart', 'No sales trend yet', 'Daily cumulative sales will appear when orders are recorded.')}
+    </div>
+    <div class="card panel mf-sales-ledger">
+      <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-blue">${icon('sheet')}</span><div><h3>Sales ledger</h3><small>Spreadsheet-style daily breakdown · Last 7 days</small></div></div><button class="btn btn-primary btn-sm" id="exportAnalyticsCsv">${icon('download')}<span>Export CSV</span></button></div>
+      <div class="mf-ledger-summary"><span>Total sales <b>${money(salesTotal)}</b></span><span>Days tracked <b>${salesValues.length}</b></span><span>Currency <b>INR (₹)</b></span></div>
+      <div class="table-wrap mf-ledger-table"><table class="data-table" id="analyticsSalesTable"><thead><tr><th>Date</th><th>Daily sales</th><th>Cumulative sales</th><th>Share of total</th></tr></thead><tbody>${salesTableRows || '<tr><td colspan="4">No sales data available yet.</td></tr>'}</tbody></table></div>
+      <p class="mf-ledger-note">Values are calculated from the daily sales data returned by the merchant analytics report. Export contains the same displayed figures.</p>
     </div>
     <div class="mf-analytics-grid">
       <div class="card chart-card mf-analytics-chart">
@@ -5101,6 +5146,22 @@ console.log("marchent.js v15 loaded");
       <div class="panel-head mf-panel-title"><div class="mf-panel-heading"><span class="mf-section-icon mf-icon-red">${icon('activity')}</span><div><h3>Low performing products</h3><small>Products that may need attention</small></div></div></div>
       ${a.lowPerforming.length ? a.lowPerforming.map(p => `<div class="review-row"><span>${esc(p.name)}</span><span>${p.sold} sold</span></div>`).join('') : emptyBlock('chart', 'Nothing here', 'Add products to see how they perform.')}
     </div>`;
+  };
+
+  AFTER.analytics = () => {
+    const btn = document.getElementById('exportAnalyticsCsv');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      const rows = Array.from(document.querySelectorAll('#analyticsSalesTable tbody tr[data-sales]'));
+      if (!rows.length) { showToast('There is no sales data to export yet.', 'error'); return; }
+      const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+      const lines = [
+        ['Date', 'Daily Sales (INR)', 'Cumulative Sales (INR)', 'Share of Total (%)'].map(quote).join(','),
+        ...rows.map(row => [row.dataset.date, row.dataset.sales, row.dataset.cumulative, row.dataset.share].map(quote).join(','))
+      ];
+      saveBlobAs(new Blob(['\\uFEFF' + lines.join('\\r\\n')], { type: 'text/csv;charset=utf-8' }), 'medifinder-sales-report.csv');
+      showToast('Sales report exported successfully.');
+    });
   };
 
   const SUPPORT_EMAILS = ['support@medifinderindia.com'];
