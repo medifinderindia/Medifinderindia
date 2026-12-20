@@ -5161,7 +5161,7 @@ console.log("marchent.js v15 loaded");
         ['Date', 'Daily Sales (INR)', 'Cumulative Sales (INR)', 'Share of Total (%)'].map(quote).join(','),
         ...rows.map(row => [row.dataset.date, row.dataset.sales, row.dataset.cumulative, row.dataset.share].map(quote).join(','))
       ];
-      saveBlobAs(new Blob(['\\uFEFF' + lines.join('\\r\\n')], { type: 'text/csv;charset=utf-8' }), 'medifinder-sales-report.csv');
+      saveBlobAs(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'medifinder-sales-report.csv');
       showToast('Sales report exported successfully.');
     });
   };
