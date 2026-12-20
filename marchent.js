@@ -2296,7 +2296,7 @@ console.log("marchent.js v15 loaded");
         <div class="card panel">
           <div class="panel-head"><h3>Order statistics <span class="cell-muted" style="font-weight:600;font-size:12px">· 7 days</span></h3></div>
           ${os ? `<div class="mf-order-stat-layout">
-            ${progressRing(os.completed + os.cancelled + os.pending + os.preparing ? Math.round(os.completed / (os.completed + os.cancelled + os.pending + os.preparing) * 100) : 0, 'Delivered orders', 'Share of all orders · last 7 days')}
+            ${progressRing(os.completed + os.cancelled + os.pending + os.preparing ? Math.round(os.completed / (os.completed + os.cancelled + os.pending + os.preparing) * 100) : 0, 'Delivered orders', 'Share of tracked statuses · last 7 days')}
             <div class="ranked-list">
               ${orderStatRow('Delivered', os.completed, '#087A50', os)}
               ${orderStatRow('Cancelled', os.cancelled, '#B91C1C', os)}
