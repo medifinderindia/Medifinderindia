@@ -5292,8 +5292,8 @@ console.log("marchent.js v15 loaded");
       <div class="card panel mf-glass-panel">
       <div class="panel-head"><h3>Sound & feedback</h3></div>
       <p class="settings-row-sub" style="margin:-4px 0 10px">Choose whether the portal plays a soft premium sound for your actions and incoming alerts.</p>
-      \${settingsSwitch('buttonSounds', 'Button interaction sounds', s.buttonSounds)}
-      \${settingsSwitch('notificationSounds', 'New order & notification alert', s.notificationSounds)}
+      ${settingsSwitch('buttonSounds', 'Button interaction sounds', s.buttonSounds)}
+      ${settingsSwitch('notificationSounds', 'New order & notification alert', s.notificationSounds)}
     </div>
     <div class="card panel">
       <div class="panel-head"><h3>Order settings</h3></div>
