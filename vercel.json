@@ -1,5 +1,5 @@
 {
-  "rewrites": [
+  "redirects": [
     {
       "source": "/",
       "has": [
@@ -8,47 +8,8 @@
           "value": "merchant.medifinderindia.com"
         }
       ],
-      "destination": "/merchant-auth.html"
-    },
-    {
-      "source": "/login",
-      "has": [
-        {
-          "type": "host",
-          "value": "merchant.medifinderindia.com"
-        }
-      ],
-      "destination": "/merchant-auth.html"
-    },
-    {
-      "source": "/signup",
-      "has": [
-        {
-          "type": "host",
-          "value": "merchant.medifinderindia.com"
-        }
-      ],
-      "destination": "/merchant-auth.html?panel=signup"
-    },
-    {
-      "source": "/dashboard",
-      "has": [
-        {
-          "type": "host",
-          "value": "merchant.medifinderindia.com"
-        }
-      ],
-      "destination": "/marchent.html"
-    },
-    {
-      "source": "/auth.html",
-      "has": [
-        {
-          "type": "host",
-          "value": "merchant.medifinderindia.com"
-        }
-      ],
-      "destination": "/merchant-auth.html"
+      "destination": "/merchant-auth.html",
+      "permanent": false
     },
     {
       "source": "/home.html",
@@ -58,7 +19,64 @@
           "value": "merchant.medifinderindia.com"
         }
       ],
-      "destination": "/merchant-auth.html"
+      "destination": "/merchant-auth.html",
+      "permanent": false
+    },
+    {
+      "source": "/index.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-auth.html",
+      "permanent": false
+    },
+    {
+      "source": "/auth.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-auth.html",
+      "permanent": false
+    },
+    {
+      "source": "/login",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-auth.html",
+      "permanent": false
+    },
+    {
+      "source": "/signup",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-auth.html?panel=signup",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/dashboard",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/marchent.html"
     },
     {
       "source": "/about",

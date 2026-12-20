@@ -96,6 +96,16 @@
     var isHome = /(^|\/)home\.html$/.test(p);
     var isPublic = /(^|\/)(home|auth|merchant-auth|index)\.html$/.test(p) || /\/$/.test(p);
 
+    // Merchant subdomain: never show the consumer home/index/auth pages
+    if (_isMerchantHost && (isHome || /(^|\/)(index|auth)\.html$/.test(p) || /\/$/.test(p))) {
+        if (sbKeys().length > 0 && routeFor(readUser()) === 'marchent.html') {
+            go('marchent.html');
+        } else {
+            go('merchant-auth.html' + (location.search || ''));
+        }
+        return;
+    }
+
     try {
         var keys = sbKeys();
         var last = Number(localStorage.getItem(KEY) || 0);
