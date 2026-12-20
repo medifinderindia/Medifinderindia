@@ -1083,6 +1083,7 @@ html[data-theme="dark"] .alert-card-warn{
 }
 html[data-theme="dark"]{
   --mf-card-shadow:0 8px 28px rgba(0,0,0,.22);
+  --mf-green:#34D399;
 }
 .card,.panel,.chart-card,.stat-card{
   min-width:0;
@@ -1113,14 +1114,16 @@ html[data-theme="dark"]{
   white-space:nowrap;
   flex:0 0 auto;
 }
-.btn-primary,.btn-danger{
+ .btn-primary{
   background:var(--mf-brand);
   border-color:var(--mf-brand);
   color:#fff;
 }
-.btn-primary:hover,.btn-danger:hover{background:#C90000;border-color:#C90000;}
+.btn-primary:hover{background:#C90000;border-color:#C90000;}
+.btn-danger{background:var(--mf-danger);border-color:var(--mf-danger);color:#fff;}
+.btn-danger:hover{background:#991B1B;border-color:#991B1B;}
 .btn-outline{
-  background:transparent;
+  background:var(--white);
   border:1px solid var(--mf-brand);
   color:var(--mf-brand);
 }
