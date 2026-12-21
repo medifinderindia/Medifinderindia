@@ -1,4 +1,5 @@
 import "dotenv/config";
+import crypto from "node:crypto";
 import express from "express";
 import QRCode from "qrcode";
 import pino from "pino";
@@ -28,6 +29,10 @@ let qrText = null;
 let connected = false;
 let processing = false;
 let reconnecting = false;
+let leaseOwned = false;
+let leaseTimer = null;
+const SERVER_ID = process.env.BRIDGE_SERVER_ID || `bridge-${crypto.randomUUID()}`;
+const LEASE_SECONDS = 90;
 
 function authorized(req, res, next) {
   const auth = req.get("authorization") || "";
@@ -53,7 +58,7 @@ async function saveConnection(status, error = null) {
 }
 
 async function connectWhatsApp() {
-  if (reconnecting) return;
+  if (reconnecting || !leaseOwned) return;
   reconnecting = true;
   try {
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
@@ -87,8 +92,8 @@ async function connectWhatsApp() {
         const code = update.lastDisconnect?.error?.output?.statusCode;
         await saveConnection(code === DisconnectReason.loggedOut ? "disconnected" : "error",
           code === DisconnectReason.loggedOut ? "WhatsApp session logged out; re-pair required." : "Connection interrupted.");
-        if (code !== DisconnectReason.loggedOut) {
-          setTimeout(() => { reconnecting = false; connectWhatsApp().catch((e) => logger.error(e)); }, 5000);
+        if (code !== DisconnectReason.loggedOut && leaseOwned) {
+          setTimeout(() => { reconnecting = false; if (leaseOwned) connectWhatsApp().catch((e) => logger.error(e)); }, 5000);
         } else {
           logger.error("WhatsApp logged out. Re-pair the number; auth files were kept.");
         }
@@ -107,7 +112,7 @@ async function updateQueue(row, patch) {
 }
 
 async function processQueue() {
-  if (processing || !connected || !sock) return;
+  if (processing || !leaseOwned || !connected || !sock) return;
   processing = true;
   try {
     const { data: settings, error: settingsError } = await supabase
@@ -160,17 +165,81 @@ async function processQueue() {
 }
 
 app.get("/health", authorized, (_req, res) => res.json({
-  ok: true, provider: "baileys", connected, queue_worker: "active",
+  ok: true, provider: "baileys", connected, lease_owned: leaseOwned, server_id: SERVER_ID, queue_worker: leaseOwned ? "active" : "standby",
 }));
 app.get("/pair", authorized, async (_req, res) => {
+  if (!leaseOwned) return res.status(409).type("html").send("<h2>This bridge is standby and does not own the WhatsApp session.</h2>");
   if (connected) return res.type("html").send("<h2>WhatsApp is already connected.</h2>");
   if (!qrText) return res.status(202).type("html").send("<h2>QR is not ready yet. Refresh this page in a few seconds.</h2>");
   const image = await QRCode.toDataURL(qrText, { width: 280, margin: 2 });
   res.type("html").send(`<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><title>MediFinder WhatsApp Pairing</title><body style="font-family:system-ui;text-align:center;padding:24px"><h2>MediFinder India WhatsApp Pairing</h2><p>WhatsApp → Linked devices → Link a device → Scan this QR.</p><img alt="WhatsApp pairing QR" src="${image}" style="max-width:100%;width:280px"><p>Keep this page private. QR codes grant account access.</p></body></html>`);
 });
-app.get("/status", authorized, (_req, res) => res.json({ connected, qr_ready: Boolean(qrText) }));
+app.get("/status", authorized, (_req, res) => res.json({ connected, qr_ready: Boolean(qrText), lease_owned: leaseOwned, server_id: SERVER_ID }));
 
-app.listen(PORT, () => logger.info({ port: PORT }, "MediFinder WhatsApp bridge listening"));
-connectWhatsApp().catch((error) => logger.error({ err: error }, "Initial WhatsApp connection failed"));
+async function stopSocket(reason) {
+  connected = false;
+  qrText = null;
+  const current = sock;
+  sock = null;
+  if (current) {
+    try { current.end(new Error(reason)); } catch (error) { logger.warn({ err: error }, "Socket shutdown warning"); }
+  }
+}
+
+async function acquireLease() {
+  const { data, error } = await supabase.rpc("mf_whatsapp_acquire_bridge_lease", {
+    p_server_id: SERVER_ID, p_lease_seconds: LEASE_SECONDS,
+  });
+  if (error) throw error;
+  return data === true;
+}
+
+async function maintainLease() {
+  try {
+    if (!leaseOwned) {
+      leaseOwned = await acquireLease();
+      if (leaseOwned) {
+        logger.info({ server_id: SERVER_ID }, "WhatsApp bridge lease acquired; starting primary session");
+        await connectWhatsApp();
+      } else {
+        logger.info({ server_id: SERVER_ID }, "Another bridge owns the WhatsApp session; staying standby");
+      }
+      return;
+    }
+    const { data, error } = await supabase.rpc("mf_whatsapp_heartbeat_bridge_lease", {
+      p_server_id: SERVER_ID, p_lease_seconds: LEASE_SECONDS,
+    });
+    if (error) throw error;
+    if (data !== true) {
+      leaseOwned = false;
+      logger.error({ server_id: SERVER_ID }, "WhatsApp bridge lease lost; stopping socket and queue worker");
+      await stopSocket("Bridge lease lost");
+    }
+  } catch (error) {
+    logger.error({ err: error, server_id: SERVER_ID }, "Bridge lease check failed");
+    if (leaseOwned) {
+      leaseOwned = false;
+      await stopSocket("Bridge lease could not be renewed");
+    }
+  }
+}
+
+app.listen(PORT, () => {
+  logger.info({ port: PORT, server_id: SERVER_ID }, "MediFinder WhatsApp bridge listening");
+  maintainLease().catch((error) => logger.error({ err: error }, "Lease startup failed"));
+  leaseTimer = setInterval(() => maintainLease(), 25000);
+});
 setInterval(processQueue, Number(process.env.QUEUE_POLL_MS || 5000));
-process.on("SIGTERM", async () => { try { sock?.end(undefined); } finally { process.exit(0); } });
+async function shutdown() {
+  if (leaseTimer) clearInterval(leaseTimer);
+  leaseOwned = false;
+  await stopSocket("Bridge shutting down");
+  try {
+    await supabase.rpc("mf_whatsapp_release_bridge_lease", { p_server_id: SERVER_ID });
+  } catch (error) {
+    logger.warn({ err: error }, "Could not release bridge lease during shutdown");
+  }
+  process.exit(0);
+}
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
