@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Track Order | MediFinder India</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#172033;font-family:Inter,system-ui,Arial,sans-serif}
+main{max-width:760px;margin:28px auto;padding:0 14px}.card{background:#fff;border:1px solid #e5eaf1;border-radius:18px;padding:20px;box-shadow:0 12px 34px #1720330d}
+.brand{font-weight:850;color:#d6334a;letter-spacing:.2px}.muted{color:#64748b;font-size:13px}.status{display:inline-flex;padding:7px 12px;border-radius:999px;background:#e9f8ef;color:#167345;font-weight:750;font-size:13px;text-transform:capitalize}
+#map{height:320px;border-radius:14px;margin-top:16px;background:#edf2f7}.timeline{padding:0;list-style:none;margin:14px 0}.timeline li{border-left:2px solid #dbe3ee;padding:0 0 14px 14px;margin-left:5px}.timeline b{display:block;font-size:14px}.timeline small{color:#64748b}.error{color:#b42318;background:#fff1f0;padding:12px;border-radius:10px}
+@media(max-width:520px){main{margin:12px auto}.card{padding:16px}#map{height:260px}}
+</style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <div class="brand">MediFinder India</div>
+    <h1 style="font-size:24px;margin:10px 0 4px">Live order tracking</h1>
+    <p class="muted">This page shows delivery progress only. It does not display your address, phone number or ordered healthcare products.</p>
+    <div id="content" style="margin-top:18px"><p class="muted">Loading secure tracking information…</p></div>
+    <div id="map" hidden></div>
+    <ul id="events" class="timeline"></ul>
+    <p id="updated" class="muted"></p>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-constants.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(() => {
+  const token = new URLSearchParams(location.search).get("token") || "";
+  const content = document.getElementById("content");
+  const events = document.getElementById("events");
+  const updated = document.getElementById("updated");
+  if (!/^[a-f0-9]{32}$/.test(token)) {
+    content.innerHTML = '<p class="error">This tracking link is invalid. Please open the latest link sent by MediFinder India.</p>';
+    return;
+  }
+  if (!window.supabase || typeof SUPABASE_URL === "undefined" || typeof SUPABASE_KEY === "undefined") {
+    content.innerHTML = '<p class="error">Tracking service is temporarily unavailable. Please try again later.</p>';
+    return;
+  }
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  let map, marker;
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const date = value => value ? new Date(value).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}) : "";
+  async function refresh() {
+    const {data,error} = await db.rpc("get_public_order_tracking",{p_token:token});
+    if (error || !data) {
+      content.innerHTML = '<p class="error">Tracking details could not be found. Please contact MediFinder India support.</p>';
+      return;
+    }
+    content.innerHTML = '<div class="muted">Order ID</div><b style="font-size:18px">'+esc(data.order_id || "Order")+'</b><div style="margin-top:12px"><span class="status">'+esc(String(data.status||"processing").replaceAll("_"," "))+'</span></div>';
+    const lat = Number(data.rider_lat), lon = Number(data.rider_lon);
+    if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat)<=90 && Math.abs(lon)<=180) {
+      document.getElementById("map").hidden = false;
+      if (!map) {
+        map = L.map("map",{scrollWheelZoom:false}).setView([lat,lon],15);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+        marker = L.marker([lat,lon]).addTo(map).bindPopup("Delivery partner location");
+      } else { marker.setLatLng([lat,lon]); map.panTo([lat,lon]); }
+    }
+    const list = Array.isArray(data.tracking_events) ? data.tracking_events : [];
+    events.innerHTML = list.map(e=>'<li><b>'+esc(e.status||"Update")+'</b><span class="muted">'+esc(e.location||e.description||"")+'</span><br><small>'+esc(date(e.event_time))+'</small></li>').join("") || '<li><b>Order received</b><small>Tracking events will appear here as your order progresses.</small></li>';
+    updated.textContent = "Last checked: "+new Date().toLocaleTimeString("en-IN");
+  }
+  refresh();
+  setInterval(refresh,15000);
+})();
+</script>
+</body>
+</html>
