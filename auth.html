@@ -494,10 +494,6 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
                     <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-user-f"/></svg><b>User</b><small>(Patient)</small></div>
                 </label>
                 <label class="role-card">
-                    <input type="radio" name="login-role" value="merchant">
-                    <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-store-f"/></svg><b>Merchant</b><small>(Pharmacy/Shop)</small></div>
-                </label>
-                <label class="role-card">
                     <input type="radio" name="login-role" value="delivery">
                     <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg><b>Delivery</b><small>(Delivery Partner)</small></div>
                 </label>
@@ -618,10 +614,6 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
             <label class="role-card">
                 <input type="radio" name="signup-role" value="user" checked>
                 <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-user-f"/></svg><b>User</b><small>(Patient)</small></div>
-            </label>
-            <label class="role-card">
-                <input type="radio" name="signup-role" value="merchant">
-                <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-store-f"/></svg><b>Merchant</b><small>(Pharmacy/Shop)</small></div>
             </label>
             <label class="role-card">
                 <input type="radio" name="signup-role" value="delivery">
@@ -895,7 +887,12 @@ if (mfMenuToggle) {
         window._mfGoogleOAuthPending = ['google', 'facebook'].indexOf(window._mfOAuthProvider) !== -1;
 
         var partner = (params.get('partner') || '').toLowerCase();
-        var VALID_PARTNERS = ['merchant', 'delivery', 'nurse', 'phlebotomist', 'ambulance_driver', 'chamber_provider'];
+        if (partner === 'merchant') {
+            var _mp = params.get('panel') === 'signup' ? 'signup' : 'login';
+            window.location.replace('https://merchant.medifinderindia.com/merchant-auth.html?panel=' + _mp);
+            return;
+        }
+        var VALID_PARTNERS = ['delivery', 'nurse', 'phlebotomist', 'ambulance_driver', 'chamber_provider'];
         window._mfPartnerParam = VALID_PARTNERS.indexOf(partner) !== -1 ? partner : '';
         window._mfReasonParam = params.get('reason') || '';
 
