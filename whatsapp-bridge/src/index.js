@@ -30,7 +30,10 @@ let processing = false;
 let reconnecting = false;
 
 function authorized(req, res, next) {
-  const supplied = req.get("x-bridge-key") || req.query.key || "";
+  const auth = req.get("authorization") || "";
+  const basic = auth.match(/^Basic\\s+(.+)$/i);
+  const basicPassword = basic ? Buffer.from(basic[1], "base64").toString("utf8").split(":").slice(1).join(":") : "";
+  const supplied = req.get("x-bridge-key") || basicPassword;
   if (supplied.length !== ACCESS_KEY.length || supplied !== ACCESS_KEY) {
     return res.status(401).json({ ok: false, error: "Unauthorized" });
   }
