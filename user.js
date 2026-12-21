@@ -6522,7 +6522,7 @@ async function processFinalOrderPayloadInternal() {
             fingerprint: codCheckoutFingerprint, request_id: codRequestId, created_at: Date.now()
         }));
     }
-    const orderId = selectedPaymentMethod === "COD"
+    let orderId = selectedPaymentMethod === "COD"
         ? "MF-" + codRequestId.replace(/-/g, "").toUpperCase()
         : ((selectedPaymentMethod === 'ONLINE' && pendingOnlineOrderId) ? pendingOnlineOrderId : generateOrderId());
 
@@ -6674,9 +6674,15 @@ async function processFinalOrderPayloadInternal() {
             };
             const { data: codResult, error: codError } = await supabase.rpc("create_customer_cod_order_v2", { p_checkout: codCheckout });
             if (codError) throw codError;
-            if (!codResult?.success || !codResult?.order_id || codResult.order_id !== orderId) {
+            if (!codResult?.success || !codResult?.order_id) {
                 throw new Error(codResult?.message || "The secure COD service did not confirm this order.");
             }
+            orderId = String(codResult.order_id);
+            orderPayload.order_id = orderId;
+            activeOrdersSystem = activeOrdersSystem.map(o => o.order_id === orderPayload.order_id || o.order_id === codCheckout.request_id ? { ...o, order_id: orderId } : o);
+            const __activeIdx = activeOrdersSystem.findIndex(o => o.order_id === codCheckout.request_id || o.order_id === orderId);
+            if (__activeIdx >= 0) activeOrdersSystem[__activeIdx] = { ...activeOrdersSystem[__activeIdx], ...orderPayload, order_id: orderId };
+            localStorage.setItem("medi_active_orders", JSON.stringify(activeOrdersSystem));
             atomicCodCreated = true;
             localStorage.removeItem("mf_cod_pending_request");
             if ((window.__mfCoinDiscount || 0) > 0) {
@@ -6718,6 +6724,14 @@ async function processFinalOrderPayloadInternal() {
                 retryGuard++;
             }
             if (!error && insertedOrder) {
+                // BEFORE INSERT trigger may replace a legacy client ID with the canonical MFI-######## ID.
+                orderId = String(insertedOrder.order_id || orderId);
+                orderPayload.order_id = orderId;
+                activeOrdersSystem = activeOrdersSystem.map(o => ({ ...o, order_id: o.order_id === orderPayload.order_id ? orderId : o.order_id }));
+                const __cachedOrderIdx = activeOrdersSystem.findIndex(o => o.user_id === orderPayload.user_id && o.created_at === orderPayload.created_at);
+                if (__cachedOrderIdx >= 0) activeOrdersSystem[__cachedOrderIdx] = { ...activeOrdersSystem[__cachedOrderIdx], ...orderPayload, order_id: orderId };
+                else activeOrdersSystem.push({ ...orderPayload, order_id: orderId });
+                localStorage.setItem("medi_active_orders", JSON.stringify(activeOrdersSystem));
                 onlineOrderSaved = true;
                 if ((window.__mfCoinDiscount || 0) > 0) {
                     try { await supabase.rpc('use_coins_on_order', { p_coins: window.__mfCoinDiscount, p_order_ref: orderId }); } catch (e) {}
