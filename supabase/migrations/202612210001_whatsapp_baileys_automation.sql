@@ -26,7 +26,7 @@ create table if not exists public.whatsapp_notification_contacts (
   recipient_role text not null default 'admin'
     check (recipient_role in ('admin')),
   label text not null default 'Admin',
-  phone_e164 text not null check (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'),
+  phone_e164 text not null check (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
   enabled boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -112,22 +112,22 @@ begin
 
   if tg_op='INSERT' then
     v_event := 'order_created';
-    v_message := 'MediFinder India: We received your order '||v_order_id||'. Amount: ₹'||v_total||'. Status: '||v_status||E'\\nInvoice: '||v_invoice||E'\\nTrack order: '||v_tracking;
+    v_message := 'MediFinder India: We received your order '||v_order_id||'. Amount: ₹'||v_total||'. Status: '||v_status||E'\nInvoice: '||v_invoice||E'\nTrack order: '||v_tracking;
   elsif new.payment_status is distinct from old.payment_status then
     v_event := 'payment_status_'||lower(regexp_replace(coalesce(new.payment_status,'updated'),'[^a-zA-Z0-9]+','_','g'));
     v_message := 'MediFinder India payment update for order '||v_order_id||': '||coalesce(new.payment_status,'Updated')||'.';
   elsif new.status is distinct from old.status then
     v_event := 'order_status_'||lower(regexp_replace(coalesce(new.status,'updated'),'[^a-zA-Z0-9]+','_','g'));
-    v_message := 'MediFinder India: Order '||v_order_id||' status is now '||coalesce(new.status,'Updated')||E'\\nTrack: '||v_tracking;
+    v_message := 'MediFinder India: Order '||v_order_id||' status is now '||coalesce(new.status,'Updated')||E'\nTrack: '||v_tracking;
   elsif new.rider_id is distinct from old.rider_id and new.rider_id is not null then
     v_event := 'rider_assigned';
-    v_message := 'MediFinder India: A delivery partner has been assigned to order '||v_order_id||E'\\nTrack: '||v_tracking;
+    v_message := 'MediFinder India: A delivery partner has been assigned to order '||v_order_id||E'\nTrack: '||v_tracking;
   elsif new.rider_pickup_stage is distinct from old.rider_pickup_stage then
     v_event := 'delivery_stage_'||lower(regexp_replace(coalesce(new.rider_pickup_stage,'updated'),'[^a-zA-Z0-9]+','_','g'));
-    v_message := 'MediFinder India delivery update for order '||v_order_id||': '||coalesce(new.rider_pickup_stage,'Updated')||E'\\nTrack: '||v_tracking;
+    v_message := 'MediFinder India delivery update for order '||v_order_id||': '||coalesce(new.rider_pickup_stage,'Updated')||E'\nTrack: '||v_tracking;
   elsif new.courier_tracking is distinct from old.courier_tracking and nullif(new.courier_tracking,'') is not null then
     v_event := 'courier_tracking_ready';
-    v_message := 'MediFinder India: Tracking is available for order '||v_order_id||'. AWB: '||new.courier_tracking||E'\\nTrack: '||v_tracking;
+    v_message := 'MediFinder India: Tracking is available for order '||v_order_id||'. AWB: '||new.courier_tracking||E'\nTrack: '||v_tracking;
   else
     return new;
   end if;
@@ -152,7 +152,7 @@ begin
     if v_merchant_phone is not null then
       select exists(select 1 from public.whatsapp_opt_ins oi where oi.phone_e164=v_merchant_phone and oi.consent_status='opted_in' and oi.consent_scope in ('transactional','all')) into v_merchant_allowed;
       if v_merchant_allowed and (tg_op='INSERT' or new.status is distinct from old.status or new.payment_status is distinct from old.payment_status) then
-        perform public.mf_whatsapp_enqueue_order_message(case when tg_op='INSERT' then 'merchant_new_order' else v_event end,'merchant',v_merchant_phone,v_order_id,'MediFinder India: Order '||v_order_id||' update. Status: '||v_status||'. Amount: ₹'||v_total||E'\\nOpen Merchant Portal: https://medifinderindia.com/merchant-auth.html',v_meta);
+        perform public.mf_whatsapp_enqueue_order_message(case when tg_op='INSERT' then 'merchant_new_order' else v_event end,'merchant',v_merchant_phone,v_order_id,'MediFinder India: Order '||v_order_id||' update. Status: '||v_status||'. Amount: ₹'||v_total||E'\nOpen Merchant Portal: https://medifinderindia.com/merchant-auth.html',v_meta);
       end if;
     end if;
   end if;
@@ -170,7 +170,7 @@ begin
 
   -- Admin contacts are manually configured and disabled by default.
   for v_phone in select phone_e164 from public.whatsapp_notification_contacts where recipient_role='admin' and enabled loop
-    perform public.mf_whatsapp_enqueue_order_message(v_event,'admin',v_phone,v_order_id,'MediFinder India Admin Alert: Order '||v_order_id||'. Status: '||v_status||'. Amount: ₹'||v_total||E'\\nAdmin Dashboard: https://medifinderindia.com/admin.html',v_meta);
+    perform public.mf_whatsapp_enqueue_order_message(v_event,'admin',v_phone,v_order_id,'MediFinder India Admin Alert: Order '||v_order_id||'. Status: '||v_status||'. Amount: ₹'||v_total||E'\nAdmin Dashboard: https://medifinderindia.com/admin.html',v_meta);
   end loop;
 
   return new;
@@ -296,8 +296,8 @@ begin
   end if;
 
   v_message := 'MediFinder India: '||v_table_label||' '||v_ref||' update. Status: '||v_status||
-    E'\\nDetails: https://medifinderindia.com/user.html'||
-    case when tg_table_name in ('nurse_bookings','lab_bookings','ambulance_bookings') then E'\\nInvoice: '||v_invoice else '' end;
+    E'\nDetails: https://medifinderindia.com/user.html'||
+    case when tg_table_name in ('nurse_bookings','lab_bookings','ambulance_bookings') then E'\nInvoice: '||v_invoice else '' end;
 
   if v_phone is not null then
     select exists(select 1 from public.whatsapp_opt_ins oi where oi.phone_e164=v_phone
@@ -313,14 +313,14 @@ begin
       and oi.consent_status='opted_in' and oi.consent_scope in ('transactional','all')) into v_provider_allowed;
     if v_provider_allowed then
       perform public.mf_whatsapp_enqueue_order_message(v_event,'provider',v_provider_phone,v_ref,
-        'MediFinder India: Your '||lower(v_table_label)||' '||v_ref||' has an update. Status: '||v_status||E'\\nOpen your partner portal to view details.',
+        'MediFinder India: Your '||lower(v_table_label)||' '||v_ref||' has an update. Status: '||v_status||E'\nOpen your partner portal to view details.',
         jsonb_build_object('source_table',tg_table_name,'booking_id',v_ref,'status',v_status));
     end if;
   end if;
 
   for v_phone in select phone_e164 from public.whatsapp_notification_contacts where recipient_role='admin' and enabled loop
     perform public.mf_whatsapp_enqueue_order_message(v_event,'admin',v_phone,v_ref,
-      'MediFinder India Admin Alert: '||v_table_label||' '||v_ref||'. Status: '||v_status||E'\\nAdmin Dashboard: https://medifinderindia.com/admin.html',
+      'MediFinder India Admin Alert: '||v_table_label||' '||v_ref||'. Status: '||v_status||E'\nAdmin Dashboard: https://medifinderindia.com/admin.html',
       jsonb_build_object('source_table',tg_table_name,'booking_id',v_ref,'status',v_status));
   end loop;
 
