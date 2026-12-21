@@ -67,7 +67,7 @@ begin
   ) values (
     p_event, p_role, v_phone, p_event, 'en',
     coalesce(p_meta,'{}'::jsonb), p_message, p_order_id,
-    'orders', p_order_id,
+    coalesce(p_meta->>'source_table','orders'), coalesce(p_meta->>'source_id',p_order_id),
     coalesce(p_meta,'{}'::jsonb),
     p_event||':'||coalesce(p_order_id,'')||':'||p_role||':'||v_phone
   ) on conflict (idempotency_key) do nothing;
