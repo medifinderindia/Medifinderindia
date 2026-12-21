@@ -1,5 +1,5 @@
 import "dotenv/config";
-import crypto, { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import express from "express";
 import QRCode from "qrcode";
 import pino from "pino";
@@ -12,7 +12,7 @@ import makeWASocket, {
   proto,
 } from "@whiskeysockets/baileys";
 
-const required = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "BRIDGE_ACCESS_KEY", "WA_AUTH_ENCRYPTION_KEY"];
+const required = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "BRIDGE_ACCESS_KEY", "BRIDGE_SERVER_ID", "WA_AUTH_ENCRYPTION_KEY"];
 for (const key of required) if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -36,7 +36,7 @@ let authState = null;
 let authPersistChain = Promise.resolve();
 let leaseOwned = false;
 let leaseTimer = null;
-const SERVER_ID = process.env.BRIDGE_SERVER_ID || `bridge-${crypto.randomUUID()}`;
+const SERVER_ID = process.env.BRIDGE_SERVER_ID;
 const LEASE_SECONDS = 90;
 
 function authorized(req, res, next) {
