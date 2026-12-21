@@ -9,7 +9,9 @@ This rollout uses a Supabase lease to prevent two Baileys processes from owning 
   - `mf_whatsapp_heartbeat_bridge_lease(server_id, lease_seconds)`
   - `mf_whatsapp_release_bridge_lease(server_id)`
 - Lease expiry allows another server to take over after a crashed or sleeping instance.
-- The existing bridge is unchanged in this stage; it does not yet call these RPCs.
+- The bridge now acquires and heartbeats the lease before connecting; standby instances do not connect or process the queue.
+- Set a unique `BRIDGE_SERVER_ID` on every host. Lease loss stops the local socket and queue worker.
+- This is single-leader protection only; it is not seamless failover yet.
 
 ## Important blocker before enabling a second Baileys host
 
@@ -20,8 +22,8 @@ Before automatic failover can be enabled, implement one shared, durable auth-sta
 ## Safe deployment order
 
 1. Review and apply migration `202612210002_whatsapp_multiserver_lease.sql` in Supabase.
-2. Implement shared auth persistence and lease-aware bridge startup/heartbeat/shutdown.
-3. Deploy one primary and one standby with unique `BRIDGE_SERVER_ID` values and the same server-only secrets.
+2. Implement and test shared durable Baileys auth persistence. Lease-aware startup/heartbeat/shutdown is now wired into the bridge.
+3. Only after shared auth persistence exists, deploy one primary and one standby with unique `BRIDGE_SERVER_ID` values and the same server-only secrets. Do not deploy a second live socket before then.
 4. Test primary shutdown, lease expiry, standby takeover, message retry/idempotency, and primary recovery using a separate test WhatsApp number.
 5. Keep production automation disabled until all tests pass and recipient opt-in is verified.
 
