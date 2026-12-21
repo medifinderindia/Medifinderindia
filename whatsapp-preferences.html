@@ -60,7 +60,7 @@ button:disabled{opacity:.55;cursor:wait}.note{font-size:12px;color:#64748b;margi
  }
  save.addEventListener("click",async()=>{
    const number=normalize(phone.value);
-   if(!number){result.className="msg bad";result.textContent="Enter a valid WhatsApp number with country code.";result.style.display="block";return}
+   if(consent.checked && !number){result.className="msg bad";result.textContent="Enter a valid WhatsApp number with country code.";result.style.display="block";return}
    save.disabled=true;save.textContent="Saving…";
    try{
      await db.from("whatsapp_opt_ins").update({consent_status:"opted_out",revoked_at:new Date().toISOString()}).eq("user_id",user.id).eq("consent_scope","transactional").eq("consent_status","opted_in");
