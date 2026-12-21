@@ -41,7 +41,7 @@ async function loadRiderNameMap(){
 
 async function loadUsersFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('profiles').select('*').or('role.eq.user,role.is.null').order('created_at', { ascending:false }).limit(500);
+  const { data, error } = await fetchAdminAllRows((from,to)=>supabase.from('profiles').select('*').or('role.eq.user,role.is.null').order('created_at', { ascending:false }).range(from,to));
   if(error){ toast("Could not load users: "+error.message, "danger"); return; }
   const orderCounts = {};
   DATA.orders.forEach(o=>{ if(o._userId) orderCounts[o._userId] = (orderCounts[o._userId]||0)+1; });
@@ -254,9 +254,20 @@ async function loadMerchantsFromDB(){
   });
 }
 
+async function fetchAdminAllRows(makeQuery){
+  const rows=[];let offset=0;
+  while(true){
+    const result=await makeQuery(offset,offset+999);
+    if(result.error)return{data:rows,error:result.error};
+    const page=result.data||[];rows.push(...page);
+    if(page.length<1000)break;
+    offset+=1000;
+  }
+  return{data:rows,error:null};
+}
 async function loadOrdersFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('orders').select('*').order('created_at', { ascending:false }).limit(1000);
+  const { data, error } = await fetchAdminAllRows((from,to)=>supabase.from('orders').select('*').order('created_at', { ascending:false }).range(from,to));
   if(error){ toast("Could not load orders: "+error.message, "danger"); return; }
   const riderNames = await loadRiderNameMap();
   DATA.orders = (data || []).map(o=>({
@@ -386,7 +397,7 @@ async function loadMerchantSettlementsFromDB(){
   if(!supabase) return;
   const { error: refreshError } = await supabase.rpc('refresh_merchant_settlements');
   if(refreshError) console.warn('[admin] settlement refresh:', refreshError.message);
-  const { data, error } = await supabase.from('merchant_payouts').select('*').order('created_at',{ascending:false}).limit(500);
+  const { data, error } = await fetchAdminAllRows((from,to)=>supabase.from('merchant_payouts').select('*').order('created_at',{ascending:false}).range(from,to));
   if(error){ toast("Could not load merchant settlements: "+error.message,"danger"); return; }
   const names = {}; DATA.merchants.forEach(m=>{ names[String(m.id)] = m.name; });
   DATA.merchantSettlements = (data||[]).map(p=>({
@@ -1145,7 +1156,7 @@ document.addEventListener("keydown", (e)=>{ if(e.key === "Escape" && _pageOpen) 
 /* Simple SVG bar chart */
 function svgBarChart(values, labels, opts={}){
   const w = opts.width || 640, h = opts.height || 200, pad = 28;
-  const max = Math.max(...values) * 1.15;
+  const max = Math.max(1, ...values) * 1.15;
   const bw = (w - pad*2) / values.length - 10;
   const bars = values.map((v,i)=>{
     const bh = (v/max) * (h - pad*2);
@@ -3382,80 +3393,94 @@ subscribeLiveData = function(){
   rep.children = [{key:"overview",label:"Overview"},{key:"download",label:"Company Report"},{key:"receipt",label:"Receipt / Invoice"}];
 })();
 
-VIEWS.dashboard = () => {
-  const T = DATA.recent.today, Y = DATA.recent.yesterday, live = o=>!DEAD_ORDER.includes(o.status);
-  const ordersToday = T.length, ordersYest = Y.length;
-  const revToday = T.filter(live).reduce((s,o)=>s+o.total,0), revYest = Y.filter(live).reduce((s,o)=>s+o.total,0);
-  const earnToday = T.filter(o=>o.status==="delivered").reduce((s,o)=>s+commissionFor("merchant",o.merchantId,o.total).amount,0);
-  const lastHour = T.filter(o=>Date.now()-new Date(o.created).getTime() <= 3600e3).length;
-  const pending = DATA.orders.filter(o=>o.status==="pending").length;
-  const liveRiders = DATA.riders.filter(r=>r.online).length;
-  const activeZones = DATA.zones.filter(z=>z.status==="active").length;
-  const pendingMerchants = DATA.merchants.filter(m=>m.status==="pending").length;
-  const today = localDayStr();
-  const bookToday = (arr)=> arr.filter(b=>tsDay(b._createdAt)===today).length;
-  const kycPending = kycAllRows().filter(r=>r.status==="pending").length;
-  const c = DATA.counts, totalUsers = c.users ?? DATA.users.length;
-  const mNew = DATA.merchants.filter(m=>m.joined && m.joined >= localDayStr(dayStart(-7))).length;
-  const openErrs = (DATA.errorLogs||[]).filter(e=>!e.resolved);
-  const alerts = [
-    ...(openErrs.length ? [{ic:"⚠",text:`${openErrs.length} open error${openErrs.length>1?"s":""} (Shiprocket / NimbusPost / courier)`,sub:explainError(openErrs[0].message,openErrs[0].source).title+" — open System → Error Logs"}] : []),
-    ...DATA.systemHealth.filter(h=>h.status==="degraded"||h.status==="down").map(h=>({ic:"❤",text:`${h.name} is ${h.status}`,sub:h.meta})),
-    ...DATA.merchants.filter(m=>m.status==="pending").map(m=>({ic:"⌂",text:`${m.name} awaiting KYC approval`,sub:m.city})),
-    ...DATA.riders.filter(r=>r.status==="pending").map(r=>({ic:"➔",text:`${r.name} awaiting rider KYC approval`,sub:r.zone})),
-    ...DATA.tickets.filter(t=>t.priority==="high"&&t.status!=="closed").map(t=>({ic:"◐",text:`High priority: ${t.subject}`,sub:`${t.from} · ${t.name}`})),
-  ].slice(0,6);
-  const recentRegistrations = [
-    ...DATA.users.slice(0,3).map(u=>({who:u.name, role:"Customer", when:u.joined})),
-    ...DATA.merchants.filter(m=>m.status==="pending").map(m=>({who:m.name, role:"Merchant", when:m.joined||"Recently"})),
-    ...DATA.riders.filter(r=>r.status==="pending").map(r=>({who:r.name, role:"Rider", when:"Recently"})),
-  ].slice(0,6);
-  const card = (l,v,sub)=>`<div class="stat-card"><div class="lbl">${l}</div><div class="val">${v}</div>${sub||""}</div>`;
-  return `
-  <div class="view-head"><h1>Business Overview</h1><p>Live snapshot of orders, revenue and platform activity across MediFinder India.</p></div>
-  <div class="stat-grid">
-    ${card("Total Users", totalUsers, trend(c.users7||0, c.usersPrev7||0, "new this week vs last week"))}
-    ${card("Total Merchants", DATA.merchants.length, `<div class="delta ${pendingMerchants?"down":"up"}">${pendingMerchants} pending review · ${mNew} new this week</div>`)}
-    ${card("Total Riders", DATA.riders.length, `<div class="delta up">${liveRiders} online now</div>`)}
-    ${card("Today's Orders", ordersToday, trend(ordersToday, ordersYest, "vs yesterday"))}
-    ${card("Pending Orders", pending, `<div class="delta ${pending?"down":"up"}">${pending?"Needs attention":"All clear"}</div>`)}
-    ${card("Today's Revenue", money(revToday), trend(revToday, revYest, "vs yesterday"))}
-    ${card("Platform Earnings", money(Math.round(earnToday)), `<div class="delta">Today · commission on delivered orders</div>`)}
-    ${card("Active Service Zones", activeZones, `<div class="delta">${DATA.zones.length} total</div>`)}
-    ${card("Last-Hour Orders", lastHour)}
-    ${card("Pending KYC", kycPending, `<div class="delta ${kycPending?"down":"up"}">${kycPending?"Needs review":"All clear"}</div>`)}
-    ${card("Lab Bookings Today", bookToday(DATA.labBookings))}
-    ${card("Nurse Bookings Today", bookToday(DATA.nurseBookings))}
-    ${card("Ambulance Rides Today", bookToday(DATA.ambulanceBookings))}
-    ${card("Open Complaints", DATA.tickets.filter(t=>t.status==="open").length)}
-  </div>
-  <div class="card"><div class="card-head"><h3>Quick actions</h3></div><div class="card-body"><div class="quick-actions-grid">
-    ${QUICK_ACTIONS.map(a=>`<div class="qa-btn" data-nav="${a.nav}"><span class="qa-ic">${a.ic}</span>${esc(a.label)}</div>`).join("")}
-  </div></div></div>
-  <div class="card">
-    <div class="card-head"><h3>Orders — last 7 days</h3><span class="sub">All zones combined</span>
-      <div class="live-pill" style="margin-left:auto"><span class="blip"></span>${liveRiders} riders live</div></div>
-    <div class="card-body">${svgBarChart(DATA.weekOrders, DATA.weekLabels)}
-      <div class="legend"><span><span class="sw" style="background:var(--brand)"></span>Orders placed</span></div></div>
-  </div>
-  <div class="card"><div class="card-head"><h3>Recent activity</h3><span class="sub">New order / status-change feed</span></div><div class="card-body">
-    ${DATA.activityFeed.slice(0,8).map(a=>`<div class="alert-item"><span class="al-ic">${a.ic}</span><div><div>${esc(a.text)}</div><div class="al-sub">${esc(a.sub||"")}</div></div></div>`).join("") || `<div class="empty"><h4>No orders yet</h4></div>`}
-  </div></div>
-  <div class="card"><div class="card-head"><h3>Live alerts</h3></div><div class="card-body">
-    ${alerts.length ? alerts.map(a=>`<div class="alert-item"><span class="al-ic">${a.ic}</span><div><div>${esc(a.text)}</div><div class="al-sub">${esc(a.sub)}</div></div></div>`).join("") : `<div class="empty"><div class="ic">▢</div><h4>All clear</h4><p>No active alerts right now.</p></div>`}
-  </div></div>
-  <div class="card"><div class="card-head"><h3>Recent orders</h3><span class="sub">Newest first</span></div><div class="card-body pad0">
-    ${renderTable("dash-orders",[
-      {key:"id",label:"Order",render:r=>`<span class="id-cell">${esc(r.id)}</span>`},
-      {key:"customer",label:"Customer"},{key:"merchant",label:"Pharmacy"},
-      {key:"total",label:"Total",render:r=>money(r.total)},
-      {key:"status",label:"Status",render:r=>statusBadge(r.status)},{key:"date",label:"Placed"},
-    ], DATA.orders.slice(0,6))}
-  </div></div>
-  <div class="card"><div class="card-head"><h3>Recent registrations</h3></div><div class="card-body pad0">
-    ${renderTable("dash-regs",[{key:"who",label:"Name"},{key:"role",label:"Role",render:r=>badge(r.role,"blue")},{key:"when",label:"Joined"}], recentRegistrations)}
-  </div></div>`;
+/* Premium analytics dashboard — live Supabase-backed records only. */
+function biDate(v){if(!v)return null;const d=new Date(v);return isNaN(d)?null:d;}
+function biBounds(p){
+ const n=new Date(),s=new Date(n),e=new Date(n);
+ if(p==="week"){s.setDate(n.getDate()-6);s.setHours(0,0,0,0);}
+ else if(p==="year"){s.setMonth(0,1);s.setHours(0,0,0,0);}
+ else{s.setDate(1);s.setHours(0,0,0,0);}
+ const ps=new Date(s);
+ if(p==="week")ps.setDate(ps.getDate()-7);else if(p==="year")ps.setFullYear(ps.getFullYear()-1);else ps.setMonth(ps.getMonth()-1);
+ ps.setHours(0,0,0,0);const pe=new Date(ps.getTime()+(e.getTime()-s.getTime()));return{start:s,end:e,previousStart:ps,previousEnd:pe};
+}
+function biIn(v,s,e){const d=biDate(v);return !!d&&d>=s&&d<=e;}
+function biMoney(v){return "₹"+Math.round(Number(v)||0).toLocaleString("en-IN");}
+function biPct(a,b){return b?((a-b)/Math.abs(b))*100:(a>0?100:0);}
+function biDelta(a,b,p){const n=biPct(a,b);return '<span class="bi-delta '+(n>=0?"up":"down")+'">'+(n>=0?"▲":"▼")+' '+Math.abs(n).toFixed(1)+'% vs previous '+p+'</span>';}
+function biRing(label,a,b,p){
+ const n=biPct(a,b),v=Math.min(100,Math.abs(n));
+ return '<div class="bi-ring-card"><div class="bi-ring" style="--ring-pct:'+v+'%;--ring-color:'+(n>=0?"var(--success)":"var(--danger)")+'"><div class="bi-ring-inner"><strong>'+(n>=0?"+":"−")+Math.round(Math.abs(n))+'%</strong><span>vs prev.</span></div></div><div class="bi-ring-copy"><span>'+esc(label)+'</span><strong>'+Math.round(a).toLocaleString("en-IN")+'</strong><small>Previous '+p+'</small></div></div>';
+}
+function biItems(o){
+ let x=o&&o._raw?o._raw.items:null;
+ if(typeof x==="string"){try{x=JSON.parse(x)}catch(_e){x=null}}
+ if(Array.isArray(x))return x.reduce((n,i)=>n+Math.max(1,Number(i&&(i.quantity??i.qty??i.count))||1),0);
+ return Number(o&&o._raw&&(o._raw.item_count??o._raw.items_count))||0;
+}
+function biChart(rows,p,field){
+ const count=p==="year"?12:p==="month"?new Date(now.getFullYear(),now.getMonth()+1,0).getDate():7,labels=[],vals=[],now=new Date();
+ for(let i=count-1;i>=0;i--){
+  const d=p==="month"?new Date(now.getFullYear(),now.getMonth(),count-i):new Date(now);
+  if(p==="year"){d.setDate(1);d.setMonth(now.getMonth()-i);labels.push(d.toLocaleDateString("en-IN",{month:"short"}));}
+  else{if(p==="week")d.setDate(now.getDate()-i);labels.push(p==="week"?d.toLocaleDateString("en-IN",{weekday:"short"}):String(d.getDate()));}
+  const key=p==="year"?String(d.getMonth()):localDayStr(d);
+  vals.push(rows.reduce((sum,r)=>{const dt=biDate(r.created);const k=dt?(p==="year"?String(dt.getMonth()):localDayStr(dt)):"";return sum+(k===key?(field?Number(r[field])||0:1):0)},0));
+ }
+ return{labels:labels,values:vals};
+}
+VIEWS.dashboard = function(){
+ const st=vs("dashboard",{period:"month"}),p=["week","month","year"].includes(st.period)?st.period:"month",b=biBounds(p);
+ const dead=o=>DEAD_ORDER.includes(String(o.status||"").toLowerCase());
+ const ordersNow=DATA.orders.filter(o=>biIn(o.created,b.start,b.end)),ordersPrev=DATA.orders.filter(o=>biIn(o.created,b.previousStart,b.previousEnd));
+ const salesNow=ordersNow.filter(o=>!dead(o)),salesPrev=ordersPrev.filter(o=>!dead(o));
+ const rev=salesNow.reduce((n,o)=>n+Number(o.total||0),0),prevRev=salesPrev.reduce((n,o)=>n+Number(o.total||0),0);
+ const units=salesNow.reduce((n,o)=>n+biItems(o),0),prevUnits=salesPrev.reduce((n,o)=>n+biItems(o),0);
+ const newUsers=DATA.users.filter(u=>biIn(u.createdAt||u.joined,b.start,b.end)).length;
+ const oldUsers=DATA.users.filter(u=>biIn(u.createdAt||u.joined,b.previousStart,b.previousEnd)).length;
+ const serviceGroups=[{name:"Nurse",rows:DATA.nurseBookings||[]},{name:"Lab",rows:DATA.labBookings||[]},{name:"Ambulance",rows:DATA.ambulanceBookings||[]}];
+ const serviceNow=serviceGroups.reduce((n,g)=>n+g.rows.filter(x=>biIn(x._createdAt||x.date,b.start,b.end)).length,0);
+ const servicePrev=serviceGroups.reduce((n,g)=>n+g.rows.filter(x=>biIn(x._createdAt||x.date,b.previousStart,b.previousEnd)).length,0);
+ const ledger=(DATA.merchantSettlements||[]),ln=ledger.filter(x=>biIn(x.createdAt,b.start,b.end)),lp=ledger.filter(x=>biIn(x.createdAt,b.previousStart,b.previousEnd));
+ const net=a=>a.reduce((n,x)=>n+Number(x.commission||0)+Number(x.deliveryRevenue||0)+Number(x.additionalRevenue||0)-Number(x.courierExpense||0),0);
+ const profit=net(ln),prevProfit=net(lp),hasLedger=ln.length||lp.length;
+ const orderChart=biChart(DATA.orders,p,null),salesChart=biChart(salesNow,p,"total");
+ const maxService=Math.max(1,...serviceGroups.map(g=>g.rows.filter(x=>biIn(x._createdAt||x.date,b.start,b.end)).length));
+ const serviceHtml=serviceGroups.map(g=>{const n=g.rows.filter(x=>biIn(x._createdAt||x.date,b.start,b.end)).length;return '<div class="bi-service-row"><div><b>'+esc(g.name)+'</b><span>'+n+' bookings</span></div><div class="bi-track"><i style="width:'+Math.round(n/maxService*100)+'%"></i></div></div>'}).join("");
+ const grossAll=DATA.orders.filter(o=>!dead(o)).reduce((n,o)=>n+Number(o.total||0),0);
+ const periodLabel=p==="week"?"Last 7 days":p==="year"?"This year":"This month";
+ const ringHtml=biRing("Sales revenue",rev,prevRev,p)+biRing("Orders",ordersNow.length,ordersPrev.length,p)+biRing("New customers",newUsers,oldUsers,p)+biRing("Service bookings",serviceNow,servicePrev,p);
+ const ledgerHtml=hasLedger?
+ '<div><span>Commission</span><b>'+biMoney(ln.reduce((n,x)=>n+Number(x.commission||0),0))+'</b></div>'+
+ '<div><span>Delivery revenue</span><b>'+biMoney(ln.reduce((n,x)=>n+Number(x.deliveryRevenue||0),0))+'</b></div>'+
+ '<div><span>Other fees</span><b>'+biMoney(ln.reduce((n,x)=>n+Number(x.additionalRevenue||0),0))+'</b></div>'+
+ '<div><span>Courier expenses</span><b class="negative">− '+biMoney(ln.reduce((n,x)=>n+Number(x.courierExpense||0),0))+'</b></div>'+
+ '<div class="total"><span>Net settlement result</span><b>'+biMoney(profit)+'</b></div>':
+ '<p class="bi-data-note">No settlement entries are available for this period. Profit/loss is not estimated from customer order value.</p>';
+ return '<div class="view-head bi-head"><div><span class="bi-eyebrow">MEDIFINDER INDIA · BUSINESS INTELLIGENCE</span><h1>Business Overview</h1><p>Understand sales, customer growth, service activity and company performance.</p></div><div class="bi-period-switch" role="group" aria-label="Analytics period">'+
+ [['week','7 Days'],['month','Month'],['year','Year']].map(x=>'<button type="button" class="'+(p===x[0]?'active':'')+'" data-dash-period="'+x[0]+'">'+x[1]+'</button>').join("")+'</div></div>'+
+ '<div class="bi-summary-strip"><div><span>All-time order value</span><strong>'+biMoney(grossAll)+'</strong></div><div><span>Orders loaded</span><strong>'+String(DATA.counts.orders??DATA.orders.length)+'</strong></div><div><span>Registered customers</span><strong>'+String(DATA.counts.users??DATA.users.length)+'</strong></div><div><span>Products</span><strong>'+DATA.products.length+'</strong></div></div>'+
+ '<div class="bi-kpi-grid">'+
+ '<article class="bi-kpi"><span class="bi-kpi-label">Sales revenue</span><strong>'+biMoney(rev)+'</strong>'+biDelta(rev,prevRev,p)+'<small>Non-cancelled order value · '+periodLabel+'</small><div class="bi-kpi-icon">₹</div></article>'+
+ '<article class="bi-kpi"><span class="bi-kpi-label">Merchant ledger net</span><strong>'+(hasLedger?biMoney(profit):"—")+'</strong><span class="bi-status '+(hasLedger?(profit>=0?"good":"bad"):"neutral")+'">'+(hasLedger?(profit>=0?"Net profit":"Net loss"):"Ledger data unavailable")+'</span>'+(hasLedger?biDelta(profit,prevProfit,p):"")+'<small>Commission + fees − courier expenses</small><div class="bi-kpi-icon">↗</div></article>'+
+ '<article class="bi-kpi"><span class="bi-kpi-label">Orders received</span><strong>'+ordersNow.length+'</strong>'+biDelta(ordersNow.length,ordersPrev.length,p)+'<small>'+periodLabel+'</small><div class="bi-kpi-icon">▤</div></article>'+
+ '<article class="bi-kpi"><span class="bi-kpi-label">Product units sold</span><strong>'+units+'</strong>'+biDelta(units,prevUnits,p)+'<small>Quantity from order items</small><div class="bi-kpi-icon">▦</div></article>'+
+ '<article class="bi-kpi"><span class="bi-kpi-label">New customers</span><strong>'+newUsers+'</strong>'+biDelta(newUsers,oldUsers,p)+'<small>Available profile records</small><div class="bi-kpi-icon">◉</div></article>'+
+ '<article class="bi-kpi"><span class="bi-kpi-label">Service bookings</span><strong>'+serviceNow+'</strong>'+biDelta(serviceNow,servicePrev,p)+'<small>Nurse, lab and ambulance</small><div class="bi-kpi-icon">✚</div></article></div>'+
+ '<div class="bi-ring-grid">'+ringHtml+'</div>'+
+ '<div class="bi-chart-grid"><section class="card bi-chart-card"><div class="card-head"><div><h3>Order activity</h3><span class="sub">'+periodLabel+'</span></div></div><div class="card-body">'+svgBarChart(orderChart.values,orderChart.labels,{height:220})+'</div></section>'+
+ '<section class="card bi-chart-card"><div class="card-head"><div><h3>Sales revenue trend</h3><span class="sub">Order value by '+(p==="year"?"month":"day")+'</span></div></div><div class="card-body">'+svgBarChart(salesChart.values,salesChart.labels,{height:220})+'</div></section></div>'+
+ '<div class="bi-chart-grid"><section class="card"><div class="card-head"><div><h3>Service growth</h3><span class="sub">Bookings by service type · '+periodLabel+'</span></div></div><div class="card-body bi-service-list">'+serviceHtml+'</div></section>'+
+ '<section class="card"><div class="card-head"><div><h3>Merchant settlement breakdown</h3><span class="sub">Settlement ledger · '+periodLabel+'</span></div></div><div class="card-body bi-profit-breakdown">'+ledgerHtml+'</div></section></div>'+
+ '<div class="bi-data-note">Analytics use paginated order, customer and settlement records plus service bookings loaded by the admin console. The settlement result reflects merchant commission, delivery and additional fees minus courier expense; it is not a complete company-wide profit-and-loss statement.</div>'+
+ '<div class="card"><div class="card-head"><h3>Recent orders</h3><span class="sub">Newest first</span></div><div class="card-body pad0">'+renderTable("dash-orders",[{key:"id",label:"Order",render:r=>'<span class="id-cell">'+esc(r.id)+'</span>'},{key:"customer",label:"Customer"},{key:"merchant",label:"Pharmacy"},{key:"total",label:"Total",render:r=>money(r.total)},{key:"status",label:"Status",render:r=>statusBadge(r.status)},{key:"date",label:"Placed"}],DATA.orders.slice(0,8))+'</div></div>';
 };
+document.addEventListener("click",function(e){
+ const button=e.target.closest("[data-dash-period]");if(!button)return;
+ const p=button.dataset.dashPeriod;if(!["week","month","year"].includes(p))return;
+ vs("dashboard",{period:"month"}).period=p;render();
+});
+
 
 function pendingAlertItems(){
   const kyc = kycAllRows().filter(r=>r.status==="pending");
