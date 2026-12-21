@@ -34,6 +34,7 @@ let processing = false;
 let reconnecting = false;
 let authState = null;
 let authPersistChain = Promise.resolve();
+let authPersistenceHealthy = true;
 let leaseOwned = false;
 let leaseTimer = null;
 const SERVER_ID = process.env.BRIDGE_SERVER_ID;
@@ -94,11 +95,15 @@ async function persistSharedAuthState() {
   });
   if (error) throw error;
   if (data !== true) throw new Error("Shared auth-state write was not acknowledged.");
+  authPersistenceHealthy = true;
 }
 
 function scheduleAuthPersistence() {
   const next = authPersistChain.then(() => persistSharedAuthState());
-  authPersistChain = next.catch((error) => logger.error({ err: error }, "Could not persist encrypted shared WhatsApp auth state"));
+  authPersistChain = next.catch((error) => {
+    authPersistenceHealthy = false;
+    logger.error({ err: error }, "Could not persist encrypted shared WhatsApp auth state; message sending is paused");
+  });
   return next;
 }
 
@@ -204,7 +209,7 @@ async function updateQueue(row, patch) {
 }
 
 async function processQueue() {
-  if (processing || !leaseOwned || !connected || !sock) return;
+  if (processing || !leaseOwned || !connected || !sock || !authPersistenceHealthy) return;
   processing = true;
   try {
     const { data: settings, error: settingsError } = await supabase
