@@ -52,9 +52,9 @@ If the bridge phone and QR viewer cannot be on the same local network, use a pri
 ## Database migration order
 
 Review and apply in order:
-1. `202612210001_whatsapp_baileys_automation.sql`
-2. `202612210002_whatsapp_multiserver_lease.sql`
-3. `202612210003_whatsapp_shared_auth_state.sql`
+1. `20261221103700_whatsapp_baileys_automation.sql`
+2. `20261221103800_whatsapp_multiserver_lease.sql`
+3. `20261221103900_whatsapp_shared_auth_state.sql`
 
 The live database has existing WhatsApp queue/settings objects, so check the current schema and migration history before applying any migration. Do not blindly re-run or manually duplicate schema changes.
 
