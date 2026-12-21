@@ -1,0 +1,39 @@
+# MediFinder India — WhatsApp bridge (unofficial)
+
+This is an optional self-hosted WhatsApp Web bridge using Baileys. It is **not** an official WhatsApp Business API and may be blocked or logged out by WhatsApp. Use a separate test number, not the primary business number.
+
+## Safety defaults
+
+- Database automation must remain disabled and dry-run enabled until pairing and consent setup are complete.
+- Customer, merchant and rider messages are queued only when the matching phone has a transactional/all opt-in in `whatsapp_opt_ins`.
+- Admin numbers are disabled until manually enabled in `whatsapp_notification_contacts`.
+- Message bodies intentionally omit medicine names, prescriptions and diagnosis details.
+- Service-role key and bridge key are server-only secrets. Never put them in HTML or GitHub.
+- A single bridge worker should run at a time. Keep the auth directory on persistent storage.
+
+## Deploy
+
+Deploy this folder as a persistent Node 20 service (Docker or Node service). Free hosts may sleep, lose disk state or terminate long-running sockets; therefore "free and always online" is not guaranteed. Termux on a spare Android phone can run it, but the phone, network and battery optimization must stay active.
+
+Set environment variables from `.env.example` in the host dashboard. Do not commit `.env` or `.wa-auth`.
+
+1. Apply the migration `supabase/migrations/202612210001_whatsapp_baileys_automation.sql` after reviewing it against the current project.
+2. Deploy this service and open the protected `/pair?key=YOUR_BRIDGE_ACCESS_KEY` URL.
+3. On the spare phone, open WhatsApp → Linked devices → Link a device and scan the QR.
+4. Confirm `/health?key=...` reports connected.
+5. Record explicit transactional consent for each recipient in `whatsapp_opt_ins`; configure admin contact rows separately.
+6. Only after testing, set `whatsapp_automation_settings.provider='baileys'`, `automation_enabled=true`, `dry_run=false`.
+
+## Queue
+
+The bridge polls `whatsapp_message_queue` for `queued` rows and sends `message_text`. It uses idempotency keys, per-row status updates and bounded exponential retries. Run one instance only to avoid duplicate sends.
+
+## Endpoints
+
+- `GET /health?key=...` — connection/worker health.
+- `GET /status?key=...` — pairing status.
+- `GET /pair?key=...` — private QR page. Never share this URL.
+
+## Important limitation
+
+The first migration wires the transactional pharmacy-order lifecycle. Doctor, nurse, lab, ambulance and other service-booking notifications need their own event mappings and recipient-consent wiring before they can be enabled. This service does not pretend those flows are connected yet.
