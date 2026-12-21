@@ -226,7 +226,7 @@ grant execute on function public.get_public_order_tracking(text) to anon, authen
 -- Account-owned transactional opt-in. Users may manage only their own consent rows.
 create unique index if not exists whatsapp_opt_ins_user_phone_scope_uidx
   on public.whatsapp_opt_ins(user_id, phone_e164, consent_scope)
-  where user_id is not null;
+;
 
 drop policy if exists whatsapp_opt_ins_select_own on public.whatsapp_opt_ins;
 create policy whatsapp_opt_ins_select_own on public.whatsapp_opt_ins
