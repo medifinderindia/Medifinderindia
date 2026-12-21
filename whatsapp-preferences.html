@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhatsApp Preferences | MediFinder India</title><meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="favicon.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#172033;font-family:Inter,system-ui,Arial,sans-serif}
+main{max-width:560px;margin:36px auto;padding:0 14px}.card{background:#fff;border:1px solid #e5eaf1;border-radius:20px;padding:24px;box-shadow:0 14px 38px #1720330d}
+.brand{font-weight:850;color:#d6334a}.muted{color:#64748b;font-size:13px;line-height:1.55}
+label{display:block;font-size:13px;font-weight:700;margin:18px 0 7px}
+input[type=tel]{width:100%;padding:13px 14px;border:1px solid #cbd5e1;border-radius:12px;font:inherit}
+.consent{display:flex;gap:10px;align-items:flex-start;padding:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:13px;margin-top:16px}
+.consent input{margin-top:3px;accent-color:#d6334a}.consent span{font-size:13px;line-height:1.5}
+button{width:100%;border:0;border-radius:12px;padding:14px;background:#d6334a;color:#fff;font-weight:800;font-size:15px;margin-top:18px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}.note{font-size:12px;color:#64748b;margin-top:14px}.msg{padding:12px;border-radius:10px;margin-top:14px;font-size:13px;display:none}.ok{background:#eaf8ef;color:#166534}.bad{background:#fff1f0;color:#b42318}
+</style>
+</head>
+<body><main><section class="card">
+<div class="brand">MediFinder India</div>
+<h1 style="font-size:24px;margin:10px 0 5px">WhatsApp order updates</h1>
+<p class="muted">Choose whether MediFinder India may send transactional WhatsApp messages about your orders, payments, delivery progress, cancellations, refunds and service bookings.</p>
+<div id="auth" class="msg bad" style="display:block">Checking your account…</div>
+<div id="form" hidden>
+<label for="phone">Your WhatsApp number</label>
+<input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 98765 43210">
+<label class="consent"><input id="consent" type="checkbox"><span>I agree to receive transactional WhatsApp updates from MediFinder India on this number. I understand that I can withdraw consent at any time from this page. I confirm that I control this WhatsApp number.</span></label>
+<button id="save" type="button">Save WhatsApp Preference</button>
+<p class="note">We will not send marketing or promotional messages using this consent. Prescription images, diagnoses and detailed medical information will not be sent in WhatsApp messages.</p>
+<div id="result" class="msg"></div>
+</div>
+</section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-constants.js"></script>
+<script>
+(async()=>{
+ const authBox=document.getElementById("auth"), form=document.getElementById("form"), phone=document.getElementById("phone"), consent=document.getElementById("consent"), save=document.getElementById("save"), result=document.getElementById("result");
+ if(!window.supabase||typeof SUPABASE_URL==="undefined"||typeof SUPABASE_KEY==="undefined"){authBox.textContent="Account service is unavailable. Please try again later.";return}
+ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ const {data:{user},error}=await db.auth.getUser();
+ if(error||!user){authBox.textContent="Please sign in to your MediFinder account before changing WhatsApp preferences.";return}
+ authBox.style.display="none"; form.hidden=false;
+ let profilePhone="";
+ try{
+   const {data}=await db.from("profiles").select("phone").eq("id",user.id).maybeSingle();
+   profilePhone=String(data?.phone||user.phone||"");
+ }catch(_){}
+ phone.value=profilePhone;
+ const normalize=value=>{
+   let digits=String(value||"").replace(/\D/g,"");
+   if(digits.length===10)digits="91"+digits;
+   if(digits.length===12&&digits.startsWith("91"))return "+"+digits;
+   if(digits.length>=8&&digits.length<=15)return "+"+digits;
+   return "";
+ };
+ const current=normalize(phone.value);
+ if(current){
+   const {data}=await db.from("whatsapp_opt_ins").select("consent_status").eq("user_id",user.id).eq("phone_e164",current).eq("consent_scope","transactional").maybeSingle();
+   consent.checked=data?.consent_status==="opted_in";
+ }
+ save.addEventListener("click",async()=>{
+   const number=normalize(phone.value);
+   if(!number){result.className="msg bad";result.textContent="Enter a valid WhatsApp number with country code.";result.style.display="block";return}
+   save.disabled=true;save.textContent="Saving…";
+   try{
+     await db.from("whatsapp_opt_ins").update({consent_status:"opted_out",revoked_at:new Date().toISOString()}).eq("user_id",user.id).eq("consent_scope","transactional").eq("consent_status","opted_in");
+     if(consent.checked){
+       const {error:saveError}=await db.from("whatsapp_opt_ins").upsert({
+         user_id:user.id,phone_e164:number,consent_scope:"transactional",consent_status:"opted_in",
+         consent_source:"account_preferences",consent_text_version:"2026-12-21-v1",
+         consented_at:new Date().toISOString(),revoked_at:null
+       },{onConflict:"user_id,phone_e164,consent_scope"});
+       if(saveError)throw saveError;
+     }
+     result.className="msg ok";result.textContent=consent.checked?"Your transactional WhatsApp consent has been saved.":"WhatsApp transactional updates are switched off for your account.";
+   }catch(e){result.className="msg bad";result.textContent="Could not save preference: "+(e.message||"Please try again.");}
+   result.style.display="block";save.disabled=false;save.textContent="Save WhatsApp Preference";
+ });
+})();
+</script>
+</body></html>
