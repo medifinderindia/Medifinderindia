@@ -221,4 +221,128 @@ $$;
 revoke all on function public.get_public_order_tracking(text) from public;
 grant execute on function public.get_public_order_tracking(text) to anon, authenticated;
 
+
+-- Service-booking notifications (nurse, lab, ambulance and doctor).
+-- Only transactional updates; no diagnosis, prescription, test result or clinical notes are included.
+create or replace function public.mf_whatsapp_service_event_trigger()
+returns trigger
+language plpgsql security definer
+set search_path = pg_catalog, public
+as $
+declare
+  cfg public.whatsapp_automation_settings%rowtype;
+  n jsonb := to_jsonb(new);
+  o jsonb;
+  v_ref text;
+  v_status text;
+  v_event text;
+  v_phone text;
+  v_provider_phone text;
+  v_provider_id text;
+  v_invoice text;
+  v_message text;
+  v_customer_allowed boolean := false;
+  v_provider_allowed boolean := false;
+  v_table_label text;
+begin
+  if tg_op='UPDATE' then o := to_jsonb(old); else o := '{}'::jsonb; end if;
+  select * into cfg from public.whatsapp_automation_settings where id=true;
+  if not found or not cfg.automation_enabled or cfg.dry_run or cfg.provider <> 'baileys' then
+    return new;
+  end if;
+
+  v_ref := coalesce(n->>'booking_code',n->>'booking_id',n->>'id');
+  v_status := coalesce(n->>'booking_status',n->>'status','pending');
+  v_table_label := case tg_table_name
+    when 'nurse_bookings' then 'Nurse booking'
+    when 'lab_bookings' then 'Home lab booking'
+    when 'ambulance_bookings' then 'Ambulance booking'
+    when 'doctor_bookings' then 'Doctor appointment'
+    else 'Healthcare booking'
+  end;
+
+  if tg_op='INSERT' then
+    v_event := tg_table_name||'_created';
+  elsif coalesce(n->>'status','') is distinct from coalesce(o->>'status','')
+     or coalesce(n->>'booking_status','') is distinct from coalesce(o->>'booking_status','') then
+    v_event := tg_table_name||'_status_'||lower(regexp_replace(v_status,'[^a-zA-Z0-9]+','_','g'));
+  elsif coalesce(n->>'payment_status','') is distinct from coalesce(o->>'payment_status','') then
+    v_event := tg_table_name||'_payment_updated';
+  elsif coalesce(n->>'nurse_id',n->>'collector_id',n->>'driver_id',n->>'doctor_id','')
+       is distinct from coalesce(o->>'nurse_id',o->>'collector_id',o->>'driver_id',o->>'doctor_id','') then
+    v_event := tg_table_name||'_provider_assigned';
+  else
+    return new;
+  end if;
+
+  v_phone := public.mf_whatsapp_phone_e164(coalesce(n->>'contact_no',n->>'patient_phone',n->>'contact_phone',n->>'phone'));
+  v_provider_id := coalesce(n->>'nurse_id',n->>'collector_id',n->>'driver_id',n->>'doctor_id');
+  if tg_table_name='nurse_bookings' and v_provider_id is not null then
+    select public.mf_whatsapp_phone_e164(coalesce(whatsapp_no,contact_no)) into v_provider_phone from public.nurses where id=v_provider_id::uuid;
+  elsif tg_table_name='lab_bookings' and v_provider_id is not null then
+    select public.mf_whatsapp_phone_e164(phone) into v_provider_phone from public.sample_collectors where id=v_provider_id::uuid;
+  elsif tg_table_name='ambulance_bookings' and v_provider_id is not null then
+    select public.mf_whatsapp_phone_e164(phone) into v_provider_phone from public.ambulance_drivers where id=v_provider_id::uuid;
+  elsif tg_table_name='doctor_bookings' and v_provider_id is not null then
+    select public.mf_whatsapp_phone_e164(phone) into v_provider_phone from public.doctors where id=v_provider_id::uuid;
+  end if;
+
+  if tg_table_name in ('nurse_bookings','lab_bookings','ambulance_bookings') then
+    v_invoice := 'https://medifinderindia.com/order-receipt.html?type='||
+      case tg_table_name when 'nurse_bookings' then 'nurse' when 'lab_bookings' then 'lab' else 'ambulance' end||
+      '&id='||v_ref;
+  else
+    v_invoice := 'https://medifinderindia.com/user.html';
+  end if;
+
+  v_message := 'MediFinder India: '||v_table_label||' '||v_ref||' update. Status: '||v_status||
+    E'\\nDetails: https://medifinderindia.com/user.html'||
+    case when tg_table_name in ('nurse_bookings','lab_bookings','ambulance_bookings') then E'\\nInvoice: '||v_invoice else '' end;
+
+  if v_phone is not null then
+    select exists(select 1 from public.whatsapp_opt_ins oi where oi.phone_e164=v_phone
+      and oi.consent_status='opted_in' and oi.consent_scope in ('transactional','all')) into v_customer_allowed;
+    if v_customer_allowed then
+      perform public.mf_whatsapp_enqueue_order_message(v_event,'customer',v_phone,v_ref,v_message,
+        jsonb_build_object('source_table',tg_table_name,'booking_id',v_ref,'status',v_status,'invoice_url',v_invoice));
+    end if;
+  end if;
+
+  if v_provider_phone is not null then
+    select exists(select 1 from public.whatsapp_opt_ins oi where oi.phone_e164=v_provider_phone
+      and oi.consent_status='opted_in' and oi.consent_scope in ('transactional','all')) into v_provider_allowed;
+    if v_provider_allowed then
+      perform public.mf_whatsapp_enqueue_order_message(v_event,'provider',v_provider_phone,v_ref,
+        'MediFinder India: Your '||lower(v_table_label)||' '||v_ref||' has an update. Status: '||v_status||E'\\nOpen your partner portal to view details.',
+        jsonb_build_object('source_table',tg_table_name,'booking_id',v_ref,'status',v_status));
+    end if;
+  end if;
+
+  for v_phone in select phone_e164 from public.whatsapp_notification_contacts where recipient_role='admin' and enabled loop
+    perform public.mf_whatsapp_enqueue_order_message(v_event,'admin',v_phone,v_ref,
+      'MediFinder India Admin Alert: '||v_table_label||' '||v_ref||'. Status: '||v_status||E'\\nAdmin Dashboard: https://medifinderindia.com/admin.html',
+      jsonb_build_object('source_table',tg_table_name,'booking_id',v_ref,'status',v_status));
+  end loop;
+
+  return new;
+end;
+$;
+revoke all on function public.mf_whatsapp_service_event_trigger() from public, anon, authenticated;
+
+drop trigger if exists trg_mf_whatsapp_nurse_events on public.nurse_bookings;
+create trigger trg_mf_whatsapp_nurse_events after insert or update on public.nurse_bookings
+for each row execute function public.mf_whatsapp_service_event_trigger();
+
+drop trigger if exists trg_mf_whatsapp_lab_events on public.lab_bookings;
+create trigger trg_mf_whatsapp_lab_events after insert or update on public.lab_bookings
+for each row execute function public.mf_whatsapp_service_event_trigger();
+
+drop trigger if exists trg_mf_whatsapp_ambulance_events on public.ambulance_bookings;
+create trigger trg_mf_whatsapp_ambulance_events after insert or update on public.ambulance_bookings
+for each row execute function public.mf_whatsapp_service_event_trigger();
+
+drop trigger if exists trg_mf_whatsapp_doctor_events on public.doctor_bookings;
+create trigger trg_mf_whatsapp_doctor_events after insert or update on public.doctor_bookings
+for each row execute function public.mf_whatsapp_service_event_trigger();
+
 commit;
