@@ -27,3 +27,5 @@ jobs:
         run: npm install --ignore-scripts
       - name: Check bridge JavaScript syntax
         run: node --check src/index.js
+      - name: Verify Baileys runtime exports
+        run: node --input-type=module -e "import { initAuthCreds, BufferJSON, proto } from '@whiskeysockets/baileys'; if (!initAuthCreds || !BufferJSON || !proto?.Message) process.exit(1)"
