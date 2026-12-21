@@ -8,16 +8,15 @@ This rollout uses a Supabase lease to prevent two Baileys processes from owning 
   - `mf_whatsapp_acquire_bridge_lease(server_id, lease_seconds)`
   - `mf_whatsapp_heartbeat_bridge_lease(server_id, lease_seconds)`
   - `mf_whatsapp_release_bridge_lease(server_id)`
-- Lease expiry allows another server to take over after a crashed or sleeping instance.
-- The bridge now acquires and heartbeats the lease before connecting; standby instances do not connect or process the queue.
+- Lease expiry allows another server to attempt takeover after a crashed or sleeping instance.
+- The bridge acquires and heartbeats the lease before connecting; standby instances do not connect or process the queue.
 - Set a unique `BRIDGE_SERVER_ID` on every host. Lease loss stops the local socket and queue worker.
-- This is single-leader protection only; it is not seamless failover yet.
+- Added encrypted shared auth-state storage using AES-256-GCM; the encryption key is supplied only through `WA_AUTH_ENCRYPTION_KEY` and must match on every host.
+- Auth-state read/write RPCs require the current, unexpired lease owner.
 
-## Important blocker before enabling a second Baileys host
+## Important validation before enabling a second Baileys host
 
-Baileys credentials and Signal keys are currently stored in the local `WA_AUTH_DIR`. A second host will not automatically possess the paired session. A lease prevents simultaneous connections, but it does not replicate credentials.
-
-Before automatic failover can be enabled, implement one shared, durable auth-state backend for both hosts (or a carefully tested export/import process) and verify that credentials and Signal keys remain consistent. Do not simply copy an active auth directory while the socket is running. Never run two active sockets with the same account.
+The bridge now loads and saves credentials and Signal keys through an encrypted shared Supabase auth-state record. This removes the per-host local auth-directory dependency, but it has not yet been validated against a real linked WhatsApp test account in this environment. Do not enable production failover until the ordered migrations are applied and primary/standby takeover, QR pairing, reconnect, key updates, and message delivery have all passed with a separate test number. Never run two active sockets with the same account.
 
 ## Safe deployment order
 
