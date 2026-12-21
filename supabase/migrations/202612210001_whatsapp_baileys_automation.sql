@@ -248,7 +248,7 @@ create or replace function public.mf_whatsapp_service_event_trigger()
 returns trigger
 language plpgsql security definer
 set search_path = pg_catalog, public
-as $
+as $$
 declare
   cfg public.whatsapp_automation_settings%rowtype;
   n jsonb := to_jsonb(new);
@@ -346,7 +346,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 revoke all on function public.mf_whatsapp_service_event_trigger() from public, anon, authenticated;
 
 drop trigger if exists trg_mf_whatsapp_nurse_events on public.nurse_bookings;
