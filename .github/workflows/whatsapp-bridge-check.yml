@@ -4,13 +4,13 @@ on:
   pull_request:
     paths:
       - "whatsapp-bridge/**"
-      - "supabase/migrations/20261221000*_whatsapp_*.sql"
+      - "supabase/migrations/*_whatsapp_*.sql"
       - ".github/workflows/whatsapp-bridge-check.yml"
   push:
     branches: [main]
     paths:
       - "whatsapp-bridge/**"
-      - "supabase/migrations/20261221000*_whatsapp_*.sql"
+      - "supabase/migrations/*_whatsapp_*.sql"
 
 jobs:
   bridge:
