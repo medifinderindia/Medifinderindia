@@ -10,15 +10,15 @@ This is an optional self-hosted WhatsApp Web bridge using Baileys. It is **not**
 - Message bodies intentionally omit medicine names, prescriptions and diagnosis details.
 - Service-role key and bridge key are server-only secrets. Never put them in HTML or GitHub.
 - The Supabase lease allows only one bridge worker to own the WhatsApp session. Set a unique `BRIDGE_SERVER_ID` per host.
-- Baileys auth files still live in local `WA_AUTH_DIR`; a standby host cannot reuse the paired session yet. Do not deploy a second host for automatic failover until shared durable auth persistence is implemented and tested.
+- Baileys credentials and Signal keys are stored as an AES-256-GCM encrypted blob in a private Supabase table. Every host must use the same `WA_AUTH_ENCRYPTION_KEY`; never commit or share it in chat. The database RPCs permit reads/writes only from the current lease owner. This implementation still requires staged testing with a separate WhatsApp test number before production.
 
 ## Deploy
 
 Deploy this folder as a persistent Node 20 service (Docker or Node service). Free hosts may sleep, lose disk state or terminate long-running sockets; therefore "free and always online" is not guaranteed. Termux on a spare Android phone can run it, but the phone, network and battery optimization must stay active.
 
-Set environment variables from `.env.example` in the host dashboard, including a unique `BRIDGE_SERVER_ID`. Do not commit `.env` or `.wa-auth`.
+Set environment variables from `.env.example` in the host dashboard. Generate `WA_AUTH_ENCRYPTION_KEY` once with `openssl rand -base64 32`, keep it private, and set the same value on all hosts. Give each host a unique `BRIDGE_SERVER_ID`. Do not commit `.env` or `.wa-auth`.
 
-1. Review and apply both migrations `supabase/migrations/202612210001_whatsapp_baileys_automation.sql` and `supabase/migrations/202612210002_whatsapp_multiserver_lease.sql` against the live project schema.
+1. Review and apply migrations in order: `202612210001_whatsapp_baileys_automation.sql`, `202612210002_whatsapp_multiserver_lease.sql`, then `202612210003_whatsapp_shared_auth_state.sql`.
 2. Deploy this service and open the protected `/pair (use browser Basic Auth with username admin and the bridge key as password)` URL.
 3. On the spare phone, open WhatsApp → Linked devices → Link a device and scan the QR.
 4. Confirm `/health (authenticate with browser Basic Auth)` reports connected.
@@ -27,7 +27,7 @@ Set environment variables from `.env.example` in the host dashboard, including a
 
 ## Queue
 
-The bridge polls `whatsapp_message_queue` for `queued` rows and sends `message_text`. It uses idempotency keys, per-row status updates and bounded exponential retries. The lease is checked before each batch and renewed periodically. Queue claiming also uses a status transition, but the lease does not make local Baileys auth state portable between hosts. Until shared auth storage is available, run only one host.
+The bridge polls `whatsapp_message_queue` for `queued` rows and sends `message_text`. It uses idempotency keys, per-row status updates and bounded exponential retries. The lease is checked before each batch and renewed periodically. The encrypted shared auth blob makes the session state available to the lease owner. Test primary shutdown, lease expiry, standby startup, and recovery with a separate test number before enabling two hosts or production sending.
 
 ## Endpoints
 
