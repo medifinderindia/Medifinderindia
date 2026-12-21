@@ -36,4 +36,4 @@ The bridge polls `whatsapp_message_queue` for `queued` rows and sends `message_t
 
 ## Important limitation
 
-The first migration wires the transactional pharmacy-order lifecycle. Doctor, nurse, lab, ambulance and other service-booking notifications need their own event mappings and recipient-consent wiring before they can be enabled. This service does not pretend those flows are connected yet.
+The migration wires pharmacy orders plus nurse, lab, ambulance and doctor booking status events. Each recipient still needs an explicit transactional WhatsApp opt-in, and admin contacts must be configured separately. Other future service types need their own event mappings before they can be enabled.
