@@ -177,6 +177,7 @@ async function connectWhatsApp() {
       }
       if (update.connection === "close") {
         connected = false;
+        sock = null;
         const code = update.lastDisconnect?.error?.output?.statusCode;
         await saveConnection(code === DisconnectReason.loggedOut ? "disconnected" : "error",
           code === DisconnectReason.loggedOut ? "WhatsApp session logged out; re-pair required." : "Connection interrupted.");
@@ -187,6 +188,9 @@ async function connectWhatsApp() {
         }
       }
     });
+  } catch (error) {
+    logger.error({ err: error }, "WhatsApp connection startup failed");
+    if (leaseOwned) setTimeout(() => { if (leaseOwned && !sock) connectWhatsApp().catch((e) => logger.error(e)); }, 10000);
   } finally {
     reconnecting = false;
   }
