@@ -144,6 +144,7 @@ async function loadSharedAuthState() {
   };
 
   authState = { creds, keyData };
+  await scheduleAuthPersistence();
   return {
     state: { creds, keys },
     saveCreds: async () => scheduleAuthPersistence(),
