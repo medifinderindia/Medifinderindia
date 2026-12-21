@@ -21,7 +21,7 @@ Set environment variables from `.env.example` in the host dashboard. Do not comm
 2. Deploy this service and open the protected `/pair (use browser Basic Auth with username admin and the bridge key as password)` URL.
 3. On the spare phone, open WhatsApp → Linked devices → Link a device and scan the QR.
 4. Confirm `/health (authenticate with browser Basic Auth)` reports connected.
-5. Record explicit transactional consent for each recipient in `whatsapp_opt_ins`; configure admin contact rows separately.
+5. Customers and signed-in partners can manage transactional consent at `https://medifinderindia.com/whatsapp-preferences.html` (also linked from the customer settings page). Configure admin contact rows separately.
 6. Only after testing, set `whatsapp_automation_settings.provider='baileys'`, `automation_enabled=true`, `dry_run=false`.
 
 ## Queue
@@ -37,3 +37,17 @@ The bridge polls `whatsapp_message_queue` for `queued` rows and sends `message_t
 ## Important limitation
 
 The migration wires pharmacy orders plus nurse, lab, ambulance and doctor booking status events. Each recipient still needs an explicit transactional WhatsApp opt-in, and admin contacts must be configured separately. Other future service types need their own event mappings before they can be enabled.
+
+
+### Configure an admin recipient
+
+After the migration, add the admin WhatsApp number through the Supabase SQL editor. Keep it disabled until the number is confirmed:
+
+```sql
+insert into public.whatsapp_notification_contacts (label, phone_e164, enabled)
+values ('Primary Admin', '+91XXXXXXXXXX', false)
+on conflict (recipient_role, phone_e164)
+do update set label = excluded.label;
+```
+
+After confirming the number and pairing, set `enabled = true` for that contact. Never store the bridge access key or Supabase service-role key in this table.
