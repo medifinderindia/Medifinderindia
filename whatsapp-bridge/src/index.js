@@ -128,6 +128,7 @@ async function processQueue() {
     if (error) throw error;
 
     for (const row of rows || []) {
+      if (!leaseOwned || !connected || !sock) break;
       const { data: claimed, error: claimError } = await supabase.from("whatsapp_message_queue")
         .update({ status: "processing", attempts: row.attempts + 1, updated_at: new Date().toISOString() })
         .eq("id", row.id).eq("status", "queued").select("id").maybeSingle();
