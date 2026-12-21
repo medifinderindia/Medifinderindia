@@ -1,0 +1,31 @@
+name: WhatsApp bridge checks
+
+on:
+  pull_request:
+    paths:
+      - "whatsapp-bridge/**"
+      - "supabase/migrations/20261221000*_whatsapp_*.sql"
+      - ".github/workflows/whatsapp-bridge-check.yml"
+  push:
+    branches: [main]
+    paths:
+      - "whatsapp-bridge/**"
+      - "supabase/migrations/20261221000*_whatsapp_*.sql"
+
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: whatsapp-bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: whatsapp-bridge/package-lock.json
+      - name: Install dependencies
+        run: npm install --ignore-scripts
+      - name: Check bridge JavaScript syntax
+        run: node --check src/index.js
