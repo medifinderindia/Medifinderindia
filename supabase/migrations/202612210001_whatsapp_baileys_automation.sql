@@ -99,12 +99,12 @@ declare
 begin
   select * into cfg from public.whatsapp_automation_settings where id=true;
   if not found or not cfg.automation_enabled or cfg.dry_run or cfg.provider <> 'baileys' then
-    return coalesce(new,old);
+    if tg_op='DELETE' then return old; else return new; end if;
   end if;
 
   v_order_id := coalesce(nullif(new.order_id,''), new.id::text);
   v_token := new.whatsapp_tracking_token;
-  v_invoice := 'https://medifinderindia.com/order-receipt.html?type=order&order_id='||urlencode(v_order_id);
+  v_invoice := 'https://medifinderindia.com/order-receipt.html?type=order&order_id='||replace(v_order_id,' ','%20');
   v_tracking := 'https://medifinderindia.com/track-order.html?token='||coalesce(v_token,'');
   v_status := coalesce(new.status,'pending');
   v_total := coalesce(new.final_amount,new.total_amount,new.total,0)::text;
@@ -210,9 +210,7 @@ as $$
         'status', e.status, 'location', e.location,
         'description', e.description, 'event_time', e.event_time
       ) order by e.event_time desc)
-      from public.order_tracking_events e
-      where e.order_id=o.order_id
-      limit 12
+      from (select * from public.order_tracking_events e where e.order_id=o.order_id order by e.event_time desc limit 12) e
     ), '[]'::jsonb)
   )
   from public.orders o
