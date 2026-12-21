@@ -20,12 +20,12 @@ The bridge now loads and saves credentials and Signal keys through an encrypted 
 
 ## Safe deployment order
 
-1. Review and apply migration `202612210002_whatsapp_multiserver_lease.sql` in Supabase.
-2. Implement and test shared durable Baileys auth persistence. Lease-aware startup/heartbeat/shutdown is now wired into the bridge.
-3. Only after shared auth persistence exists, deploy one primary and one standby with unique `BRIDGE_SERVER_ID` values and the same server-only secrets. Do not deploy a second live socket before then.
-4. Test primary shutdown, lease expiry, standby takeover, message retry/idempotency, and primary recovery using a separate test WhatsApp number.
+1. Review and apply migrations in order: the existing WhatsApp automation migration, then `202612210002_whatsapp_multiserver_lease.sql`, then `202612210003_whatsapp_shared_auth_state.sql`.
+2. Generate one strong `WA_AUTH_ENCRYPTION_KEY` with `openssl rand -base64 32`; set the same value in the private environment of both hosts. Never commit or send it in chat.
+3. Deploy one primary and one standby with unique `BRIDGE_SERVER_ID` values and identical server-only secrets.
+4. Pair a separate test WhatsApp number once, then test primary shutdown, lease expiry, standby takeover, auth-key persistence, message retry/idempotency, and primary recovery.
 5. Keep production automation disabled until all tests pass and recipient opt-in is verified.
 
 ## Free-tier caveat
 
-Free services can sleep, restart, or remove local disk. This design is best-effort, not guaranteed 24/7. Do not count a sleeping host as a healthy standby.
+Free services can sleep, restart, or remove local disk. This design is best-effort, not guaranteed 24/7. A lease is not a perfect external fencing mechanism: after a long network pause, verify the old primary is stopped before assuming takeover is safe. Do not count a sleeping host as a healthy standby.
