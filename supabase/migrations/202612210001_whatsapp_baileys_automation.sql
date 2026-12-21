@@ -222,6 +222,26 @@ revoke all on function public.get_public_order_tracking(text) from public;
 grant execute on function public.get_public_order_tracking(text) to anon, authenticated;
 
 
+
+-- Account-owned transactional opt-in. Users may manage only their own consent rows.
+create unique index if not exists whatsapp_opt_ins_user_phone_scope_uidx
+  on public.whatsapp_opt_ins(user_id, phone_e164, consent_scope)
+  where user_id is not null;
+
+drop policy if exists whatsapp_opt_ins_select_own on public.whatsapp_opt_ins;
+create policy whatsapp_opt_ins_select_own on public.whatsapp_opt_ins
+  for select to authenticated using (user_id = (select auth.uid()));
+
+drop policy if exists whatsapp_opt_ins_insert_own on public.whatsapp_opt_ins;
+create policy whatsapp_opt_ins_insert_own on public.whatsapp_opt_ins
+  for insert to authenticated with check (user_id = (select auth.uid()));
+
+drop policy if exists whatsapp_opt_ins_update_own on public.whatsapp_opt_ins;
+create policy whatsapp_opt_ins_update_own on public.whatsapp_opt_ins
+  for update to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
 -- Service-booking notifications (nurse, lab, ambulance and doctor).
 -- Only transactional updates; no diagnosis, prescription, test result or clinical notes are included.
 create or replace function public.mf_whatsapp_service_event_trigger()
