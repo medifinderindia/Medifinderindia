@@ -18,9 +18,9 @@ Deploy this folder as a persistent Node 20 service (Docker or Node service). Fre
 Set environment variables from `.env.example` in the host dashboard. Do not commit `.env` or `.wa-auth`.
 
 1. Apply the migration `supabase/migrations/202612210001_whatsapp_baileys_automation.sql` after reviewing it against the current project.
-2. Deploy this service and open the protected `/pair?key=YOUR_BRIDGE_ACCESS_KEY` URL.
+2. Deploy this service and open the protected `/pair (use browser Basic Auth with username admin and the bridge key as password)` URL.
 3. On the spare phone, open WhatsApp → Linked devices → Link a device and scan the QR.
-4. Confirm `/health?key=...` reports connected.
+4. Confirm `/health (authenticate with browser Basic Auth)` reports connected.
 5. Record explicit transactional consent for each recipient in `whatsapp_opt_ins`; configure admin contact rows separately.
 6. Only after testing, set `whatsapp_automation_settings.provider='baileys'`, `automation_enabled=true`, `dry_run=false`.
 
@@ -30,9 +30,9 @@ The bridge polls `whatsapp_message_queue` for `queued` rows and sends `message_t
 
 ## Endpoints
 
-- `GET /health?key=...` — connection/worker health.
-- `GET /status?key=...` — pairing status.
-- `GET /pair?key=...` — private QR page. Never share this URL.
+- `GET /health (authenticate with browser Basic Auth)` — connection/worker health.
+- `GET /status (authenticate with browser Basic Auth)` — pairing status.
+- `GET /pair (authenticate with browser Basic Auth)` — private QR page. Never share this URL.
 
 ## Important limitation
 
