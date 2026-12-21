@@ -189,7 +189,7 @@ async function connectWhatsApp() {
         if (code !== DisconnectReason.loggedOut && leaseOwned) {
           setTimeout(() => { reconnecting = false; if (leaseOwned) connectWhatsApp().catch((e) => logger.error(e)); }, 5000);
         } else {
-          logger.error("WhatsApp logged out. Re-pair the number; auth files were kept.");
+          logger.error("WhatsApp logged out. Re-pair the number; encrypted shared auth state was retained.");
         }
       }
     });
@@ -212,6 +212,15 @@ async function processQueue() {
   if (processing || !leaseOwned || !connected || !sock || !authPersistenceHealthy) return;
   processing = true;
   try {
+    const { data: stillOwner, error: leaseError } = await supabase.rpc("mf_whatsapp_heartbeat_bridge_lease", {
+      p_server_id: SERVER_ID, p_lease_seconds: LEASE_SECONDS,
+    });
+    if (leaseError || stillOwner !== true) {
+      leaseOwned = false;
+      await stopSocket("Queue worker could not confirm bridge lease ownership");
+      if (leaseError) logger.error({ err: leaseError }, "Lease validation failed before queue processing");
+      return;
+    }
     const { data: settings, error: settingsError } = await supabase
       .from("whatsapp_automation_settings")
       .select("automation_enabled,dry_run,provider")
