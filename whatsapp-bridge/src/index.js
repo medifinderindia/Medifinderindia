@@ -263,7 +263,7 @@ async function processQueue() {
 }
 
 app.get("/health", authorized, (_req, res) => res.json({
-  ok: true, provider: "baileys", connected, lease_owned: leaseOwned, server_id: SERVER_ID, queue_worker: leaseOwned ? "active" : "standby",
+  ok: true, provider: "baileys", connected, auth_persistence_healthy: authPersistenceHealthy, lease_owned: leaseOwned, server_id: SERVER_ID, queue_worker: leaseOwned ? "active" : "standby",
 }));
 app.get("/pair", authorized, async (_req, res) => {
   if (!leaseOwned) return res.status(409).type("html").send("<h2>This bridge is standby and does not own the WhatsApp session.</h2>");
