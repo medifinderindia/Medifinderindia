@@ -16,7 +16,7 @@ This is an optional self-hosted WhatsApp Web bridge using Baileys. It is **not**
 
 Deploy this folder as a persistent Node 20 service (Docker or Node service). Free hosts may sleep, lose disk state or terminate long-running sockets; therefore "free and always online" is not guaranteed. Termux on a spare Android phone can run it, but the phone, network and battery optimization must stay active.
 
-Set environment variables from `.env.example` in the host dashboard. Generate `WA_AUTH_ENCRYPTION_KEY` once with `openssl rand -base64 32`, keep it private, and set the same value on all hosts. Give each host a unique `BRIDGE_SERVER_ID`. Do not commit `.env` or `.wa-auth`.
+Set environment variables from `.env.example` in the host dashboard. Generate `WA_AUTH_ENCRYPTION_KEY` once with `openssl rand -base64 32`, keep it private, and set the same value on all hosts. Give each host a unique `BRIDGE_SERVER_ID`. Do not commit `.env`, auth-state exports, or encryption secrets.
 
 1. Review and apply migrations in order: `202612210001_whatsapp_baileys_automation.sql`, `202612210002_whatsapp_multiserver_lease.sql`, then `202612210003_whatsapp_shared_auth_state.sql`.
 2. Deploy this service and open the protected `/pair (use browser Basic Auth with username admin and the bridge key as password)` URL.
