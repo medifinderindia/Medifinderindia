@@ -1,5 +1,5 @@
 import "dotenv/config";
-import crypto from "node:crypto";
+import crypto, { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import express from "express";
 import QRCode from "qrcode";
 import pino from "pino";
@@ -7,10 +7,12 @@ import { createClient } from "@supabase/supabase-js";
 import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
-  useMultiFileAuthState,
+  initAuthCreds,
+  BufferJSON,
+  proto,
 } from "@whiskeysockets/baileys";
 
-const required = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "BRIDGE_ACCESS_KEY"];
+const required = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "BRIDGE_ACCESS_KEY", "WA_AUTH_ENCRYPTION_KEY"];
 for (const key of required) if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -22,13 +24,16 @@ app.use(express.json({ limit: "32kb" }));
 
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
 const PORT = Number(process.env.PORT || 3000);
-const AUTH_DIR = process.env.WA_AUTH_DIR || "./.wa-auth";
+const AUTH_ENCRYPTION_KEY = Buffer.from(process.env.WA_AUTH_ENCRYPTION_KEY, "base64");
+if (AUTH_ENCRYPTION_KEY.length !== 32) throw new Error("WA_AUTH_ENCRYPTION_KEY must be base64 for exactly 32 random bytes.");
 const ACCESS_KEY = process.env.BRIDGE_ACCESS_KEY;
 let sock = null;
 let qrText = null;
 let connected = false;
 let processing = false;
 let reconnecting = false;
+let authState = null;
+let authPersistChain = Promise.resolve();
 let leaseOwned = false;
 let leaseTimer = null;
 const SERVER_ID = process.env.BRIDGE_SERVER_ID || `bridge-${crypto.randomUUID()}`;
@@ -57,11 +62,94 @@ async function saveConnection(status, error = null) {
   if (dbError) logger.error({ err: dbError }, "Could not update WhatsApp connection status");
 }
 
+function encryptAuthState(value) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", AUTH_ENCRYPTION_KEY, iv);
+  const plaintext = Buffer.from(JSON.stringify(value, BufferJSON.replacer), "utf8");
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  return [iv.toString("base64"), cipher.getAuthTag().toString("base64"), ciphertext.toString("base64")].join(".");
+}
+
+function decryptAuthState(payload) {
+  const [ivText, tagText, ciphertextText] = String(payload).split(".");
+  if (!ivText || !tagText || !ciphertextText) throw new Error("Shared auth-state payload format is invalid.");
+  const decipher = createDecipheriv("aes-256-gcm", AUTH_ENCRYPTION_KEY, Buffer.from(ivText, "base64"));
+  decipher.setAuthTag(Buffer.from(tagText, "base64"));
+  const plaintext = Buffer.concat([
+    decipher.update(Buffer.from(ciphertextText, "base64")),
+    decipher.final(),
+  ]);
+  return JSON.parse(plaintext.toString("utf8"), BufferJSON.reviver);
+}
+
+async function persistSharedAuthState() {
+  const snapshot = {
+    creds: authState.creds,
+    keys: authState.keyData,
+  };
+  const encrypted = encryptAuthState(snapshot);
+  const { data, error } = await supabase.rpc("mf_whatsapp_save_auth_state", {
+    p_server_id: SERVER_ID,
+    p_encrypted_state: encrypted,
+  });
+  if (error) throw error;
+  if (data !== true) throw new Error("Shared auth-state write was not acknowledged.");
+}
+
+function scheduleAuthPersistence() {
+  const next = authPersistChain.then(() => persistSharedAuthState());
+  authPersistChain = next.catch((error) => logger.error({ err: error }, "Could not persist encrypted shared WhatsApp auth state"));
+  return next;
+}
+
+async function loadSharedAuthState() {
+  const { data: encrypted, error } = await supabase.rpc("mf_whatsapp_load_auth_state", {
+    p_server_id: SERVER_ID,
+  });
+  if (error) throw error;
+  const restored = encrypted ? decryptAuthState(encrypted) : null;
+  const creds = restored?.creds || initAuthCreds();
+  const keyData = restored?.keys && typeof restored.keys === "object" ? restored.keys : {};
+
+  const keys = {
+    get: async (type, ids) => {
+      const category = keyData[type] || {};
+      const result = {};
+      for (const id of ids) {
+        let value = category[id];
+        if (value !== undefined && value !== null) {
+          if (type === "app-state-sync-key") value = proto.Message.AppStateSyncKeyData.fromObject(value);
+          result[id] = value;
+        }
+      }
+      return result;
+    },
+    set: async (data) => {
+      for (const [type, entries] of Object.entries(data || {})) {
+        keyData[type] ||= {};
+        for (const [id, value] of Object.entries(entries || {})) {
+          if (value === null || value === undefined) delete keyData[type][id];
+          else keyData[type][id] = value;
+        }
+        if (Object.keys(keyData[type]).length === 0) delete keyData[type];
+      }
+      authState.keyData = keyData;
+      await scheduleAuthPersistence();
+    },
+  };
+
+  authState = { creds, keyData };
+  return {
+    state: { creds, keys },
+    saveCreds: async () => scheduleAuthPersistence(),
+  };
+}
+
 async function connectWhatsApp() {
   if (reconnecting || !leaseOwned) return;
   reconnecting = true;
   try {
-    const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+    const { state, saveCreds } = await loadSharedAuthState();
     const { version } = await fetchLatestBaileysVersion();
     sock = makeWASocket({
       version,
@@ -73,7 +161,7 @@ async function connectWhatsApp() {
       syncFullHistory: false,
     });
 
-    sock.ev.on("creds.update", saveCreds);
+    sock.ev.on("creds.update", () => saveCreds().catch((error) => logger.error({ err: error }, "Credential update persistence failed")));
     sock.ev.on("connection.update", async (update) => {
       if (update.qr) {
         qrText = update.qr;
