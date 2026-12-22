@@ -42,7 +42,7 @@ const LEASE_SECONDS = 90;
 
 function authorized(req, res, next) {
   const auth = req.get("authorization") || "";
-  const basic = auth.match(/^Basic\\s+(.+)$/i);
+  const basic = auth.match(/^Basic\s+(.+)$/i);
   const basicPassword = basic ? Buffer.from(basic[1], "base64").toString("utf8").split(":").slice(1).join(":") : "";
   const supplied = req.get("x-bridge-key") || basicPassword;
   if (supplied.length !== ACCESS_KEY.length || supplied !== ACCESS_KEY) {
@@ -244,8 +244,8 @@ async function processQueue() {
 
       try {
         const body = String(row.message_text || row.template_params?.body || "").trim();
-        const digits = String(row.recipient_e164 || "").replace(/\\D/g, "");
-        if (!body || !/^\\d{8,15}$/.test(digits)) throw new Error("Message body or recipient number is invalid.");
+        const digits = String(row.recipient_e164 || "").replace(/\D/g, "");
+        if (!body || !/^\d{8,15}$/.test(digits)) throw new Error("Message body or recipient number is invalid.");
         const result = await sock.sendMessage(digits + "@s.whatsapp.net", { text: body });
         await updateQueue(row, {
           status: "sent",
