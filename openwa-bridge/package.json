@@ -1,0 +1,12 @@
+{
+  "name": "medifinder-india-openwa-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Separate OpenWA Easy API service for MediFinder India",
+  "scripts": {
+    "start": "npx --yes @open-wa/wa-automate@latest --port 8080 --api-key \"$OPENWA_API_KEY\""
+  },
+  "engines": {
+    "node": ">=22.21.1"
+  }
+}
