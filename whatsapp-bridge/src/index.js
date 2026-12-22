@@ -242,14 +242,18 @@ async function processQueue() {
         .eq("id", row.id).eq("status", "queued").select("id").maybeSingle();
       if (claimError || !claimed) continue;
 
+      let failureStage = "validate";
       try {
         const body = String(row.message_text || row.template_params?.body || "").trim();
         const digits = String(row.recipient_e164 || "").replace(/\D/g, "");
         if (!body || !/^\d{8,15}$/.test(digits)) throw new Error("Message body or recipient number is invalid.");
+        failureStage = "recipient_lookup";
         const matches = await sock.onWhatsApp(digits);
         const validRecipient = Array.isArray(matches) ? matches.find((entry) => entry?.exists && entry?.jid) : null;
         if (!validRecipient) throw new Error("recipient-not-registered-on-whatsapp");
+        failureStage = "send_message";
         const result = await sock.sendMessage(validRecipient.jid, { text: body });
+        failureStage = "queue_success_update";
         await updateQueue(row, {
           status: "sent",
           provider_message_id: result?.key?.id || null,
@@ -260,13 +264,29 @@ async function processQueue() {
         const attempts = row.attempts + 1;
         const terminal = attempts >= row.max_attempts;
         const waitSeconds = Math.min(3600, 15 * (2 ** Math.max(0, attempts - 1)));
-        await updateQueue(row, {
-          status: terminal ? "failed" : "queued",
-          next_attempt_at: new Date(Date.now() + waitSeconds * 1000).toISOString(),
-          last_error_code: String(sendError?.message || sendError).slice(0, 500),
-          last_error_at: new Date().toISOString(),
-        });
-        logger.warn({ id: row.id, attempts, terminal }, "WhatsApp message send failed");
+        const errorMessage = String(sendError?.message || sendError || "unknown-error").slice(0, 350);
+        const errorCode = sendError?.code ?? sendError?.output?.statusCode ?? sendError?.statusCode ?? null;
+        const errorName = String(sendError?.name || "Error").slice(0, 80);
+        const safeError = `${failureStage}: ${errorName}: ${errorMessage}`.slice(0, 500);
+        try {
+          await updateQueue(row, {
+            status: terminal ? "failed" : "queued",
+            next_attempt_at: new Date(Date.now() + waitSeconds * 1000).toISOString(),
+            last_error_code: safeError,
+            last_error_at: new Date().toISOString(),
+          });
+        } catch (queueError) {
+          logger.error({ id: row.id, stage: failureStage, error_name: String(queueError?.name || "Error"), error_message: String(queueError?.message || queueError).slice(0, 300) }, "Could not update failed WhatsApp queue item");
+        }
+        logger.warn({
+          id: row.id,
+          stage: failureStage,
+          error_name: errorName,
+          error_message: errorMessage,
+          error_code: errorCode,
+          attempts,
+          terminal,
+        }, "WhatsApp message send failed");
       }
     }
   } catch (error) {
