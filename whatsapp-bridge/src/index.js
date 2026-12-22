@@ -210,6 +210,22 @@ async function updateQueue(row, patch) {
   if (error) throw error;
 }
 
+function safeSendErrorDetails(error) {
+  const output = error?.output || {};
+  const payload = output?.payload || {};
+  const cause = error?.cause || {};
+  return {
+    name: String(error?.name || "Error").slice(0, 80),
+    message: String(error?.message || error || "unknown-error").slice(0, 300),
+    code: error?.code ?? null,
+    status_code: error?.statusCode ?? output?.statusCode ?? payload?.statusCode ?? null,
+    output_error: payload?.error ? String(payload.error).slice(0, 120) : null,
+    output_message: payload?.message ? String(payload.message).slice(0, 200) : null,
+    cause_name: cause?.name ? String(cause.name).slice(0, 80) : null,
+    cause_message: cause?.message ? String(cause.message).slice(0, 200) : null,
+  };
+}
+
 async function processQueue() {
   if (processing || !leaseOwned || !connected || !sock || !authPersistenceHealthy) return;
   processing = true;
@@ -281,9 +297,7 @@ async function processQueue() {
         logger.warn({
           id: row.id,
           stage: failureStage,
-          error_name: errorName,
-          error_message: errorMessage,
-          error_code: errorCode,
+          ...safeSendErrorDetails(sendError),
           attempts,
           terminal,
         }, "WhatsApp message send failed");
