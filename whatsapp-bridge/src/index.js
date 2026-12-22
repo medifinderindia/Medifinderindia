@@ -4,13 +4,16 @@ import express from "express";
 import QRCode from "qrcode";
 import pino from "pino";
 import { createClient } from "@supabase/supabase-js";
-import makeWASocket, {
+import baileys from "@whiskeysockets/baileys";
+
+const {
   DisconnectReason,
   fetchLatestBaileysVersion,
   initAuthCreds,
   BufferJSON,
   proto,
-} from "@whiskeysockets/baileys";
+} = baileys;
+const makeWASocket = baileys.default ?? baileys.makeWASocket;
 
 const required = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "BRIDGE_ACCESS_KEY", "BRIDGE_SERVER_ID", "WA_AUTH_ENCRYPTION_KEY"];
 for (const key of required) if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
