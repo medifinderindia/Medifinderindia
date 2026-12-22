@@ -124,11 +124,14 @@ async function loadSharedAuthState() {
       for (const id of ids) {
         let value = category[id];
         if (value !== undefined && value !== null) {
-          if (type === "app-state-sync-key") value = proto.Message.AppStateSyncKeyData.fromObject(value);
+          if (type === "app-state-sync-key") value = proto.Message.AppStateSyncKeyData.create(value);
           result[id] = value;
         }
       }
       return result;
+    },
+    listIds: async function* (type) {
+      for (const id of Object.keys(keyData[type] || {})) yield id;
     },
     set: async (data) => {
       for (const [type, entries] of Object.entries(data || {})) {
