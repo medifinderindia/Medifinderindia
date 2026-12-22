@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: medifinder-whatsapp-bridge
+    runtime: node
+    plan: free
+    rootDir: whatsapp-bridge
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: BRIDGE_ACCESS_KEY
+        sync: false
+      - key: BRIDGE_SERVER_ID
+        value: render-primary
+      - key: WA_AUTH_ENCRYPTION_KEY
+        sync: false
+      - key: QUEUE_POLL_MS
+        value: "5000"
+      - key: LOG_LEVEL
+        value: info
