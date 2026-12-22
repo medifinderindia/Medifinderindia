@@ -246,7 +246,10 @@ async function processQueue() {
         const body = String(row.message_text || row.template_params?.body || "").trim();
         const digits = String(row.recipient_e164 || "").replace(/\D/g, "");
         if (!body || !/^\d{8,15}$/.test(digits)) throw new Error("Message body or recipient number is invalid.");
-        const result = await sock.sendMessage(digits + "@s.whatsapp.net", { text: body });
+        const matches = await sock.onWhatsApp(digits);
+        const validRecipient = Array.isArray(matches) ? matches.find((entry) => entry?.exists && entry?.jid) : null;
+        if (!validRecipient) throw new Error("recipient-not-registered-on-whatsapp");
+        const result = await sock.sendMessage(validRecipient.jid, { text: body });
         await updateQueue(row, {
           status: "sent",
           provider_message_id: result?.key?.id || null,
