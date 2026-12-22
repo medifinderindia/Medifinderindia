@@ -325,6 +325,37 @@ app.get("/pair", authorized, async (_req, res) => {
   const image = await QRCode.toDataURL(qrText, { width: 280, margin: 2 });
   res.type("html").send(`<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><title>MediFinder WhatsApp Pairing</title><body style="font-family:system-ui;text-align:center;padding:24px"><h2>MediFinder India WhatsApp Pairing</h2><p>WhatsApp → Linked devices → Link a device → Scan this QR.</p><img alt="WhatsApp pairing QR" src="${image}" style="max-width:100%;width:280px"><p>Keep this page private. QR codes grant account access.</p></body></html>`);
 });
+
+const otpSendWindow = new Map();
+app.post("/send-otp", authorized, async (req, res) => {
+  try {
+    if (!leaseOwned || !connected || !sock || !authPersistenceHealthy) {
+      return res.status(503).json({ ok: false, error: "WhatsApp is not ready" });
+    }
+    const phone = String(req.body?.phone || "").trim();
+    const otp = String(req.body?.otp || "");
+    if (!/^\\+\\d{8,15}$/.test(phone) || !/^\\d{4,10}$/.test(otp)) {
+      return res.status(400).json({ ok: false, error: "Invalid phone or OTP" });
+    }
+    const now = Date.now();
+    const previous = otpSendWindow.get(phone) || 0;
+    if (now - previous < 45000) {
+      return res.status(429).json({ ok: false, error: "OTP send rate limit reached" });
+    }
+    const digits = phone.replace(/\\D/g, "");
+    const matches = await sock.onWhatsApp(digits);
+    const recipient = Array.isArray(matches) ? matches.find((entry) => entry?.exists && entry?.jid) : null;
+    if (!recipient) return res.status(422).json({ ok: false, error: "Number is not registered on WhatsApp" });
+    const message = "MediFinder India verification code: " + otp + ". Valid for 60 seconds. Do not share this code with anyone.";
+    await sock.sendMessage(recipient.jid, { text: message });
+    otpSendWindow.set(phone, now);
+    for (const [key, sentAt] of otpSendWindow) if (now - sentAt > 60000) otpSendWindow.delete(key);
+    return res.json({ ok: true });
+  } catch (_error) {
+    return res.status(502).json({ ok: false, error: "WhatsApp OTP delivery failed" });
+  }
+});
+
 app.get("/status", authorized, (_req, res) => res.json({ connected, qr_ready: Boolean(qrText), lease_owned: leaseOwned, server_id: SERVER_ID }));
 
 async function stopSocket(reason) {
