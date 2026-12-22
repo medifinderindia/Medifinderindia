@@ -272,6 +272,7 @@ async function processQueue() {
   }
 }
 
+app.get("/wake", (_req, res) => res.json({ ok: true, message: "Bridge process is awake. Use the protected /health endpoint for private status." }));
 app.get("/health", authorized, (_req, res) => res.json({
   ok: true, provider: "baileys", connected, auth_persistence_healthy: authPersistenceHealthy, lease_owned: leaseOwned, server_id: SERVER_ID, queue_worker: leaseOwned ? "active" : "standby",
 }));
