@@ -70,7 +70,7 @@
   "rewrites": [
     {
       "source": "/signup",
-      "destination": "/auth.html?panel=signup"
+      "destination": "/signup.html"
     },
     {
       "source": "/login",
