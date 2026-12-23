@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
     <link rel="stylesheet" href="btn-loading.css?v=9704c951">
     <script src="btn-loading.js?v=3386d887"></script>
-    <title>Login or Sign Up | MediFinder India</title>
-    <meta name="description" content="Log in or create your MediFinder India account as a customer, pharmacy, delivery partner or healthcare partner.">
-    <meta name="robots" content="noindex, nofollow">
-    <link rel="canonical" href="https://medifinderindia.com/auth.html">
+    <title>Login to MediFinder India | Secure Account Access</title>
+    <meta name="description" content="Log in securely to your MediFinder India account to manage orders, appointments and healthcare services. New here? Create your account in minutes.">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <link rel="canonical" href="https://www.medifinderindia.com/login">
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
@@ -17,9 +17,9 @@
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="MediFinder India">
     <meta property="og:locale" content="en_IN">
-    <meta property="og:url" content="https://medifinderindia.com/auth.html">
-    <meta property="og:title" content="Login or Sign Up | MediFinder India">
-    <meta property="og:description" content="Log in or create your MediFinder India account as a customer, pharmacy, delivery partner or healthcare partner.">
+    <meta property="og:url" content="https://www.medifinderindia.com/login">
+    <meta property="og:title" content="Login to MediFinder India | Secure Account Access">
+    <meta property="og:description" content="Log in securely to your MediFinder India account to manage orders, appointments and healthcare services.">
     <meta property="og:image" content="https://medifinderindia.com/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -841,7 +841,31 @@ document.addEventListener('keydown', function(e){
     </div>
 
 <script>
+function syncAuthSeo(view){
+    var isSignup = view === 'signup';
+    var title = isSignup
+        ? 'Create a MediFinder India Account | Sign Up'
+        : 'Login to MediFinder India | Secure Account Access';
+    var description = isSignup
+        ? 'Create your MediFinder India account to discover pharmacies, order healthcare products and access trusted healthcare services.'
+        : 'Log in securely to your MediFinder India account to manage orders, appointments and healthcare services.';
+    var canonicalUrl = 'https://www.medifinderindia.com/' + (isSignup ? 'signup' : 'login');
+    document.title = title;
+    var robots = document.querySelector('meta[name="robots"]');
+    if (robots) robots.setAttribute('content', 'index, follow, max-image-preview:large');
+    var desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.setAttribute('content', description);
+    var canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) canonical.setAttribute('href', canonicalUrl);
+    [['og:url', canonicalUrl], ['og:title', title], ['og:description', description],
+     ['twitter:title', title], ['twitter:description', description]].forEach(function(pair){
+        var el = document.querySelector('meta[property="' + pair[0] + '"],meta[name="' + pair[0] + '"]');
+        if (el) el.setAttribute('content', pair[1]);
+    });
+}
+
 function showView(view){
+    syncAuthSeo(view);
     ['login','signup'].forEach(function(v){
         var el = document.getElementById('view-' + v);
         if (el) el.style.display = (v !== view) ? 'none' : 'flex';
