@@ -69,6 +69,14 @@
   ],
   "rewrites": [
     {
+      "source": "/signup",
+      "destination": "/auth.html?panel=signup"
+    },
+    {
+      "source": "/login",
+      "destination": "/auth.html?panel=login"
+    },
+    {
       "source": "/dashboard",
       "has": [
         {
@@ -134,15 +142,6 @@
     }
   ],
   "headers": [
-    {
-      "source": "/auth.html",
-      "headers": [
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
-        }
-      ]
-    },
     {
       "source": "/home.html",
       "has": [
