@@ -384,11 +384,15 @@ async function processQueue() {
             `Customer: ${order.customer_name || "Customer"}`,
             `Phone: ${order.customer_phone || "Not provided"}`,
             `Items: ${order.items_text || items || "Please open Merchant Panel"}`,
-            `Total: ₹${order.final_amount ?? order.total_amount ?? "—"}`,
+            `Total: ₹${Number(order.final_amount) > 0 ? Number(order.final_amount).toFixed(2) : Number(order.total_amount) > 0 ? Number(order.total_amount).toFixed(2) : Number(order.total) > 0 ? Number(order.total).toFixed(2) : (order.total_bill || "Amount pending")}` ,
             `Payment: ${order.payment_mode || "As selected at checkout"}`,
             `Address: ${order.delivery_address || order.address || "Open Merchant Panel"}`,
             "",
-            "Choose one option below:"
+            "👇 MERCHANT ACTION — reply with one option:",
+            `✅ ACCEPT ${order.order_id || order.id}`,
+            `❌ REJECT ${order.order_id || order.id}`,
+            "",
+            "Tap a button if shown, or send one command above."
           ].join("\n");
           const orderKey = order.order_id || order.id;
           try {
