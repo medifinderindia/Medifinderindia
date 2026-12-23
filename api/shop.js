@@ -3,7 +3,7 @@ const KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_Ogc4JOrhQXAl9zRTDU0
 const SITE = 'https://www.medifinderindia.com';
 const COLS = 'id,product_name,name,brand_name,generic_name,category,sub_category,pack_size,manufacturer,mrp,selling_price,unit_price,stock_qty,description,image_url,image_url_2,image_url_3,image_url_4,is_rx,updated_at';
 const STATIC_LASTMOD = '2026-12-23'; // canonical sitemap metadata updated
-const STATIC_PAGES = [['/home.html', '1.0', 'weekly'], ['/login', '0.8', 'monthly'], ['/signup', '0.8', 'monthly'], ['/products', '0.9', 'daily'], ['/about', '0.8', 'monthly'], ['/grievance', '0.5', 'monthly'], ['/contact', '0.7', 'monthly'], ['/faq', '0.7', 'monthly'], ['/terms', '0.5', 'monthly'], ['/privacy', '0.5', 'monthly'], ['/refund', '0.5', 'monthly']];
+const STATIC_PAGES = [['/home.html', '1.0', 'weekly'], ['/login', '0.8', 'monthly'], ['/signup', '0.8', 'monthly'], ['/products', '0.9', 'daily'], ['/about', '0.8', 'monthly'], ['/grievance', '0.5', 'monthly'], ['/contact', '0.7', 'monthly'], ['/faq', '0.7', 'monthly'], ['/terms', '0.5', 'monthly'], ['/privacy', '0.5', 'monthly'], ['/refund', '0.5', 'monthly'], ['/info.html', '0.6', 'monthly']];
 
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slug = s => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70);
