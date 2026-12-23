@@ -246,13 +246,14 @@ async function handleMerchantWhatsAppAction(message) {
     || msg.templateButtonReplyMessage?.selectedId
     || null;
   const typedReply = String(msg.conversation || msg.extendedTextMessage?.text || "").trim();
-  const textMatch = typedReply.match(/^(ACCEPT|REJECT)(?:\\s+ORDER)?\\s+(.+)$/i);
+  const textMatch = typedReply.match(/^(ACCEPT|REJECT)(?:\s+ORDER)?\s+(.+)$/i);
   const selected = buttonReply || (textMatch
     ? `MF_${textMatch[1].toUpperCase()}|${textMatch[2].trim()}`
     : null);
-  if (!selected || !/^MF_(ACCEPT|REJECT)\\|/.test(selected)) return;
+  if (!selected || !/^MF_(ACCEPT|REJECT)\|/.test(selected)) return;
   const [action, ...refParts] = selected.split("|");
-  const orderRef = refParts.join("|").trim();  if (!orderRef) return;
+  const orderRef = refParts.join("|").trim();
+  if (!orderRef) return;
 
   let order = null;
   const found = await supabase.from("orders").select("id,order_id,merchant_id,status")
@@ -406,7 +407,7 @@ async function processQueue() {
               error: String(interactiveError?.message || interactiveError).slice(0, 240)
             }, "Interactive order buttons unavailable; sending text-reply fallback");
             result = await sock.sendMessage(validRecipient.jid, {
-              text: `${detailText}\\n\\nReply with one command:\\nACCEPT ${orderKey}\\nREJECT ${orderKey}\\n\\nMediFinder India`
+              text: `${detailText}\n\nReply with one command:\nACCEPT ${orderKey}\nREJECT ${orderKey}\n\nMediFinder India`
             });
           }
         } else {
