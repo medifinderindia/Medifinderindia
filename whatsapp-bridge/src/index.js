@@ -239,13 +239,13 @@ function safeSendErrorDetails(error) {
 async function handleMerchantWhatsAppAction(message) {
   const key = message?.key || {};
   if (key.fromMe || key.remoteJid?.endsWith("@g.us") || key.remoteJid?.endsWith("@broadcast")) return;
-  const sender = String(key.remoteJid || "").split("@")[0].replace(/\\D/g, "");
+  const sender = String(key.remoteJid || "").split("@")[0].replace(/\D/g, "");
   if (!sender) return;
   const msg = message.message || {};
   const selected = msg.buttonsResponseMessage?.selectedButtonId
     || msg.templateButtonReplyMessage?.selectedId
     || null;
-  if (!selected || !/^MF_(ACCEPT|REJECT)\\|/.test(selected)) return;
+  if (!selected || !/^MF_(ACCEPT|REJECT)\|/.test(selected)) return;
   const [action, ...refParts] = selected.split("|");
   const orderRef = refParts.join("|").trim();
   if (!orderRef) return;
@@ -269,7 +269,7 @@ async function handleMerchantWhatsAppAction(message) {
   const merchantResult = await supabase.from("merchants").select("id,phone")
     .eq("id", order.merchant_id).maybeSingle();
   if (merchantResult.error) throw merchantResult.error;
-  const registered = String(merchantResult.data?.phone || "").replace(/\\D/g, "");
+  const registered = String(merchantResult.data?.phone || "").replace(/\D/g, "");
   if (!registered || registered !== sender) {
     logger.warn({ orderRef }, "Ignored order action from an unregistered merchant WhatsApp number");
     await sock.sendMessage(key.remoteJid, { text: "This WhatsApp number is not authorised for this merchant order." });
@@ -467,7 +467,7 @@ app.post("/send-otp", authorized, async (req, res) => {
     if (now - previous < 45000) {
       return res.status(429).json({ ok: false, error: "OTP send rate limit reached" });
     }
-    const digits = phone.replace(/\\D/g, "");
+    const digits = phone.replace(/\D/g, "");
     const matches = await sock.onWhatsApp(digits);
     const recipient = Array.isArray(matches) ? matches.find((entry) => entry?.exists && entry?.jid) : null;
     if (!recipient) return res.status(422).json({ ok: false, error: "Number is not registered on WhatsApp" });
