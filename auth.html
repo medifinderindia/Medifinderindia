@@ -927,7 +927,11 @@ if (mfMenuToggle) {
         // Footer-logo secret trigger (home.html): open login view + admin modal
         window._mfAdminOpen = params.get('admin') === '1';
 
-        var panel = params.get('panel');
+        // Public /login and /signup routes are Vercel rewrites to this file.
+        // The browser keeps the public pathname, so derive the panel from it too.
+        var routePath = (window.location.pathname || '').replace(/\\/+$/, '').toLowerCase();
+        var routePanel = routePath === '/signup' ? 'signup' : (routePath === '/login' ? 'login' : '');
+        var panel = params.get('panel') || routePanel;
         if (window._mfGoogleOAuthPending) {
             showView('login'); // hidden under the cover; no URL rewrite while OAuth is pending
         } else if (window._mfAdminOpen) {
