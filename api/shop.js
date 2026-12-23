@@ -124,7 +124,7 @@ document.addEventListener('touchstart',function(e){var a=e.target.closest&&e.tar
 addEventListener('popstate',function(){var p=ok(location.href);if(p)go(p,false);else location.reload()})})();</script>`;
 
 function layout({ title, desc, path, body, ld = [], robots = 'index, follow, max-image-preview:large', image }) {
-  const url = SITE + path, full = title + ' | MediFinder India', img = image || SITE + '/og-image.png';
+  const url = SITE + path, full = trunc(title, 40) + ' | MediFinder India', img = image || SITE + '/og-image.png';
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${esc(full)}</title>
 <meta name="description" content="${esc(desc)}"><meta name="robots" content="${robots}"><link rel="canonical" href="${url}">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.json">
