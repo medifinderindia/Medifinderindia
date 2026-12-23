@@ -150,6 +150,15 @@ const crumbLd = items => ({ '@context': 'https://schema.org', '@type': 'Breadcru
 const cats = list => { const m = {}; list.forEach(x => { if (x.category) { const s = slug(x.category); (m[s] = m[s] || { name: x.category, slug: s, n: 0 }).n++; } }); return Object.values(m).sort((a, b) => b.n - a.n); };
 const chips = (cs, cur) => `<div class="chips"><a href="/products" class="${cur ? '' : 'on'}">All</a>${cs.map(c => `<a href="/category/${c.slug}" class="${cur === c.slug ? 'on' : ''}">${esc(c.name)} (${c.n})</a>`).join('')}</div>`;
 
+const CATEGORY_COPY = {
+  'diapers': 'Compare baby diaper listings by size, pack count, fit and the manufacturer details shown on the package. Check the size guidance and product label before choosing a pack. Availability, seller fulfilment and delivery estimates can vary by location and are confirmed at checkout. MediFinder India displays products from participating sellers; review the listing details and contact the seller or support team if you need help with an order.',
+  'detergent-and-laundry': 'Browse laundry and cleaning essentials by product type, brand and pack size. Compare the quantity and product information shown in each listing, and follow the manufacturer instructions printed on the package. Availability, seller fulfilment, delivery areas and charges can change and are confirmed at checkout. MediFinder India helps customers discover products offered by participating sellers and partner pharmacies.',
+  'household-items': 'Explore everyday household products from participating sellers. Use each listing to compare the product name, brand, pack size, description and current displayed price. Check the package label and usage directions before purchase. Product availability and delivery options depend on seller stock and your delivery location; final details are confirmed at checkout. Contact support if a listing needs clarification.',
+  'syrup': 'Review each syrup listing for its product name, strength or formulation where provided, pack size, manufacturer and label information. Medicines should be used only as directed by a registered medical practitioner or pharmacist. Do not choose or change a medicine based only on an online description. Prescription requirements and supply are checked by the licensed partner pharmacy; stock and delivery are confirmed at checkout.',
+  'tablet': 'Compare tablet listings using the product name, strength, pack size and manufacturer information shown on the page. Use medicines only on the advice of a qualified healthcare professional and follow the approved label or prescription. Prescription products are subject to verification by the licensed partner pharmacy. Product availability, seller fulfilment and delivery estimates are confirmed at checkout.',
+  'tissue-and-paper': 'Browse tissue and paper essentials by brand, product type and pack information. Compare the quantity and details supplied in each listing before ordering. Products are offered by participating sellers, so availability, fulfilment and delivery options may vary by location. The final stock status, price and delivery charges are confirmed during checkout.'
+};
+
 function listPage(list, cs, cur) {
   const c = cur && cs.find(x => x.slug === cur);
   if (cur && !c) return null;
@@ -157,13 +166,13 @@ function listPage(list, cs, cur) {
   const title = c ? c.name : 'Medicines, Health & Household Products';
   const path = c ? '/category/' + cur : '/products';
   const h1 = c ? c.name : 'Products';
-  const desc = c ? `Buy ${c.name} products online in West Bengal from licensed partner pharmacies on MediFinder India. ${items.length} products available.` : 'Browse medicines, health and household products from licensed partner pharmacies on MediFinder India. Search. Connect. Care.';
+  const desc = c ? `Browse ${c.name} products on MediFinder India. Compare product details, pack information and availability from participating sellers in West Bengal.` : 'Browse medicines, health and household products from licensed partner pharmacies on MediFinder India. Search. Connect. Care.';
   const ld = [crumbLd(c ? [['Home', '/'], ['Products', '/products'], [c.name, path]] : [['Home', '/'], ['Products', '/products']]),
-  { '@context': 'https://schema.org', '@type': 'CollectionPage', name: h1, url: SITE + path, hasPart: undefined, mainEntity: { '@type': 'ItemList', itemListElement: items.slice(0, 50).map((m, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + urlOf(m), name: nameOf(m) })) } }];
-  const body = `<div class="crumbs"><a href="/">Home</a> › <a href="/products">Products</a>${c ? ' › ' + esc(c.name) : ''}</div><h1>${esc(h1)}</h1><p class="sub">${items.length} product${items.length === 1 ? '' : 's'} from licensed partner pharmacies. Order in the MediFinder India app.</p>${chips(cs, cur)}${items.length ? `<div class="grid">${items.map(card).join('')}</div>` : '<div class="empty">No products listed yet. Please check back soon.</div>'}`;
+  { '@context': 'https://schema.org', '@type': 'CollectionPage', name: h1, url: SITE + path, mainEntity: { '@type': 'ItemList', itemListElement: items.slice(0, 50).map((m, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + urlOf(m), name: nameOf(m) })) } }];
+  const intro = c ? (CATEGORY_COPY[cur] || `Browse ${c.name} products from participating sellers. Review each product listing and package details before ordering. Availability and delivery are confirmed at checkout.`) : '';
+  const body = `<div class="crumbs"><a href="/home.html">Home</a> › <a href="/products">Products</a>${c ? ' › ' + esc(c.name) : ''}</div><h1>${esc(h1)}</h1><p class="sub">${items.length} product${items.length === 1 ? '' : 's'} from licensed partner pharmacies and participating sellers. Order in the MediFinder India app.</p>${c ? '<section class="category-intro"><p>' + esc(intro) + '</p><p>Browse the available listings below for product-specific information. MediFinder India does not replace professional medical advice; for medicine-related questions, speak with a qualified healthcare professional.</p></section>' : ''}${chips(cs, cur)}${items.length ? `<div class="grid">${items.map(card).join('')}</div>` : '<div class="empty">No products listed yet. Please check back soon.</div>'}`;
   return layout({ title, desc, path, body, ld, image: items[0] && items[0].image_url });
 }
-
 async function reviewSummary(id) {
   try {
     const rows = await q('product_reviews?select=id,rating,review_text,user_name,created_at&medicine_id=eq.' + encodeURIComponent(id) + '&reported=eq.false&order=created_at.desc&limit=100');
