@@ -491,7 +491,7 @@ app.post("/send-otp", authorized, async (req, res) => {
     const matches = await sock.onWhatsApp(digits);
     const recipient = Array.isArray(matches) ? matches.find((entry) => entry?.exists && entry?.jid) : null;
     if (!recipient) return res.status(422).json({ ok: false, error: "Number is not registered on WhatsApp" });
-    const message = "Your Verification Code\\n\\n" + otp + "\\n\\nValid for 60 seconds. This code can be used only once. Do not share it with anyone.";
+    const message = "Your Verification Code\n\n" + otp + "\n\nValid for 60 seconds. This code can be used only once. Do not share it with anyone.";
     await sock.sendMessage(recipient.jid, { text: message });
     otpSendWindow.set(phone, now);
     for (const [key, sentAt] of otpSendWindow) if (now - sentAt > 60000) otpSendWindow.delete(key);
