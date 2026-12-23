@@ -143,6 +143,15 @@
   ],
   "headers": [
     {
+      "source": "/chembar-portal.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/home.html",
       "has": [
         {
