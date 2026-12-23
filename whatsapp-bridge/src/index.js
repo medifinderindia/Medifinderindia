@@ -242,13 +242,17 @@ async function handleMerchantWhatsAppAction(message) {
   const sender = String(key.remoteJid || "").split("@")[0].replace(/\D/g, "");
   if (!sender) return;
   const msg = message.message || {};
-  const selected = msg.buttonsResponseMessage?.selectedButtonId
+  const buttonReply = msg.buttonsResponseMessage?.selectedButtonId
     || msg.templateButtonReplyMessage?.selectedId
     || null;
-  if (!selected || !/^MF_(ACCEPT|REJECT)\|/.test(selected)) return;
+  const typedReply = String(msg.conversation || msg.extendedTextMessage?.text || "").trim();
+  const textMatch = typedReply.match(/^(ACCEPT|REJECT)(?:\\s+ORDER)?\\s+(.+)$/i);
+  const selected = buttonReply || (textMatch
+    ? `MF_${textMatch[1].toUpperCase()}|${textMatch[2].trim()}`
+    : null);
+  if (!selected || !/^MF_(ACCEPT|REJECT)\\|/.test(selected)) return;
   const [action, ...refParts] = selected.split("|");
-  const orderRef = refParts.join("|").trim();
-  if (!orderRef) return;
+  const orderRef = refParts.join("|").trim();  if (!orderRef) return;
 
   let order = null;
   const found = await supabase.from("orders").select("id,order_id,merchant_id,status")
@@ -385,15 +389,26 @@ async function processQueue() {
             "",
             "Choose one option below:"
           ].join("\n");
-          result = await sock.sendMessage(validRecipient.jid, {
-            text: detailText,
-            footer: "MediFinder India",
-            buttons: [
-              { buttonId: `MF_ACCEPT|${order.order_id || order.id}`, buttonText: { displayText: "Accept Order" }, type: 1 },
-              { buttonId: `MF_REJECT|${order.order_id || order.id}`, buttonText: { displayText: "Reject Order" }, type: 1 }
-            ],
-            headerType: 1
-          });
+          const orderKey = order.order_id || order.id;
+          try {
+            result = await sock.sendMessage(validRecipient.jid, {
+              text: detailText,
+              footer: "MediFinder India",
+              buttons: [
+                { buttonId: `MF_ACCEPT|${orderKey}`, buttonText: { displayText: "Accept Order" }, type: 1 },
+                { buttonId: `MF_REJECT|${orderKey}`, buttonText: { displayText: "Reject Order" }, type: 1 }
+              ],
+              headerType: 1
+            });
+          } catch (interactiveError) {
+            logger.warn({
+              orderRef: orderKey,
+              error: String(interactiveError?.message || interactiveError).slice(0, 240)
+            }, "Interactive order buttons unavailable; sending text-reply fallback");
+            result = await sock.sendMessage(validRecipient.jid, {
+              text: `${detailText}\\n\\nReply with one command:\\nACCEPT ${orderKey}\\nREJECT ${orderKey}\\n\\nMediFinder India`
+            });
+          }
         } else {
           result = await sock.sendMessage(validRecipient.jid, { text: body });
         }
