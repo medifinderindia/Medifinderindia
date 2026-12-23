@@ -2215,7 +2215,6 @@ console.log("marchent.js v15 loaded");
         <td class="cell-mono">${money(o.total)}</td>
         <td>${statusPill(o.status)}</td>
         <td class="cell-muted">${timeAgo(o.createdAt)}</td>
-        <td>${o.status === 'pending' ? `<div class="row-actions"><button class="btn btn-primary btn-sm" data-order-action="accept" data-order-id="${o.id}">Accept</button><button class="btn btn-danger btn-sm" data-order-action="cancel" data-order-id="${o.id}">Reject</button></div>` : '—'}</td>
       </tr>`).join('');
     const recentCards = recent.map(o => `
       <div class="item-card" data-route="orders" data-param="${o.id}" style="cursor:pointer">
@@ -2350,7 +2349,6 @@ console.log("marchent.js v15 loaded");
           <div class="item-card-title">${esc(o.code)} · ${esc(o.customer)}</div>
           <div class="item-card-sub">${o.items.length} item${o.items.length === 1 ? '' : 's'} · ${money(o.total)} · ${esc(payText(o))}</div>
           <div class="item-card-meta">${statusPill(o.status)}${o.rxRequired ? '<span class="pill pill-teal">RX</span>' : ''}<span class="cell-muted" style="font-size:12px">${timeAgo(o.createdAt)}</span></div>
-          ${o.status === 'pending' ? `<div class="row-actions" style="margin-top:10px"><button class="btn btn-primary btn-sm" data-order-action="accept" data-order-id="${o.id}">Accept Order</button><button class="btn btn-danger btn-sm" data-order-action="cancel" data-order-id="${o.id}">Reject Order</button></div>` : ''}
         </div>
       </div>`).join('');
 
@@ -2363,7 +2361,7 @@ console.log("marchent.js v15 loaded");
       ${ORDER_TABS.map(([k, l]) => `<button class="filter-chip${f.status === k ? ' active' : ''}" data-order-filter="${k}">${l}</button>`).join('')}
     </div>
     <div class="card">
-      <div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>When</th><th>Action</th></tr></thead>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>When</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
       <div class="item-cards" style="padding:10px">${cards}</div>
       ${list.length ? '' : emptyBlock('orders', 'No orders here', 'Try a different filter or search term.')}
@@ -2552,8 +2550,7 @@ console.log("marchent.js v15 loaded");
   AFTER.orders = () => {
     document.getElementById('orderSearch')?.addEventListener('input', (e) => { state.filters.orders.q = e.target.value; renderOrdersOnly('orderSearch'); });
     document.querySelectorAll('[data-order-filter]').forEach(b => b.addEventListener('click', () => { state.filters.orders.status = b.dataset.orderFilter; renderOrdersOnly(); }));
-    document.querySelectorAll('[data-order-action]').forEach(b => b.addEventListener('click', async (event) => {
-      event.stopPropagation();
+    document.querySelectorAll('[data-order-action]').forEach(b => b.addEventListener('click', async () => {
       const order = await DB.getOrder(b.dataset.orderId);
       if (!order) return;
       const act = b.dataset.orderAction;
