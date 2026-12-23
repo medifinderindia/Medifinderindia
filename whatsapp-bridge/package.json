@@ -3,11 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20.11.0" },
-  "scripts": { "start": "node src/index.js" },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/index.js"
+  },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
-    "@whiskeysockets/baileys": "6.7.18",
+    "@whiskeysockets/baileys": "7.3.0",
     "dotenv": "16.4.7",
     "express": "4.21.2",
     "pino": "9.6.0",

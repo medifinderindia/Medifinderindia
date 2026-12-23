@@ -1,0 +1,37 @@
+name: WhatsApp bridge checks
+
+on:
+  pull_request:
+    paths:
+      - "whatsapp-bridge/**"
+      - "supabase/migrations/*_whatsapp_*.sql"
+      - ".github/workflows/whatsapp-bridge-check.yml"
+      - "render.yaml"
+  push:
+    branches:
+      - main
+      - feat/whatsapp-multiserver-failover
+    paths:
+      - "whatsapp-bridge/**"
+      - "supabase/migrations/*_whatsapp_*.sql"
+      - ".github/workflows/whatsapp-bridge-check.yml"
+      - "render.yaml"
+  workflow_dispatch:
+
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: whatsapp-bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --ignore-scripts
+      - name: Check bridge JavaScript syntax
+        run: node --check src/index.js
+      - name: Verify Baileys runtime exports
+        run: node --input-type=module -e 'import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, initAuthCreds, BufferJSON, proto } from "@whiskeysockets/baileys"; if (typeof makeWASocket !== "function" || !DisconnectReason || typeof fetchLatestBaileysVersion !== "function" || typeof initAuthCreds !== "function" || !BufferJSON?.replacer || !BufferJSON?.reviver || typeof proto?.Message?.AppStateSyncKeyData?.fromObject !== "function") throw new Error("Baileys exports are incompatible"); console.log("Baileys runtime exports verified");'
