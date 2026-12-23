@@ -270,7 +270,7 @@ async function handleMerchantWhatsAppAction(message) {
     .eq("id", order.merchant_id).maybeSingle();
   if (merchantResult.error) throw merchantResult.error;
   const registered = String(merchantResult.data?.phone || "").replace(/\D/g, "");
-  if (!registered || registered !== sender) {
+  if (!registered || !(registered === sender || (registered.length === 10 && sender.endsWith(registered)))) {
     logger.warn({ orderRef }, "Ignored order action from an unregistered merchant WhatsApp number");
     await sock.sendMessage(key.remoteJid, { text: "This WhatsApp number is not authorised for this merchant order." });
     return;
@@ -370,7 +370,7 @@ async function processQueue() {
           }
           if (!order || order.status !== "pending") throw new Error("New order is no longer pending or could not be found.");
           const items = Array.isArray(order.items)
-            ? order.items.map((item) => `${item.name || item.product_name || "Item"} × ${item.qty || item.quantity || 1}`).join("\\n")
+            ? order.items.map((item) => `${item.name || item.product_name || "Item"} × ${item.qty || item.quantity || 1}`).join("\n")
             : "";
           const detailText = [
             "🛍️ NEW ORDER RECEIVED",
@@ -384,7 +384,7 @@ async function processQueue() {
             `Address: ${order.delivery_address || order.address || "Open Merchant Panel"}`,
             "",
             "Choose one option below:"
-          ].join("\\n");
+          ].join("\n");
           result = await sock.sendMessage(validRecipient.jid, {
             text: detailText,
             footer: "MediFinder India",
