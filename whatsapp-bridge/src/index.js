@@ -378,8 +378,8 @@ async function processQueue() {
             ? order.items.map((item) => `${item.name || item.product_name || "Item"} × ${item.qty || item.quantity || 1}`).join("\n")
             : "";
           const detailText = [
-            "🛍️ NEW ORDER RECEIVED",
-            "MediFinder India — Search • Connect • Care",
+            "🛍️ *NEW ORDER RECEIVED*",
+            "━━━━━━━━━━━━━━━━━━",
             `Order ID: ${order.order_id || order.id}`,
             `Customer: ${order.customer_name || "Customer"}`,
             `Phone: ${order.customer_phone || "Not provided"}`,
@@ -388,7 +388,8 @@ async function processQueue() {
             `Payment: ${order.payment_mode || "As selected at checkout"}`,
             `Address: ${order.delivery_address || order.address || "Open Merchant Panel"}`,
             "",
-            "👇 MERCHANT ACTION — reply with one option:",
+            "━━━━━━━━━━━━━━━━━━",
+            "MERCHANT ACTION",
             `✅ ACCEPT ${order.order_id || order.id}`,
             `❌ REJECT ${order.order_id || order.id}`,
             "",
@@ -398,7 +399,6 @@ async function processQueue() {
           try {
             result = await sock.sendMessage(validRecipient.jid, {
               text: detailText,
-              footer: "MediFinder India",
               buttons: [
                 { buttonId: `MF_ACCEPT|${orderKey}`, buttonText: { displayText: "Accept Order" }, type: 1 },
                 { buttonId: `MF_REJECT|${orderKey}`, buttonText: { displayText: "Reject Order" }, type: 1 }
@@ -411,7 +411,7 @@ async function processQueue() {
               error: String(interactiveError?.message || interactiveError).slice(0, 240)
             }, "Interactive order buttons unavailable; sending text-reply fallback");
             result = await sock.sendMessage(validRecipient.jid, {
-              text: `${detailText}\n\nReply with one command:\nACCEPT ${orderKey}\nREJECT ${orderKey}\n\nMediFinder India`
+              text: `${detailText}\n\nReply with one command:\nACCEPT ${orderKey}\nREJECT ${orderKey}`
             });
           }
         } else {
