@@ -4716,6 +4716,10 @@ function setupCartPageModules() {
         }
         const sc = document.getElementById('mf-scratch-canvas');
         if (sc) sc.classList.remove('is-revealed');
+        document.body.classList.remove('kb-open', 'mb-open');
+        const navEl = document.getElementById('bottom-nav');
+        if (navEl && navEl.style.display === 'none') navEl.style.display = '';
+        if (typeof window.mfSetNavHeight === 'function') setTimeout(window.mfSetNavHeight, 50);
     }
     window.closeOrderSuccessModal = closeOrderSuccessModal;
 
@@ -5390,6 +5394,8 @@ function playOrderSuccessSound() {
 }
 
 function showOrderProcessingOverlay(title, sub) {
+    try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+    document.body.classList.remove('kb-open');
     const ov = document.getElementById('mf-order-processing-overlay');
     if (!ov) return;
     ov.classList.remove('is-confirmed');
@@ -5408,6 +5414,10 @@ function hideOrderProcessingOverlay() {
     if (!ov) return;
     ov.classList.remove('is-confirmed', 'is-processing');
     ov.style.display = 'none';
+    document.body.classList.remove('kb-open', 'mb-open');
+    const navEl = document.getElementById('bottom-nav');
+    if (navEl && navEl.style.display === 'none') navEl.style.display = '';
+    if (typeof window.mfSetNavHeight === 'function') setTimeout(window.mfSetNavHeight, 50);
 }
 
 function confirmOrderProcessingOverlay(onDone) {
@@ -14428,7 +14438,13 @@ async function nurseDownloadReceipt(b) {
         setNavHeight();
         window.addEventListener('resize', setNavHeight);
         window.addEventListener('orientationchange', function () { setTimeout(setNavHeight, 250); });
-        window.addEventListener('mf:page-enter', function () { setTimeout(setNavHeight, 60); setTimeout(checkSticky, 120); });
+        window.addEventListener('mf:page-enter', function () {
+            document.body.classList.remove('kb-open', 'mb-open');
+            var _n = document.getElementById('bottom-nav');
+            if (_n && _n.style.display === 'none') _n.style.display = '';
+            setTimeout(setNavHeight, 60);
+            setTimeout(checkSticky, 120);
+        });
         var nav = document.getElementById('bottom-nav');
         if (nav) {
             if (window.ResizeObserver) new ResizeObserver(setNavHeight).observe(nav);

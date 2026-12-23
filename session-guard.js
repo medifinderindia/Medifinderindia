@@ -7,7 +7,7 @@
     var KEY = 'mf_last_active';
     var DAY = 86400000;
     var ADMIN_EMAIL = 'medifinderindia@gmail.com';
-    var EMS_PAGES = { ambulance_driver: 'ambulance-partner.html', nurse: 'nurse-patner.html', phlebotomist: 'blood-patner.html' };
+    var EMS_PAGES = { nurse: 'nurse-patner.html', phlebotomist: 'blood-patner.html' };
     var AUTH_KEY_RE = /^sb-.*-auth-token$/;
     var LOGIN_TRACES = ['selected_role', 'selected_service_type', 'merchantSessionActive', 'userPhone', 'userName', 'admin_auth_in_progress', 'mf_pending_action', KEY];
 
@@ -57,7 +57,6 @@
         if (user.email === ADMIN_EMAIL && localStorage.getItem('admin_auth_in_progress') !== 'true') return 'admin.html';
         var role = localStorage.getItem('selected_role') || (user.user_metadata && user.user_metadata.role) || 'user';
         if (role === 'merchant') return 'marchent.html';
-        if (role === 'delivery') return 'rider.html';
         if (role === 'chamber_provider') return 'chembar-portal.html';
         if (role === 'service') {
             var st = localStorage.getItem('selected_service_type') || '';

@@ -487,15 +487,11 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
 
     <div class="card">
         <form id="login-form">
-            <div class="card-label">Login As</div>
-            <div class="role-container" id="login-role-container">
+            <div class="card-label" style="display:none">Login As</div>
+            <div class="role-container" id="login-role-container" style="display:none">
                 <label class="role-card">
                     <input type="radio" name="login-role" value="user" checked>
                     <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-user-f"/></svg><b>User</b><small>(Patient)</small></div>
-                </label>
-                <label class="role-card">
-                    <input type="radio" name="login-role" value="delivery">
-                    <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg><b>Delivery</b><small>(Delivery Partner)</small></div>
                 </label>
             </div>
             <input type="radio" name="login-role" value="chamber_provider" id="login-role-chamber" style="display:none">
@@ -609,15 +605,11 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
     </section>
 
     <div class="card">
-        <div class="card-label">Register As</div>
-        <div class="role-container" id="signup-role-container">
+        <div class="card-label" style="display:none">Register As</div>
+        <div class="role-container" id="signup-role-container" style="display:none">
             <label class="role-card">
                 <input type="radio" name="signup-role" value="user" checked>
                 <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-user-f"/></svg><b>User</b><small>(Patient)</small></div>
-            </label>
-            <label class="role-card">
-                <input type="radio" name="signup-role" value="delivery">
-                <div class="role-content"><svg class="ic" aria-hidden="true"><use href="#i-truck-f"/></svg><b>Delivery</b><small>(Delivery Partner)</small></div>
             </label>
         </div>
         <input type="radio" name="signup-role" value="chamber_provider" id="signup-role-chamber" style="display:none">
@@ -633,7 +625,6 @@ html[lang="bn"] .brand-tag,html[lang="hi"] .brand-tag{letter-spacing:.5px}
             <select id="signup-service-type" class="service-type-select" name="signup-service-type" style="display:none">
                 <option value="">Choose your service</option>
                 <option value="nurse">Nurse</option>
-                <option value="ambulance_driver">Ambulance Driver</option>
                 <option value="phlebotomist">Phlebotomist / Blood Collector</option>
             </select>
             <input type="hidden" id="signup-service-role" name="signup-service-role" value="">
@@ -892,7 +883,7 @@ if (mfMenuToggle) {
             window.location.replace('https://merchant.medifinderindia.com/merchant-auth.html?panel=' + _mp);
             return;
         }
-        var VALID_PARTNERS = ['delivery', 'nurse', 'phlebotomist', 'ambulance_driver', 'chamber_provider'];
+        var VALID_PARTNERS = ['nurse', 'phlebotomist', 'chamber_provider'];
         window._mfPartnerParam = VALID_PARTNERS.indexOf(partner) !== -1 ? partner : '';
         window._mfReasonParam = params.get('reason') || '';
 
