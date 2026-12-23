@@ -120,6 +120,16 @@
     },
     {
       "source": "/sitemap.xml",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-sitemap.xml"
+    },
+    {
+      "source": "/sitemap.xml",
       "destination": "/api/shop?r=sitemap"
     }
   ],
