@@ -123,13 +123,13 @@ document.addEventListener('mouseover',function(e){var a=e.target.closest&&e.targ
 document.addEventListener('touchstart',function(e){var a=e.target.closest&&e.target.closest('a[href]');var p=a&&ok(a.getAttribute('href'));if(p)get(p)},{passive:true});
 addEventListener('popstate',function(){var p=ok(location.href);if(p)go(p,false);else location.reload()})})();</script>`;
 
-function layout({ title, desc, path, body, ld = [], robots = 'index, follow, max-image-preview:large', image }) {
+function layout({ title, desc, path, body, ld = [], robots = 'index, follow, max-image-preview:large', image, imageAlt }) {
   const url = SITE + path, full = trunc(title, 40) + ' | MediFinder India', img = image || SITE + '/og-image.png';
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${esc(full)}</title>
 <meta name="description" content="${esc(desc)}"><meta name="robots" content="${robots}"><link rel="canonical" href="${url}">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.json">
-<meta property="og:type" content="website"><meta property="og:site_name" content="MediFinder India"><meta property="og:locale" content="en_IN"><meta property="og:url" content="${url}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(img)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="MediFinder India"><meta property="og:locale" content="en_IN"><meta property="og:url" content="${url}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:alt" content="${esc(imageAlt || title)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(img)}"><meta name="twitter:image:alt" content="${esc(imageAlt || title)}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#e02020">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 ${ld.map(o => '<script type="application/ld+json" data-ld="1">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>').join('\n')}
@@ -226,7 +226,7 @@ function productPage(m, list, reviews = { count: 0, average: null, items: [] }) 
 ${reviews.count ? '<section class="pd-detail-sections"><details open><summary>Customer reviews (' + reviews.count + ') — ' + reviews.average.toFixed(1) + '/5</summary>' + (reviews.items.length ? reviews.items.map(r => '<p><strong>' + esc(r.user_name || 'Customer') + ' · ' + Number(r.rating).toFixed(1) + '/5</strong>' + (r.created_at ? ' · ' + esc(new Date(r.created_at).toLocaleDateString('en-IN')) : '') + '<br>' + esc(r.review_text) + '</p>').join('') : '<p>Customer ratings are available; written reviews have not been submitted yet.</p>') + '</details></section>' : ''}
 ${inStock ? '<div class="pd-mobile-sticky"><a class="pd-action secondary" href="' + addUrl + '">＋ Add to cart</a><a class="pd-action primary" href="' + buyUrl + '">⚡ Buy now</a></div>' : ''}`;
   const more = list.filter(x => x.id !== m.id && x.category === m.category).slice(0, 8);
-  return layout({ title: name + (m.pack_size ? ' ' + m.pack_size : ''), desc, path, ld, image: imagesOf(m)[0], body: body + (more.length ? `<h2 style="margin:26px 0 12px">More in ${esc(m.category)}</h2><div class="grid">${more.map(card).join('')}</div>` : '') });
+  return layout({ title: name + (m.pack_size ? ' ' + m.pack_size : ''), desc, path, ld, image: imagesOf(m)[0], imageAlt: name + (m.brand_name ? ' by ' + m.brand_name : '') + (m.pack_size ? ', ' + m.pack_size : '') + ' product image', body: body + (more.length ? `<h2 style="margin:26px 0 12px">More in ${esc(m.category)}</h2><div class="grid">${more.map(card).join('')}</div>` : '') });
 }
 
 function notFound(res) {
