@@ -172,6 +172,13 @@ async function connectWhatsApp() {
     });
 
     sock.ev.on("creds.update", () => saveCreds().catch((error) => logger.error({ err: error }, "Credential update persistence failed")));
+    sock.ev.on("messages.upsert", async ({ messages, type }) => {
+      if (type !== "notify") return;
+      for (const message of messages || []) {
+        try { await handleMerchantWhatsAppAction(message); }
+        catch (error) { logger.error({ err: error }, "WhatsApp merchant order action failed"); }
+      }
+    });
     sock.ev.on("connection.update", async (update) => {
       if (update.qr) {
         qrText = update.qr;
@@ -229,6 +236,78 @@ function safeSendErrorDetails(error) {
   };
 }
 
+async function handleMerchantWhatsAppAction(message) {
+  const key = message?.key || {};
+  if (key.fromMe || key.remoteJid?.endsWith("@g.us") || key.remoteJid?.endsWith("@broadcast")) return;
+  const sender = String(key.remoteJid || "").split("@")[0].replace(/\\D/g, "");
+  if (!sender) return;
+  const msg = message.message || {};
+  const selected = msg.buttonsResponseMessage?.selectedButtonId
+    || msg.templateButtonReplyMessage?.selectedId
+    || null;
+  if (!selected || !/^MF_(ACCEPT|REJECT)\\|/.test(selected)) return;
+  const [action, ...refParts] = selected.split("|");
+  const orderRef = refParts.join("|").trim();
+  if (!orderRef) return;
+
+  let order = null;
+  const found = await supabase.from("orders").select("id,order_id,merchant_id,status")
+    .eq("order_id", orderRef).maybeSingle();
+  if (found.error) throw found.error;
+  order = found.data;
+  if (!order) {
+    const byId = await supabase.from("orders").select("id,order_id,merchant_id,status")
+      .eq("id", orderRef).maybeSingle();
+    if (byId.error) throw byId.error;
+    order = byId.data;
+  }
+  if (!order?.merchant_id) {
+    await sock.sendMessage(key.remoteJid, { text: "MediFinder: This order could not be found." });
+    return;
+  }
+
+  const merchantResult = await supabase.from("merchants").select("id,phone")
+    .eq("id", order.merchant_id).maybeSingle();
+  if (merchantResult.error) throw merchantResult.error;
+  const registered = String(merchantResult.data?.phone || "").replace(/\\D/g, "");
+  if (!registered || registered !== sender) {
+    logger.warn({ orderRef }, "Ignored order action from an unregistered merchant WhatsApp number");
+    await sock.sendMessage(key.remoteJid, { text: "This WhatsApp number is not authorised for this merchant order." });
+    return;
+  }
+  const phoneE164 = "+" + sender;
+  const consentResult = await supabase.from("whatsapp_opt_ins").select("id")
+    .eq("phone_e164", phoneE164).eq("consent_status", "opted_in")
+    .in("consent_scope", ["transactional", "all"]).limit(1);
+  if (consentResult.error) throw consentResult.error;
+  if (!consentResult.data?.length) {
+    await sock.sendMessage(key.remoteJid, { text: "Please enable transactional WhatsApp consent for this shop before using WhatsApp order actions." });
+    return;
+  }
+  if (order.status !== "pending") {
+    await sock.sendMessage(key.remoteJid, { text: `Order ${order.order_id || order.id} is already ${order.status}. No change was made.` });
+    return;
+  }
+
+  const patch = action === "MF_ACCEPT"
+    ? { status: "accepted" }
+    : { status: "cancelled", cancellation_reason: "Rejected by merchant via WhatsApp", cancellation_note: "Merchant selected Reject Order in WhatsApp." };
+  const updated = await supabase.from("orders").update(patch)
+    .eq("id", order.id).eq("merchant_id", order.merchant_id).eq("status", "pending")
+    .select("id").maybeSingle();
+  if (updated.error) throw updated.error;
+  if (!updated.data) {
+    await sock.sendMessage(key.remoteJid, { text: "Order status has already changed. Please check your Merchant Panel." });
+    return;
+  }
+  await sock.sendMessage(key.remoteJid, {
+    text: action === "MF_ACCEPT"
+      ? `✅ Order ${order.order_id || order.id} accepted. Customer WhatsApp update depends on the customer's consent setting.`
+      : `❌ Order ${order.order_id || order.id} rejected. Customer WhatsApp update depends on the customer's consent setting.`
+  });
+  logger.info({ orderRef, action, merchantId: order.merchant_id }, "Merchant updated order using WhatsApp action button");
+}
+
 async function processQueue() {
   if (processing || !leaseOwned || !connected || !sock || !authPersistenceHealthy) return;
   processing = true;
@@ -249,7 +328,7 @@ async function processQueue() {
     if (settingsError || !settings?.automation_enabled || settings.dry_run || settings.provider !== "baileys") return;
 
     const { data: rows, error } = await supabase.from("whatsapp_message_queue")
-      .select("id,recipient_e164,message_text,template_params,attempts,max_attempts")
+      .select("id,event_type,recipient_role,order_id,recipient_e164,message_text,template_params,attempts,max_attempts")
       .eq("status", "queued").lte("next_attempt_at", new Date().toISOString())
       .order("created_at", { ascending: true }).limit(5);
     if (error) throw error;
@@ -271,7 +350,53 @@ async function processQueue() {
         const validRecipient = Array.isArray(matches) ? matches.find((entry) => entry?.exists && entry?.jid) : null;
         if (!validRecipient) throw new Error("recipient-not-registered-on-whatsapp");
         failureStage = "send_message";
-        const result = await sock.sendMessage(validRecipient.jid, { text: body });
+        let result;
+        if (row.event_type === "merchant_new_order" && row.recipient_role === "merchant") {
+          const orderRef = String(row.order_id || row.template_params?.order_id || "").trim();
+          let order = null;
+          if (orderRef) {
+            const found = await supabase.from("orders")
+              .select("id,order_id,merchant_id,customer_name,customer_phone,items_text,items,total_amount,final_amount,delivery_address,address,payment_mode,status")
+              .eq("order_id", orderRef).maybeSingle();
+            if (found.error) throw found.error;
+            order = found.data;
+            if (!order) {
+              const byId = await supabase.from("orders")
+                .select("id,order_id,merchant_id,customer_name,customer_phone,items_text,items,total_amount,final_amount,delivery_address,address,payment_mode,status")
+                .eq("id", orderRef).maybeSingle();
+              if (byId.error) throw byId.error;
+              order = byId.data;
+            }
+          }
+          if (!order || order.status !== "pending") throw new Error("New order is no longer pending or could not be found.");
+          const items = Array.isArray(order.items)
+            ? order.items.map((item) => `${item.name || item.product_name || "Item"} × ${item.qty || item.quantity || 1}`).join("\\n")
+            : "";
+          const detailText = [
+            "🛍️ NEW ORDER RECEIVED",
+            "MediFinder India — Search • Connect • Care",
+            `Order ID: ${order.order_id || order.id}`,
+            `Customer: ${order.customer_name || "Customer"}`,
+            `Phone: ${order.customer_phone || "Not provided"}`,
+            `Items: ${order.items_text || items || "Please open Merchant Panel"}`,
+            `Total: ₹${order.final_amount ?? order.total_amount ?? "—"}`,
+            `Payment: ${order.payment_mode || "As selected at checkout"}`,
+            `Address: ${order.delivery_address || order.address || "Open Merchant Panel"}`,
+            "",
+            "Choose one option below:"
+          ].join("\\n");
+          result = await sock.sendMessage(validRecipient.jid, {
+            text: detailText,
+            footer: "MediFinder India",
+            buttons: [
+              { buttonId: `MF_ACCEPT|${order.order_id || order.id}`, buttonText: { displayText: "Accept Order" }, type: 1 },
+              { buttonId: `MF_REJECT|${order.order_id || order.id}`, buttonText: { displayText: "Reject Order" }, type: 1 }
+            ],
+            headerType: 1
+          });
+        } else {
+          result = await sock.sendMessage(validRecipient.jid, { text: body });
+        }
         failureStage = "queue_success_update";
         await updateQueue(row, {
           status: "sent",
