@@ -2790,8 +2790,8 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
     function mfGoService(view) {
         if (typeof window.navigateTo === 'function') window.navigateTo(view);
     }
-    function mfOpenLogin()  { window.location.href = 'auth.html?panel=login'; }
-    function mfOpenSignup() { window.location.href = 'auth.html?panel=signup'; }
+    function mfOpenLogin()  { window.location.href = '/login'; }
+    function mfOpenSignup() { window.location.href = '/signup'; }
     (function () {
         try {
             var p = new URLSearchParams(window.location.search);
@@ -3012,7 +3012,7 @@ body:not(.mf-logged-in) #page-notification{display:none!important}
 (function () {
     "use strict";
     var GATED = { cart: 1, order: 1, profile: 1 };
-    function toLogin() { window.location.href = 'auth.html?panel=login'; }
+    function toLogin() { window.location.href = '/login'; }
     function wrap() {
         if (typeof window.navigateTo !== 'function' || window.navigateTo.__mfGated) return;
         var orig = window.navigateTo;
