@@ -69,6 +69,16 @@
   ],
   "rewrites": [
     {
+      "source": "/robots.txt",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-robots.txt"
+    },
+    {
       "source": "/signup",
       "destination": "/signup.html"
     },
@@ -142,6 +152,39 @@
     }
   ],
   "headers": [
+    {
+      "source": "/merchant-auth.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/marchent.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/dashboard",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
     {
       "source": "/chembar-portal.html",
       "headers": [
