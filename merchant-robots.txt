@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+
+# Keep account and dashboard routes out of search results
+Disallow: /dashboard
+Disallow: /marchent.html
+Disallow: /merchant-auth.html
+Disallow: /marchentt_c.html
+
+Sitemap: https://merchant.medifinderindia.com/sitemap.xml
