@@ -1,6 +1,17 @@
 {
   "redirects": [
     {
+      "source": "/robots.txt",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-robots.txt",
+      "permanent": true
+    },
+    {
       "source": "/",
       "has": [
         {
@@ -68,16 +79,6 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/robots.txt",
-      "has": [
-        {
-          "type": "host",
-          "value": "merchant.medifinderindia.com"
-        }
-      ],
-      "destination": "/merchant-robots.txt"
-    },
     {
       "source": "/signup",
       "destination": "/signup.html"
