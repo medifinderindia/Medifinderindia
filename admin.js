@@ -1901,8 +1901,11 @@ const Actions = {
     m.status="active"; m.license="verified"; m.kycReason=""; render(); toast("Merchant approved / KYC verified");   // instant
     const { error } = await supabase.rpc('approve_merchant_license', { merchant_id_input: m.id });
     if(error){ Object.assign(m, prev); render(); toast("Approve failed: "+error.message,"danger"); return; }
+    const approvedAt = new Date().toISOString();
+    const { error: approvalSaveError } = await supabase.from('merchants').update({ kyc_status:'approved', kyc_admin_review_status:'approved', kyc_approved_at:approvedAt, kyc_rejection_reason:'', kyc_correction_reason:'', partner_application_status:'approved', partner_status_reason:null, partner_status_updated_at:approvedAt, signature_status: m.signature ? 'verified' : 'not_submitted', signature_reviewed_at: m.signature ? approvedAt : null }).eq('id', m.id);
+    if (approvalSaveError) { toast("Approval status could not be saved: "+approvalSaveError.message,"danger"); return; }
+    await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'approved',event_note:'KYC approved by admin'});
     Promise.all([
-      supabase.from('merchants').update({ kyc_status:'approved', kyc_rejection_reason:'', partner_application_status:'approved', partner_status_reason:null, partner_status_updated_at:new Date().toISOString(), signature_status: m.signature ? 'verified' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id),
       supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Shop verified', message:'Your shop & drug licence have been verified. You are now live on MediFinder India.', type:'success', category:'kyc' })
     ]).catch(e=>console.warn("[admin] merchant approve follow-up", e));
   },
@@ -1914,9 +1917,10 @@ const Actions = {
   },
   "merchant-reject-confirm": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
     const reason = $("#mRejectReason").value.trim(); if(reason.length<5){toast("Enter a clear rejection reason (at least 5 characters).","danger");return;}
-    const { error } = await supabase.from('merchants').update({ status:'suspended', partner_application_status:'rejected', partner_status_reason:reason, partner_status_updated_at:new Date().toISOString(), license_status:'unverified', kyc_status:'rejected', kyc_rejection_reason:reason, signature_status: m.signature ? 'rejected' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id);
+    const { error } = await supabase.from('merchants').update({ status:'suspended', partner_application_status:'rejected', partner_status_reason:reason, partner_status_updated_at:new Date().toISOString(), kyc_admin_review_status:'rejected', kyc_correction_reason:reason, license_status:'unverified', kyc_status:'rejected', kyc_rejection_reason:reason, signature_status: m.signature ? 'rejected' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id);
     if(error){ toast("Reject failed: "+error.message,"danger"); return; }
     await supabase.from('merchant_kyc').update({ verified:false, status:'rejected', rejection_reason:reason }).eq('merchant_id', m.id);
+    await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'rejected',event_note:reason});
     await supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'KYC rejected', message:reason, type:'error', category:'kyc' });
     m.status="suspended"; m.license="rejected"; m.kycReason=reason;
     await logAdminAction(`Rejected KYC for ${m.name} — ${reason}`);
