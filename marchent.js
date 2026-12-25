@@ -688,7 +688,7 @@ console.log("marchent.js v15 loaded");
     if (status !== 'rejected' && status !== 'correction_required' && missing) {
       status = (['verified','approved','pending_review','pending','submitted','under_review'].includes(raw) ||
         String(r.license_status || '').toLowerCase() === 'verified') ? 'pending_review' : 'in_progress';
-    } else if (status !== 'rejected' && status !== 'pending_review' &&
+    } else if (status !== 'rejected' && status !== 'pending_review' && status !== 'correction_required' &&
       String(r.license_status || '').toLowerCase() === 'verified') status = 'verified';
     return status;
   }
