@@ -235,6 +235,7 @@ async function loadMerchantsFromDB(){
       status: m.status || "pending",
       kycReason: m.kyc_rejection_reason || "",
       kycStatusRaw: m.kyc_status || "",
+      kycAdminReviewStatus: m.kyc_admin_review_status || 'not_started', kycAcceptedAt: m.kyc_admin_accepted_at || '', kycReviewStartedAt: m.kyc_review_started_at || '', kycApprovedAt: m.kyc_approved_at || '', kycCorrectionReason: m.kyc_correction_reason || '',
       /* KYC extras — merchant app saves these on public.merchants (not merchant_kyc) */
       licenseId: m.license_id || "", licenseImg: m.license_img || "", licenseExpiry: m.license_expiry || "",
       idType: m.id_proof_type || "", idNumber: m.id_proof_number || "", idImg: m.id_proof_img || "",
@@ -1896,13 +1897,22 @@ const Actions = {
     function count(s){ return s==="all" ? DATA.users.length : DATA.users.filter(u=>userSegment(u)===s).length; }
   },
 
+  "merchant-accept": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; if(m.kycAcceptedAt){toast('Application already accepted');return;} const at=new Date().toISOString(); const {error}=await supabase.from('merchants').update({kyc_admin_accepted_at:at,kyc_admin_review_status:'accepted'}).eq('id',m.id); if(error){toast('Could not accept application: '+error.message,'danger');return;} const ev=await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'admin_accepted',event_note:'Application accepted by Admin'}); if(ev.error) toast('Accepted, but timeline event could not be saved: '+ev.error.message,'danger'); await logAdminAction('Accepted merchant KYC application '+m.id); await refreshLiveData(); closeModal(); render(); toast('Application accepted'); },
+  "merchant-review-start": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; if(!m.kycAcceptedAt){toast('Accept the application first','danger');return;} if(m.kycReviewStartedAt){toast('Document review already started');return;} const at=new Date().toISOString(); const {error}=await supabase.from('merchants').update({kyc_review_started_at:at,kyc_admin_review_status:'under_review'}).eq('id',m.id); if(error){toast('Could not start review: '+error.message,'danger');return;} const ev=await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'review_started',event_note:'Admin started document verification'}); if(ev.error) toast('Review started, but timeline event could not be saved: '+ev.error.message,'danger'); await logAdminAction('Started merchant document review '+m.id); await refreshLiveData(); closeModal(); render(); toast('Document review started'); },
+  "merchant-correction": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; openModal('Request KYC correction — '+m.name, `<div class="hint">The merchant will see this exact reason in their Profile and can reopen KYC to replace documents and resubmit.</div><div class="field"><label>Correction reason *</label><textarea id="merchantCorrectionReason" minlength="5" maxlength="1000" placeholder="e.g. Drug licence photo is blurred. Upload a clear, complete copy."></textarea></div>`, `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="merchant-correction-confirm" data-id="${m.id}">Send correction request</button>`); },
+  "merchant-correction-confirm": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; const reason=$('#merchantCorrectionReason').value.trim(); if(reason.length<5){toast('Write a clear correction reason (at least 5 characters)','danger');return;} const {error}=await supabase.from('merchants').update({kyc_status:'correction_required',kyc_admin_review_status:'correction_requested',kyc_correction_reason:reason,kyc_rejection_reason:reason}).eq('id',m.id); if(error){toast('Correction request failed: '+error.message,'danger');return;} const ev=await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'correction_requested',event_note:reason}); if(ev.error) toast('Correction saved, but timeline event could not be saved: '+ev.error.message,'danger'); await supabase.from('merchant_notifications').insert({merchant_id:m.id,title:'KYC correction required',message:reason,type:'warning',category:'kyc'}); await logAdminAction('Requested KYC correction for '+m.name+' — '+reason); closeModal(); await refreshLiveData(); render(); toast('Correction request sent to merchant'); },
   "merchant-approve": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
+    if(!m.kycReviewStartedAt){toast('Accept the application and start document review before approval.','danger');return;}
     const prev = { status:m.status, license:m.license, kycReason:m.kycReason };
     m.status="active"; m.license="verified"; m.kycReason=""; render(); toast("Merchant approved / KYC verified");   // instant
     const { error } = await supabase.rpc('approve_merchant_license', { merchant_id_input: m.id });
     if(error){ Object.assign(m, prev); render(); toast("Approve failed: "+error.message,"danger"); return; }
+    const approvedAt = new Date().toISOString();
+    const { error: approvalSaveError } = await supabase.from('merchants').update({ kyc_status:'approved', kyc_admin_review_status:'approved', kyc_approved_at:approvedAt, kyc_rejection_reason:'', kyc_correction_reason:'', partner_application_status:'approved', partner_status_reason:null, partner_status_updated_at:approvedAt, signature_status: m.signature ? 'verified' : 'not_submitted', signature_reviewed_at: m.signature ? approvedAt : null }).eq('id', m.id);
+    if (approvalSaveError) { toast("Approval status could not be saved: "+approvalSaveError.message,"danger"); return; }
+    await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'approved',event_note:'KYC approved by admin'});
+    m.kycApprovedAt=approvedAt; m.kycAdminReviewStatus='approved';
     Promise.all([
-      supabase.from('merchants').update({ kyc_status:'approved', kyc_rejection_reason:'', partner_application_status:'approved', partner_status_reason:null, partner_status_updated_at:new Date().toISOString(), signature_status: m.signature ? 'verified' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id),
       supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Shop verified', message:'Your shop & drug licence have been verified. You are now live on MediFinder India.', type:'success', category:'kyc' })
     ]).catch(e=>console.warn("[admin] merchant approve follow-up", e));
   },
@@ -1914,9 +1924,10 @@ const Actions = {
   },
   "merchant-reject-confirm": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
     const reason = $("#mRejectReason").value.trim(); if(reason.length<5){toast("Enter a clear rejection reason (at least 5 characters).","danger");return;}
-    const { error } = await supabase.from('merchants').update({ status:'suspended', partner_application_status:'rejected', partner_status_reason:reason, partner_status_updated_at:new Date().toISOString(), license_status:'unverified', kyc_status:'rejected', kyc_rejection_reason:reason, signature_status: m.signature ? 'rejected' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id);
+    const { error } = await supabase.from('merchants').update({ status:'suspended', partner_application_status:'rejected', partner_status_reason:reason, partner_status_updated_at:new Date().toISOString(), kyc_admin_review_status:'rejected', kyc_correction_reason:reason, license_status:'unverified', kyc_status:'rejected', kyc_rejection_reason:reason, signature_status: m.signature ? 'rejected' : 'not_submitted', signature_reviewed_at: m.signature ? new Date().toISOString() : null }).eq('id', m.id);
     if(error){ toast("Reject failed: "+error.message,"danger"); return; }
     await supabase.from('merchant_kyc').update({ verified:false, status:'rejected', rejection_reason:reason }).eq('merchant_id', m.id);
+    await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'rejected',event_note:reason});
     await supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'KYC rejected', message:reason, type:'error', category:'kyc' });
     m.status="suspended"; m.license="rejected"; m.kycReason=reason;
     await logAdminAction(`Rejected KYC for ${m.name} — ${reason}`);
@@ -2018,14 +2029,34 @@ const Actions = {
   // Rider assignment happens automatically in the apps, and medicines are added by merchants - admin only reviews / approves.
   "product-visible": async (el)=>{ const p=DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
     const next = !p.visible;
-    const { error } = await supabase.from('medicines').update({ is_visible:next }).eq('id', p.id);
+    if(!next){
+      openModal("Hide product from customers", `<div class="field"><label>Reason for hiding *</label><textarea id="productHideReason" maxlength="600" rows="4" placeholder="Explain why this product is being hidden. This reason will be visible to the merchant."></textarea></div>`,
+        `<button class="btn" data-close-modal>Cancel</button><button class="btn danger" data-act="product-visible-confirm" data-id="${p.id}">Hide product</button>`);
+      return;
+    }
+    const { error } = await supabase.from('medicines').update({ is_visible:true, admin_visibility_reason:null, admin_visibility_updated_at:new Date().toISOString() }).eq('id', p.id);
     if(error){ toast("Failed: "+error.message,"danger"); return; }
-    p.visible=next; toast(p.visible?"Product visible to customers":"Product hidden");
+    p.visible=true; p.admin_visibility_reason=null; render(); toast("Product visible to customers");
   },
-  "product-reject": async (el)=>{ const p=DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
-    const { error } = await supabase.from('medicines').update({ status:'Rejected', admin_approved:false, is_visible:false }).eq('id', p.id);
-    if(error){ toast("Failed: "+error.message,"danger"); return; }
-    p.approval="rejected"; p.visible=false; render(); toast("Medicine rejected","danger");
+  "product-visible-confirm": async (el)=>{
+    const p=DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
+    const reason=$("#productHideReason")?.value.trim();
+    if(!reason){ toast("Please enter the reason before hiding this product.","danger"); return; }
+    const {error}=await supabase.from('medicines').update({is_visible:false,admin_visibility_reason:reason,admin_visibility_updated_at:new Date().toISOString()}).eq('id',p.id);
+    if(error){toast("Failed: "+error.message,"danger");return;}
+    p.visible=false;p.admin_visibility_reason=reason;closeModal();render();toast("Product hidden — merchant has been informed","warning");
+  },
+  "product-reject": (el)=>{ const p=DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
+    openModal("Reject product", `<div class="field"><label>Reason for rejection *</label><textarea id="productRejectReason" maxlength="600" rows="4" placeholder="Explain what needs to be corrected. This reason will be visible to the merchant."></textarea></div>`,
+      `<button class="btn" data-close-modal>Cancel</button><button class="btn danger" data-act="product-reject-confirm" data-id="${p.id}">Reject product</button>`);
+  },
+  "product-reject-confirm": async (el)=>{
+    const p=DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
+    const reason=$("#productRejectReason")?.value.trim();
+    if(!reason){toast("Rejection reason is required.","danger");return;}
+    const {error}=await supabase.from('medicines').update({status:'Rejected',admin_approved:false,is_visible:false,admin_visibility_reason:reason,admin_visibility_updated_at:new Date().toISOString()}).eq('id',p.id);
+    if(error){toast("Failed: "+error.message,"danger");return;}
+    p.approval="rejected";p.visible=false;p.admin_visibility_reason=reason;closeModal();render();toast("Medicine rejected — reason saved","danger");
   },
 
   "rx-view": (el)=>{ const r=DATA.prescriptions.find(x=>x.id===el.dataset.id); if(!r) return;
@@ -2449,14 +2480,15 @@ function kycAllRowsRaw(){
     if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.proprietorPan || !m.proprietorPanImg)) missing.push("Proprietor PAN number / document");
     if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && !agreement) missing.push("Pharmacy Partnership Agreement acceptance");
     let st = null;
-    if(m.license==="rejected" || m.kycStatusRaw==="rejected") st = "rejected";
+    if(m.kycAdminReviewStatus === 'correction_requested') st = 'pending';
+    else if(m.license==="rejected" || m.kycStatusRaw==="rejected") st = "rejected";
     else if(missing.length) st = "pending";
     else if(m.license==="verified" || m.kycStatusRaw==="verified" || m.kycStatusRaw==="approved") st = "verified";
     else if(m.kycStatusRaw==="pending_review" || k.status==="pending") st = "pending";
     if(!st) return;
     const reviewReason = missing.length ? "Pending — missing: "+missing.join(", ") : (m.kycReason||k.rejection_reason||"");
-    out.push({kind:"merchant", id:m.id, name:m.name, phone:m.phone, info:`${m.owner} · ${m.city} ${m.pincode}`, status:st, wasPreviouslyApproved: String(m.license||"").toLowerCase()==="verified" || String(m.kycStatusRaw||"").toLowerCase()==="approved" || String(m.kycStatusRaw||"").toLowerCase()==="verified" || String(m.status||"").toLowerCase()==="active", reason:reviewReason, submitted:(k.created_at||m.submittedAt||"").slice(0,10),
-      details:[["Pharmacy",m.name],["Owner",m.owner],["Phone",m.phone],["Email",m.email],["Address",`${m.address}, ${m.city} ${m.pincode}`],["Shop GPS pin",(m.lat!=null&&m.lng!=null)?`${m.lat}, ${m.lng}  (https://www.google.com/maps?q=${m.lat},${m.lng})`:"Not pinned yet"],["Licence no.",dash(k.license_no||m.licenseId)],["Aadhaar",dash(k.aadhaar_number||(m.idType==="Aadhaar"?m.idNumber:""))],["PAN",dash(m.proprietorPan || k.pan_number||(m.idType==="PAN"?m.idNumber:""))],["Category",dash(m.category)],["About shop",dash(m.about)],["District / State",`${dash(m.district)} · ${dash(m.state)}`],["Brand info",dash(m.brandInfo)],["Account holder",dash(m.bankHolder)],["Licence expiry",dash(m.licenseExpiry)],["ID proof",m.idType?`${m.idType} · ${dash(m.idNumber)}`:"—"],["GSTIN",dash(m.gstin)],["Trade licence no.",dash(m.tradeNo)],["FSSAI no.",dash(m.fssaiNo)],["Registered pharmacist",dash(m.pharmacistName)],["Pharmacist reg. no.",dash(m.pharmacistNo)],["Agreement version",dash(agreement ? agreement.terms_version : m.agreementVersion)],["Agreement accepted at",dash(agreement ? fmtTs(agreement.accepted_at) : m.agreementAcceptedAt)],["Partner application status",dash(m.partnerApplicationStatus)],["Partner status reason",dash(m.partnerStatusReason)],["Other permit no.",dash(m.extraNo)],["Business proof",dash(m.bizType)],["UPI",dash(m.upi)],["Account",dash(m.bankNo)],["IFSC",dash(m.ifsc)],["Bank verification",dash(m.bankStatus)],["Opening time",dash(m.openingTime)],["Closing time",dash(m.closingTime)],["Receipt signature",m.signature?"Uploaded":"Missing"],["Signature review",dash(m.signatureStatus)]],
+    out.push({kind:"merchant", id:m.id, name:m.name, phone:m.phone, info:`${m.owner} · ${m.city} ${m.pincode}`, status:st, kycAdminReviewStatus:m.kycAdminReviewStatus, kycAcceptedAt:m.kycAcceptedAt, kycReviewStartedAt:m.kycReviewStartedAt, kycApprovedAt:m.kycApprovedAt, kycCorrectionReason:m.kycCorrectionReason, wasPreviouslyApproved: String(m.license||"").toLowerCase()==="verified" || String(m.kycStatusRaw||"").toLowerCase()==="approved" || String(m.kycStatusRaw||"").toLowerCase()==="verified" || String(m.status||"").toLowerCase()==="active", reason:reviewReason, submitted:(k.created_at||m.submittedAt||"").slice(0,10),
+      details:[["Pharmacy",m.name],["Owner",m.owner],["Phone",m.phone],["KYC Admin review stage",m.kycAdminReviewStatus],["Admin accepted at",m.kycAcceptedAt?fmtTs(m.kycAcceptedAt):'Not yet'],["Document review started at",m.kycReviewStartedAt?fmtTs(m.kycReviewStartedAt):'Not yet'],["Approved at",m.kycApprovedAt?fmtTs(m.kycApprovedAt):'Not yet'],["Correction requested",m.kycCorrectionReason||'None'],,["Email",m.email],["Address",`${m.address}, ${m.city} ${m.pincode}`],["Shop GPS pin",(m.lat!=null&&m.lng!=null)?`${m.lat}, ${m.lng}  (https://www.google.com/maps?q=${m.lat},${m.lng})`:"Not pinned yet"],["Licence no.",dash(k.license_no||m.licenseId)],["Aadhaar",dash(k.aadhaar_number||(m.idType==="Aadhaar"?m.idNumber:""))],["PAN",dash(m.proprietorPan || k.pan_number||(m.idType==="PAN"?m.idNumber:""))],["Category",dash(m.category)],["About shop",dash(m.about)],["District / State",`${dash(m.district)} · ${dash(m.state)}`],["Brand info",dash(m.brandInfo)],["Account holder",dash(m.bankHolder)],["Licence expiry",dash(m.licenseExpiry)],["ID proof",m.idType?`${m.idType} · ${dash(m.idNumber)}`:"—"],["GSTIN",dash(m.gstin)],["Trade licence no.",dash(m.tradeNo)],["FSSAI no.",dash(m.fssaiNo)],["Registered pharmacist",dash(m.pharmacistName)],["Pharmacist reg. no.",dash(m.pharmacistNo)],["Agreement version",dash(agreement ? agreement.terms_version : m.agreementVersion)],["Agreement accepted at",dash(agreement ? fmtTs(agreement.accepted_at) : m.agreementAcceptedAt)],["Partner application status",dash(m.partnerApplicationStatus)],["Partner status reason",dash(m.partnerStatusReason)],["Other permit no.",dash(m.extraNo)],["Business proof",dash(m.bizType)],["UPI",dash(m.upi)],["Account",dash(m.bankNo)],["IFSC",dash(m.ifsc)],["Bank verification",dash(m.bankStatus)],["Opening time",dash(m.openingTime)],["Closing time",dash(m.closingTime)],["Receipt signature",m.signature?"Uploaded":"Missing"],["Signature review",dash(m.signatureStatus)]],
       docs:(()=>{ const seen=new Set(), out2=[]; const add=(d)=>{ if(d && !seen.has(d.ref)){ seen.add(d.ref); out2.push(d); } }; add(doc((k.license_img && k.license_img===m.licenseImg) ? "Drug licence" : (k.license_img && k.license_img===m.fssaiImg) ? "FSSAI certificate" : (k.license_img && k.license_img===m.bizImg) ? "Business proof" : "Drug licence",k.license_img,"license_docs")); add(doc("Aadhaar",k.aadhaar_img,"license_docs")); add(doc("PAN",k.pan_img,"license_docs")); add(doc("Drug licence",m.licenseImg,"license_docs")); add(doc((m.idType||"ID")+" (ID proof)",m.idImg,"license_docs")); add(doc("Business proof",m.bizImg,"license_docs")); add(doc("GST certificate",m.gstImg,"license_docs")); add(doc("Trade licence",m.tradeImg,"license_docs")); add(doc("FSSAI certificate",m.fssaiImg,"license_docs")); add(doc("Pharmacist proof",m.pharmacistImg,"license_docs")); add(doc("Proprietor PAN card",m.proprietorPanImg,"license_docs")); add(doc("Other permit",m.extraImg,"license_docs")); add(doc("Bank document",m.bankImg,"license_docs")); add(doc("Invoice",m.invoiceImg,"license_docs")); add(doc("Signature",m.signature,"avatars")); return out2; })()});
   });
   const merchantById = {}; DATA.merchants.forEach(m=>{ merchantById[String(m.id)] = m; });
@@ -2826,10 +2858,11 @@ Object.assign(Actions, {
         </figure>`).join("")}</div>
         <div class="hint" style="margin-top:6px">Tap a document to view it full size.</div>` : `<div class="cell-sub">No documents uploaded.</div>`}
       <div class="hint" style="font-weight:600;margin:14px 0 4px">KYC history</div>
-      ${detailRow("Submitted", esc(r.submitted||"—"))}${detailRow("Current status", r.kind==="merchant" && r.wasPreviouslyApproved && r.status==="pending" ? "Re-Approval Required" : statusBadge(r.status))}${r.reason ? detailRow("Reject reason", esc(r.reason)) : ""}`,
+      ${detailRow("Submitted", esc(r.submitted||"—"))}${detailRow("Current status", r.kind==="merchant" && r.wasPreviouslyApproved && r.status==="pending" ? "Re-Approval Required" : statusBadge(r.status))}${r.reason ? detailRow("Reason / correction required", esc(r.reason)) : ""}`,
       `<button class="btn" data-close-modal>Close</button>` + (r.status==="pending" && r.kind!=="warehouse" ? `
+        ${r.kind==='merchant' ? `<button class="btn" data-act="merchant-accept" data-id="${esc(r.id)}" ${r.kycAcceptedAt?'disabled':''}>${r.kycAcceptedAt?'Accepted ✓':'Accept application'}</button><button class="btn" data-act="merchant-review-start" data-id="${esc(r.id)}" ${!r.kycAcceptedAt||r.kycReviewStartedAt?'disabled':''}>${r.kycReviewStartedAt?'Review started ✓':'Start document review'}</button><button class="btn" data-act="merchant-correction" data-id="${esc(r.id)}">Request correction</button>` : ''}
         <button class="btn danger" data-act="kyc-reject" data-kind="${r.kind}" data-id="${esc(r.id)}">Reject</button>
-        <button class="btn primary" data-act="kyc-approve" data-kind="${r.kind}" data-id="${esc(r.id)}">${r.kind==="merchant" && r.wasPreviouslyApproved ? "Re-Approve" : "Approve"}</button>` : ""));
+        <button class="btn primary" data-act="kyc-approve" data-kind="${r.kind}" data-id="${esc(r.id)}" ${r.kind==='merchant'&&!r.kycReviewStartedAt?'disabled title="Accept the application and start document review first"':''}>${r.kind==="merchant" && r.wasPreviouslyApproved ? "Re-Approve" : "Approve"}</button>` : ""));
     hydrateKycDocs(); // show the uploaded document images inline (pending AND verified/rejected)
   },
   "kyc-approve": async (el)=>{

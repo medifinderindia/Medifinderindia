@@ -348,7 +348,11 @@ console.log("marchent.js v15 loaded");
     zap: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
     percent: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="17" r="2.2"/>',
-    steth: '<path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v2a5 5 0 0 0 10 0v-1"/><circle cx="20" cy="12" r="2"/>'
+    steth: '<path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v2a5 5 0 0 0 10 0v-1"/><circle cx="20" cy="12" r="2"/>',
+    sunrise: '<path d="M12 2v2M4.93 4.93l1.42 1.42M2 12h2M20 12h2M17.65 6.35l1.42-1.42"/><path d="M4 18h16M6 18a6 6 0 0 1 12 0M3 22h18"/>',
+    sunset: '<path d="M12 10V2M4.93 7.07l1.42 1.42M2 14h2M20 14h2M17.65 8.49l1.42-1.42"/><path d="M4 18h16M6 18a6 6 0 0 1 12 0M3 22h18"/>',
+    'calendar-x': '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 14l6 6M15 14l-6 6"/>',
+    'file-check': '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 14l2 2 4-4"/>'
   };
   function icon(name, extraClass) {
     return `<svg class="${extraClass || ''}" viewBox="0 0 24 24">${ICONS[name] || ''}</svg>`;
@@ -503,7 +507,8 @@ console.log("marchent.js v15 loaded");
     const cb = (ed.combo && typeof ed.combo === 'object') ? ed.combo : {};
     const combo = [0, 1].map(i => { const it = (Array.isArray(cb.items) && cb.items[i]) || {}; return { type: it.type || '', category: it.category || '', x: { ...((it.x && typeof it.x === 'object') ? it.x : {}) } }; });
     return {
-      id: r.id, type, status, active, isCombo: !!cb.enabled, combo,
+      id: r.id, type, status, active, isCombo: !!cb.enabled,
+      adminVisibilityReason: r.admin_visibility_reason || '', adminVisibilityUpdatedAt: r.admin_visibility_updated_at || '', combo,
       name: r.product_name || r.name || '', generic: r.generic_name || '', brand: r.brand_name || r.manufacturer || '',
       manufacturer: r.manufacturer || r.brand_name || '',
       category: r.category || '', subCategory: r.sub_category || '', description: r.description || '',
@@ -668,11 +673,14 @@ console.log("marchent.js v15 loaded");
 
   function normalizeKyc(r) {
     const raw = String(r.kyc_status || '').toLowerCase();
-    let status = 'not_started';
-    if (raw === 'rejected') status = 'rejected';
-    else if (['pending', 'pending_review', 'submitted', 'under_review'].includes(raw)) status = 'pending_review';
-    else if (raw === 'verified' || raw === 'approved') status = 'verified';
-    else if (raw === 'in_progress') status = 'in_progress';
+    const reviewStatus = String(r.kyc_admin_review_status || '').toLowerCase();
+    let status = reviewStatus === 'correction_requested' ? 'correction_required' : 'not_started';
+    if (reviewStatus !== 'correction_requested') {
+      if (raw === 'rejected') status = 'rejected';
+      else if (['pending', 'pending_review', 'submitted', 'under_review'].includes(raw)) status = 'pending_review';
+      else if (raw === 'verified' || raw === 'approved') status = 'verified';
+      else if (raw === 'in_progress') status = 'in_progress';
+    }
     const cat = catInfo(r.business_category || '');
     const missing = !r.signature_url || String(r.signature_status || 'not_submitted').toLowerCase() !== 'verified' ||
       !r.phone || !r.business_proof_img || !r.id_proof_number || !r.id_proof_img || !r.bank_no || !r.ifsc_code || !r.bank_image ||
@@ -681,10 +689,10 @@ console.log("marchent.js v15 loaded");
       (cat.pharmacist && (!r.pharmacist_name || !r.pharmacist_reg_no || !r.pharmacist_img)) ||
       (requiresPharmacyAgreement(r.business_category) && (!r.proprietor_pan || !r.proprietor_pan_img || !r.agreement_accepted_at)) ||
       (cat.fssai && (!r.fssai_no || !r.fssai_img));
-    if (status !== 'rejected' && missing) {
+    if (status !== 'rejected' && status !== 'correction_required' && missing) {
       status = (['verified','approved','pending_review','pending','submitted','under_review'].includes(raw) ||
         String(r.license_status || '').toLowerCase() === 'verified') ? 'pending_review' : 'in_progress';
-    } else if (status !== 'rejected' && status !== 'pending_review' &&
+    } else if (status !== 'rejected' && status !== 'pending_review' && status !== 'correction_required' &&
       String(r.license_status || '').toLowerCase() === 'verified') status = 'verified';
     return status;
   }
@@ -724,7 +732,7 @@ console.log("marchent.js v15 loaded");
       identity: { idType: r.id_proof_type || 'Aadhaar', idNumber: r.id_proof_number || '', doc: r.id_proof_img || '', status: normalizeKyc(r) },
       bank: { accountHolder: r.bank_account_holder || r.owner_name || '', accountNumber: r.bank_no || '', ifsc: r.ifsc_code || '', upi: r.upi_id || '', doc: r.bank_image || '', status: r.bank_status || 'unverified' },
       codEnabled: r.cod_available !== false,
-      kyc: { status: normalizeKyc(r), submittedOn: r.kyc_submitted_at, verifiedOn: verifiedOn || null, rejectionReason: r.kyc_rejection_reason || '' }
+      kyc: { status: normalizeKyc(r), submittedOn: r.kyc_submitted_at, verifiedOn: verifiedOn || r.kyc_approved_at || null, rejectionReason: r.kyc_rejection_reason || '', correctionReason: r.kyc_correction_reason || '', adminAcceptedAt: r.kyc_admin_accepted_at || null, reviewStartedAt: r.kyc_review_started_at || null, approvedAt: r.kyc_approved_at || null, adminReviewStatus: r.kyc_admin_review_status || 'not_started', events: [] }
     };
   }
 
@@ -948,6 +956,11 @@ console.log("marchent.js v15 loaded");
       }
       const merchant = rowToMerchant(Object.assign({}, r, { phone: r.phone || profilePhone }), verifiedOn, s && s.session ? s.session.user.email : '');
       try {
+        const { data: events, error: eventsError } = await sb.from('merchant_kyc_status_events').select('event_type,event_note,created_at').eq('merchant_id', r.id).order('created_at', { ascending: true }).limit(50);
+        if (eventsError) throw eventsError;
+        merchant.kyc.events = events || [];
+      } catch (eventsError) { console.warn('KYC timeline could not be loaded', eventsError); }
+      try {
         const { data: wh, error: whError } = await sb.from('merchant_warehouses')
           .select('warehouse_name,address,city,district,state,pincode,latitude,longitude,proof_url,status,nimbus_sync_status,nimbus_warehouse_id,nimbus_sync_error,nimbus_synced_at')
           .eq('merchant_id', r.id).order('created_at', { ascending: false }).limit(1);
@@ -1091,7 +1104,7 @@ console.log("marchent.js v15 loaded");
         id_proof_type: d.identity.idType, id_proof_number: d.identity.idNumber, id_proof_img: docs.identity || d.identity.doc || '',
         bank_no: d.bank.accountNumber, ifsc_code: String(d.bank.ifsc || '').toUpperCase(), upi_id: d.bank.upi || '', bank_image: docs.bank || d.bank.doc || '',
         bank_account_holder: d.ownerName, signature_url: signatureUrl, signature_status: 'pending_review',
-        kyc_status: 'pending_review', kyc_submitted_at: new Date().toISOString(), kyc_rejection_reason: ''
+        kyc_status: 'pending_review', kyc_submitted_at: new Date().toISOString(), kyc_last_resubmitted_at: cur.kyc_submitted_at ? new Date().toISOString() : null, kyc_admin_review_status: 'submitted', kyc_admin_accepted_at: null, kyc_review_started_at: null, kyc_approved_at: null, kyc_correction_reason: '', kyc_rejection_reason: ''
       };
       if (gps.length === 2 && gps.every(Number.isFinite)) { patch.latitude = gps[0]; patch.longitude = gps[1]; }
       if (String(cur.license_status || '').toLowerCase() !== 'verified') patch.license_status = 'pending';
@@ -1114,6 +1127,7 @@ console.log("marchent.js v15 loaded");
       if (String(cur.bank_status || '').toLowerCase() !== 'verified') patch.bank_status = 'pending';
       const { error } = await sb.from('merchants').update(patch).eq('id', mid);
       if (error) throw error;
+      await sb.from('merchant_kyc_status_events').insert({merchant_id:mid,event_type:cur.kyc_submitted_at?'resubmitted':'submitted',event_note:'Merchant submitted KYC documents'});
       // keep the admin review queue (merchant_kyc) in step
       try {
         // admin queue row: the Drug Licence when the category needs one, otherwise the main business document
@@ -2226,13 +2240,15 @@ console.log("marchent.js v15 loaded");
       </div>`).join('');
     const os = week ? week.orderStatus : null;
 
-    const warehouseVerified = String(m?.warehouse?.status || '').toLowerCase() === 'verified';
+    const warehouseVerified = isWarehouseVerified(m?.warehouse);
     const warehouseBanner = warehouseVerified ? '' : `
       <div class="card alert-card-danger">
         <b>⚠ Warehouse verification required</b>
-        <p class="cell-muted" style="font-size:13px;margin:5px 0 10px">Please verify your warehouse location. Confirm your saved warehouse address by OTP to enable dispatch. No separate Admin approval is needed after successful NimbusPost OTP verification.</p>
+        <p class="cell-muted" style="font-size:13px;margin:5px 0 10px">Your warehouse is not verified yet. Complete the warehouse address OTP verification so dispatch can be enabled. ${m?.warehouse?.nimbusSyncError ? `<br><b>Latest update:</b> ${esc(m.warehouse.nimbusSyncError)}` : 'Open the verification step and follow the OTP instructions. No separate Admin approval is needed after successful NimbusPost OTP verification.'}</p>
         <button class="btn btn-primary btn-sm" data-warehouse-verify>Verify warehouse location</button>
       </div>`;
+    const hiddenProducts = products.filter(p => !!p.adminVisibilityReason).slice(0,4);
+    const hiddenProductsBanner = hiddenProducts.length ? `<div class="card alert-card-warn"><b>Product visibility update</b><p class="cell-muted" style="font-size:13px;margin:5px 0 8px">Some products are currently hidden or paused. Check the Admin note shown beside each affected product in Inventory for the actual reason and next step.</p><button class="btn btn-outline btn-sm" data-route="inventory">View affected products</button></div>` : '';
     const notVerifiedBanner = (m && m.kyc.status !== 'verified') ? `
     <div class="card alert-card-warn">
       <b>Your products are hidden from customers</b>
@@ -2796,7 +2812,7 @@ console.log("marchent.js v15 loaded");
 
     const rows = list.map(p => `
       <tr>
-        <td class="cell-strong"><div class="prod-cell">${productThumb(p, 'prod-thumb')}<div>${esc(p.name)}<div class="cell-muted" style="font-size:12px">${esc(p.generic || p.brand || '')}</div></div></div></td>
+        <td class="cell-strong"><div class="prod-cell">${productThumb(p, 'prod-thumb')}<div>${esc(p.name)}<div class="cell-muted" style="font-size:12px">${esc(p.generic || p.brand || '')}</div>${p.adminVisibilityReason ? `<div class="rejection-note" style="margin-top:6px;font-size:12px"><b>Admin note:</b> ${esc(p.adminVisibilityReason)}</div>` : ''}</div></div></td>
         <td class="cell-muted">${esc(p.category)}</td>
         <td class="cell-mono">♥ ${likesOf(p)}</td>
         <td class="cell-mono">${money(p.price)}${p.discount ? ` <span class="cell-muted">(-${p.discount}%)</span>` : ''}</td>
@@ -2810,7 +2826,7 @@ console.log("marchent.js v15 loaded");
         ${productThumb(p, 'item-card-thumb')}
         <div class="item-card-body">
           <div class="item-card-title">${esc(p.name)}</div>
-          <div class="item-card-sub">${esc(p.category)} · ${money(p.price)} · ♥ ${likesOf(p)}</div>
+          <div class="item-card-sub">${esc(p.category)} · ${money(p.price)} · ♥ ${likesOf(p)}</div>${p.adminVisibilityReason ? `<div class="rejection-note" style="margin-top:6px;font-size:12px"><b>Admin note:</b> ${esc(p.adminVisibilityReason)}</div>` : ''}
           <div class="item-card-meta">${stockPill(p)}${productStatusPill(p)}</div>
           <div class="row-actions" style="margin-top:10px;flex-wrap:wrap">${pauseBtn(p)}<button class="btn btn-ghost btn-sm" data-edit-product="${p.id}" title="Edit">${icon('edit')}<span>Edit</span></button><button class="btn btn-ghost btn-sm" data-delete-product="${p.id}" title="Delete">${icon('trash')}<span>Delete</span></button></div>
         </div>
@@ -5281,8 +5297,12 @@ console.log("marchent.js v15 loaded");
     document.getElementById('nimbusWhBtn')?.addEventListener('click', openNimbusWarehouseSheet);
   };
 
+  function isWarehouseVerified(w) {
+    return !!w && String(w.status||'').toLowerCase()==='verified' && ['verified','synced','success'].includes(String(w.nimbusStatus||'').toLowerCase()) && !!String(w.nimbusWarehouseId||'').trim();
+  }
   const KYC_STATUS_META = {
     not_started: { dot: '🔴', label: 'Verification Required' },
+    correction_required: { dot: '🟠', label: 'Correction Required' },
     in_progress: { dot: '🟠', label: 'Verification In Progress' },
     pending_review: { dot: '🟠', label: 'Verification Pending' },
     verified: { dot: '🟢', label: 'Verified Merchant' },
@@ -5299,7 +5319,9 @@ console.log("marchent.js v15 loaded");
     const locked = m.kyc.status !== 'verified';
 
     let kycCard = '';
-    if (m.kyc.status === 'pending_review') {
+    if (m.kyc.status === 'correction_required') {
+      kycCard = `<div class="card kyc-card" style="border-left:4px solid var(--red-500);padding:18px;border-radius:16px"><div class="kyc-progress-head"><h3>KYC correction required</h3><span class="kyc-progress-pct">${pct}%</span></div><div class="rejection-note" style="margin:12px 0"><strong>Admin correction note:</strong> ${esc(m.kyc.correctionReason || 'Please review the highlighted information and resubmit.')}</div><button class="btn btn-primary" data-route="kyc-wizard">${icon('file-check')} Fix &amp; resubmit documents</button></div>`;
+    } else if (m.kyc.status === 'pending_review') {
       kycCard = `<div class="card kyc-card">
         <div class="kyc-progress-head"><h3>KYC Verification</h3><span class="kyc-progress-pct">${pct}%</span></div>
         <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
@@ -5330,6 +5352,15 @@ console.log("marchent.js v15 loaded");
         <span class="profile-row-chevron">${icon('chevronR')}</span>
       </div>`).join('');
     const unread = badgeCount('notif');
+    const timelineSteps = [
+      { label:'Application submitted', at:m.kyc.submittedOn, note:'Your KYC documents were received.' },
+      { label:'Application acknowledged by Admin', at:m.kyc.adminAcceptedAt, note:'Admin accepted the application for processing.' },
+      { label:'Document verification started', at:m.kyc.reviewStartedAt, note:'Your submitted documents are under verification.' },
+      { label:'KYC approved', at:m.kyc.approvedAt, note:'Final verification completed.' }
+    ];
+    const eventLabels = {submitted:'Application submitted',resubmitted:'Corrected documents resubmitted',admin_accepted:'Application accepted by Admin',review_started:'Document verification started',correction_requested:'Admin requested a correction',approved:'KYC approved',rejected:'KYC rejected'};
+    const eventHistoryHtml = (m.kyc.events || []).length ? `<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px"><b style="font-size:13px">Activity history</b>${m.kyc.events.map(ev=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)"><span style="width:8px;height:8px;border-radius:50%;background:${ev.event_type==='approved'?'#16a36a':ev.event_type==='rejected'?'#dc3545':'#64748b'};margin-top:6px;flex:0 0 8px"></span><div style="min-width:0"><b style="font-size:12px">${esc(eventLabels[ev.event_type] || ev.event_type)}</b><div style="font-size:11px;color:var(--ink-500)">${esc(fmtDateTime(ev.created_at))}</div>${ev.event_note?`<div style="font-size:12px;margin-top:2px;white-space:pre-wrap">${esc(ev.event_note)}</div>`:''}</div></div>`).join('')}</div>` : '';
+    const timelineHtml = `<div class="card" style="padding:18px;border-radius:18px;margin:14px 0;background:var(--surface,#fff);border:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">KYC verification timeline</h3><span class="pill ${m.kyc.status==='verified'?'pill-green':m.kyc.status==='correction_required'?'pill-red':'pill-amber'}">${esc(meta.label)}</span></div><div style="margin-top:16px;display:grid;gap:0">${timelineSteps.map((step,i)=>{const done=!!step.at;return `<div style="display:grid;grid-template-columns:22px 1fr;gap:10px;min-height:58px"><div style="display:flex;flex-direction:column;align-items:center"><span style="width:12px;height:12px;border-radius:50%;background:${done?'#16a36a':'var(--line,#d7dce2)'};border:2px solid ${done?'#16a36a':'#aab2bd'};display:block"></span>${i<timelineSteps.length-1?`<span style="width:2px;flex:1;min-height:36px;background:${done&&timelineSteps[i+1].at?'#16a36a':'var(--line,#d7dce2)'}"></span>`:''}</div><div style="padding-bottom:14px"><b style="font-size:13px">${step.label}</b><div style="font-size:12px;color:var(--ink-500);margin-top:3px">${done?esc(fmtDateTime(step.at)): 'Waiting for Admin action'}</div><div style="font-size:11.5px;color:var(--ink-500)">${step.note}</div></div></div>`}).join('')}</div>${m.kyc.correctionReason?`<div class="rejection-note"><b>Correction reason:</b> ${esc(m.kyc.correctionReason)}</div>`:''}${eventHistoryHtml}<div style="font-size:11px;color:var(--ink-500);margin-top:6px">Timeline timestamps are recorded from actual Admin actions. No automatic approval or simulated progress.</div></div>`;
 
     return `
     <div class="page-head"><h1>Profile</h1></div>
@@ -5345,6 +5376,7 @@ console.log("marchent.js v15 loaded");
     </div>
 
     ${kycCard}
+    ${timelineHtml}
 
     <div class="nav-section-label">ACCOUNT</div>
     <div class="profile-list">
@@ -5356,8 +5388,8 @@ console.log("marchent.js v15 loaded");
 
     <div class="nav-section-label">BUSINESS</div>
     <div class="profile-list">${businessRows}
-      <div class="profile-row card" data-profile-action="warehouse">${icon('store')}<span class="profile-row-label"><b>Warehouse Name</b><small style="display:block;color:var(--ink-500);font-size:11.5px;margin-top:2px">${esc(m.warehouse?.warehouseName || (m.kyc.status === 'verified' ? 'Tap to configure warehouse' : 'Add from KYC warehouse'))}</small></span><span class="cell-muted" style="font-size:12px">${String(m.warehouse?.status || 'pending').toLowerCase() === 'verified' ? 'Verified ✓' : 'Verify now'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
-      <div class="profile-row card" data-profile-action="hours">${icon('clock')}<span class="profile-row-label">Opening / Closing Hours</span><span class="cell-muted" style="font-size:12.5px">${esc(String(m.openingTime || '09:00').slice(0,5))} – ${esc(String(m.closingTime || '21:00').slice(0,5))}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
+      <div class="profile-row card" data-profile-action="warehouse"><div class="profile-row-icon">${icon('store')}</div><span class="profile-row-label"><b>Warehouse &amp; Pickup</b><small style="display:block;color:var(--ink-500);font-size:11.5px;margin-top:2px">${esc(m.warehouse?.warehouseName || 'No warehouse added')}</small></span><span class="cell-muted" style="font-size:12px">${isWarehouseVerified(m.warehouse) ? 'Verified ✓' : 'Verification required'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
+      <div class="profile-row card" data-profile-action="hours"><div class="profile-row-icon">${icon('clock')}</div><span class="profile-row-label">Opening / Closing Hours</span><span class="cell-muted" style="font-size:12.5px">${esc(String(m.openingTime || '09:00').slice(0,5))} – ${esc(String(m.closingTime || '21:00').slice(0,5))}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
     </div>
 
     <div class="nav-section-label">SUPPORT</div>
@@ -5444,7 +5476,7 @@ console.log("marchent.js v15 loaded");
     const html = days.map((day,i) => {
       const v = existing[keys[i]] || {};
       const closed = v.closed === true || v.is_closed === true;
-      return `<div class="card" style="padding:12px;margin:8px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><b>${day}</b><label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" name="${keys[i]}_closed"${closed?' checked':''}> Holiday</label></div><div class="form-row two" style="margin-top:8px"><label class="field"><span>Opening</span><input type="time" name="${keys[i]}_open" value="${esc(String(v.open || v.opening_time || legacyOpen).slice(0,5))}"${closed?' disabled':''}></label><label class="field"><span>Closing</span><input type="time" name="${keys[i]}_close" value="${esc(String(v.close || v.closing_time || legacyClose).slice(0,5))}"${closed?' disabled':''}></label></div></div>`;
+      return `<div class="card" style="padding:14px;margin:9px 0;border-radius:14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><b>${day}</b><label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" name="${keys[i]}_closed"${closed?' checked':''}> ${icon('calendar-x')} Holiday / Closed</label></div><div class="form-row two" style="margin-top:8px"><label class="field"><span>${icon('sunrise')} Opening time</span><input type="time" name="${keys[i]}_open" value="${esc(String(v.open || v.opening_time || legacyOpen).slice(0,5))}"${closed?' disabled':''}></label><label class="field"><span>${icon('sunset')} Closing time</span><input type="time" name="${keys[i]}_close" value="${esc(String(v.close || v.closing_time || legacyClose).slice(0,5))}"${closed?' disabled':''}></label></div></div>`;
     }).join('');
     openSheet('Opening / Closing Hours', `<form id="shopHoursForm"><p class="cell-muted" style="font-size:12.5px">Set opening and closing times for each day. Select Holiday for weekly closed days.</p>${html}<div class="modal-actions"><button type="button" class="btn btn-ghost" data-sheet-close>Cancel</button><button class="btn btn-primary" type="submit">Save Hours</button></div></form>`, {
       onOpen: (sh) => {
@@ -5644,6 +5676,7 @@ console.log("marchent.js v15 loaded");
       return PAGES.profile();
     }
     if (m.kyc.status === 'pending_review') return emptyBlock('lock', 'Under review', 'Your details are locked while our team reviews them.', `<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>`);
+    // A correction request unlocks the existing KYC wizard so the merchant can replace the required documents and resubmit.
     ensureWizardDraft(m);
     return renderWizardShell();
   };

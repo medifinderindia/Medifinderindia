@@ -2,8 +2,8 @@ const SB = process.env.SUPABASE_URL || 'https://rnpbglinkpsikeszcjcl.supabase.co
 const KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_Ogc4JOrhQXAl9zRTDU0y3g_oGnitfuZ';
 const SITE = 'https://www.medifinderindia.com';
 const COLS = 'id,product_name,name,brand_name,generic_name,category,sub_category,pack_size,manufacturer,mrp,selling_price,unit_price,stock_qty,description,image_url,image_url_2,image_url_3,image_url_4,is_rx,updated_at';
-const STATIC_LASTMOD = '2026-12-11'; // canonical sitemap metadata updated
-const STATIC_PAGES = [['/home.html', '1.0', 'weekly'], ['/products', '0.9', 'daily'], ['/about', '0.8', 'monthly'], ['/grievance', '0.5', 'monthly'], ['/contact', '0.7', 'monthly'], ['/faq', '0.7', 'monthly'], ['/terms', '0.5', 'monthly'], ['/privacy', '0.5', 'monthly'], ['/refund', '0.5', 'monthly']];
+const STATIC_LASTMOD = '2026-12-23'; // canonical sitemap metadata updated
+const STATIC_PAGES = [['/home.html', '1.0', 'weekly'], ['/login', '0.8', 'monthly'], ['/signup', '0.8', 'monthly'], ['/products', '0.9', 'daily'], ['/about', '0.8', 'monthly'], ['/grievance', '0.5', 'monthly'], ['/contact', '0.7', 'monthly'], ['/faq', '0.7', 'monthly'], ['/terms', '0.5', 'monthly'], ['/privacy', '0.5', 'monthly'], ['/refund', '0.5', 'monthly'], ['/info.html', '0.6', 'monthly']];
 
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slug = s => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70);
@@ -123,13 +123,13 @@ document.addEventListener('mouseover',function(e){var a=e.target.closest&&e.targ
 document.addEventListener('touchstart',function(e){var a=e.target.closest&&e.target.closest('a[href]');var p=a&&ok(a.getAttribute('href'));if(p)get(p)},{passive:true});
 addEventListener('popstate',function(){var p=ok(location.href);if(p)go(p,false);else location.reload()})})();</script>`;
 
-function layout({ title, desc, path, body, ld = [], robots = 'index, follow, max-image-preview:large', image }) {
-  const url = SITE + path, full = title + ' | MediFinder India', img = image || SITE + '/og-image.png';
+function layout({ title, desc, path, body, ld = [], robots = 'index, follow, max-image-preview:large', image, imageAlt }) {
+  const url = SITE + path, full = trunc(title, 40) + ' | MediFinder India', img = image || SITE + '/og-image.png';
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${esc(full)}</title>
 <meta name="description" content="${esc(desc)}"><meta name="robots" content="${robots}"><link rel="canonical" href="${url}">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.json">
-<meta property="og:type" content="website"><meta property="og:site_name" content="MediFinder India"><meta property="og:locale" content="en_IN"><meta property="og:url" content="${url}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(img)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="MediFinder India"><meta property="og:locale" content="en_IN"><meta property="og:url" content="${url}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:alt" content="${esc(imageAlt || title)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(img)}"><meta name="twitter:image:alt" content="${esc(imageAlt || title)}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#e02020">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 ${ld.map(o => '<script type="application/ld+json" data-ld="1">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>').join('\n')}
@@ -150,6 +150,15 @@ const crumbLd = items => ({ '@context': 'https://schema.org', '@type': 'Breadcru
 const cats = list => { const m = {}; list.forEach(x => { if (x.category) { const s = slug(x.category); (m[s] = m[s] || { name: x.category, slug: s, n: 0 }).n++; } }); return Object.values(m).sort((a, b) => b.n - a.n); };
 const chips = (cs, cur) => `<div class="chips"><a href="/products" class="${cur ? '' : 'on'}">All</a>${cs.map(c => `<a href="/category/${c.slug}" class="${cur === c.slug ? 'on' : ''}">${esc(c.name)} (${c.n})</a>`).join('')}</div>`;
 
+const CATEGORY_COPY = {
+  'diapers': 'Compare baby diaper listings by size, pack count, fit and the manufacturer details shown on the package. Check the size guidance and product label before choosing a pack. Availability, seller fulfilment and delivery estimates can vary by location and are confirmed at checkout. MediFinder India displays products from participating sellers; review the listing details and contact the seller or support team if you need help with an order.',
+  'detergent-and-laundry': 'Browse laundry and cleaning essentials by product type, brand and pack size. Compare the quantity and product information shown in each listing, and follow the manufacturer instructions printed on the package. Availability, seller fulfilment, delivery areas and charges can change and are confirmed at checkout. MediFinder India helps customers discover products offered by participating sellers and partner pharmacies.',
+  'household-items': 'Explore everyday household products from participating sellers. Use each listing to compare the product name, brand, pack size, description and current displayed price. Check the package label and usage directions before purchase. Product availability and delivery options depend on seller stock and your delivery location; final details are confirmed at checkout. Contact support if a listing needs clarification.',
+  'syrup': 'Review each syrup listing for its product name, strength or formulation where provided, pack size, manufacturer and label information. Medicines should be used only as directed by a registered medical practitioner or pharmacist. Do not choose or change a medicine based only on an online description. Prescription requirements and supply are checked by the licensed partner pharmacy; stock and delivery are confirmed at checkout.',
+  'tablet': 'Compare tablet listings using the product name, strength, pack size and manufacturer information shown on the page. Use medicines only on the advice of a qualified healthcare professional and follow the approved label or prescription. Prescription products are subject to verification by the licensed partner pharmacy. Product availability, seller fulfilment and delivery estimates are confirmed at checkout.',
+  'tissue-and-paper': 'Browse tissue and paper essentials by brand, product type and pack information. Compare the quantity and details supplied in each listing before ordering. Products are offered by participating sellers, so availability, fulfilment and delivery options may vary by location. The final stock status, price and delivery charges are confirmed during checkout.'
+};
+
 function listPage(list, cs, cur) {
   const c = cur && cs.find(x => x.slug === cur);
   if (cur && !c) return null;
@@ -157,13 +166,13 @@ function listPage(list, cs, cur) {
   const title = c ? c.name : 'Medicines, Health & Household Products';
   const path = c ? '/category/' + cur : '/products';
   const h1 = c ? c.name : 'Products';
-  const desc = c ? `Buy ${c.name} products online in West Bengal from licensed partner pharmacies on MediFinder India. ${items.length} products available.` : 'Browse medicines, health and household products from licensed partner pharmacies on MediFinder India. Search. Connect. Care.';
+  const desc = c ? `Browse ${c.name} products on MediFinder India. Compare product details, pack information and availability from participating sellers in West Bengal.` : 'Browse medicines, health and household products from licensed partner pharmacies on MediFinder India. Search. Connect. Care.';
   const ld = [crumbLd(c ? [['Home', '/'], ['Products', '/products'], [c.name, path]] : [['Home', '/'], ['Products', '/products']]),
-  { '@context': 'https://schema.org', '@type': 'CollectionPage', name: h1, url: SITE + path, hasPart: undefined, mainEntity: { '@type': 'ItemList', itemListElement: items.slice(0, 50).map((m, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + urlOf(m), name: nameOf(m) })) } }];
-  const body = `<div class="crumbs"><a href="/">Home</a> › <a href="/products">Products</a>${c ? ' › ' + esc(c.name) : ''}</div><h1>${esc(h1)}</h1><p class="sub">${items.length} product${items.length === 1 ? '' : 's'} from licensed partner pharmacies. Order in the MediFinder India app.</p>${chips(cs, cur)}${items.length ? `<div class="grid">${items.map(card).join('')}</div>` : '<div class="empty">No products listed yet. Please check back soon.</div>'}`;
+  { '@context': 'https://schema.org', '@type': 'CollectionPage', name: h1, url: SITE + path, mainEntity: { '@type': 'ItemList', itemListElement: items.slice(0, 50).map((m, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + urlOf(m), name: nameOf(m) })) } }];
+  const intro = c ? (CATEGORY_COPY[cur] || `Browse ${c.name} products from participating sellers. Review each product listing and package details before ordering. Availability and delivery are confirmed at checkout.`) : 'Browse medicines, personal care and household essentials offered by participating sellers and licensed partner pharmacies on MediFinder India. Compare the product information, pack sizes and displayed prices on each listing. Delivery availability, seller fulfilment and final charges depend on your delivery PIN code and are confirmed at checkout. For medicine-related decisions, follow a qualified healthcare professional’s advice and the product label; online listings are not a substitute for medical consultation.';
+  const body = `<div class="crumbs"><a href="/home.html">Home</a> › <a href="/products">Products</a>${c ? ' › ' + esc(c.name) : ''}</div><h1>${esc(h1)}</h1><p class="sub">${items.length} product${items.length === 1 ? '' : 's'} from licensed partner pharmacies and participating sellers. Order in the MediFinder India app.</p><section class="category-intro"><p>${esc(intro)}</p>${c ? '<p>Browse the available listings below for product-specific information. MediFinder India does not replace professional medical advice; for medicine-related questions, speak with a qualified healthcare professional.</p>' : ''}</section>${chips(cs, cur)}${items.length ? `<div class="grid">${items.map(card).join('')}</div>` : '<div class="empty">No products listed yet. Please check back soon.</div>'}`;
   return layout({ title, desc, path, body, ld, image: items[0] && items[0].image_url });
 }
-
 async function reviewSummary(id) {
   try {
     const rows = await q('product_reviews?select=id,rating,review_text,user_name,created_at&medicine_id=eq.' + encodeURIComponent(id) + '&reported=eq.false&order=created_at.desc&limit=100');
@@ -217,7 +226,7 @@ function productPage(m, list, reviews = { count: 0, average: null, items: [] }) 
 ${reviews.count ? '<section class="pd-detail-sections"><details open><summary>Customer reviews (' + reviews.count + ') — ' + reviews.average.toFixed(1) + '/5</summary>' + (reviews.items.length ? reviews.items.map(r => '<p><strong>' + esc(r.user_name || 'Customer') + ' · ' + Number(r.rating).toFixed(1) + '/5</strong>' + (r.created_at ? ' · ' + esc(new Date(r.created_at).toLocaleDateString('en-IN')) : '') + '<br>' + esc(r.review_text) + '</p>').join('') : '<p>Customer ratings are available; written reviews have not been submitted yet.</p>') + '</details></section>' : ''}
 ${inStock ? '<div class="pd-mobile-sticky"><a class="pd-action secondary" href="' + addUrl + '">＋ Add to cart</a><a class="pd-action primary" href="' + buyUrl + '">⚡ Buy now</a></div>' : ''}`;
   const more = list.filter(x => x.id !== m.id && x.category === m.category).slice(0, 8);
-  return layout({ title: name + (m.pack_size ? ' ' + m.pack_size : ''), desc, path, ld, image: imagesOf(m)[0], body: body + (more.length ? `<h2 style="margin:26px 0 12px">More in ${esc(m.category)}</h2><div class="grid">${more.map(card).join('')}</div>` : '') });
+  return layout({ title: name + (m.pack_size ? ' ' + m.pack_size : ''), desc, path, ld, image: imagesOf(m)[0], imageAlt: name + (m.brand_name ? ' by ' + m.brand_name : '') + (m.pack_size ? ', ' + m.pack_size : '') + ' product image', body: body + (more.length ? `<h2 style="margin:26px 0 12px">More in ${esc(m.category)}</h2><div class="grid">${more.map(card).join('')}</div>` : '') });
 }
 
 function notFound(res) {

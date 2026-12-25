@@ -1,6 +1,17 @@
 {
   "redirects": [
     {
+      "source": "/robots.txt",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "destination": "/merchant-robots.txt",
+      "permanent": true
+    },
+    {
       "source": "/",
       "has": [
         {
@@ -69,6 +80,14 @@
   ],
   "rewrites": [
     {
+      "source": "/signup",
+      "destination": "/signup.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/auth.html?panel=login"
+    },
+    {
       "source": "/dashboard",
       "has": [
         {
@@ -134,6 +153,78 @@
     }
   ],
   "headers": [
+    {
+      "source": "/merchant-auth.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/marchent.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/dashboard",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.medifinderindia.com"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/chembar-portal.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/home.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "product"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/home.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "action"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

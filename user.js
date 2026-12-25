@@ -9671,7 +9671,34 @@ function setupAccountSupportSection() {
     const deleteBtn = document.getElementById('open-delete-account-btn');
     if (complaintBtn) complaintBtn.addEventListener('click', openComplaintCenterModal);
     if (deleteBtn) deleteBtn.addEventListener('click', openDeleteAccountModal);
+    renderAccountDeletionStatus();
     startComplaintRealtime();
+}
+
+async function renderAccountDeletionStatus() {
+    if (!supabase) return;
+    const {data:{user}} = await supabase.auth.getUser();
+    if (!user) return;
+    const {data,error} = await supabase.from('account_deletion_requests')
+      .select('id,requested_at,scheduled_for,reason,status')
+      .eq('user_id',user.id).eq('status','pending')
+      .order('requested_at',{ascending:false}).limit(1).maybeSingle();
+    if (error || !data) return;
+    if (document.getElementById('mf-account-deletion-status')) return;
+    const host = document.getElementById('open-delete-account-btn')?.parentElement || document.querySelector('.profile-menu-list');
+    if (!host) return;
+    const card = document.createElement('div');
+    card.id='mf-account-deletion-status';
+    card.style.cssText='margin:12px 0;padding:14px;border:1px solid #f1c5ca;border-radius:12px;background:#fff7f7;color:#333';
+    const due = new Date(data.scheduled_for);
+    card.innerHTML='<b style="color:#b42332">Account deletion scheduled</b><p style="font-size:12px;line-height:1.5;margin:7px 0">Your account is scheduled for deletion on '+due.toLocaleString() +'. You can cancel this request before the deadline.</p><button type="button" id="mf-cancel-account-deletion" style="width:100%;padding:11px;border:0;border-radius:9px;background:#12804a;color:#fff;font-weight:800">Cancel deletion request</button>';
+    host.prepend(card);
+    card.querySelector('#mf-cancel-account-deletion').addEventListener('click',async()=>{
+      const b=card.querySelector('button');b.disabled=true;b.textContent='Cancelling…';
+      const {data:ok,error:cancelError}=await supabase.rpc('cancel_my_account_deletion');
+      if(cancelError||!ok){b.disabled=false;b.textContent='Cancel deletion request';showToast(cancelError?.message||'The cancellation window may have expired. Please contact support.','error');return;}
+      card.remove();showToast('Your account deletion request has been cancelled.','success');
+    });
 }
 
 const COMPLAINT_CATEGORIES = ['Payment', 'Merchant', 'Delivery', 'Order', 'Wrong Product', 'Missing Product', 'Damaged Product', 'Prescription', 'Refund', 'Account', 'Not Working', 'Technical Problem', 'Other'];
@@ -9791,77 +9818,103 @@ async function renderComplaintHistory() {
     } catch (e) { /* silent — history is a nice-to-have, never blocks the form */ }
 }
 
-const DELETE_ACCOUNT_REASONS = ['Found a better app', 'Too many notifications', 'Privacy concerns', 'Not using it anymore', 'Poor delivery experience', 'Other'];
+const DELETE_ACCOUNT_REASONS = ['Privacy concerns', 'Not using Medifinder India anymore', 'Found a better service', 'Delivery or service experience', 'Too many notifications', 'Account or technical issue', 'Other'];
 
 function openDeleteAccountModal() {
     document.getElementById('delete-account-modal')?.remove();
     const modal = document.createElement('div');
     modal.id = 'delete-account-modal';
-    modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
-    modal.innerHTML = `
-        <div style="background:#fff;border-radius:16px;padding:24px;width:100%;max-width:380px;text-align:center;">
-            <i class="fa-solid fa-triangle-exclamation" style="font-size:2rem;color:#D6334A;margin-bottom:10px;"></i>
-            <h3 style="margin:0 0 10px;font-size:1rem;color:#2f3542;">Why do you want to delete your account?</h3>
-            <select id="da-reason" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;margin-bottom:16px;font-size:0.85rem;">
-                <option value="">Select a reason...</option>
-                ${DELETE_ACCOUNT_REASONS.map(r => `<option value="${r}">${r}</option>`).join('')}
-            </select>
-            <div style="display:flex;gap:10px;">
-                <button type="button" id="da-cancel" style="flex:1;padding:11px;border-radius:10px;border:1px solid #ddd;background:#fff;font-weight:600;cursor:pointer;">Cancel</button>
-                <button type="button" id="da-continue" style="flex:1;padding:11px;border-radius:10px;border:none;background:#D6334A;color:#fff;font-weight:700;cursor:pointer;">Delete</button>
-            </div>
-        </div>`;
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.64);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+    modal.innerHTML = \`
+      <div style="background:#fff;border-radius:18px;padding:22px;width:100%;max-width:420px;color:#20283a;max-height:90vh;overflow:auto">
+        <div style="font-size:25px;color:#d6334a">⚠</div>
+        <h3 style="margin:8px 0">Request permanent account deletion</h3>
+        <p style="font-size:13px;line-height:1.55;color:#667085">Your account will be scheduled for deletion after a 7-day grace period. You can sign in and cancel the request before the deadline.</p>
+        <label for="da-reason" style="display:block;font-size:13px;font-weight:700;margin:12px 0 6px">Reason for leaving *</label>
+        <select id="da-reason" style="width:100%;padding:11px;border:1px solid #d5dbe5;border-radius:10px;margin-bottom:9px">
+          <option value="">Select a reason</option>\${DELETE_ACCOUNT_REASONS.map(r => \`<option value="\${r}">\${r}</option>\`).join('')}
+        </select>
+        <textarea id="da-reason-detail" rows="3" maxlength="1000" placeholder="Please tell us more about the reason (required, at least 5 characters)." style="width:100%;box-sizing:border-box;padding:11px;border:1px solid #d5dbe5;border-radius:10px;resize:vertical"></textarea>
+        <p style="font-size:11px;line-height:1.5;color:#8a94a6">Some invoices, payment, tax, fraud-prevention or legally required records may need to be retained for the period required by law. Personal account documents and eligible files will be removed as part of the scheduled deletion.</p>
+        <div style="display:flex;gap:9px;margin-top:14px">
+          <button type="button" id="da-cancel" style="flex:1;padding:12px;border-radius:10px;border:1px solid #d5dbe5;background:#fff;font-weight:700">Keep account</button>
+          <button type="button" id="da-continue" style="flex:1;padding:12px;border:0;border-radius:10px;background:#d6334a;color:#fff;font-weight:800">Continue</button>
+        </div>
+      </div>\`;
     document.body.appendChild(modal);
     pushOverlayHistoryState('delete-account-modal');
     document.getElementById('da-cancel').onclick = () => closeModalWithHistory(modal);
     document.getElementById('da-continue').onclick = () => {
-        const reason = document.getElementById('da-reason')?.value || '';
-        if (!reason) { showToast("Please select a reason.", "error"); return; }
-        modal.remove();
-        openDeleteAccountConfirmModal(reason);
+      const reason = document.getElementById('da-reason')?.value || '';
+      const detail = document.getElementById('da-reason-detail')?.value.trim() || '';
+      if (!reason || detail.length < 5) { showToast('Select a reason and explain it in at least 5 characters.', 'error'); return; }
+      modal.remove();
+      openDeleteAccountConfirmModal(reason + ': ' + detail);
     };
 }
 
 function openDeleteAccountConfirmModal(reason) {
+    openDeleteAccountCountdown(reason, 1);
+}
+
+function openDeleteAccountCountdown(reason, stage) {
     document.getElementById('delete-account-confirm-modal')?.remove();
     const modal = document.createElement('div');
     modal.id = 'delete-account-confirm-modal';
-    modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
-    modal.innerHTML = `
-        <div style="background:#fff;border-radius:16px;padding:24px;width:100%;max-width:380px;text-align:center;">
-            <i class="fa-solid fa-triangle-exclamation" style="font-size:2rem;color:#D6334A;margin-bottom:10px;"></i>
-            <h3 style="margin:0 0 10px;font-size:1rem;color:#2f3542;">Are you sure you want to delete your account?</h3>
-            <p style="margin:0 0 18px;font-size:0.8rem;color:#747d8c;">After deletion, you will not be able to log in to this account. You will need to create a new account to use MediFinder India again.</p>
-            <div style="display:flex;gap:10px;">
-                <button type="button" id="da-no" style="flex:1;padding:11px;border-radius:10px;border:1px solid #ddd;background:#fff;font-weight:600;cursor:pointer;">No</button>
-                <button type="button" id="da-confirm" style="flex:1;padding:11px;border-radius:10px;border:none;background:#D6334A;color:#fff;font-weight:700;cursor:pointer;">Yes, Delete</button>
-            </div>
-        </div>`;
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.66);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+    const titles = ['Confirmation 1 of 3', 'Confirmation 2 of 3', 'Final confirmation 3 of 3'];
+    const descriptions = [
+      'You are choosing to schedule deletion of your Medifinder India account.',
+      'Your account access will be scheduled to end. You have 7 days to cancel after submitting the request.',
+      'This is the final confirmation. Type DELETE exactly to continue.'
+    ];
+    modal.innerHTML = \`
+      <div style="background:#fff;border-radius:18px;padding:24px;width:100%;max-width:390px;text-align:center;color:#20283a">
+        <div style="font-size:27px;color:#d6334a">⚠</div>
+        <h3 style="margin:8px 0">\${titles[stage-1]}</h3>
+        <p style="font-size:13px;line-height:1.55;color:#667085">\${descriptions[stage-1]}</p>
+        \${stage===3 ? '<label for="da-type-delete" style="display:block;text-align:left;font-size:12px;font-weight:700;margin:12px 0 6px">Type DELETE to confirm</label><input id="da-type-delete" autocomplete="off" placeholder="DELETE" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d5dbe5;border-radius:10px;text-align:center;font-weight:800;letter-spacing:2px">' : ''}
+        <div id="da-countdown" style="font-size:30px;font-weight:900;color:#d6334a;margin:16px 0">3</div>
+        <p style="font-size:11px;color:#8a94a6">Please read carefully. The continue button unlocks after 3 seconds.</p>
+        <div style="display:flex;gap:9px;margin-top:16px">
+          <button type="button" id="da-no" style="flex:1;padding:12px;border:1px solid #d5dbe5;border-radius:10px;background:#fff;font-weight:700">Cancel</button>
+          <button type="button" id="da-confirm" disabled style="flex:1;padding:12px;border:0;border-radius:10px;background:#e8a0a8;color:#fff;font-weight:800">Wait 3s…</button>
+        </div>
+      </div>\`;
     document.body.appendChild(modal);
     pushOverlayHistoryState('delete-account-confirm-modal');
-    document.getElementById('da-no').onclick = () => closeModalWithHistory(modal);
-    document.getElementById('da-confirm').onclick = () => confirmDeleteAccount(reason);
+    let remaining=3;
+    const count=modal.querySelector('#da-countdown'), btn=modal.querySelector('#da-confirm');
+    const tick=()=>{remaining--;if(count)count.textContent=String(Math.max(remaining,0));if(remaining<=0){btn.disabled=false;btn.style.background='#d6334a';btn.textContent=stage===3?'Submit deletion request':'Continue';}else setTimeout(tick,1000);};
+    const timer=setTimeout(tick,1000);
+    modal.querySelector('#da-no').onclick=()=>{clearTimeout(timer);closeModalWithHistory(modal);};
+    btn.onclick=()=>{
+      if(btn.disabled)return;
+      if(stage===3){
+        if((modal.querySelector('#da-type-delete')?.value||'').trim()!=='DELETE'){showToast('Type DELETE exactly to confirm.','error');return;}
+        clearTimeout(timer); confirmDeleteAccount(reason,btn);
+      } else {clearTimeout(timer);modal.remove();openDeleteAccountCountdown(reason,stage+1);}
+    };
 }
 
-async function confirmDeleteAccount(reason) {
-    const btn = document.getElementById('da-confirm');
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Deleting...'; }
-    if (!supabase) { showToast("Couldn't delete account right now. Please try again.", "error"); if (btn) { btn.disabled = false; btn.innerText = 'Yes, Delete'; } return; }
+async function confirmDeleteAccount(reason, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Submitting request…'; }
+    if (!supabase) { showToast("Account service is unavailable. Please try again.", "error"); if (btn) { btn.disabled = false; btn.textContent = 'Submit deletion request'; } return; }
     try {
-        const { error } = await supabase.rpc('delete_user_account', { deletion_reason: reason || '' });
+        const { data, error } = await supabase.rpc('delete_user_account', { deletion_reason: reason });
         if (error) throw error;
-        localStorage.clear();
-        showToast("Your account has been deleted.", "info");
-        window.location.href = 'home.html';
+        const due = data ? new Date(data) : new Date(Date.now() + 7*24*60*60*1000);
+        document.getElementById('delete-account-confirm-modal')?.remove();
+        showToast('Deletion request submitted. Your account is scheduled for deletion after 7 days. Sign in before the deadline to cancel.', 'success');
+        try { localStorage.removeItem('medi_last_phone'); } catch(e) {}
+        await supabase.auth.signOut();
+        window.location.href = 'home.html?account-deletion-requested=1&scheduled=' + encodeURIComponent(due.toISOString());
     } catch (e) {
-        // No secure deletion RPC exists yet on the backend — never fall back
-        // to a fake local-only deletion. See the final report's SQL note.
-        showToast("Account deletion isn't available yet — please contact support to delete your account.", "error");
-        if (btn) { btn.disabled = false; btn.innerText = 'Yes, Delete'; }
+        console.error('[Account deletion request]',e);
+        showToast(e?.message || "Couldn't submit your deletion request. Please try again.", "error");
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit deletion request'; }
     }
 }
-
-
 
 function openMyPrescriptionBox() {
     if (typeof window.navigateTo === 'function') window.navigateTo('prescriptions');
