@@ -1092,7 +1092,7 @@ console.log("marchent.js v15 loaded");
         id_proof_type: d.identity.idType, id_proof_number: d.identity.idNumber, id_proof_img: docs.identity || d.identity.doc || '',
         bank_no: d.bank.accountNumber, ifsc_code: String(d.bank.ifsc || '').toUpperCase(), upi_id: d.bank.upi || '', bank_image: docs.bank || d.bank.doc || '',
         bank_account_holder: d.ownerName, signature_url: signatureUrl, signature_status: 'pending_review',
-        kyc_status: 'pending_review', kyc_submitted_at: new Date().toISOString(), kyc_rejection_reason: ''
+        kyc_status: 'pending_review', kyc_submitted_at: new Date().toISOString(), kyc_last_resubmitted_at: cur.kyc_submitted_at ? new Date().toISOString() : null, kyc_admin_review_status: 'submitted', kyc_correction_reason: '', kyc_rejection_reason: ''
       };
       if (gps.length === 2 && gps.every(Number.isFinite)) { patch.latitude = gps[0]; patch.longitude = gps[1]; }
       if (String(cur.license_status || '').toLowerCase() !== 'verified') patch.license_status = 'pending';
@@ -1115,6 +1115,7 @@ console.log("marchent.js v15 loaded");
       if (String(cur.bank_status || '').toLowerCase() !== 'verified') patch.bank_status = 'pending';
       const { error } = await sb.from('merchants').update(patch).eq('id', mid);
       if (error) throw error;
+      await sb.from('merchant_kyc_status_events').insert({merchant_id:mid,event_type:cur.kyc_submitted_at?'resubmitted':'submitted',event_note:'Merchant submitted KYC documents'});
       // keep the admin review queue (merchant_kyc) in step
       try {
         // admin queue row: the Drug Licence when the category needs one, otherwise the main business document
