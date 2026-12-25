@@ -2234,7 +2234,7 @@ console.log("marchent.js v15 loaded");
         <p class="cell-muted" style="font-size:13px;margin:5px 0 10px">Your warehouse is not verified yet. Complete the warehouse address OTP verification so dispatch can be enabled. ${m?.warehouse?.nimbusSyncError ? `<br><b>Latest update:</b> ${esc(m.warehouse.nimbusSyncError)}` : 'Open the verification step and follow the OTP instructions. No separate Admin approval is needed after successful NimbusPost OTP verification.'}</p>
         <button class="btn btn-primary btn-sm" data-warehouse-verify>Verify warehouse location</button>
       </div>`;
-    const hiddenProducts = products.filter(p => p.adminVisibilityReason || (p.status === 'approved' && !p.active)).slice(0,4);
+    const hiddenProducts = products.filter(p => !!p.adminVisibilityReason).slice(0,4);
     const hiddenProductsBanner = hiddenProducts.length ? `<div class="card alert-card-warn"><b>Product visibility update</b><p class="cell-muted" style="font-size:13px;margin:5px 0 8px">Some products are currently hidden or paused. Check the Admin note shown beside each affected product in Inventory for the actual reason and next step.</p><button class="btn btn-outline btn-sm" data-route="inventory">View affected products</button></div>` : '';
     const notVerifiedBanner = (m && m.kyc.status !== 'verified') ? `
     <div class="card alert-card-warn">
