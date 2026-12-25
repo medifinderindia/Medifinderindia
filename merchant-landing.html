@@ -528,6 +528,34 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
 }
 .back-top:hover { background: var(--red); transform: translateY(-2px); }
 
+
+/* Pharmacy onboarding guide */
+.guide-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+.guide-card { background:#fff; border:1px solid var(--line); border-radius:var(--radius-lg); padding:24px; box-shadow:var(--shadow-card); }
+.guide-card h3 { font-size:18px; margin:12px 0 8px; }
+.guide-card p, .guide-card li { color:var(--muted); font-size:14px; line-height:1.65; }
+.guide-icon { width:46px; height:46px; border-radius:14px; display:grid; place-items:center; color:var(--red); background:rgba(225,6,0,.08); }
+.guide-card ul { padding-left:19px; margin-top:10px; }
+.guide-card li { margin:5px 0; }
+.steps-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; counter-reset:step; }
+.step-card { position:relative; padding:22px; border-radius:var(--radius-lg); background:#fff; border:1px solid var(--line); }
+.step-card:before { counter-increment:step; content:counter(step,decimal-leading-zero); display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:var(--red); color:#fff; font-weight:800; margin-bottom:14px; }
+.step-card h3 { font-size:16px; margin-bottom:7px; }
+.step-card p { color:var(--muted); font-size:13.5px; }
+.doc-note { margin-top:20px; padding:18px 20px; border-radius:16px; background:#FFF7ED; border:1px solid #FED7AA; color:#7C4312; font-size:13.5px; line-height:1.65; }
+.info-band { border-radius:var(--radius-xl); padding:30px; background:linear-gradient(135deg,#101A35,#243D75); color:#fff; }
+.info-band p { color:rgba(255,255,255,.78); margin-top:9px; max-width:80ch; }
+.info-band .guide-grid { margin-top:22px; }
+.info-band .guide-card { background:rgba(255,255,255,.09); border-color:rgba(255,255,255,.15); box-shadow:none; }
+.info-band .guide-card p, .info-band .guide-card li { color:rgba(255,255,255,.78); }
+.charge-table { width:100%; border-collapse:collapse; background:#fff; border-radius:16px; overflow:hidden; }
+.charge-table th,.charge-table td { padding:14px 16px; border-bottom:1px solid var(--line); text-align:left; font-size:14px; }
+.charge-table th { color:var(--ink); background:#F4F6FA; }
+.charge-table td { color:var(--muted); }
+.section-cta { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:28px; }
+@media (max-width:900px) { .guide-grid {grid-template-columns:repeat(2,1fr)} .steps-grid {grid-template-columns:repeat(2,1fr)} }
+@media (max-width:560px) { .guide-grid,.steps-grid {grid-template-columns:1fr} .info-band {padding:22px} .charge-table th,.charge-table td {padding:11px 10px;font-size:12.5px} }
+
 /* Responsive */
 @media (max-width: 1080px) {
   .nav-links { display: none; }
@@ -614,6 +642,9 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
     <nav class="nav-links" aria-label="Main Navigation">
       <a href="#home"><svg class="ico ico-sm"><use href="#i-home"/></svg>Home</a>
       <a href="#dashboard"><svg class="ico ico-sm"><use href="#i-dashboard"/></svg>Features</a>
+      <a href="#how-it-works">How to Join</a>
+      <a href="#documents">Documents</a>
+      <a href="#charges">Charges</a>
       <a href="#benefits"><svg class="ico ico-sm"><use href="#i-trending"/></svg>Benefits</a>
       <a href="#faq"><svg class="ico ico-sm"><use href="#i-help"/></svg>FAQ</a>
       <a href="#support"><svg class="ico ico-sm"><use href="#i-headset"/></svg>Support</a>
@@ -714,6 +745,115 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
     </div>
   </section>
 
+
+  <!-- Pharmacy partner eligibility -->
+  <section id="eligibility" class="section" style="background:#EEF2F9;">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Partner Eligibility</span>
+        <h2 style="margin-top:14px;">Who Can Register as a Pharmacy Partner?</h2>
+        <p>Medifinder India welcomes applications from eligible pharmacy businesses that can meet applicable drug-sale, pharmacist and local regulatory requirements.</p>
+      </div>
+      <div class="guide-grid">
+        <article class="guide-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-store"/></svg></div><h3>Retail Medical Stores</h3><p>Licensed retail pharmacies and medical stores with valid drug-sale permissions and the required registered pharmacist arrangements.</p></article>
+        <article class="guide-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-building"/></svg></div><h3>Business Entities</h3><p>Eligible proprietorships, partnerships, LLPs and registered companies. The applicant must be authorised to represent the business.</p></article>
+        <article class="guide-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-package"/></svg></div><h3>Other Licensed Sellers</h3><p>Wholesale or other pharmacy businesses may apply where the platform supports that business category and the relevant licence permits the activity.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Registration journey -->
+  <section id="how-it-works" class="section">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Simple Onboarding</span>
+        <h2 style="margin-top:14px;">How to Join Medifinder India</h2>
+        <p>Follow a clear application process. Your pharmacy becomes active only after the required checks and approval are complete.</p>
+      </div>
+      <div class="steps-grid">
+        <article class="step-card reveal"><h3>Create an Account</h3><p>Register with your contact details and verify the account using the available verification steps.</p></article>
+        <article class="step-card reveal"><h3>Complete Pharmacy Profile</h3><p>Add the legal business name, store address, contact information, business type and licence details.</p></article>
+        <article class="step-card reveal"><h3>Upload KYC Documents</h3><p>Submit clear, valid documents for the owner, pharmacy, pharmacist and bank account as applicable.</p></article>
+        <article class="step-card reveal"><h3>Review &amp; Approval</h3><p>Our team reviews the application. If anything needs correction, update the requested information before approval.</p></article>
+      </div>
+      <div class="section-cta"><a class="btn btn-primary" href="merchant-auth.html?panel=signup">Start Pharmacy Registration <svg class="ico ico-sm"><use href="#i-arrow-right"/></svg></a></div>
+    </div>
+  </section>
+
+  <!-- Required documents -->
+  <section id="documents" class="section dash-section">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">KYC Checklist</span>
+        <h2 style="margin-top:14px;">Documents to Keep Ready</h2>
+        <p>Prepare these documents before completing your pharmacy application. The exact checklist depends on your business structure, licence category and applicable state rules.</p>
+      </div>
+      <div class="guide-grid">
+        <article class="guide-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-file"/></svg></div><h3>Pharmacy &amp; Licence</h3><ul><li>Valid Retail Drug Licence (such as Form 20 / 21, as applicable)</li><li>Pharmacy / shop address proof</li><li>Trade licence or local registration, where applicable</li><li>Storefront and premises photographs, if requested</li></ul></article>
+        <article class="guide-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-user"/></svg></div><h3>Owner &amp; Pharmacist</h3><ul><li>Owner / authorised signatory PAN</li><li>Government photo ID and contact details</li><li>Registered Pharmacist certificate / registration details</li><li>Pharmacist qualification or engagement proof, where required</li></ul></article>
+        <article class="guide-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-wallet"/></svg></div><h3>Bank &amp; Business</h3><ul><li>Cancelled cheque or bank proof in the business / proprietor name</li><li>Business constitution proof, where applicable</li><li>GST certificate, if registered / applicable</li><li>Authorisation letter or board resolution, where applicable</li></ul></article>
+      </div>
+      <div class="doc-note"><strong>Important:</strong> Aadhaar is not the only acceptable identity document. Submit only the documents requested for your application. A GST certificate by itself does not authorise medicine sales. Drug licences and pharmacist requirements must remain valid and comply with applicable law. Do not upload originals by email or WhatsApp; use the secure registration flow.</div>
+    </div>
+  </section>
+
+  <!-- Orders and daily operations -->
+  <section id="orders" class="section">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">After Approval</span>
+        <h2 style="margin-top:14px;">Manage Pharmacy Orders in One Place</h2>
+        <p>Once approved, use the Merchant Portal to manage your eligible catalogue and the orders assigned to your store.</p>
+      </div>
+      <div class="guide-grid">
+        <article class="guide-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-package"/></svg></div><h3>Catalogue &amp; Stock</h3><p>Add eligible products with accurate names, strengths, pack sizes, prices and availability. Keep stock and expiry information up to date.</p></article>
+        <article class="guide-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-clipboard"/></svg></div><h3>Order &amp; Prescription Review</h3><p>Review order details and prescriptions where required. Confirm availability and fulfil only orders that meet applicable legal and platform checks.</p></article>
+        <article class="guide-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-truck"/></svg></div><h3>Pack, Invoice &amp; Dispatch</h3><p>Prepare the correct items, complete the required invoice and verification steps, then hand over the parcel using the enabled delivery process.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Charges and settlements -->
+  <section id="charges" class="section" style="background:#EEF2F9;">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Transparent Commercial Terms</span>
+        <h2 style="margin-top:14px;">Understand Fees Before You Join</h2>
+        <p>Review the applicable charges and the merchant terms before accepting an order or purchasing a promotional placement.</p>
+      </div>
+      <div class="dash-shell reveal">
+        <div class="table-wrap">
+          <table class="charge-table">
+            <thead><tr><th>Item</th><th>Current stated charge</th><th>When it applies</th></tr></thead>
+            <tbody>
+              <tr><td>Registration / Joining</td><td>No joining or subscription fee</td><td>For merchant registration</td></tr>
+              <tr><td>Platform Commission</td><td>2% of eligible product value</td><td>After successful dispatch, subject to the signed merchant terms</td></tr>
+              <tr><td>Sponsored Product</td><td>₹10 / 24 hours</td><td>Only when the merchant chooses to promote a product</td></tr>
+              <tr><td>Sponsored Banner</td><td>₹20 / 24 hours</td><td>Only when the merchant chooses to run a banner</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:13px;color:var(--muted);margin-top:16px;">Delivery, payment-gateway, tax, return or other order-related adjustments may apply according to the active policy and merchant agreement. Any applicable amount should be shown before the merchant confirms the relevant service or transaction. The signed agreement and current in-portal terms govern.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pharmacy responsibilities -->
+  <section id="responsibilities" class="section">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Responsible Pharmacy Practice</span>
+        <h2 style="margin-top:14px;">What We Expect from Every Partner</h2>
+        <p>Patient safety and lawful dispensing come first. Joining the platform does not replace any statutory licence, professional duty or regulatory obligation.</p>
+      </div>
+      <div class="guide-grid">
+        <article class="guide-card reveal"><h3>Valid Licence &amp; Pharmacist</h3><p>Keep all required licences, registrations and pharmacist arrangements valid. Notify us if any licence is suspended, changed or expires.</p></article>
+        <article class="guide-card reveal"><h3>Safe &amp; Accurate Fulfilment</h3><p>Supply genuine, unexpired and correctly labelled products. Verify prescriptions and dispense restricted medicines only as permitted by law.</p></article>
+        <article class="guide-card reveal"><h3>Honest Stock &amp; Service</h3><p>Maintain accurate stock, pricing and product information. Pack orders carefully and respond promptly to order, return and support requests.</p></article>
+      </div>
+    </div>
+  </section>
+
   <!-- Merchant Dashboard Preview -->
   <section id="dashboard" class="section dash-section">
     <div class="wrap">
@@ -780,12 +920,18 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
       <div class="section-head reveal">
         <span class="eyebrow"><svg class="ico ico-sm"><use href="#i-help"/></svg>Merchant FAQ</span>
         <h2 style="margin-top:14px;">Frequently Asked Questions</h2>
+        <p>Quick answers about eligibility, documents, approval, orders and payments.</p>
       </div>
       <div class="faq-list reveal">
-        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">Do I need to upload documents during initial signup?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">No. Initial registration only asks for your basic account details for a fast, minimal onboarding experience. KYC verification happens inside your Merchant Dashboard.</div></div>
-        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">How do payouts and settlements work?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">MediFinder India provides 100% transparent payouts with automated settlements and zero hidden charges directly through bank-grade payment channels.</div></div>
-        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">Is my pharmacy business data confidential?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">Yes. Every merchant account is protected by encryption, role-based access control and strict data confidentiality policies.</div></div>
-        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">How are prescription orders handled?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">Customers upload prescriptions digitally. You review the prescription inside your dashboard, confirm available medicines, and then accept the order.</div></div>
+        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">Can I register without a Drug Licence?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">You may be able to create an account, but a pharmacy cannot be approved to list or dispense medicines unless it meets the applicable licensing and regulatory requirements. Do not start medicine sales until the required approval is complete.</div></div>
+        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">Is GST mandatory for every pharmacy?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">GST documents are requested where registration is applicable or the business is registered. GST registration does not replace a Drug Licence or other required permissions.</div></div>
+        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">Which documents should I prepare?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">Keep your applicable Drug Licence, owner / authorised signatory PAN and ID, pharmacy address proof, bank proof and registered pharmacist documents ready. Additional documents depend on your business type and state requirements.</div></div>
+        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">How long does verification take?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">Verification time depends on document completeness and any additional checks required. If a correction is needed, the application may remain pending until the requested information is supplied. We do not promise a fixed approval time.</div></div>
+        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">How are orders handled?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">Eligible orders appear in the Merchant Portal. Review availability and prescriptions where required, confirm the order, prepare the invoice and parcel, and complete the enabled dispatch process.</div></div>
+        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">How does the platform commission work?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">The currently stated platform commission is 2% of eligible product value after successful dispatch, subject to the merchant agreement. Promotional placements are optional and charged only when selected.</div></div>
+        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">When will I receive my payout?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">Payout processing follows the applicable settlement schedule, payment verification and order status. You can review payout records and relevant adjustments in the Merchant Portal.</div></div>
+        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">Is registration a guarantee of orders or income?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">No. Registration does not guarantee customer traffic, orders, sales or earnings. Results depend on customer demand, location, product availability, service quality and other factors.</div></div>
+        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">How can I get help or correct my KYC?<svg class="ico"><use href="#i-chevron-down"/></svg></button><div class="faq-a">Use the Merchant Portal support options or the contact details on this page. If the review team marks a document for correction, submit the updated document through the requested secure flow.</div></div>
       </div>
     </div>
   </section>
@@ -896,9 +1042,9 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
 
   /* Hero Carousel (auto + manual + timer reset) */
   var slideMeta = [
-    { t: 'Scale Your Pharmacy With Intelligent Commerce', s: 'Connect with more nearby customers, streamline digital orders, track inventory in real time and receive transparent automated settlements — all from one secure merchant platform.' },
-    { t: 'Accelerate Hyperlocal Customer Growth', s: 'Put your pharmacy on the digital map so nearby patients discover, trust and order from your store effortlessly.' },
-    { t: 'Increase Pharmacy Sales With Zero Guesswork', s: 'Turn insights into revenue with automated order workflows, repeat-customer engagement and real-time analytics.' }
+    { t: 'Bring Your Pharmacy Online with Medifinder India', s: 'Join the Medifinder India pharmacy partner network to present eligible products online and manage orders, inventory and dispatch through one merchant portal.' },
+    { t: 'Manage Digital Pharmacy Orders', s: 'Review incoming eligible orders, confirm product availability and follow the order workflow from your Merchant Portal.' },
+    { t: 'Keep Your Pharmacy Operations Organised', s: 'Manage product details, stock information, invoices and payout records with a clear digital workflow.' }
   ];
   var slides = document.querySelectorAll('.hero-slide');
   var dots = document.querySelectorAll('.c-dot');
@@ -933,9 +1079,9 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
   /* 20 Business Keyword Marquee */
   var keywords = [
     'More Customer Reach', 'Increase Pharmacy Sales', 'Digital Order Management', 'Smart Inventory Tracking',
-    'Transparent Business Operations', 'Secure Merchant Account', '100% Business Data Confidential',
-    'Encrypted Document Vault', 'Role-Based Access Control', '100% Transparent Payouts', 'Zero Hidden Charges',
-    'Timely Automated Settlements', 'Bank-Grade Payment Security', 'Customer Growth Analytics',
+    'Transparent Business Operations', 'Secure Merchant Account', 'Merchant Data Protection',
+    'KYC Document Handling', 'Role-Based Access Control', 'Payout Status & Settlement Tracking', 'Clear Charges & Merchant Terms',
+    'Settlement Status Updates', 'Payment Verification & Records', 'Customer Growth Analytics',
     'Real-Time Order Tracking', 'Business Performance Insights', 'Digital Pharmacy Presence',
     'Better Customer Connections', 'Simplified Business Management', 'Grow With MediFinder India'
   ];
@@ -947,13 +1093,13 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
   /* Merchant Benefits Cards */
   var benefits = [
     { icon: 'i-users', title: 'More Customer Reach', desc: 'Connect your pharmacy with nearby buyers searching online.', img: 'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=700&q=70' },
-    { icon: 'i-trending', title: 'Increase Sales', desc: 'Boost daily order volume and repeat pharmacy purchases.', img: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=700&q=70' },
+    { icon: 'i-trending', title: 'Increase Sales', desc: 'Support your digital presence and make your catalogue discoverable to customers.', img: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=700&q=70' },
     { icon: 'i-store', title: 'Digital Business Management', desc: 'Control your entire storefront from one clean dashboard.', img: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=700&q=70' },
     { icon: 'i-bag', title: 'Smart Order Management', desc: 'Accept, pack and track orders with zero confusion.', img: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=700&q=70' },
     { icon: 'i-package', title: 'Inventory Management', desc: 'Monitor stock levels and get instant low-stock alerts.', img: 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=700&q=70' },
-    { icon: 'i-wallet', title: 'Transparent Payouts', desc: 'Automated settlements with zero hidden charges.', img: 'https://images.unsplash.com/photo-1563013544-824ae1b704d3?auto=format&fit=crop&w=700&q=70' },
+    { icon: 'i-wallet', title: 'Transparent Payouts', desc: 'Review payout records, settlement status and applicable adjustments.', img: 'https://images.unsplash.com/photo-1563013544-824ae1b704d3?auto=format&fit=crop&w=700&q=70' },
     { icon: 'i-chart', title: 'Business Analytics', desc: 'Clear sales reports and customer growth insights.', img: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=700&q=70' },
-    { icon: 'i-shield', title: 'Secure Business Platform', desc: 'Bank-grade encryption and role-based access control.', img: 'https://images.unsplash.com/photo-1555949963-ff9fe0c870eb?auto=format&fit=crop&w=700&q=70' }
+    { icon: 'i-shield', title: 'Secure Business Platform', desc: 'Access your merchant account through the available security and verification controls.', img: 'https://images.unsplash.com/photo-1555949963-ff9fe0c870eb?auto=format&fit=crop&w=700&q=70' }
   ];
   document.getElementById('benefitsGrid').innerHTML = benefits.map(function (b) {
     return '<article class="benefit-card reveal">' +
