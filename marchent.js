@@ -348,7 +348,11 @@ console.log("marchent.js v15 loaded");
     zap: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
     percent: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="17" r="2.2"/>',
-    steth: '<path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v2a5 5 0 0 0 10 0v-1"/><circle cx="20" cy="12" r="2"/>'
+    steth: '<path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v2a5 5 0 0 0 10 0v-1"/><circle cx="20" cy="12" r="2"/>',
+    sunrise: '<path d="M12 2v2M4.93 4.93l1.42 1.42M2 12h2M20 12h2M17.65 6.35l1.42-1.42"/><path d="M4 18h16M6 18a6 6 0 0 1 12 0M3 22h18"/>',
+    sunset: '<path d="M12 10V2M4.93 7.07l1.42 1.42M2 14h2M20 14h2M17.65 8.49l1.42-1.42"/><path d="M4 18h16M6 18a6 6 0 0 1 12 0M3 22h18"/>',
+    'calendar-x': '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 14l6 6M15 14l-6 6"/>',
+    'file-check': '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 14l2 2 4-4"/>'
   };
   function icon(name, extraClass) {
     return `<svg class="${extraClass || ''}" viewBox="0 0 24 24">${ICONS[name] || ''}</svg>`;
