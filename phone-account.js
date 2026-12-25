@@ -66,7 +66,7 @@
       // If SMS confirmation is enabled, Auth keeps the old phone until phone_change OTP is verified.
       const livePhone=data?.user?.phone;
       if(livePhone===phone){
-        await saveProfilePhone(c,user.id,digits);
+        await saveProfilePhone(c,user.id,user.email,digits);
         toast('Phone number updated successfully.','success');
         modal().style.display='none';
         return;
@@ -81,8 +81,17 @@
     } finally { if(btn){btn.disabled=false;btn.textContent='Send verification OTP';} }
   }
 
-  async function saveProfilePhone(c,userId,digits) {
-    const {error}=await c.from('profiles').update({phone:digits,updated_at:new Date().toISOString()}).eq('id',userId);
+  async function saveProfilePhone(c,userId,email,digits) {
+    let query=c.from('profiles').select('id').eq('id',userId);
+    let {data:profile,error:readError}=await query.maybeSingle();
+    if(readError) throw readError;
+    if(!profile && email){
+      const result=await c.from('profiles').select('id').eq('email',email).maybeSingle();
+      if(result.error) throw result.error;
+      profile=result.data;
+    }
+    if(!profile) throw new Error('Your profile record was not found. Please contact Customer Care before trying again.');
+    const {error}=await c.from('profiles').update({phone:digits,updated_at:new Date().toISOString()}).eq('id',profile.id);
     if(error) throw error;
     try{localStorage.setItem('medi_last_phone',digits);}catch(e){}
   }
@@ -97,7 +106,7 @@
       if(error)throw error;
       const userId=data?.user?.id;
       if(!userId)throw new Error('Phone verified, but the account session could not be confirmed. Sign in again and check your profile.');
-      await saveProfilePhone(c,userId,pendingPhone.replace('+91',''));
+      await saveProfilePhone(c,userId,data.user.email,pendingPhone.replace('+91',''));
       pendingPhone='';
       toast('Your new phone number is verified and saved.','success');
       modal().style.display='none';
