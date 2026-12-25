@@ -2018,14 +2018,34 @@ const Actions = {
   // Rider assignment happens automatically in the apps, and medicines are added by merchants - admin only reviews / approves.
   "product-visible": async (el)=>{ const p=DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
     const next = !p.visible;
-    const { error } = await supabase.from('medicines').update({ is_visible:next }).eq('id', p.id);
+    if(!next){
+      openModal("Hide product from customers", `<div class="field"><label>Reason for hiding *</label><textarea id="productHideReason" maxlength="600" rows="4" placeholder="Explain why this product is being hidden. This reason will be visible to the merchant."></textarea></div>`,
+        `<button class="btn" data-close-modal>Cancel</button><button class="btn danger" data-act="product-visible-confirm" data-id="${p.id}">Hide product</button>`);
+      return;
+    }
+    const { error } = await supabase.from('medicines').update({ is_visible:true, admin_visibility_reason:null, admin_visibility_updated_at:new Date().toISOString() }).eq('id', p.id);
     if(error){ toast("Failed: "+error.message,"danger"); return; }
-    p.visible=next; toast(p.visible?"Product visible to customers":"Product hidden");
+    p.visible=true; p.admin_visibility_reason=null; render(); toast("Product visible to customers");
   },
-  "product-reject": async (el)=>{ const p=DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
-    const { error } = await supabase.from('medicines').update({ status:'Rejected', admin_approved:false, is_visible:false }).eq('id', p.id);
-    if(error){ toast("Failed: "+error.message,"danger"); return; }
-    p.approval="rejected"; p.visible=false; render(); toast("Medicine rejected","danger");
+  "product-visible-confirm": async (el)=>{
+    const p=DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
+    const reason=$("#productHideReason")?.value.trim();
+    if(!reason){ toast("Please enter the reason before hiding this product.","danger"); return; }
+    const {error}=await supabase.from('medicines').update({is_visible:false,admin_visibility_reason:reason,admin_visibility_updated_at:new Date().toISOString()}).eq('id',p.id);
+    if(error){toast("Failed: "+error.message,"danger");return;}
+    p.visible=false;p.admin_visibility_reason=reason;closeModal();render();toast("Product hidden — merchant has been informed","warning");
+  },
+  "product-reject": (el)=>{ const p=DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
+    openModal("Reject product", `<div class="field"><label>Reason for rejection *</label><textarea id="productRejectReason" maxlength="600" rows="4" placeholder="Explain what needs to be corrected. This reason will be visible to the merchant."></textarea></div>`,
+      `<button class="btn" data-close-modal>Cancel</button><button class="btn danger" data-act="product-reject-confirm" data-id="${p.id}">Reject product</button>`);
+  },
+  "product-reject-confirm": async (el)=>{
+    const p=DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
+    const reason=$("#productRejectReason")?.value.trim();
+    if(!reason){toast("Rejection reason is required.","danger");return;}
+    const {error}=await supabase.from('medicines').update({status:'Rejected',admin_approved:false,is_visible:false,admin_visibility_reason:reason,admin_visibility_updated_at:new Date().toISOString()}).eq('id',p.id);
+    if(error){toast("Failed: "+error.message,"danger");return;}
+    p.approval="rejected";p.visible=false;p.admin_visibility_reason=reason;closeModal();render();toast("Medicine rejected — reason saved","danger");
   },
 
   "rx-view": (el)=>{ const r=DATA.prescriptions.find(x=>x.id===el.dataset.id); if(!r) return;
