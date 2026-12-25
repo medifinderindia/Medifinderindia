@@ -9671,7 +9671,34 @@ function setupAccountSupportSection() {
     const deleteBtn = document.getElementById('open-delete-account-btn');
     if (complaintBtn) complaintBtn.addEventListener('click', openComplaintCenterModal);
     if (deleteBtn) deleteBtn.addEventListener('click', openDeleteAccountModal);
+    renderAccountDeletionStatus();
     startComplaintRealtime();
+}
+
+async function renderAccountDeletionStatus() {
+    if (!supabase) return;
+    const {data:{user}} = await supabase.auth.getUser();
+    if (!user) return;
+    const {data,error} = await supabase.from('account_deletion_requests')
+      .select('id,requested_at,scheduled_for,reason,status')
+      .eq('user_id',user.id).eq('status','pending')
+      .order('requested_at',{ascending:false}).limit(1).maybeSingle();
+    if (error || !data) return;
+    if (document.getElementById('mf-account-deletion-status')) return;
+    const host = document.getElementById('open-delete-account-btn')?.parentElement || document.querySelector('.profile-menu-list');
+    if (!host) return;
+    const card = document.createElement('div');
+    card.id='mf-account-deletion-status';
+    card.style.cssText='margin:12px 0;padding:14px;border:1px solid #f1c5ca;border-radius:12px;background:#fff7f7;color:#333';
+    const due = new Date(data.scheduled_for);
+    card.innerHTML='<b style="color:#b42332">Account deletion scheduled</b><p style="font-size:12px;line-height:1.5;margin:7px 0">Your account is scheduled for deletion on '+due.toLocaleString() +'. You can cancel this request before the deadline.</p><button type="button" id="mf-cancel-account-deletion" style="width:100%;padding:11px;border:0;border-radius:9px;background:#12804a;color:#fff;font-weight:800">Cancel deletion request</button>';
+    host.prepend(card);
+    card.querySelector('#mf-cancel-account-deletion').addEventListener('click',async()=>{
+      const b=card.querySelector('button');b.disabled=true;b.textContent='Cancelling…';
+      const {data:ok,error:cancelError}=await supabase.rpc('cancel_my_account_deletion');
+      if(cancelError||!ok){b.disabled=false;b.textContent='Cancel deletion request';showToast(cancelError?.message||'The cancellation window may have expired. Please contact support.','error');return;}
+      card.remove();showToast('Your account deletion request has been cancelled.','success');
+    });
 }
 
 const COMPLAINT_CATEGORIES = ['Payment', 'Merchant', 'Delivery', 'Order', 'Wrong Product', 'Missing Product', 'Damaged Product', 'Prescription', 'Refund', 'Account', 'Not Working', 'Technical Problem', 'Other'];
