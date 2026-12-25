@@ -503,7 +503,8 @@ console.log("marchent.js v15 loaded");
     const cb = (ed.combo && typeof ed.combo === 'object') ? ed.combo : {};
     const combo = [0, 1].map(i => { const it = (Array.isArray(cb.items) && cb.items[i]) || {}; return { type: it.type || '', category: it.category || '', x: { ...((it.x && typeof it.x === 'object') ? it.x : {}) } }; });
     return {
-      id: r.id, type, status, active, isCombo: !!cb.enabled, combo,
+      id: r.id, type, status, active, isCombo: !!cb.enabled,
+      adminVisibilityReason: r.admin_visibility_reason || '', adminVisibilityUpdatedAt: r.admin_visibility_updated_at || '', combo,
       name: r.product_name || r.name || '', generic: r.generic_name || '', brand: r.brand_name || r.manufacturer || '',
       manufacturer: r.manufacturer || r.brand_name || '',
       category: r.category || '', subCategory: r.sub_category || '', description: r.description || '',
@@ -2226,13 +2227,15 @@ console.log("marchent.js v15 loaded");
       </div>`).join('');
     const os = week ? week.orderStatus : null;
 
-    const warehouseVerified = String(m?.warehouse?.status || '').toLowerCase() === 'verified';
+    const warehouseVerified = ['verified','approved','active'].includes(String(m?.warehouse?.status || '').toLowerCase()) || ['verified','success','synced'].includes(String(m?.warehouse?.nimbusStatus || '').toLowerCase());
     const warehouseBanner = warehouseVerified ? '' : `
       <div class="card alert-card-danger">
         <b>⚠ Warehouse verification required</b>
-        <p class="cell-muted" style="font-size:13px;margin:5px 0 10px">Please verify your warehouse location. Confirm your saved warehouse address by OTP to enable dispatch. No separate Admin approval is needed after successful NimbusPost OTP verification.</p>
+        <p class="cell-muted" style="font-size:13px;margin:5px 0 10px">Your warehouse is not verified yet. Complete the warehouse address OTP verification so dispatch can be enabled. ${m?.warehouse?.nimbusSyncError ? `<br><b>Latest update:</b> ${esc(m.warehouse.nimbusSyncError)}` : 'Open the verification step and follow the OTP instructions. No separate Admin approval is needed after successful NimbusPost OTP verification.'}</p>
         <button class="btn btn-primary btn-sm" data-warehouse-verify>Verify warehouse location</button>
       </div>`;
+    const hiddenProducts = products.filter(p => p.adminVisibilityReason || (p.status === 'approved' && !p.active)).slice(0,4);
+    const hiddenProductsBanner = hiddenProducts.length ? `<div class="card alert-card-warn"><b>Product visibility update</b><p class="cell-muted" style="font-size:13px;margin:5px 0 8px">Some products are currently hidden or paused. Check the Admin note shown beside each affected product in Inventory for the actual reason and next step.</p><button class="btn btn-outline btn-sm" data-route="inventory">View affected products</button></div>` : '';
     const notVerifiedBanner = (m && m.kyc.status !== 'verified') ? `
     <div class="card alert-card-warn">
       <b>Your products are hidden from customers</b>
@@ -2796,7 +2799,7 @@ console.log("marchent.js v15 loaded");
 
     const rows = list.map(p => `
       <tr>
-        <td class="cell-strong"><div class="prod-cell">${productThumb(p, 'prod-thumb')}<div>${esc(p.name)}<div class="cell-muted" style="font-size:12px">${esc(p.generic || p.brand || '')}</div></div></div></td>
+        <td class="cell-strong"><div class="prod-cell">${productThumb(p, 'prod-thumb')}<div>${esc(p.name)}<div class="cell-muted" style="font-size:12px">${esc(p.generic || p.brand || '')}</div>${p.adminVisibilityReason ? `<div class="rejection-note" style="margin-top:6px;font-size:12px"><b>Admin note:</b> ${esc(p.adminVisibilityReason)}</div>` : ''}</div></div></td>
         <td class="cell-muted">${esc(p.category)}</td>
         <td class="cell-mono">♥ ${likesOf(p)}</td>
         <td class="cell-mono">${money(p.price)}${p.discount ? ` <span class="cell-muted">(-${p.discount}%)</span>` : ''}</td>
@@ -2810,7 +2813,7 @@ console.log("marchent.js v15 loaded");
         ${productThumb(p, 'item-card-thumb')}
         <div class="item-card-body">
           <div class="item-card-title">${esc(p.name)}</div>
-          <div class="item-card-sub">${esc(p.category)} · ${money(p.price)} · ♥ ${likesOf(p)}</div>
+          <div class="item-card-sub">${esc(p.category)} · ${money(p.price)} · ♥ ${likesOf(p)}</div>${p.adminVisibilityReason ? `<div class="rejection-note" style="margin-top:6px;font-size:12px"><b>Admin note:</b> ${esc(p.adminVisibilityReason)}</div>` : ''}
           <div class="item-card-meta">${stockPill(p)}${productStatusPill(p)}</div>
           <div class="row-actions" style="margin-top:10px;flex-wrap:wrap">${pauseBtn(p)}<button class="btn btn-ghost btn-sm" data-edit-product="${p.id}" title="Edit">${icon('edit')}<span>Edit</span></button><button class="btn btn-ghost btn-sm" data-delete-product="${p.id}" title="Delete">${icon('trash')}<span>Delete</span></button></div>
         </div>
