@@ -9825,14 +9825,14 @@ function openDeleteAccountModal() {
     const modal = document.createElement('div');
     modal.id = 'delete-account-modal';
     modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.64);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
-    modal.innerHTML = \`
+    modal.innerHTML = `
       <div style="background:#fff;border-radius:18px;padding:22px;width:100%;max-width:420px;color:#20283a;max-height:90vh;overflow:auto">
         <div style="font-size:25px;color:#d6334a">⚠</div>
         <h3 style="margin:8px 0">Request permanent account deletion</h3>
         <p style="font-size:13px;line-height:1.55;color:#667085">Your account will be scheduled for deletion after a 7-day grace period. You can sign in and cancel the request before the deadline.</p>
         <label for="da-reason" style="display:block;font-size:13px;font-weight:700;margin:12px 0 6px">Reason for leaving *</label>
         <select id="da-reason" style="width:100%;padding:11px;border:1px solid #d5dbe5;border-radius:10px;margin-bottom:9px">
-          <option value="">Select a reason</option>\${DELETE_ACCOUNT_REASONS.map(r => \`<option value="\${r}">\${r}</option>\`).join('')}
+          <option value="">Select a reason</option>${DELETE_ACCOUNT_REASONS.map(r => `<option value="${r}">${r}</option>`).join('')}
         </select>
         <textarea id="da-reason-detail" rows="3" maxlength="1000" placeholder="Please tell us more about the reason (required, at least 5 characters)." style="width:100%;box-sizing:border-box;padding:11px;border:1px solid #d5dbe5;border-radius:10px;resize:vertical"></textarea>
         <p style="font-size:11px;line-height:1.5;color:#8a94a6">Some invoices, payment, tax, fraud-prevention or legally required records may need to be retained for the period required by law. Personal account documents and eligible files will be removed as part of the scheduled deletion.</p>
@@ -9840,7 +9840,7 @@ function openDeleteAccountModal() {
           <button type="button" id="da-cancel" style="flex:1;padding:12px;border-radius:10px;border:1px solid #d5dbe5;background:#fff;font-weight:700">Keep account</button>
           <button type="button" id="da-continue" style="flex:1;padding:12px;border:0;border-radius:10px;background:#d6334a;color:#fff;font-weight:800">Continue</button>
         </div>
-      </div>\`;
+      </div>`;
     document.body.appendChild(modal);
     pushOverlayHistoryState('delete-account-modal');
     document.getElementById('da-cancel').onclick = () => closeModalWithHistory(modal);
@@ -9868,19 +9868,19 @@ function openDeleteAccountCountdown(reason, stage) {
       'Your account access will be scheduled to end. You have 7 days to cancel after submitting the request.',
       'This is the final confirmation. Type DELETE exactly to continue.'
     ];
-    modal.innerHTML = \`
+    modal.innerHTML = `
       <div style="background:#fff;border-radius:18px;padding:24px;width:100%;max-width:390px;text-align:center;color:#20283a">
         <div style="font-size:27px;color:#d6334a">⚠</div>
-        <h3 style="margin:8px 0">\${titles[stage-1]}</h3>
-        <p style="font-size:13px;line-height:1.55;color:#667085">\${descriptions[stage-1]}</p>
-        \${stage===3 ? '<label for="da-type-delete" style="display:block;text-align:left;font-size:12px;font-weight:700;margin:12px 0 6px">Type DELETE to confirm</label><input id="da-type-delete" autocomplete="off" placeholder="DELETE" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d5dbe5;border-radius:10px;text-align:center;font-weight:800;letter-spacing:2px">' : ''}
+        <h3 style="margin:8px 0">${titles[stage-1]}</h3>
+        <p style="font-size:13px;line-height:1.55;color:#667085">${descriptions[stage-1]}</p>
+        ${stage===3 ? '<label for="da-type-delete" style="display:block;text-align:left;font-size:12px;font-weight:700;margin:12px 0 6px">Type DELETE to confirm</label><input id="da-type-delete" autocomplete="off" placeholder="DELETE" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d5dbe5;border-radius:10px;text-align:center;font-weight:800;letter-spacing:2px">' : ''}
         <div id="da-countdown" style="font-size:30px;font-weight:900;color:#d6334a;margin:16px 0">3</div>
         <p style="font-size:11px;color:#8a94a6">Please read carefully. The continue button unlocks after 3 seconds.</p>
         <div style="display:flex;gap:9px;margin-top:16px">
           <button type="button" id="da-no" style="flex:1;padding:12px;border:1px solid #d5dbe5;border-radius:10px;background:#fff;font-weight:700">Cancel</button>
           <button type="button" id="da-confirm" disabled style="flex:1;padding:12px;border:0;border-radius:10px;background:#e8a0a8;color:#fff;font-weight:800">Wait 3s…</button>
         </div>
-      </div>\`;
+      </div>`;
     document.body.appendChild(modal);
     pushOverlayHistoryState('delete-account-confirm-modal');
     let remaining=3;
