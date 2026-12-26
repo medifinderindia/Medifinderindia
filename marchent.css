@@ -1084,3 +1084,21 @@ html[data-theme="dark"] .alert-card-warn{
 .kyc-agreement-check input{width:19px;height:19px;flex:0 0 19px;margin:1px 0 0;accent-color:var(--red-600);}
 .kyc-agreement-check strong{color:var(--ink-900);}
 @media(max-width:480px){.kyc-submit-note,.kyc-agreement-card{padding:13px;margin:12px 0}.kyc-policy-links{display:grid;grid-template-columns:1fr}.kyc-policy-links a{justify-content:center}.kyc-agreement-check{font-size:12px;}}
+
+
+/* Merchant KYC contact OTP verification */
+.merchant-contact-verify-block{margin:14px 0 18px;padding:14px;border:1px solid var(--line,#e5e7eb);border-radius:14px;background:var(--surface,#fff)}
+.merchant-contact-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.merchant-contact-value{font-weight:600;color:var(--ink-900,#202124);overflow-wrap:anywhere;min-width:0}
+.merchant-india-flag{font-size:22px;line-height:1}
+.merchant-contact-email-icon{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:rgba(225,6,0,.09);color:#d71920;font-size:17px}
+.merchant-verified{display:inline-flex;align-items:center;gap:5px;color:#16834a;background:#e9f8ef;border:1px solid #bce8cc;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700}
+.merchant-contact-label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.merchant-otp-panel{margin-top:12px;padding:14px;border:1px solid #b8c9ff;border-radius:12px;background:var(--surface-2,#f5f7ff)}
+.merchant-otp-panel[hidden]{display:none!important}
+.merchant-otp-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+.merchant-otp-panel-head span{font-size:12px;color:var(--ink-500,#687080)}
+.merchant-otp-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.merchant-otp-controls input{width:min(220px,100%);min-height:44px;border:1px solid var(--line-strong,#cbd2dc);border-radius:10px;background:var(--surface,#fff);padding:10px 13px;font-size:18px;letter-spacing:5px;font-weight:700;text-align:center;color:var(--ink-900,#202124)}
+.merchant-otp-resend{margin-top:10px;border:0;background:transparent;color:var(--red-600,#c90016);font-weight:700;font-size:12px;padding:4px 0;cursor:pointer}
+@media(max-width:520px){.merchant-contact-verify-block{padding:12px}.merchant-contact-line{align-items:flex-start}.merchant-otp-controls{align-items:stretch}.merchant-otp-controls input{flex:1;min-width:140px}.merchant-otp-controls .btn{flex:1}}
