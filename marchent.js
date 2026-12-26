@@ -6071,6 +6071,60 @@ console.log("marchent.js v15 loaded");
       if (dots) dots.innerHTML = WIZARD_STEPS.map((x, i) => `<div class="wizard-step-dot${i < st ? ' done' : i === st ? ' current' : ''}"></div>`).join('');
       if (lbl) lbl.textContent = `${st + 1} / ${WIZARD_STEPS.length}`;
     };
+    document.querySelectorAll('[data-merchant-otp-send]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const channel = button.dataset.merchantOtpSend;
+        const panel = document.getElementById(channel === 'phone' ? 'merchantPhoneOtpPanel' : 'merchantEmailOtpPanel');
+        const message = document.getElementById(channel === 'phone' ? 'merchantPhoneOtpMessage' : 'merchantEmailOtpMessage');
+        try {
+          if (channel === 'phone') {
+            const phoneInput = document.querySelector('#wizardForm [name="phone"]');
+            const phone = String(phoneInput?.value || '').replace(/\\D/g, '');
+            if (!/^\\d{10}$/.test(phone)) throw new Error('Enter a valid 10-digit Indian mobile number first.');
+            if (state.merchant && normalizedIndianPhone(phone) !== normalizedIndianPhone(state.merchant.phone)) {
+              state.merchant = await DB.updateMerchant({ phone });
+              state.wizard.draft.phone = phone;
+            }
+          }
+          BtnState.start(button, 'Sending OTP…');
+          const { data, error } = await sb.functions.invoke('merchant-contact-otp', { body: { action: 'send', channel } });
+          if (error) throw new Error(data?.error || error.message || 'Could not send OTP');
+          if (data?.error) throw new Error(data.error);
+          if (panel) panel.hidden = false;
+          if (message) message.textContent = channel === 'phone'
+            ? 'A 6-digit OTP has been sent by SMS to your +91 mobile number. It expires in 5 minutes.'
+            : 'A 6-digit OTP has been sent to your email address. It expires in 5 minutes.';
+          BtnState.ok(button, 'OTP Sent', 500);
+          if (button.dataset.merchantOtpSend === 'phone') document.getElementById('merchantPhoneOtpInput')?.focus();
+          else document.getElementById('merchantEmailOtpInput')?.focus();
+        } catch (err) {
+          BtnState.fail(button, 'Send Failed — Retry');
+          showToast(err.message || 'Could not send OTP', 'error');
+        }
+      });
+    });
+    document.querySelectorAll('[data-merchant-otp-verify]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const channel = button.dataset.merchantOtpVerify;
+        const input = document.getElementById(channel === 'phone' ? 'merchantPhoneOtpInput' : 'merchantEmailOtpInput');
+        const otp = String(input?.value || '').trim();
+        if (!/^\\d{6}$/.test(otp)) { showToast('Enter the 6-digit OTP.', 'error'); input?.focus(); return; }
+        BtnState.start(button, 'Verifying…');
+        try {
+          const { data, error } = await sb.functions.invoke('merchant-contact-otp', { body: { action: 'verify', channel, otp } });
+          if (error) throw new Error(data?.error || error.message || 'OTP verification failed');
+          if (data?.error || !data?.verified) throw new Error(data?.error || 'OTP verification failed');
+          state.merchant = await DB.getMerchant();
+          state.wizard.draft.phone = state.merchant.phone || state.wizard.draft.phone;
+          const body = document.getElementById('wizardBody');
+          if (body) { body.innerHTML = renderWizardStepBody(state.wizard.step, state.wizard.draft); wireWizardButtons(); }
+          showToast(channel === 'phone' ? 'Phone number verified successfully.' : 'Email address verified successfully.');
+        } catch (err) {
+          BtnState.fail(button, 'Verification Failed — Retry');
+          showToast(err.message || 'OTP verification failed', 'error');
+        }
+      });
+    });
     document.getElementById('wizardBack')?.addEventListener('click', () => {
       if (state.wizard.step === 0) return;
       saveStepIntoDraftSilently();
