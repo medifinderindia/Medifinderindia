@@ -1807,7 +1807,7 @@ console.log("marchent.js v15 loaded");
   function getDismissedRx(mid) { try { return new Set(JSON.parse(localStorage.getItem(dismissedKey(mid)) || '[]')); } catch (e) { return new Set(); } }
   function dismissRx(mid, id) { const s = getDismissedRx(mid); s.add(id); try { localStorage.setItem(dismissedKey(mid), JSON.stringify([...s].slice(-300))); } catch (e) { /* ignore */ } }
 
-  /* KYC field requirements — used for the completion percentage (20% per section) */
+  /* KYC field requirements — completion is calculated from the six required sections. */
   const KYC_REQUIRED = {
     store: ['shopName', 'ownerName', 'phone', 'category', 'about'],
     address: ['fullAddress', 'city', 'district', 'state', 'pincode', 'gps'],
@@ -5337,7 +5337,7 @@ console.log("marchent.js v15 loaded");
       kycCard = `<div class="card kyc-card">
         <div class="kyc-progress-head"><h3>KYC Verification</h3><span class="kyc-progress-pct">${pct}%</span></div>
         <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-        ${incompleteKyc.length ? `<div class="rejection-note" style="margin:12px 0"><b>Incomplete — action required</b><div style="display:grid;gap:8px;margin-top:9px">${incompleteKyc.map(x => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--red-600)"><span>● ${esc(x[1])}</span><button class="btn btn-outline btn-sm" data-route="kyc-wizard">Add / Edit</button></div>`).join('')}</div></div><p style="font-size:12px;color:var(--ink-500)">Complete the missing information and submit again. Your application will not be treated as complete until all required sections are submitted.</p>` : `<p style="font-size:12.5px;color:var(--ink-500);margin-top:8px">100% submitted on ${fmtDate(m.kyc.submittedOn)}. Our team is reviewing your documents. Admin approval is a separate step.</p>`}
+        ${incompleteKyc.length ? `<div class="rejection-note" style="margin:12px 0"><b>Incomplete — action required</b><div style="display:grid;gap:8px;margin-top:9px">${incompleteKyc.map(x => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--red-600)"><span>● ${esc(x[1])}</span><button class="btn btn-outline btn-sm" data-route="kyc-wizard" data-param="${esc(x[0])}">Add / Edit</button></div>`).join('')}</div></div><p style="font-size:12px;color:var(--ink-500)">Complete the missing information and submit again. Your application will not be treated as complete until all required sections are submitted.</p>` : `<p style="font-size:12.5px;color:var(--ink-500);margin-top:8px">100% submitted on ${fmtDate(m.kyc.submittedOn)}. Our team is reviewing your documents. Admin approval is a separate step.</p>`}
         <button class="btn btn-outline" data-route="profile-kyc-review">View submitted information</button>
       </div>`;
     } else if (m.kyc.status === 'rejected') {
@@ -5666,7 +5666,7 @@ console.log("marchent.js v15 loaded");
     { key: 'review', title: 'Review & Submit', desc: 'Check all seven steps before submission.' }
   ];
 
-  function ensureWizardDraft(m) {
+  function ensureWizardDraft(m, targetStep) {
     if (!state.wizard.draft) {
       state.wizard.draft = {
         shopName: m.shopName || '', ownerName: m.ownerName || '', phone: m.phone || '', category: m.category || '', about: m.about || '',
@@ -5677,9 +5677,13 @@ console.log("marchent.js v15 loaded");
       const idx = WIZARD_STEPS.findIndex(s => s.key !== 'review' && !stepComplete(s.key, state.wizard.draft));
       state.wizard.step = idx === -1 ? WIZARD_STEPS.length - 1 : idx;
     }
+    if (targetStep) {
+      const targetIndex = WIZARD_STEPS.findIndex(x => x.key === targetStep && x.key !== 'review');
+      if (targetIndex >= 0) state.wizard.step = targetIndex;
+    }
   }
 
-  PAGES['kyc-wizard'] = async () => {
+  PAGES['kyc-wizard'] = async (targetStep) => {
     const m = await DB.getMerchant();
     if (m.kyc.status === 'verified') {
       state.wizard.draft = null; state.wizard.files = {}; state.wizard.step = 0;
@@ -5689,7 +5693,7 @@ console.log("marchent.js v15 loaded");
     }
     if (m.kyc.status === 'pending_review' && kycPercent(m) === 100) return emptyBlock('lock', 'Under review', 'All required KYC information has been submitted. Your details are locked while our team reviews them.', `<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>`);
     // A correction request unlocks the existing KYC wizard so the merchant can replace the required documents and resubmit.
-    ensureWizardDraft(m);
+    ensureWizardDraft(m, targetStep);
     return renderWizardShell();
   };
 
@@ -5890,7 +5894,7 @@ console.log("marchent.js v15 loaded");
     const fd = new FormData(form);
     const s = WIZARD_STEPS[step].key;
     const file = fd.get('doc') && fd.get('doc').size ? fd.get('doc') : null;
-    if (s === 'store') { d.shopName = fd.get('shopName').trim(); d.ownerName = fd.get('ownerName').trim(); d.category = fd.get('category'); d.about = fd.get('about'); }
+    if (s === 'store') { d.shopName = fd.get('shopName').trim(); d.ownerName = fd.get('ownerName').trim(); d.phone = String(fd.get('phone') || '').trim(); d.category = fd.get('category'); d.about = fd.get('about'); }
     else if (s === 'address') { d.address = { ...d.address, fullAddress: fd.get('fullAddress').trim(), city: fd.get('city').trim(), district: fd.get('district').trim(), state: fd.get('state').trim(), pincode: fd.get('pincode').trim(), gps: fd.get('gps').trim() }; }
     else if (s === 'warehouse') {
       const same = fd.get('sameAsShop') === 'on';
