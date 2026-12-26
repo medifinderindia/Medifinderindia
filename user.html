@@ -50,7 +50,7 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-regular-400.woff2">
     <!-- stylesheets load without blocking first paint; the boot loader covers the page until the 2 big ones are applied -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
-    <link rel="stylesheet" href="user.min.css?v=20261226-ny2027" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
+    <link rel="stylesheet" href="user.min.css?v=20261226-nyvideo" media="print" onload="this.media='all';window.__mfCssN=(window.__mfCssN||0)+1">
     <link rel="stylesheet" href="offer.css?v=a3c74411" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sacramento&display=swap">
     <link rel="stylesheet" href="campaign-page.css?v=c3ef751b">
@@ -199,6 +199,8 @@
     <div id="user-app-banner" style="display: none; background: #ff4d4d; color: #fff; text-align: center; padding: 10px; font-weight: bold; font-size: 0.9rem;"></div>
 
     <header id="home-only-header" class="home-only-header">
+        <video class="mf-ny-hero-video" src="ny-hero-bg.mp4" autoplay loop muted playsinline webkit-playsinline preload="metadata" onloadedmetadata="this.muted=true;this.volume=0;" aria-hidden="true"></video>
+        <div class="mf-ny-hero-scrim" aria-hidden="true"></div>
         <div class="mf-mob-toprow">
             <a href="#home" class="mf-mob-brand" onclick="event.preventDefault(); navigateTo('home');" aria-label="MediFinder India home">
                 <span class="mf-mob-logo-ring"><img src="favicon.png" alt="MediFinder India"></span>
