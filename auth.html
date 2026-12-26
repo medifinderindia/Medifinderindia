@@ -930,7 +930,7 @@ if (mfMenuToggle) {
 
         // Public /login and /signup routes are Vercel rewrites to this file.
         // The browser keeps the public pathname, so derive the panel from it too.
-        var routePath = (window.location.pathname || '').replace(/\\/+$/, '').toLowerCase();
+        var routePath = (window.location.pathname || '').replace(/\/+$/, '').toLowerCase();
         var routePanel = routePath === '/signup' ? 'signup' : (routePath === '/login' ? 'login' : '');
         var panel = params.get('panel') || routePanel;
         if (window._mfGoogleOAuthPending) {
