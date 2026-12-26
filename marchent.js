@@ -1881,9 +1881,20 @@ console.log("marchent.js v15 loaded");
     const c = catInfo(m.category);
     return c.types.filter(t => t !== 'medicine' || c.drugReq || (c.drug && String((m.license || {}).number || '').trim()));
   }
+  function kycChecklist(merchant) {
+    const checks = [
+      ['store', 'Business details', stepComplete('store', merchant)],
+      ['address', 'Shop address', stepComplete('address', merchant)],
+      ['warehouse', 'Warehouse & shipping', stepComplete('warehouse', merchant)],
+      ['identity', 'Identity & receipt signature', stepComplete('identity', merchant)],
+      ['license', 'Business documents', stepComplete('license', merchant)],
+      ['bank', 'Bank settlement details', stepComplete('bank', merchant)]
+    ];
+    return checks;
+  }
   function kycPercent(merchant) {
-    const parts = [sectionComplete('store', merchant), sectionComplete('address', merchant.address), !!(merchant.warehouse && ['warehouseName','address','city','state','pincode'].every(k => String(merchant.warehouse[k] || '').trim())), docsComplete(merchant), sectionComplete('identity', merchant.identity), sectionComplete('bank', merchant.bank), !!merchant.signature];
-    return Math.round(parts.filter(Boolean).length / parts.length * 100);
+    const checks = kycChecklist(merchant);
+    return Math.round(checks.filter(x => x[2]).length / checks.length * 100);
   }
 
   const state = {
@@ -5322,10 +5333,11 @@ console.log("marchent.js v15 loaded");
     if (m.kyc.status === 'correction_required') {
       kycCard = `<div class="card kyc-card" style="border-left:4px solid var(--red-500);padding:18px;border-radius:16px"><div class="kyc-progress-head"><h3>KYC correction required</h3><span class="kyc-progress-pct">${pct}%</span></div><div class="rejection-note" style="margin:12px 0"><strong>Admin correction note:</strong> ${esc(m.kyc.correctionReason || 'Please review the highlighted information and resubmit.')}</div><button class="btn btn-primary" data-route="kyc-wizard">${icon('file-check')} Fix &amp; resubmit documents</button></div>`;
     } else if (m.kyc.status === 'pending_review') {
+      const incompleteKyc = kycChecklist(m).filter(x => !x[2]);
       kycCard = `<div class="card kyc-card">
         <div class="kyc-progress-head"><h3>KYC Verification</h3><span class="kyc-progress-pct">${pct}%</span></div>
         <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-        <p style="font-size:12.5px;color:var(--ink-500);margin-top:8px">Submitted on ${fmtDate(m.kyc.submittedOn)}. Our team is reviewing your documents — this usually takes 1–2 business days.</p>
+        ${incompleteKyc.length ? `<div class="rejection-note" style="margin:12px 0"><b>Incomplete — action required</b><div style="display:grid;gap:8px;margin-top:9px">${incompleteKyc.map(x => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--red-600)"><span>● ${esc(x[1])}</span><button class="btn btn-outline btn-sm" data-route="kyc-wizard">Add / Edit</button></div>`).join('')}</div></div><p style="font-size:12px;color:var(--ink-500)">Complete the missing information and submit again. Your application will not be treated as complete until all required sections are submitted.</p>` : `<p style="font-size:12.5px;color:var(--ink-500);margin-top:8px">100% submitted on ${fmtDate(m.kyc.submittedOn)}. Our team is reviewing your documents. Admin approval is a separate step.</p>`}
         <button class="btn btn-outline" data-route="profile-kyc-review">View submitted information</button>
       </div>`;
     } else if (m.kyc.status === 'rejected') {
@@ -5675,7 +5687,7 @@ console.log("marchent.js v15 loaded");
       setActiveNav('profile');
       return PAGES.profile();
     }
-    if (m.kyc.status === 'pending_review') return emptyBlock('lock', 'Under review', 'Your details are locked while our team reviews them.', `<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>`);
+    if (m.kyc.status === 'pending_review' && kycPercent(m) === 100) return emptyBlock('lock', 'Under review', 'All required KYC information has been submitted. Your details are locked while our team reviews them.', `<button class="btn btn-outline btn-sm" data-route="profile">Back to profile</button>`);
     // A correction request unlocks the existing KYC wizard so the merchant can replace the required documents and resubmit.
     ensureWizardDraft(m);
     return renderWizardShell();
