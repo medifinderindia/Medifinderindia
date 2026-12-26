@@ -93,7 +93,7 @@
 
     var p = location.pathname.toLowerCase();
     var isHome = /(^|\/)home\.html$/.test(p);
-    var isPublic = /(^|\/)(home|auth|merchant-auth|merchant-landing|index)\.html$/.test(p) || /\/$/.test(p);
+    var isPublic = /(^|\\/)(home|auth|login|signup|merchant-auth|merchant-landing|index)\\.html$/.test(p) || p === '/login' || p === '/signup' || /\\/$/.test(p);
 
     // Merchant subdomain: never show the consumer home/index/auth pages
     if (_isMerchantHost && (isHome || /(^|\/)(index|auth)\.html$/.test(p) || /\/$/.test(p))) {
