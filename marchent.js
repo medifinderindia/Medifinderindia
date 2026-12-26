@@ -1044,6 +1044,14 @@ console.log("marchent.js v15 loaded");
     submitKyc: async (d, files) => {
       const mid = await requireMerchantId();
       const cur = await loadMerchantRow(true);
+      // Server writes are blocked until every required section is complete in the current draft.
+      const requiredSections = kycChecklist(d);
+      const missingSections = requiredSections.filter(item => !item[2]).map(item => item[1]);
+      if (missingSections.length) {
+        throw new Error('Complete these required KYC sections before submitting: ' + missingSections.join(', ') + '.');
+      }
+      if (!d.address || !String(d.address.fullAddress || '').trim()) throw new Error('Business address is required before KYC submission.');
+      if (!d.warehouse || !/^[0-9]{6}$/.test(String(d.warehouse.pincode || ''))) throw new Error('Enter a valid 6-digit warehouse PIN code before KYC submission.');
       const docs = {};
       const cat = catInfo(d.category);
       const pharmacyAgreementRequired = requiresPharmacyAgreement(d.category);
