@@ -6079,8 +6079,8 @@ console.log("marchent.js v15 loaded");
         try {
           if (channel === 'phone') {
             const phoneInput = document.querySelector('#wizardForm [name="phone"]');
-            const phone = String(phoneInput?.value || '').replace(/\\D/g, '');
-            if (!/^\\d{10}$/.test(phone)) throw new Error('Enter a valid 10-digit Indian mobile number first.');
+            const phone = String(phoneInput?.value || '').replace(/\D/g, '');
+            if (!/^\d{10}$/.test(phone)) throw new Error('Enter a valid 10-digit Indian mobile number first.');
             if (state.merchant && normalizedIndianPhone(phone) !== normalizedIndianPhone(state.merchant.phone)) {
               state.merchant = await DB.updateMerchant({ phone });
               state.wizard.draft.phone = phone;
@@ -6112,7 +6112,7 @@ console.log("marchent.js v15 loaded");
         const channel = button.dataset.merchantOtpVerify;
         const input = document.getElementById(channel === 'phone' ? 'merchantPhoneOtpInput' : 'merchantEmailOtpInput');
         const otp = String(input?.value || '').trim();
-        if (!/^\\d{6}$/.test(otp)) { showToast('Enter the 6-digit OTP.', 'error'); input?.focus(); return; }
+        if (!/^\d{6}$/.test(otp)) { showToast('Enter the 6-digit OTP.', 'error'); input?.focus(); return; }
         BtnState.start(button, 'Verifying…');
         try {
           const { data, error } = await sb.functions.invoke('merchant-contact-otp', { body: { action: 'verify', channel, otp } });
