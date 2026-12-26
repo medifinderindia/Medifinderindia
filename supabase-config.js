@@ -282,7 +282,7 @@ function checkPolicyAgreement() {
 
 supabaseClient.auth.onAuthStateChange(async (event, session) => {
     const path = window.location.pathname.toLowerCase();
-    const isAuthPage = path.includes("auth.html");
+    const isAuthPage = path.includes("auth.html") || path === "/login" || path === "/signup";
     // OAuth providers may return to Supabase Site URL ("/") when a redirect URL
     // is not in the allow-list. Treat the splash/root and public landing pages as
     // post-login routing surfaces too; otherwise a successful login can remain
