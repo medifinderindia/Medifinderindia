@@ -5749,12 +5749,12 @@ console.log("marchent.js v15 loaded");
       </div>
       <div class="merchant-contact-verify-block">
         <label class="field"><span>Phone number*</span><input type="tel" name="phone" value="${esc(d.phone || '')}" required inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10-digit mobile number"></label>
-        <div class="merchant-contact-line"><span class="merchant-india-flag" aria-label="India">🇮🇳</span><span class="merchant-contact-value">+91 ${esc(d.phone || 'Add 10-digit mobile number')}</span>${state.merchant && state.merchant.phoneVerifiedAt && state.merchant.phoneVerifiedValue === normalizedIndianPhone(d.phone) ? '<span class="merchant-verified">✓ Phone Verified</span>' : '<button type="button" class="btn btn-outline btn-sm" data-merchant-otp-send="phone">Verify with OTP</button>'}</div>
+        <div class="merchant-contact-line"><span class="merchant-india-flag" aria-label="India">🇮🇳</span><span class="merchant-contact-value">+91 ${esc(d.phone || 'Add 10-digit mobile number')}</span>${state.merchant && state.merchant.phoneVerifiedAt && state.merchant.phoneVerifiedValue === normalizedIndianPhone(d.phone) ? '<span class="merchant-verified">✓ Phone Verified</span><button type="button" class="btn btn-outline btn-sm" data-merchant-otp-send="phone">Re-verify</button>' : '<button type="button" class="btn btn-outline btn-sm" data-merchant-otp-send="phone">Verify with OTP</button>'}</div>
         <div class="merchant-otp-panel" id="merchantPhoneOtpPanel" hidden><div class="merchant-otp-panel-head"><b>Verify mobile number</b><span>🇮🇳 +91</span></div><p class="field-hint" id="merchantPhoneOtpMessage">Enter the 6-digit OTP sent to your mobile number.</p><div class="merchant-otp-controls"><input type="text" id="merchantPhoneOtpInput" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit OTP"><button type="button" class="btn btn-primary btn-sm" data-merchant-otp-verify="phone">Verify OTP</button></div><button type="button" class="merchant-otp-resend" data-merchant-otp-send="phone">Resend OTP</button></div>
       </div>
       <div class="merchant-contact-verify-block">
         <div class="merchant-contact-label"><span>Email address</span><span class="field-hint">Login email</span></div>
-        <div class="merchant-contact-line"><span class="merchant-contact-email-icon">✉</span><span class="merchant-contact-value">${esc((state.merchant && state.merchant.email) || 'No email linked')}</span>${state.merchant && state.merchant.emailVerifiedAt && state.merchant.emailVerifiedValue === String(state.merchant.email || '').trim().toLowerCase() ? '<span class="merchant-verified">✓ Email Verified</span>' : '<button type="button" class="btn btn-outline btn-sm" data-merchant-otp-send="email" ${state.merchant && state.merchant.email ? '' : 'disabled'}>Verify with OTP</button>'}</div>
+        <div class="merchant-contact-line"><span class="merchant-contact-email-icon">✉</span><span class="merchant-contact-value">${esc((state.merchant && state.merchant.email) || 'No email linked')}</span>${state.merchant && state.merchant.emailVerifiedAt && state.merchant.emailVerifiedValue === String(state.merchant.email || '').trim().toLowerCase() ? '<span class="merchant-verified">✓ Email Verified</span><button type="button" class="btn btn-outline btn-sm" data-merchant-otp-send="email">Re-verify</button>' : '<button type="button" class="btn btn-outline btn-sm" data-merchant-otp-send="email" ${state.merchant && state.merchant.email ? '' : 'disabled'}>Verify with OTP</button>'}</div>
         <div class="merchant-otp-panel" id="merchantEmailOtpPanel" hidden><div class="merchant-otp-panel-head"><b>Verify email address</b><span>✉ Email OTP</span></div><p class="field-hint" id="merchantEmailOtpMessage">Enter the 6-digit OTP sent to your email address.</p><div class="merchant-otp-controls"><input type="text" id="merchantEmailOtpInput" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit OTP"><button type="button" class="btn btn-primary btn-sm" data-merchant-otp-verify="email">Verify OTP</button></div><button type="button" class="merchant-otp-resend" data-merchant-otp-send="email">Resend OTP</button></div>
       </div>
       <label class="field"><span>Business category*</span>
@@ -6084,6 +6084,10 @@ console.log("marchent.js v15 loaded");
             if (state.merchant && normalizedIndianPhone(phone) !== normalizedIndianPhone(state.merchant.phone)) {
               state.merchant = await DB.updateMerchant({ phone });
               state.wizard.draft.phone = phone;
+              const contactLine = button.closest('.merchant-contact-line');
+              const numberLabel = contactLine?.querySelector('.merchant-contact-value');
+              if (numberLabel) numberLabel.textContent = '+91 ' + phone;
+              if (!state.merchant.phoneVerifiedAt) contactLine?.querySelector('.merchant-verified')?.remove();
             }
           }
           BtnState.start(button, 'Sending OTP…');
