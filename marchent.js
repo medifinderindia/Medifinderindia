@@ -6199,7 +6199,7 @@ console.log("marchent.js v15 loaded");
       // Previously this final step was skipped, so a checked box was still read as false.
       if (!saveStepIntoDraft(state.wizard.step, state.wizard.draft)) return;
       const latestMerchant = await DB.getMerchant();
-      const phoneVerified = !!latestMerchant.phoneVerifiedAt && latestMerchant.phoneVerifiedValue === normalizedIndianPhone(latestMerchant.phone);
+      const phoneVerified = !!latestMerchant.phoneVerifiedAt && latestMerchant.phoneVerifiedValue === normalizedIndianPhone(latestMerchant.phone) && normalizedIndianPhone(latestMerchant.phone) === normalizedIndianPhone(state.wizard.draft.phone);
       const emailVerified = !!latestMerchant.emailVerifiedAt && latestMerchant.emailVerifiedValue === String(latestMerchant.email || '').trim().toLowerCase();
       if (!phoneVerified || !emailVerified) {
         showToast('Verify your phone number and email with OTP before submitting KYC.', 'error');
