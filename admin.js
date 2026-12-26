@@ -231,7 +231,6 @@ async function loadMerchantsFromDB(){
       rating: null,
       commission: null,
       license: m.license_status || "unverified",
-      reapprovalRequired: ["pending_review","submitted","under_review"].includes(String(m.kyc_status||"").toLowerCase()) && String(m.license_status||"").toLowerCase()==="verified" && String(m.signature_status||"").toLowerCase()==="pending_review",
       status: m.status || "pending",
       kycReason: m.kyc_rejection_reason || "",
       kycStatusRaw: m.kyc_status || "",
@@ -1264,10 +1263,10 @@ VIEWS.merchants = () => {
       {key:"earnings",label:"Earnings",render:r=>money(r.earnings)},
       {key:"commission",label:"Commission",render:r=>commissionLabel(r.commission)},
       {key:"rating",label:"Rating",render:r=>r.rating?`★ ${r.rating}`:"—"},
-      {key:"license",label:"Licence",render:r=>r.reapprovalRequired ? badge("Re-Approval Required","orange") : statusBadge(r.license)},
+      {key:"license",label:"Licence",render:r=>statusBadge(r.license)},
       {key:"status",label:"Status",render:r=>statusBadge(r.status)},
       {key:"_actions",label:"",sortable:false,render:r=>`<div class="actions-cell">
-          ${(r.status==="pending" || r.reapprovalRequired) ? `<button class="btn sm primary" data-act="merchant-approve" data-id="${r.id}">${r.reapprovalRequired || String(r.license||"").toLowerCase()==="verified" ? "Re-Approve" : "Approve"}</button><button class="btn sm danger" data-act="merchant-reject" data-id="${r.id}">Reject</button>` :
+          ${(r.status==="pending" || r.reapprovalRequired) ? `<button class="btn sm primary" data-act="merchant-approve" data-id="${r.id}">Approve</button><button class="btn sm danger" data-act="merchant-reject" data-id="${r.id}">Reject</button>` :
             r.status==="suspended" ? `<button class="btn sm primary" data-act="merchant-activate" data-id="${r.id}">Activate</button>` :
             `<button class="btn sm danger" data-act="merchant-suspend" data-id="${r.id}">Suspend</button>`}
           <button class="btn sm" data-act="merchant-notify" data-id="${r.id}">Notify</button>
@@ -1898,11 +1897,10 @@ const Actions = {
   },
 
   "merchant-accept": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; if(m.kycAcceptedAt){toast('Application already accepted');return;} const at=new Date().toISOString(); const {error}=await supabase.from('merchants').update({kyc_admin_accepted_at:at,kyc_admin_review_status:'accepted'}).eq('id',m.id); if(error){toast('Could not accept application: '+error.message,'danger');return;} const ev=await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'admin_accepted',event_note:'Application accepted by Admin'}); if(ev.error) toast('Accepted, but timeline event could not be saved: '+ev.error.message,'danger'); await logAdminAction('Accepted merchant KYC application '+m.id); await refreshLiveData(); closeModal(); render(); toast('Application accepted'); },
-  "merchant-review-start": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; if(!m.kycAcceptedAt){toast('Accept the application first','danger');return;} if(m.kycReviewStartedAt){toast('Document review already started');return;} const at=new Date().toISOString(); const {error}=await supabase.from('merchants').update({kyc_review_started_at:at,kyc_admin_review_status:'under_review'}).eq('id',m.id); if(error){toast('Could not start review: '+error.message,'danger');return;} const ev=await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'review_started',event_note:'Admin started document verification'}); if(ev.error) toast('Review started, but timeline event could not be saved: '+ev.error.message,'danger'); await logAdminAction('Started merchant document review '+m.id); await refreshLiveData(); closeModal(); render(); toast('Document review started'); },
   "merchant-correction": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; openModal('Request KYC correction — '+m.name, `<div class="hint">The merchant will see this exact reason in their Profile and can reopen KYC to replace documents and resubmit.</div><div class="field"><label>Correction reason *</label><textarea id="merchantCorrectionReason" minlength="5" maxlength="1000" placeholder="e.g. Drug licence photo is blurred. Upload a clear, complete copy."></textarea></div>`, `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="merchant-correction-confirm" data-id="${m.id}">Send correction request</button>`); },
   "merchant-correction-confirm": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; const reason=$('#merchantCorrectionReason').value.trim(); if(reason.length<5){toast('Write a clear correction reason (at least 5 characters)','danger');return;} const {error}=await supabase.from('merchants').update({kyc_status:'correction_required',kyc_admin_review_status:'correction_requested',kyc_correction_reason:reason,kyc_rejection_reason:reason}).eq('id',m.id); if(error){toast('Correction request failed: '+error.message,'danger');return;} const ev=await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'correction_requested',event_note:reason}); if(ev.error) toast('Correction saved, but timeline event could not be saved: '+ev.error.message,'danger'); await supabase.from('merchant_notifications').insert({merchant_id:m.id,title:'KYC correction required',message:reason,type:'warning',category:'kyc'}); await logAdminAction('Requested KYC correction for '+m.name+' — '+reason); closeModal(); await refreshLiveData(); render(); toast('Correction request sent to merchant'); },
   "merchant-approve": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
-    if(!m.kycReviewStartedAt){toast('Accept the application and start document review before approval.','danger');return;}
+    if(!m.kycAcceptedAt){toast('Accept the application first, then you can approve the KYC.','danger');return;}
     const prev = { status:m.status, license:m.license, kycReason:m.kycReason };
     m.status="active"; m.license="verified"; m.kycReason=""; render(); toast("Merchant approved / KYC verified");   // instant
     const { error } = await supabase.rpc('approve_merchant_license', { merchant_id_input: m.id });
@@ -2858,11 +2856,11 @@ Object.assign(Actions, {
         </figure>`).join("")}</div>
         <div class="hint" style="margin-top:6px">Tap a document to view it full size.</div>` : `<div class="cell-sub">No documents uploaded.</div>`}
       <div class="hint" style="font-weight:600;margin:14px 0 4px">KYC history</div>
-      ${detailRow("Submitted", esc(r.submitted||"—"))}${detailRow("Current status", r.kind==="merchant" && r.wasPreviouslyApproved && r.status==="pending" ? "Re-Approval Required" : statusBadge(r.status))}${r.reason ? detailRow("Reason / correction required", esc(r.reason)) : ""}`,
+      ${detailRow("Submitted", esc(r.submitted||"—"))}${detailRow("Current status", statusBadge(r.status))}${r.reason ? detailRow("Reason / correction required", esc(r.reason)) : ""}`,
       `<button class="btn" data-close-modal>Close</button>` + (r.status==="pending" && r.kind!=="warehouse" ? `
-        ${r.kind==='merchant' ? `<button class="btn" data-act="merchant-accept" data-id="${esc(r.id)}" ${r.kycAcceptedAt?'disabled':''}>${r.kycAcceptedAt?'Accepted ✓':'Accept application'}</button><button class="btn" data-act="merchant-review-start" data-id="${esc(r.id)}" ${!r.kycAcceptedAt||r.kycReviewStartedAt?'disabled':''}>${r.kycReviewStartedAt?'Review started ✓':'Start document review'}</button><button class="btn" data-act="merchant-correction" data-id="${esc(r.id)}">Request correction</button>` : ''}
+        ${r.kind==='merchant' ? `<button class="btn" data-act="merchant-accept" data-id="${esc(r.id)}" ${r.kycAcceptedAt?'disabled':''}>${r.kycAcceptedAt?'Accepted ✓':'Accept application'}</button><button class="btn" data-act="merchant-correction" data-id="${esc(r.id)}">Request correction</button>` : ''}
         <button class="btn danger" data-act="kyc-reject" data-kind="${r.kind}" data-id="${esc(r.id)}">Reject</button>
-        <button class="btn primary" data-act="kyc-approve" data-kind="${r.kind}" data-id="${esc(r.id)}" ${r.kind==='merchant'&&!r.kycReviewStartedAt?'disabled title="Accept the application and start document review first"':''}>${r.kind==="merchant" && r.wasPreviouslyApproved ? "Re-Approve" : "Approve"}</button>` : ""));
+        <button class="btn primary" data-act="kyc-approve" data-kind="${r.kind}" data-id="${esc(r.id)}" ${r.kind==='merchant'&&!r.kycAcceptedAt?'disabled title="Accept the application first"':''}>Approve</button>` : ""));
     hydrateKycDocs(); // show the uploaded document images inline (pending AND verified/rejected)
   },
   "kyc-approve": async (el)=>{
