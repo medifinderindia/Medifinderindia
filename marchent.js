@@ -5885,9 +5885,8 @@ console.log("marchent.js v15 loaded");
       <div class="review-block"><h4>Bank &amp; Payment</h4>
         <div class="review-row"><span>Account / IFSC</span><span>${esc(d.bank.accountNumber)} / ${esc(d.bank.ifsc)}</span></div>${docRow('Document', 'bank', d.bank.doc)}
       </div>
-      <p style="font-size:12.5px;color:var(--ink-500)">By submitting, your business details are locked until our team completes verification.</p>
-      <p style="font-size:12.5px;color:var(--ink-500);margin-top:6px">By submitting you agree to our <a href="${esc(TERMS_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Terms &amp; Conditions</a> and <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener" style="color:var(--red-600);font-weight:700">Privacy Policy</a>.</p>
-      ${requiresPharmacyAgreement(d.category) ? `<div class="review-block"><h4>Merchant Terms & Privacy</h4><p>Version ${PHARMACY_AGREEMENT_VERSION}</p><a href="marchentt_c.html#terms" target="_blank" rel="noopener">Review Terms & Privacy above</a><label class="field checkbox-field"><input type="checkbox" name="pharmacyAgreementAccepted" ${d.agreementAccepted ? 'checked' : ''} required><span>I am authorised to accept the Merchant Terms & Conditions and Merchant Privacy Policy on behalf of this business.</span></label></div>` : ''}`;
+      <div class="kyc-submit-note"><strong>Before you submit</strong><p>Your business information will be locked while our team verifies your application. Please check all details and uploaded documents carefully.</p><div class="kyc-policy-links"><a href="${esc(TERMS_URL)}" target="_blank" rel="noopener">Read Terms &amp; Conditions <span aria-hidden="true">↗</span></a><a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">Read Privacy Policy <span aria-hidden="true">↗</span></a></div></div>
+      ${requiresPharmacyAgreement(d.category) ? `<section class="kyc-agreement-card"><div class="kyc-agreement-title"><span aria-hidden="true">✓</span><div><h4>Merchant Terms &amp; Privacy Agreement</h4><p>Document version: ${PHARMACY_AGREEMENT_VERSION}</p></div></div><p class="kyc-agreement-copy">Please read both documents before confirming. You must be authorised to accept these policies on behalf of this business.</p><div class="kyc-policy-links"><a href="${esc(TERMS_URL)}" target="_blank" rel="noopener">Terms &amp; Conditions <span aria-hidden="true">↗</span></a><a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">Privacy Policy <span aria-hidden="true">↗</span></a></div><label class="kyc-agreement-check"><input type="checkbox" name="pharmacyAgreementAccepted" ${d.agreementAccepted ? 'checked' : ''} required><span><strong>I have read and agree</strong> to the Merchant Terms &amp; Conditions and Merchant Privacy Policy. I am authorised to accept them for this business.</span></label></section>` : ''}`;
   }
 
   function validateIdNumber(type, num) {
@@ -6109,6 +6108,9 @@ console.log("marchent.js v15 loaded");
     });
     document.getElementById('wizardSubmit')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget;
+      // Save and validate the Review form before checking agreement state or calling the database.
+      // Previously this final step was skipped, so a checked box was still read as false.
+      if (!saveStepIntoDraft(state.wizard.step, state.wizard.draft)) return;
       const latestMerchant = await DB.getMerchant();
       if (latestMerchant.kyc.status === 'verified') {
         state.merchant = latestMerchant; state.wizard.draft = null; state.wizard.files = {};
