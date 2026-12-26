@@ -1111,11 +1111,12 @@ console.log("marchent.js v15 loaded");
         fssai_no: cat.fssai ? ((dd.fssai && dd.fssai.number) || null) : null, fssai_expiry: cat.fssai ? ((dd.fssai && dd.fssai.expiry) || null) : null, fssai_img: fssaiImg,
         id_proof_type: d.identity.idType, id_proof_number: d.identity.idNumber, id_proof_img: docs.identity || d.identity.doc || '',
         bank_no: d.bank.accountNumber, ifsc_code: String(d.bank.ifsc || '').toUpperCase(), upi_id: d.bank.upi || '', bank_image: docs.bank || d.bank.doc || '',
-        bank_account_holder: d.ownerName, signature_url: signatureUrl, signature_status: 'pending_review',
-        kyc_status: 'pending_review', kyc_submitted_at: new Date().toISOString(), kyc_last_resubmitted_at: cur.kyc_submitted_at ? new Date().toISOString() : null, kyc_admin_review_status: 'submitted', kyc_admin_accepted_at: null, kyc_review_started_at: null, kyc_approved_at: null, kyc_correction_reason: '', kyc_rejection_reason: ''
+        bank_account_holder: d.ownerName, signature_url: signatureUrl
+        // Verification status, submission timestamps and review stages are written only by
+        // the dedicated owner-checked merchant_submit_kyc database function below.
       };
       if (gps.length === 2 && gps.every(Number.isFinite)) { patch.latitude = gps[0]; patch.longitude = gps[1]; }
-      if (String(cur.license_status || '').toLowerCase() !== 'verified') patch.license_status = 'pending';
+      // license_status and bank_status are admin-controlled verification fields; never write them here.
       const w = d.warehouse || {};
       const shopGps = parseGpsInput(d.address.gps || '');
       const warehouseRow = {
@@ -1132,10 +1133,15 @@ console.log("marchent.js v15 loaded");
         district: warehouseRow.district, state: warehouseRow.state, pincode: warehouseRow.pincode,
         latitude: warehouseRow.latitude, longitude: warehouseRow.longitude, proof: warehouseRow.proof_url
       });
-      if (String(cur.bank_status || '').toLowerCase() !== 'verified') patch.bank_status = 'pending';
       const { error } = await sb.from('merchants').update(patch).eq('id', mid);
       if (error) throw error;
-      await sb.from('merchant_kyc_status_events').insert({merchant_id:mid,event_type:cur.kyc_submitted_at?'resubmitted':'submitted',event_note:'Merchant submitted KYC documents'});
+      // Submit the application through a SECURITY DEFINER RPC which verifies ownership,
+      // confirmed email/mobile and document formats without letting the merchant set admin fields.
+      const { data: submitResult, error: submitError } = await sb.rpc('merchant_submit_kyc', { p_merchant_id: mid });
+      if (submitError) throw submitError;
+      if (!submitResult || submitResult.success !== true) throw new Error('KYC submission could not be confirmed. Please retry.');
+      const { error: eventError } = await sb.from('merchant_kyc_status_events').insert({merchant_id:mid,event_type:cur.kyc_submitted_at?'resubmitted':'submitted',event_note:'Merchant submitted KYC documents'});
+      if (eventError) console.warn('KYC status event could not be recorded', eventError);
       // keep the admin review queue (merchant_kyc) in step
       try {
         // admin queue row: the Drug Licence when the category needs one, otherwise the main business document
