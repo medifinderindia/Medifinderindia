@@ -370,6 +370,7 @@ console.log("marchent.js v15 loaded");
     return Math.floor(s / 86400) + 'd ago';
   };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const normalizedIndianPhone = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length === 12 && d.startsWith('91') ? '+91' + d.slice(2) : d.length === 10 ? '+91' + d : ''; };
   const uid = (p) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
   const RX_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -710,6 +711,10 @@ console.log("marchent.js v15 loaded");
       photo: r.avatar_url || r.merchant_avatar || ((r.business_proof_type === 'Shop photo with signboard' && r.business_proof_img && !/\.pdf(\?|#|$)/i.test(r.business_proof_img)) ? r.business_proof_img : ''),
       phone: r.phone || '',
       email: r.email || email || '',
+      phoneVerifiedAt: r.phone_verified_at || null,
+      phoneVerifiedValue: r.phone_verified_value || '',
+      emailVerifiedAt: r.email_verified_at || null,
+      emailVerifiedValue: r.email_verified_value || '',
       address: {
         fullAddress: r.address || r.resolved_address || '', city: r.city || '', district: r.district || '',
         state: r.state || '', pincode: r.pincode || '',
@@ -977,7 +982,15 @@ console.log("marchent.js v15 loaded");
     },
     updateMerchant: async (patch) => {
       const mid = await requireMerchantId();
-      const { error } = await sb.from('merchants').update(patch).eq('id', mid);
+      const current = await loadMerchantRow(true);
+      const safePatch = { ...patch };
+      if (Object.prototype.hasOwnProperty.call(safePatch, 'phone') && normalizedIndianPhone(safePatch.phone) !== normalizedIndianPhone(current.phone)) {
+        safePatch.phone_verified_at = null; safePatch.phone_verified_value = null;
+      }
+      if (Object.prototype.hasOwnProperty.call(safePatch, 'email') && String(safePatch.email || '').trim().toLowerCase() !== String(current.email || '').trim().toLowerCase()) {
+        safePatch.email_verified_at = null; safePatch.email_verified_value = null;
+      }
+      const { error } = await sb.from('merchants').update(safePatch).eq('id', mid);
       if (error) throw error;
       merchantRowCache = null;
       return DB.getMerchant();
@@ -5699,6 +5712,7 @@ console.log("marchent.js v15 loaded");
 
   PAGES['kyc-wizard'] = async (targetStep) => {
     const m = await DB.getMerchant();
+    state.merchant = m;
     if (m.kyc.status === 'verified') {
       state.wizard.draft = null; state.wizard.files = {}; state.wizard.step = 0;
       try { history.replaceState(history.state, '', '#/profile'); } catch (e) {}
@@ -5733,7 +5747,16 @@ console.log("marchent.js v15 loaded");
         <label class="field"><span>Shop name*</span><input type="text" name="shopName" value="${esc(d.shopName)}" required></label>
         <label class="field"><span>Owner name*</span><input type="text" name="ownerName" value="${esc(d.ownerName)}" required></label>
       </div>
-      <label class="field"><span>Phone number*</span><input type="tel" name="phone" value="${esc(d.phone || '')}" required inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10-digit mobile number"></label>
+      <div class="merchant-contact-verify-block">
+        <label class="field"><span>Phone number*</span><input type="tel" name="phone" value="${esc(d.phone || '')}" required inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10-digit mobile number"></label>
+        <div class="merchant-contact-line"><span class="merchant-india-flag" aria-label="India">🇮🇳</span><span class="merchant-contact-value">+91 ${esc(d.phone || 'Add 10-digit mobile number')}</span>${state.merchant && state.merchant.phoneVerifiedAt && state.merchant.phoneVerifiedValue === normalizedIndianPhone(d.phone) ? '<span class="merchant-verified">✓ Phone Verified</span>' : '<button type="button" class="btn btn-outline btn-sm" data-merchant-otp-send="phone">Verify with OTP</button>'}</div>
+        <div class="merchant-otp-panel" id="merchantPhoneOtpPanel" hidden><div class="merchant-otp-panel-head"><b>Verify mobile number</b><span>🇮🇳 +91</span></div><p class="field-hint" id="merchantPhoneOtpMessage">Enter the 6-digit OTP sent to your mobile number.</p><div class="merchant-otp-controls"><input type="text" id="merchantPhoneOtpInput" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit OTP"><button type="button" class="btn btn-primary btn-sm" data-merchant-otp-verify="phone">Verify OTP</button></div><button type="button" class="merchant-otp-resend" data-merchant-otp-send="phone">Resend OTP</button></div>
+      </div>
+      <div class="merchant-contact-verify-block">
+        <div class="merchant-contact-label"><span>Email address</span><span class="field-hint">Login email</span></div>
+        <div class="merchant-contact-line"><span class="merchant-contact-email-icon">✉</span><span class="merchant-contact-value">${esc((state.merchant && state.merchant.email) || 'No email linked')}</span>${state.merchant && state.merchant.emailVerifiedAt && state.merchant.emailVerifiedValue === String(state.merchant.email || '').trim().toLowerCase() ? '<span class="merchant-verified">✓ Email Verified</span>' : '<button type="button" class="btn btn-outline btn-sm" data-merchant-otp-send="email" ${state.merchant && state.merchant.email ? '' : 'disabled'}>Verify with OTP</button>'}</div>
+        <div class="merchant-otp-panel" id="merchantEmailOtpPanel" hidden><div class="merchant-otp-panel-head"><b>Verify email address</b><span>✉ Email OTP</span></div><p class="field-hint" id="merchantEmailOtpMessage">Enter the 6-digit OTP sent to your email address.</p><div class="merchant-otp-controls"><input type="text" id="merchantEmailOtpInput" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit OTP"><button type="button" class="btn btn-primary btn-sm" data-merchant-otp-verify="email">Verify OTP</button></div><button type="button" class="merchant-otp-resend" data-merchant-otp-send="email">Resend OTP</button></div>
+      </div>
       <label class="field"><span>Business category*</span>
         <select name="category" required><option value="">Select…</option>${BUSINESS_CATEGORIES.map(c => c.label).concat(d.category && !BUSINESS_CATEGORIES.some(c => c.label === d.category) ? [d.category] : []).map(c => `<option${d.category === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
         <span class="field-hint">The documents you upload next depend on this category.</span>
