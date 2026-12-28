@@ -160,3 +160,14 @@
   #page-home .top-bar-scroll { animation: none; }
   #page-profile .menu-card-item { transition: none; }
 }
+
+/* Mobile customer navigation: the desktop header exists in the DOM at every
+   viewport width, so the generic :has() rule must not hide the mobile bar. */
+@media (max-width: 1023px) {
+  body:has(#mf-user-desktop-nav) #bottom-nav {
+    display: flex !important;
+  }
+  #page-home .main-content-scrollable {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
