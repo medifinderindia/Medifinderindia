@@ -347,3 +347,7 @@
   html[data-theme="dark"] #page-home .truemeds-search-bar{background:#0f172a!important;border:1px solid rgba(255,255,255,.14)!important}
   html[data-theme="dark"] #page-home .quick-services-menu{background:#0b1120!important}
 }
+
+/* Home announcement ticker: prevent stray clipped ticker characters at the bar edge. */
+#page-home .top-bar-scroll{width:100%!important;overflow:hidden!important;box-sizing:border-box!important}
+#page-home .top-bar-scroll span:nth-child(3){animation:none!important;transform:none!important}
