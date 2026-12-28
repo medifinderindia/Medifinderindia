@@ -11642,6 +11642,14 @@ async function loadMyCouponsAndOffers() {
         const targetPage = enteringInstrument ? 'home' : page;
         if (!PAGE_IDS[targetPage]) return;
 
+        // Clear stale keyboard/drawer state before switching SPA pages. A missed
+        // blur event after OTP/login/checkout can otherwise leave the fixed nav hidden.
+        document.body.classList.remove('kb-open', 'mb-open');
+        const persistentBottomNav = document.getElementById('bottom-nav');
+        if (persistentBottomNav && persistentBottomNav.style.display === 'none') {
+            persistentBottomNav.style.display = '';
+        }
+
         if (typeof closeAllOpenUserOverlays === 'function') {
             closeAllOpenUserOverlays();
         }
