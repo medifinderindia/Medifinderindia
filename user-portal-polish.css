@@ -1,0 +1,162 @@
+/* Medifinder India — customer portal visual refinement
+   Presentation-only layer. Existing markup, routes, IDs and application behaviour stay intact. */
+:root {
+  --mf-ui-ink: #202733;
+  --mf-ui-muted: #687384;
+  --mf-ui-line: #e8ebf0;
+  --mf-ui-canvas: #f7f8fa;
+  --mf-ui-brand: #d6334a;
+  --mf-ui-brand-soft: #fff1f3;
+}
+#page-home .main-content-scrollable,
+#page-profile .profile-screen {
+  color: var(--mf-ui-ink);
+}
+#page-home .top-bar {
+  background: #a91f35;
+  color: #fff;
+  letter-spacing: .18px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 7px 0;
+}
+#page-home .top-bar-scroll { animation-duration: 34s; }
+#page-home .home-greeting-wrap { padding-top: 14px; padding-bottom: 8px; }
+#page-home .home-greeting-name {
+  color: var(--mf-ui-ink);
+  font-size: clamp(20px, 2.2vw, 27px);
+  font-weight: 700;
+  letter-spacing: -.65px;
+}
+#page-home .home-greeting-time { color: var(--mf-ui-muted); font-size: 13px; font-weight: 500; }
+#page-home .truemeds-search-section { padding-top: 12px; }
+#page-home .mf-hero-kicker {
+  color: #5d6878;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .12px;
+}
+#page-home .truemeds-search-bar {
+  border: 1px solid #e5e8ed;
+  box-shadow: 0 3px 12px rgba(24, 35, 52, .055);
+  border-radius: 13px;
+  background: #fff;
+}
+#page-home .truemeds-search-bar:focus-within {
+  border-color: rgba(214, 51, 74, .55);
+  box-shadow: 0 0 0 3px rgba(214, 51, 74, .08), 0 4px 14px rgba(24, 35, 52, .06);
+}
+#page-home .mf-mob-toprow,
+#mf-user-desktop-nav .mf-dnav-row1 { box-shadow: none; }
+#mf-user-desktop-nav {
+  border-bottom: 1px solid var(--mf-ui-line);
+  box-shadow: 0 2px 12px rgba(24, 35, 52, .045);
+}
+#mf-user-desktop-nav .mf-hdr-brand-name { letter-spacing: -.45px; }
+#mf-user-desktop-nav .mf-hdr-brand-tag { letter-spacing: 1.05px; }
+#mf-user-desktop-nav .mf-hdr-inline-search {
+  border: 1px solid #e6e9ee;
+  box-shadow: none;
+  background: #f8f9fb;
+}
+#mf-user-desktop-nav .mf-hdr-inline-search:focus-within {
+  background: #fff;
+  border-color: rgba(214, 51, 74, .55);
+  box-shadow: 0 0 0 3px rgba(214, 51, 74, .08);
+}
+#mf-user-desktop-nav .mf-dnav-btn { font-weight: 600; }
+#page-profile .profile-screen {
+  width: min(100% - 28px, 920px);
+  margin: 22px auto 48px;
+}
+#page-profile .profile-header-card {
+  border: 1px solid var(--mf-ui-line);
+  border-radius: 18px;
+  box-shadow: 0 5px 20px rgba(24, 35, 52, .055);
+  background: #fff;
+  padding: 22px;
+  gap: 18px;
+}
+#page-profile .image-container {
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px #e7eaf0, 0 3px 10px rgba(24, 35, 52, .08);
+}
+#page-profile .user-info h2 {
+  color: var(--mf-ui-ink);
+  font-size: 21px;
+  letter-spacing: -.45px;
+}
+#page-profile .user-info p { color: var(--mf-ui-muted); }
+#page-profile .edit-btn {
+  border-radius: 9px;
+  font-weight: 650;
+  min-height: 38px;
+}
+#page-profile .profile-menu-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+#page-profile .menu-card-item {
+  min-width: 0;
+  border: 1px solid var(--mf-ui-line);
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(24, 35, 52, .025);
+  padding: 14px 15px;
+  gap: 12px;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+#page-profile .menu-card-item:hover {
+  border-color: #d9dee7;
+  box-shadow: 0 5px 16px rgba(24, 35, 52, .055);
+  transform: translateY(-1px);
+}
+#page-profile .menu-icon {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px !important;
+}
+#page-profile .menu-text { min-width: 0; }
+#page-profile .menu-text h3 {
+  color: #273140;
+  font-size: 13.5px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+#page-profile .menu-text p {
+  color: #778191;
+  font-size: 11.5px;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+#page-profile .menu-card-item > i.fa-chevron-right { flex: 0 0 auto; }
+#page-profile #my-box-btn {
+  background: #fff8f8 !important;
+  border-color: #f4dadd !important;
+}
+#page-profile #language-select {
+  max-width: 100%;
+  border: 1px solid #e4e8ee;
+  border-radius: 8px;
+  padding: 7px 28px 7px 9px;
+  color: #394454;
+  background: #fff;
+}
+@media (max-width: 640px) {
+  #page-profile .profile-screen {
+    width: calc(100% - 24px);
+    margin: 14px auto 36px;
+  }
+  #page-profile .profile-header-card { padding: 17px; border-radius: 15px; }
+  #page-profile .profile-menu-list { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #page-profile .menu-card-item { padding: 12px 13px; border-radius: 12px; }
+  #page-profile .menu-icon { width: 39px; height: 39px; flex-basis: 39px; }
+  #page-home .home-greeting-name { font-size: 21px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #page-home .top-bar-scroll { animation: none; }
+  #page-profile .menu-card-item { transition: none; }
+}
