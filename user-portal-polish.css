@@ -190,3 +190,22 @@
     z-index: 1200 !important;
   }
 }
+
+/* Final mobile nav fallback: do not depend on :has() support or desktop header state. */
+@media screen and (max-width: 1023px) {
+  #bottom-nav.bottom-nav {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    height: 64px !important;
+    z-index: 2147483000 !important;
+    transform: none !important;
+  }
+  #bottom-nav.bottom-nav .nav-item { display: flex !important; visibility: visible !important; }
+}
