@@ -224,6 +224,9 @@ grant execute on function public.get_public_order_tracking(text) to anon, authen
 
 
 -- Account-owned transactional opt-in. Users may manage only their own consent rows.
+grant usage on schema public to authenticated;
+grant select, insert, update on table public.whatsapp_opt_ins to authenticated;
+
 create unique index if not exists whatsapp_opt_ins_user_phone_scope_uidx
   on public.whatsapp_opt_ins(user_id, phone_e164, consent_scope)
 ;
