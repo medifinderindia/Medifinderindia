@@ -171,3 +171,22 @@
     padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+
+/* Keep the customer bottom navigation reliably visible on mobile. The desktop
+   navigation header is present in the DOM at all widths, and older keyboard
+   state classes must not permanently suppress the fixed mobile navigation. */
+@media (max-width: 1023px) {
+  html body:has(#mf-user-desktop-nav) #bottom-nav {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    height: 64px !important;
+    z-index: 1200 !important;
+  }
+}
