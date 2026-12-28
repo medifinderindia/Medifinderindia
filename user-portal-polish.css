@@ -209,3 +209,33 @@
   }
   #bottom-nav.bottom-nav .nav-item { display: flex !important; visibility: visible !important; }
 }
+
+
+/* Profile: restrained Medifinder red identity with calm neutral surfaces. */
+#page-profile { background: #f5f6f8; }
+#page-profile .profile-header-card {
+  background: linear-gradient(125deg, #fff 0%, #fff7f8 100%) !important;
+  border: 1px solid #f1d7dc !important;
+  box-shadow: 0 8px 24px rgba(120, 28, 48, .07) !important;
+}
+#page-profile .user-info h2 { color: #202733 !important; }
+#page-profile .user-info #user-uid-display { color: #a51f36 !important; background: #fff0f2 !important; }
+#page-profile .edit-btn {
+  color: #b4233b !important; background: #fff0f2 !important;
+  border: 1px solid #f1cbd2 !important;
+}
+#page-profile .profile-menu-list .menu-card-item {
+  background: #fff !important; border-color: #e9e5e7 !important;
+  box-shadow: 0 2px 8px rgba(32, 39, 51, .035) !important;
+}
+#page-profile .profile-menu-list .menu-card-item:hover {
+  border-color: #edc3cb !important; box-shadow: 0 6px 18px rgba(150, 32, 56, .07) !important;
+}
+#page-profile .profile-menu-list .menu-card-item:focus-visible {
+  outline: 2px solid rgba(214, 51, 74, .55); outline-offset: 2px;
+}
+#page-profile .profile-menu-list .menu-text h3 { color: #273140 !important; }
+#page-profile .profile-menu-list .menu-text p { color: #778191 !important; }
+@media (max-width: 640px) {
+  #page-profile .profile-screen { margin-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
+}
