@@ -351,3 +351,29 @@
 /* Home announcement ticker: prevent stray clipped ticker characters at the bar edge. */
 #page-home .top-bar-scroll{width:100%!important;overflow:hidden!important;box-sizing:border-box!important}
 #page-home .top-bar-scroll span:nth-child(3){animation:none!important;transform:none!important}
+
+/* Accessibility refinements for homepage service cards and keyboard navigation. */
+#page-home .mf-service-card small{color:#4b5563!important}
+
+/* Keep a clear, consistent keyboard focus ring on every interactive homepage control. */
+#page-home :is(a,button,input,select,textarea,[tabindex]):focus-visible{
+  outline:3px solid #B30000!important;
+  outline-offset:3px!important;
+  box-shadow:0 0 0 2px #fff!important;
+}
+
+/* Announcement bar: keep the first message anchored fully inside the left edge. */
+#page-home .top-bar-scroll{
+  width:max-content!important;
+  min-width:100%!important;
+  justify-content:flex-start!important;
+  overflow:hidden!important;
+  box-sizing:border-box!important;
+  padding-inline:12px!important;
+  transform:none!important;
+}
+#page-home .top-bar-scroll span{
+  flex:0 0 auto!important;
+  animation:none!important;
+  transform:none!important;
+}
