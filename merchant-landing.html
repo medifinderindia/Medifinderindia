@@ -225,19 +225,21 @@ h2 { font-size: clamp(28px, 3.8vw, 46px); }
 ========================================================= */
 .navbar { position: fixed; top: 14px; left: 0; right: 0; z-index: 100; }
 .nav-inner {
-  width: min(1220px, calc(100% - 32px)); margin-inline: auto;
-  height: 66px; padding: 0 14px 0 18px;
-  border-radius: 999px; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  width: min(1220px, calc(100% - 32px)); min-width: 0; margin-inline: auto;
+  height: 66px; padding: 0 12px 0 16px;
+  border-radius: 999px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
-.nav-links { display: flex; align-items: center; gap: 4px; }
+.brand-logo { flex-shrink: 0; }
+.nav-links { display: flex; align-items: center; justify-content: center; flex: 1 1 auto; min-width: 0; gap: 1px; }
 .nav-links a {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 12px; border-radius: 999px;
-  font-size: 13.5px; font-weight: 600; color: var(--muted);
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 7px 7px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap;
   transition: color 0.2s, background 0.2s;
 }
 .nav-links a:hover { color: var(--ink); background: rgba(20, 33, 61, 0.05); }
-.nav-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.nav-actions { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; white-space: nowrap; }
+.nav-actions .btn { padding-inline: 12px; }
 .hamburger {
   display: none; width: 42px; height: 42px; border-radius: 50%;
   align-items: center; justify-content: center;
@@ -427,8 +429,12 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
 .status-pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .s-ok { background: rgba(22, 163, 106, 0.12); color: var(--green); }
 .s-wait { background: rgba(233, 162, 59, 0.16); color: #B47412; }
-.bars { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding-top: 12px; }
-.bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+.chart-wrap { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.chart-scale { height: 150px; display: flex; flex-direction: column; justify-content: space-between; padding: 0 0 17px; color: var(--muted); font-size: 10px; font-weight: 600; text-align: right; }
+.bars { position: relative; display: flex; align-items: flex-end; gap: 10px; height: 150px; padding-top: 12px; }
+.bars::before { content: ""; position: absolute; z-index: 0; inset: 0 0 18px; pointer-events: none; background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), rgba(20,33,61,.12) calc(25% - 1px) 25%); }
+.bar-col { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+.bar-value { position: absolute; bottom: calc(20px + var(--bar-value)); transform: translateY(-3px); color: var(--ink); font-size: 10px; font-weight: 700; white-space: nowrap; }
 .bar {
   width: 100%; border-radius: 8px 8px 4px 4px;
   background: linear-gradient(180deg, var(--blue), var(--violet));
@@ -535,11 +541,16 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
 .guide-card ul { padding-left:19px; margin-top:10px; }
 .guide-card li { margin:5px 0; }
 .steps-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; counter-reset:step; }
+.steps-grid { position:relative; }
 .step-card { position:relative; padding:22px; border-radius:var(--radius-lg); background:#fff; border:1px solid var(--line); }
+.step-card:not(:last-child)::after { content:"›"; position:absolute; z-index:2; top:31px; right:-17px; width:20px; height:30px; display:grid; place-items:center; color:var(--red); font-size:28px; font-weight:700; line-height:1; }
 .step-card:before { counter-increment:step; content:counter(step,decimal-leading-zero); display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:var(--red); color:#fff; font-weight:800; margin-bottom:14px; }
 .step-card h3 { font-size:16px; margin-bottom:7px; }
 .step-card p { color:var(--muted); font-size:13.5px; }
 .doc-note { margin-top:20px; padding:18px 20px; border-radius:16px; background:#FFF7ED; border:1px solid #FED7AA; color:#7C4312; font-size:13.5px; line-height:1.65; }
+.doc-note ul { display:grid; gap:7px; margin:8px 0 0; padding-left:20px; }
+.doc-note li { padding-left:3px; }
+.doc-note strong { color:#65340D; }
 .info-band { border-radius:var(--radius-xl); padding:30px; background:linear-gradient(135deg,#101A35,#243D75); color:#fff; }
 .info-band p { color:rgba(255,255,255,.78); margin-top:9px; max-width:80ch; }
 .info-band .guide-grid { margin-top:22px; }
@@ -550,8 +561,11 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
 .charge-table th { color:var(--ink); background:#F4F6FA; }
 .charge-table td { color:var(--muted); }
 .section-cta { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:28px; }
-@media (max-width:900px) { .guide-grid {grid-template-columns:repeat(2,1fr)} .steps-grid {grid-template-columns:repeat(2,1fr)} }
-@media (max-width:560px) { .guide-grid,.steps-grid {grid-template-columns:1fr} .info-band {padding:22px} .charge-table th,.charge-table td {padding:11px 10px;font-size:12.5px} }
+.fee-note { margin-top:22px !important; padding-top:16px; border-top:1px solid var(--line); font-size:14px !important; line-height:1.75 !important; color:#46536A !important; }
+.responsibility-card { min-height:220px; }
+.responsibility-card .guide-icon { margin-bottom:14px; }
+@media (max-width:900px) { .guide-grid {grid-template-columns:repeat(2,1fr)} .steps-grid {grid-template-columns:repeat(2,1fr)} .step-card:nth-child(2)::after {display:none} }
+@media (max-width:560px) { .guide-grid,.steps-grid {grid-template-columns:1fr} .step-card::after {display:none !important} .info-band {padding:22px} .charge-table th,.charge-table td {padding:11px 10px;font-size:12.5px} }
 
 /* Responsive */
 @media (max-width: 1080px) {
@@ -684,7 +698,7 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
       </div>
     </div>
 
-    <div class="wrap" style="position:relative; z-index:2; width:100%;">
+    <div class="wrap" style="position:relative; z-index:2;">
       <div class="hero-content">
         <div class="hero-copy">
           <span class="eyebrow eyebrow-dark"><svg class="ico ico-sm"><use href="#i-store"/></svg>Healthcare Commerce Platform</span>
@@ -790,7 +804,7 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
         <article class="guide-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-user"/></svg></div><h3>Owner &amp; Pharmacist</h3><ul><li>Owner / authorised signatory PAN</li><li>Government photo ID and contact details</li><li>Registered Pharmacist certificate / registration details</li><li>Pharmacist qualification or engagement proof, where required</li></ul></article>
         <article class="guide-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-wallet"/></svg></div><h3>Bank &amp; Business</h3><ul><li>Cancelled cheque or bank proof in the business / proprietor name</li><li>Business constitution proof, where applicable</li><li>GST certificate, if registered / applicable</li><li>Authorisation letter or board resolution, where applicable</li></ul></article>
       </div>
-      <div class="doc-note"><strong>Important:</strong> Aadhaar is not the only acceptable identity document. Submit only the documents requested for your application. A GST certificate by itself does not authorise medicine sales. Drug licences and pharmacist requirements must remain valid and comply with applicable law. Do not upload originals by email or WhatsApp; use the secure registration flow.</div>
+      <div class="doc-note"><strong>Important document and upload guidance</strong><ul><li><strong>Identity:</strong> Aadhaar is not the only acceptable identity document. Submit the valid government photo ID requested for your application.</li><li><strong>GST:</strong> Provide a GST certificate where registered or applicable. A GST certificate alone does not authorise medicine sales; required drug licences and pharmacist arrangements must remain valid.</li><li><strong>Upload Security:</strong> Upload documents only through the secure registration flow. Do not send original documents by email or WhatsApp.</li></ul></div>
     </div>
   </section>
 
@@ -830,7 +844,7 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
             </tbody>
           </table>
         </div>
-        <p style="font-size:13px;color:var(--muted);margin-top:16px;">Delivery, payment-gateway, tax, return or other order-related adjustments may apply according to the active policy and merchant agreement. Any applicable amount should be shown before the merchant confirms the relevant service or transaction. The signed agreement and current in-portal terms govern.</p>
+        <p class="fee-note">Delivery, payment-gateway, tax, return or other order-related adjustments may apply according to the active policy and merchant agreement. Any applicable amount should be shown before the merchant confirms the relevant service or transaction. The signed agreement and current in-portal terms govern.</p>
       </div>
     </div>
   </section>
@@ -844,9 +858,9 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
         <p>Patient safety and lawful dispensing come first. Joining the platform does not replace any statutory licence, professional duty or regulatory obligation.</p>
       </div>
       <div class="guide-grid">
-        <article class="guide-card reveal"><h3>Valid Licence &amp; Pharmacist</h3><p>Keep all required licences, registrations and pharmacist arrangements valid. Notify us if any licence is suspended, changed or expires.</p></article>
-        <article class="guide-card reveal"><h3>Safe &amp; Accurate Fulfilment</h3><p>Supply genuine, unexpired and correctly labelled products. Verify prescriptions and dispense restricted medicines only as permitted by law.</p></article>
-        <article class="guide-card reveal"><h3>Honest Stock &amp; Service</h3><p>Maintain accurate stock, pricing and product information. Pack orders carefully and respond promptly to order, return and support requests.</p></article>
+        <article class="guide-card responsibility-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-file"/></svg></div><h3>Valid Licence &amp; Pharmacist</h3><p>Keep all required licences, registrations and pharmacist arrangements valid. Notify us if any licence is suspended, changed or expires.</p></article>
+        <article class="guide-card responsibility-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-shield"/></svg></div><h3>Safe &amp; Accurate Fulfilment</h3><p>Supply genuine, unexpired and correctly labelled products. Verify prescriptions and dispense restricted medicines only as permitted by law.</p></article>
+        <article class="guide-card responsibility-card reveal"><div class="guide-icon"><svg class="ico ico-lg"><use href="#i-users"/></svg></div><h3>Honest Stock &amp; Service</h3><p>Maintain accurate stock, pricing and product information. Pack orders carefully and respond promptly to order, return and support requests.</p></article>
       </div>
     </div>
   </section>
@@ -896,14 +910,17 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
           </div>
           <div class="dash-panel">
             <h4><svg class="ico ico-sm" style="color:var(--violet)"><use href="#i-chart"/></svg>Weekly Sales Trend</h4>
-            <div class="bars" aria-hidden="true">
-              <div class="bar-col"><div class="bar" style="height:48%"></div><span>Mon</span></div>
-              <div class="bar-col"><div class="bar" style="height:64%"></div><span>Tue</span></div>
-              <div class="bar-col"><div class="bar" style="height:56%"></div><span>Wed</span></div>
-              <div class="bar-col"><div class="bar" style="height:82%"></div><span>Thu</span></div>
-              <div class="bar-col"><div class="bar" style="height:74%"></div><span>Fri</span></div>
-              <div class="bar-col"><div class="bar" style="height:95%"></div><span>Sat</span></div>
-              <div class="bar-col"><div class="bar" style="height:68%"></div><span>Sun</span></div>
+            <div class="chart-wrap" role="img" aria-label="Illustrative weekly sales trend shown as relative percentages of the chart scale, not actual sales amounts.">
+              <div class="chart-scale" aria-hidden="true"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div>
+              <div class="bars">
+                <div class="bar-col"><span class="bar-value" style="--bar-value:48%">48%</span><div class="bar" style="height:48%"></div><span>Mon</span></div>
+                <div class="bar-col"><span class="bar-value" style="--bar-value:64%">64%</span><div class="bar" style="height:64%"></div><span>Tue</span></div>
+                <div class="bar-col"><span class="bar-value" style="--bar-value:56%">56%</span><div class="bar" style="height:56%"></div><span>Wed</span></div>
+                <div class="bar-col"><span class="bar-value" style="--bar-value:82%">82%</span><div class="bar" style="height:82%"></div><span>Thu</span></div>
+                <div class="bar-col"><span class="bar-value" style="--bar-value:74%">74%</span><div class="bar" style="height:74%"></div><span>Fri</span></div>
+                <div class="bar-col"><span class="bar-value" style="--bar-value:95%">95%</span><div class="bar" style="height:95%"></div><span>Sat</span></div>
+                <div class="bar-col"><span class="bar-value" style="--bar-value:68%">68%</span><div class="bar" style="height:68%"></div><span>Sun</span></div>
+              </div>
             </div>
           </div>
         </div>
