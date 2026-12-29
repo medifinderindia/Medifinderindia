@@ -200,7 +200,7 @@ async function pChamber(id){
    const lat=v.latitude?Number(v.latitude):null,lon=v.longitude?Number(v.longitude):null;
    const {data,error}=await sb.rpc("create_chamber_registration_v2",{p_chamber_name:v.chamber_name,p_phone:v.phone,p_email:v.email,p_address_line1:v.address_line1,p_locality:v.locality||null,p_city:v.city,p_district:v.district,p_state:v.state,p_pincode:v.pincode,p_police_station:v.police_station,p_latitude:lat,p_longitude:lon,p_logo_url:logoUrl,p_about:v.about||null});
    if(error){if(logoPath)await sb.storage.from("chamber-profile-assets").remove([logoPath]);throw error;}
-   ch=Array.isArray(data)?data[0]:data;toast("Chamber created. KYC is Required; you can now add doctors.");await init();route();
+   ch=Array.isArray(data)?data[0]:data;const {data:authState}=await sb.rpc("get_chamber_auth_verification");const authVerified=Array.isArray(authState)?authState[0]:authState;if(authVerified?.email_verified)await sb.from("chambers").update({email_verified_at:new Date().toISOString()}).eq("id",ch.id);toast("Chamber created. KYC is Required; you can now add doctors.");await init();route();
   });icons();return;
  }
  $("#view").innerHTML=head(id,"Profile, contact and OTP verification.");
