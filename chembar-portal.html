@@ -325,15 +325,27 @@ async function pDoctors(id){
  $("#dl").innerHTML=m.length?tbl([["n","Doctor"],["s","Specialty"],["e","Experience"],["v","Verification"],["st","Link"],["f","Fee"]],m.map(r=>({n:r.doctors?.full_name,s:r.doctors?.specialty,e:r.doctors?.experience_years+" yrs",v:r.doctors?.admin_verified?"verified":"pending",st:r.status,f:"₹"+(r.consultation_fee??0)})),{v:r=>badge(r.v),st:r=>badge(r.st)}):empty("stethoscope","No doctors yet.","add-doctor","Add your first doctor");icons();
 }
 async function pAddDoc(id){
- $("#view").innerHTML=head(id,"The doctor must consent and Admin must verify before public listing.")+need();if(!ch)return;
- $("#view").insertAdjacentHTML("beforeend",`<form class="card form" id="fm"><h2>Personal</h2>${fld("full_name","Full name","text",1)}${fld("phone","Phone","tel",1,`pattern="[6-9][0-9]{9}" maxlength="10"`)}${fld("email","Email","email",1)}${sel("gender","Gender",[["","Select"],["male","Male"],["female","Female"],["other","Other"]])}
- <h2>Professional</h2>${fld("qualification","Qualification","text",1)}${fld("specialty","Specialization","text",1)}${fld("experience_years","Experience (years)","number",1,`min="0" max="70"`)}${fld("registration_council","Medical council","text",1)}${fld("registration_number","Registration number","text",1)}${fld("registration_state","Registration state","text",1)}
- <h2>Chamber</h2>${fld("consultation_fee","Consultation fee (₹)","number",1,`min="0"`)}${fld("assigned_room","Room","text")}<button class="btn p" type="submit">Save</button></form>`);
+ $("#view").innerHTML=head(id,"Chamber can add a doctor. Required professional documents must be uploaded; no separate doctor KYC form is needed.")+need();if(!ch)return;
+ $("#view").insertAdjacentHTML("beforeend",`<form class="card form" id="fm"><h2>Personal details</h2>${fld("full_name","Doctor full name","text",1)}${fld("phone","Phone","tel",1,`pattern="[6-9][0-9]{9}" maxlength="10"`)}${fld("email","Email","email",1)}${sel("gender","Gender",[["","Select"],["male","Male"],["female","Female"],["other","Other"]])}
+ <h2>Professional details</h2>${fld("qualification","Qualification","text",1)}${fld("specialty","Specialization","text",1)}${fld("experience_years","Experience (years)","number",1,`min="0" max="70"`)}${fld("registration_council","Medical council","text",1)}${fld("registration_number","Registration number","text",1)}${fld("registration_state","Registration state","text",1)}
+ <h2>Required doctor documents</h2><p class="section-note">Aadhaar/accepted ID, qualification certificate, medical council registration certificate and passport-size photo are mandatory. PAN is required where applicable; signature is optional. JPG, PNG, WEBP or PDF, max 10 MB each.</p>
+ <label class="f"><span>Aadhaar / accepted identity document *</span><input type="file" name="doctor_identity" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>
+ <label class="f"><span>Medical qualification certificate *</span><input type="file" name="doctor_qualification" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>
+ <label class="f"><span>Medical Council registration certificate *</span><input type="file" name="doctor_registration" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>
+ <label class="f"><span>Doctor passport-size photo *</span><input type="file" name="doctor_photo" accept="image/jpeg,image/png,image/webp" required></label>
+ <label class="f"><span>PAN card (if applicable)</span><input type="file" name="doctor_pan" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+ <label class="f"><span>Doctor signature (optional)</span><input type="file" name="doctor_signature" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+ <h2>Chamber assignment</h2>${fld("consultation_fee","Consultation fee (₹)","number",1,`min="0"`)}${fld("assigned_room","Room","text")}<button class="btn p" type="submit">Add Doctor & Save Documents</button></form>`);
  $("#fm").onsubmit=e=>submitForm(e,async v=>{
+  const types=["doctor_identity","doctor_qualification","doctor_registration","doctor_photo","doctor_pan","doctor_signature"];
+  for(const t of types){const file=e.target.elements[t].files?.[0];if(!file)continue;if(file.size>10*1024*1024)throw new Error(file.name+" is larger than 10 MB.");if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))throw new Error("Unsupported file type: "+file.name);}
   const d={owner_user_id:me.id,full_name:v.full_name,phone:v.phone,email:v.email,gender:v.gender||null,qualification:v.qualification,specialty:v.specialty,experience_years:+v.experience_years,registration_council:v.registration_council,registration_number:v.registration_number,registration_state:v.registration_state,is_active:false,admin_verified:false,profile_visibility:"private"};
   const r=await sb.from("doctors").insert(d).select("id").single();if(r.error)throw r.error;
   const m=await sb.from("chamber_memberships").insert({chamber_id:ch.id,doctor_id:r.data.id,invited_email:v.email,status:"invited",consent_status:"pending",consultation_fee:+v.consultation_fee,assigned_room:v.assigned_room||null});if(m.error)throw m.error;
-  toast("Doctor added. Waiting for doctor consent and Admin verification.");location.hash="doctors"});
+  const saved=[];
+  try{for(const t of types){const file=e.target.elements[t].files?.[0];if(!file)continue;const path=`${me.id}/doctors/${r.data.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;const up=await sb.storage.from("medifinder-partner-kyc").upload(path,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;const ins=await sb.from("partner_kyc_documents").insert({partner_user_id:me.id,chamber_id:ch.id,doctor_id:r.data.id,document_type:t,storage_path:path,original_file_name:file.name,mime_type:file.type,file_size_bytes:file.size,verification_status:"pending"});if(ins.error)throw ins.error;saved.push(path);}}
+  catch(err){if(saved.length)await sb.storage.from("medifinder-partner-kyc").remove(saved);throw err;}
+  toast("Doctor added with required documents. No separate doctor KYC is required.");location.hash="doctors"});
 }
 async function pSched(id){
  $("#view").innerHTML=head(id,"Weekly visiting schedule per doctor.")+need();if(!ch)return;
