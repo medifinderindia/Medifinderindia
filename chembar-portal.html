@@ -139,7 +139,7 @@ async function init(){
  if(userError||!user){location.replace("auth.html?panel=login&partner=chamber_provider");return}
  const [c,p]=await Promise.all([sb.from("chambers").select("*").eq("owner_user_id",user.id).limit(1).maybeSingle(),sb.from("chamber_partner_profiles").select("kyc_status").eq("user_id",user.id).maybeSingle()]);
  ch=c.data;kycStatus=p.data?.kyc_status||(ch?.admin_verified?"verified":"required");
- $("#hName").textContent=ch?.chamber_name||"Chamber";$("#hKyc").textContent=kycStatus.replace(/_/g," ");$("#hKyc").className="badge "+sc(kycStatus);
+ $("#hName").textContent=ch?.chamber_name||"Chamber";
 }
 const q=(t,f)=>{let x=sb.from(t).select("*");if(ch)x=x.eq("chamber_id",ch.id);return f?f(x):x};
 async function doctorsMap(){const {data}=await sb.from("chamber_memberships").select("doctor_id,status,consent_status,consultation_fee,assigned_room,doctors(id,full_name,specialty,qualification,experience_years,admin_verified,is_active)").eq("chamber_id",ch.id);return data||[]}
