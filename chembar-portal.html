@@ -62,15 +62,17 @@ th{color:var(--mut);font-weight:500}
 .sk{height:18px;border-radius:8px;background:linear-gradient(90deg,var(--bd),var(--bg),var(--bd));background-size:200% 100%;animation:sk 1.2s infinite}
 @keyframes sk{to{background-position:-200% 0}}
 .bottom{display:none}
+#menuOverlay{display:none}.confirm-backdrop{position:fixed;inset:0;background:rgba(12,18,28,.58);display:grid;place-items:center;padding:20px;z-index:100}.confirm-backdrop[hidden]{display:none!important}.confirm-dialog{width:min(100%,390px);background:var(--card);color:var(--navy);border:1px solid var(--bd);border-radius:18px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.25)}.confirm-dialog h2{margin:12px 0 6px}.confirm-dialog p{color:var(--mut);font-size:13px}.confirm-icon{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:rgba(225,6,0,.1);color:var(--red)}.confirm-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+
 #toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--navy);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;z-index:50}
 @media(max-width:900px){
- aside{transform:translateX(-100%)}aside.open{transform:none}
+ aside{transform:translateX(-100%);z-index:41}aside.open{transform:none}#menuOverlay.open{display:block;position:fixed;inset:0;background:rgba(12,18,28,.48);z-index:40}
  main{margin-left:0}.menu{display:grid}
  .kpis{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}
  .bottom{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);z-index:25;padding-bottom:env(safe-area-inset-bottom,0px)}
  .bottom button{flex:1;border:0;background:none;color:var(--mut);padding:8px 0;font-size:11px;display:grid;justify-items:center;gap:2px}
  .bottom button.on{color:var(--red)}
- .page{padding:14px 14px 90px}h1{font-size:22px}.search{display:none}
+ .page{padding:14px 14px 90px}h1{font-size:22px}.search{display:none}header{gap:8px;padding-left:12px;padding-right:12px}header .ic{width:40px;height:40px}aside{width:min(84vw,310px);padding:14px 12px}aside .nav{min-height:44px}
 }
 .f{display:grid;gap:4px;margin-bottom:12px;font-size:13px}.f input,.f select{height:42px;border:1px solid var(--bd);border-radius:10px;padding:0 12px;background:var(--bg);color:var(--navy);font:inherit}.form{max-width:640px}.form h2{margin-top:14px}.f input:focus,.f select:focus{outline:0;border-color:var(--red);box-shadow:var(--focus)}
 .page-enter{animation:pageIn .18s ease-out}@keyframes pageIn{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -85,20 +87,20 @@ th{color:var(--mut);font-weight:500}
 </head>
 <body>
 <div class="app">
-<aside id="side"></aside>
+<div id="menuOverlay" aria-hidden="true"></div><aside id="side" aria-label="Chamber navigation"></aside>
 <main>
  <header>
   <button class="ic menu" id="menuBtn" aria-label="Menu"><i data-lucide="menu"></i></button>
-  <strong id="hName">Chamber</strong><span class="badge b-grey" id="hKyc">Loading</span>
+  <strong id="hName">Chamber</strong>
   <div class="grow"><input class="search" placeholder="Search doctors, appointments, patients..." id="gs"></div>
   <button class="ic" id="theme" aria-label="Theme"><i data-lucide="moon"></i></button>
-  <button class="ic" data-go="notifications" aria-label="Notifications"><i data-lucide="bell"></i></button><button class="ic" id="chamberLogout" aria-label="Logout" title="Logout"><i data-lucide="log-out"></i></button>
+  <button class="ic" data-go="notifications" aria-label="Notifications" title="Notifications"><i data-lucide="bell"></i></button>
  </header>
  <div class="page" id="view"></div>
 </main>
 </div>
 <nav class="bottom" id="bn"></nav>
-<div id="toast"></div>
+<div id="logoutConfirm" class="confirm-backdrop" hidden><section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="logoutTitle"><div class="confirm-icon"><i data-lucide="log-out"></i></div><h2 id="logoutTitle">Are you sure you want to log out?</h2><p>You will be signed out of your Chamber account on this device.</p><div class="confirm-actions"><button type="button" class="btn" id="cancelLogout">Cancel</button><button type="button" class="btn p" id="confirmLogout">Yes, log out</button></div></section></div><div id="toast"></div>
 <script>
 const SUPABASE_URL=window.SUPABASE_URL||"https://rnpbglinkpsikeszcjcl.supabase.co";
 const SUPABASE_ANON_KEY=window.SUPABASE_ANON_KEY||"sb_publishable_Ogc4JOrhQXAl9zRTDU0y3g_oGnitfuZ";
@@ -424,11 +426,20 @@ async function pStaff(id){
 function pSet(id){$("#view").innerHTML=head(id,"Appearance and account.")+`<div class="card"><h2>Appearance</h2><button class="btn" id="th">Toggle light / dark</button><h2 style="margin-top:18px">Account</h2><p class="sub">${esc(me?.email||"")}</p><button class="btn" id="pw">Send password reset email</button></div>`;
  $("#th").onclick=()=>$("#theme").click();$("#pw").onclick=async()=>{const {error}=await sb.auth.resetPasswordForEmail(me.email);toast(error?error.message:"Reset email sent")}}
 function pHelp(id){$("#view").innerHTML=head(id,"We are here to help.")+`<div class="card"><p>Email: <a href="mailto:support@medifinderindia.com">support@medifinderindia.com</a></p><p>Helpline: <a href="tel:9593625498">9593625498</a></p></div>`}
-const buildNav=()=>{$("#side").innerHTML='<div class="brand">Medifinder India</div>'+NAV.map(([g,it])=>(g?`<div class="grp">${g}</div>`:"")+it.map(([i,l,ic])=>`<button class="nav" data-go="${i}"><i data-lucide="${ic}"></i>${l}</button>`).join("")).join("");
+const buildNav=()=>{$("#side").innerHTML='<div class="brand">Medifinder India <button class="ic" type="button" id="closeMenu" aria-label="Close menu"><i data-lucide="x"></i></button></div>'+NAV.map(([g,it])=>(g?`<div class="grp">${g}</div>`:"")+it.map(([i,l,ic])=>`<button class="nav" data-go="${i}"><i data-lucide="${ic}"></i>${l}</button>`).join("")).join()+'<div class="grp">Account</div><button class="nav" type="button" id="sideLogout"><i data-lucide="log-out"></i>Log out</button>';
  $("#bn").innerHTML=[["overview","Home","home"],["appointments","Appointments","clipboard-list"],["doctors","Doctors","stethoscope"],["queue","Queue","ticket"],["more","More","menu"]].map(([i,l,ic])=>`<button data-go="${i}"><i data-lucide="${ic}"></i>${l}</button>`).join("")};
-document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)location.hash=g.dataset.go});
-$("#menuBtn").onclick=()=>$("#side").classList.toggle("open");
-$("#chamberLogout").onclick=async()=>{const b=$("#chamberLogout");b.disabled=true;try{await sb.auth.signOut();}finally{location.replace("home.html")}};
+const closeMenu=()=>{$("#side").classList.remove("open");$("#menuOverlay").classList.remove("open");$("#menuOverlay").setAttribute("aria-hidden","true")};
+const openMenu=()=>{$("#side").classList.add("open");$("#menuOverlay").classList.add("open");$("#menuOverlay").setAttribute("aria-hidden","false");$("#closeMenu")?.focus()};
+document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g){closeMenu();location.hash=g.dataset.go}});
+$("#menuBtn").onclick=()=>$("#side").classList.contains("open")?closeMenu():openMenu();
+$("#menuOverlay").onclick=closeMenu;
+$("#closeMenu").onclick=closeMenu;
+const showLogoutConfirm=()=>{$("#logoutConfirm").hidden=false;$("#cancelLogout").focus()};
+$("#sideLogout").onclick=showLogoutConfirm;
+$("#cancelLogout").onclick=()=>{$("#logoutConfirm").hidden=true};
+$("#logoutConfirm").addEventListener("click",e=>{if(e.target===$("#logoutConfirm"))$("#logoutConfirm").hidden=true});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeMenu();$("#logoutConfirm").hidden=true}});
+$("#confirmLogout").onclick=async()=>{const b=$("#confirmLogout");b.disabled=true;b.textContent="Logging out…";try{const {error}=await sb.auth.signOut();if(error)throw error;location.replace("home.html")}catch(e){b.disabled=false;b.textContent="Yes, log out";toast(e.message||"Could not log out. Please try again.")}};
 $("#theme").onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem("mf_theme",d.dataset.theme)}catch(_){}};
 try{const t=localStorage.getItem("mf_theme");if(t&&t!=="light")document.documentElement.dataset.theme=t}catch(_){}
 $("#gs").addEventListener("keydown",e=>{if(e.key==="Enter")location.hash="appointments"});
