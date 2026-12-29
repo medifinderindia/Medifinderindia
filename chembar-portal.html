@@ -187,7 +187,7 @@ async function setupChamberRegistrationExtras(form){
  const state=form.querySelector('[name="state"]'),district=form.querySelector('[name="district"]'),station=form.querySelector('[name="police_station_select"]'),hidden=form.querySelector('[name="police_station"]'),custom=form.querySelector('[name="police_station_custom"]');
  let states=[],districts=[];
  try{const data=await loadIndiaAdminData();states=data.state||[];districts=data.district||[];
-  if(state&&states.length){state.innerHTML='<option value="">Select State / UT</option>'+states.map(x=>'<option value="'+esc(x.name_en)+'">'+esc(x.name_en)+'</option>').join("");}
+  if(state&&states.length){const savedState=state.value;state.innerHTML='<option value="">Select State / UT</option>'+states.map(x=>'<option value="'+esc(x.name_en)+'">'+esc(x.name_en)+'</option>').join("");state.value=savedState;}
  }catch(e){toast("State/district directory unavailable. Please retry when connected.");}
  const fillDistricts=()=>{
   if(!district)return;const current=district.dataset.current||"";
@@ -200,7 +200,7 @@ async function setupChamberRegistrationExtras(form){
   if(!station)return;
   const {data}=await sb.from("service_zones").select("ps,dist,state").ilike("state",state?.value||"").ilike("dist",district?.value||"").limit(1000);
   const list=[...new Set((data||[]).map(x=>x.ps).filter(Boolean))].sort();
-  station.innerHTML='<option value="">Select police station</option>'+list.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("")+'<option value="__other__">Not listed — enter manually</option>';
+  const previous=hidden?.value||"";station.innerHTML='<option value="">Select police station</option>'+list.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("")+'<option value="__other__">Not listed — enter manually</option>';if(previous){if(list.includes(previous))station.value=previous;else{station.value="__other__";if(custom)custom.value=previous;}}
  };
  const syncStation=()=>{
   const other=station?.value==="__other__";if(custom){custom.style.display=other?"block":"none";custom.required=other;if(!other)custom.value="";}
@@ -301,7 +301,7 @@ async function pKyc(id){
       const emailMatches=!!authVerify.email_verified&&String(me.email||"").toLowerCase()===String(ch?.email||"").toLowerCase();
       const phoneMatches=!!authVerify.phone_verified&&String(me.phone||"").replace(/\D/g,"").slice(-10)===String(ch?.phone||"").replace(/\D/g,"").slice(-10);
       if(!emailMatches||!phoneMatches)throw new Error("Verify the Chamber email and phone by OTP first, then submit KYC.");
-      const required=["identity_front","profile_photo","chamber_address_proof"],types=new Set(docs.map(d=>d.document_type)),missing=required.filter(t=>!types.has(t));
+      const required=["identity_front","profile_photo","chamber_address_proof"],types=new Set(docs.filter(d=>["pending","verified"].includes(d.verification_status)).map(d=>d.document_type)),missing=required.filter(t=>!types.has(t));
       if(missing.length)throw new Error("Please upload: "+missing.map(x=>x.replace(/_/g," ")).join(", "));
       const {error}=await sb.from("chamber_partner_profiles").update({kyc_status:"pending",submitted_at:new Date().toISOString()}).eq("id",profile.id);if(error)throw error;
       toast("KYC submitted for Admin review.");await init();route();
