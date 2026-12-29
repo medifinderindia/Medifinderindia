@@ -252,64 +252,61 @@ async function pChamber(id){
 async function pKyc(id){
   const locked=kycStatus==="verified";
   const canSubmit=["draft","rejected","resubmission_required"].includes(kycStatus);
-  const readOnlyKyc=["pending","under_review","suspended"].includes(kycStatus);
-  const {data:partner,error:partnerError}=await sb.from("chamber_partner_profiles").select("id,kyc_status").eq("user_id",me.id).maybeSingle();if(partnerError)throw partnerError;
-  $("#view").innerHTML=head(id,"Secure identity and chamber document verification.")+
-    `<div class="card"><div class="qa" style="justify-content:space-between;align-items:center"><div><b>Chamber KYC status</b><p class="section-note" style="margin:4px 0 0">Admin reviews uploaded documents.</p></div>${badge(kycStatus)}</div>
-    ${locked?`<div class="alert-info">Your KYC is verified and locked. You do not need to submit it again. For any correction, contact Admin; verified information cannot be edited directly.</div>`:readOnlyKyc?`<div class="alert-info">Your KYC application has already been submitted and is awaiting Admin review. You do not need to apply again. ${badge(kycStatus)}</div>`:`<div class="alert-info">Upload clear original documents. Files are stored in a private bucket and are not publicly accessible. Maximum 10 MB per file. JPG, PNG, WEBP or PDF.</div>`}</div>
-    ${!partner&&!locked?`<div class="card" style="margin-top:14px"><h2>Owner / Manager Identity Details</h2><p class="section-note">Enter only the last four characters of the ID number here. Upload the document image separately below. Do not enter a full Aadhaar number.</p><form class="form" id="partnerProfileForm">${fld("legal_name","Owner / Manager legal name","text",1)}${sel("identity_document_type","Identity document",[["masked_aadhaar","Masked Aadhaar"],["digilocker_aadhaar","DigiLocker Aadhaar"],["pan_card","PAN Card"],["voter_id","Voter ID"],["passport","Passport"],["driving_licence","Driving Licence"]],1)}${fld("identity_last4","Last 4 characters of document number","text",1,`maxlength="4" pattern="[0-9A-Za-z]{4}"`)}<label class="f"><span><input type="checkbox" name="consent_personal_data" required> I consent to secure processing of my KYC documents.</span></label><label class="f"><span><input type="checkbox" name="terms_accepted" required> I accept the Chamber Partner Terms and Privacy Policy.</span></label><button class="btn p" type="submit">Save identity details</button></form></div>`:""}
-    <div class="card" style="margin-top:14px"><h2>Identity & Supporting Documents</h2><p class="section-note">Select the correct document type for each upload.</p>
-    <form id="kycUpload" class="form" ${readOnlyKyc?"aria-disabled=\"true\"":""}>
-      ${sel("document_type","Document type",[["identity_front","Government ID — Front"],["identity_back","Government ID — Back"],["profile_photo","Manager / Owner Passport-size Photo"],["chamber_registration","Chamber / Clinic Registration"],["chamber_address_proof","Chamber Address Proof"],["address_proof","Manager Address Proof"],["other","Other Supporting Document"]],1)}
-      <label class="f"><span>Upload file *</span><div class="upload-zone"><input type="file" name="kyc_file" accept="image/jpeg,image/png,image/webp,application/pdf" required><small class="section-note" style="margin:0">Clear image or PDF · Maximum 10 MB</small><div id="kycPreview"></div></div></label>
-      <button class="btn p" type="submit" ${!canSubmit?"disabled":""}><i data-lucide="cloud-upload"></i> Upload securely</button>
-    </form></div>
-    <div class="card" style="margin-top:14px"><h2>Uploaded Documents</h2><div id="dl">${skel(3)}</div></div>
-    <div class="card" style="margin-top:14px"><h2>Submit for Admin Review</h2>
-      ${locked?`<p>${badge("verified")} Verification is complete.</p>`:readOnlyKyc?`<p>${badge(kycStatus)} Your application is already submitted. Please wait for the Admin decision.</p>`:`<p class="section-note">Required: Government ID front, Manager/Owner photo and Chamber address proof. Admin may request individual corrections.</p>
-      <div class="alert-info" style="margin-bottom:12px">Required documents: Government ID front, owner/manager photo and Chamber address proof. Email and phone OTP must be verified before paid campaigns can be purchased.</div><button class="btn p" id="submitKyc" ${canSubmit&&partner?"":"disabled"}>Submit KYC for Admin Review</button>`}
-    </div>`;
-  const {data,error}=await sb.from("partner_kyc_documents").select("*").eq("partner_user_id",me.id).order("created_at",{ascending:false});
-  if(error)throw error;
-  const docs=data||[];
-  $("#dl").innerHTML=docs.length?docs.map(d=>`<div class="doc-row"><div style="min-width:0"><b>${esc(String(d.document_type).replace(/_/g," "))}</b><div class="section-note" style="margin:3px 0">${esc(d.original_file_name||"Uploaded file")} · ${new Date(d.created_at).toLocaleDateString("en-IN")}</div>${badge(d.verification_status)}${d.reviewer_notes?`<div class="section-note" style="margin:5px 0 0">Admin: ${esc(d.reviewer_notes)}</div>`:""}</div><button class="btn" type="button" data-doc-open="${esc(d.storage_path)}">View</button></div>`).join(""):empty("file-up","No documents uploaded yet.");
-  const profileForm=$("#partnerProfileForm");
-  if(profileForm)profileForm.onsubmit=e=>submitForm(e,async v=>{
-    const now=new Date().toISOString();
-    const {error}=await sb.from("chamber_partner_profiles").insert({user_id:me.id,partner_type:"chamber_owner",legal_name:v.legal_name.trim(),phone:ch.phone,whatsapp_phone:ch.whatsapp_phone||ch.phone,email:ch.email||me.email,address_line1:ch.address_line1,city:ch.city,district:ch.district,state:ch.state,police_station:ch.police_station||null,pincode:ch.pincode,identity_document_type:v.identity_document_type,identity_last4:v.identity_last4.toUpperCase(),kyc_status:"draft",consent_personal_data:true,consent_personal_data_at:now,terms_accepted:true,terms_accepted_at:now});
-    if(error)throw error;toast("Identity profile saved securely.");await init();route();
-  });
-  const form=$("#kycUpload"),fi=form.querySelector('[name="kyc_file"]');
-  fi.addEventListener("change",()=>{const f=fi.files?.[0],pv=$("#kycPreview");pv.innerHTML="";if(!f)return;if(f.size>10*1024*1024){fi.value="";toast("File must be 10 MB or smaller.");return}if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(f.type)){fi.value="";toast("Only JPG, PNG, WEBP or PDF files are allowed.");return}if(f.type.startsWith("image/")){const u=URL.createObjectURL(f);pv.innerHTML=`<img class="preview-img" alt="Document preview" src="${u}">`}else pv.textContent=f.name});
-  form.onsubmit=e=>submitForm(e,async v=>{
-    if(!canSubmit)throw new Error("Your KYC is already submitted or locked. Wait for Admin review.");
-    const file=fi.files?.[0];if(!file)throw new Error("Choose a document first.");if(file.size>10*1024*1024)throw new Error("File must be 10 MB or smaller.");
-    const path=`${me.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
-    const up=await sb.storage.from("medifinder-partner-kyc").upload(path,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;
-    const ins=await sb.from("partner_kyc_documents").insert({partner_user_id:me.id,chamber_id:ch?.id||null,document_type:v.document_type,storage_path:path,original_file_name:file.name,mime_type:file.type,file_size_bytes:file.size,verification_status:"pending"});
-    if(ins.error){await sb.storage.from("medifinder-partner-kyc").remove([path]);throw ins.error}
-    toast("Document uploaded securely.");route();
-  });
-  $("#dl").querySelectorAll("[data-doc-open]").forEach(btn=>btn.onclick=async()=>{const {data,error}=await sb.storage.from("medifinder-partner-kyc").createSignedUrl(btn.dataset.docOpen,60);if(error){toast(error.message);return}window.open(data.signedUrl,"_blank","noopener")});
-  const submit=$("#submitKyc");
-  if(submit)submit.onclick=async()=>{
-    submit.disabled=true;submit.textContent="Submitting...";
-    try{
-      const {data:profile,error:pe}=await sb.from("chamber_partner_profiles").select("id,kyc_status").eq("user_id",me.id).maybeSingle();if(pe)throw pe;
-      if(!profile)throw new Error("Chamber Partner KYC profile is not created yet. Complete the registration details first.");
-      if(!["draft","rejected","resubmission_required"].includes(profile.kyc_status))throw new Error("KYC has already been submitted. Wait for Admin review or an Admin correction request.");
-      const {data:authRows,error:authVerifyError}=await sb.rpc("get_chamber_auth_verification");if(authVerifyError)throw authVerifyError;
-      const authVerify=Array.isArray(authRows)?(authRows[0]||{}):(authRows||{});
-      const emailMatches=!!authVerify.email_verified&&String(me.email||"").toLowerCase()===String(ch?.email||"").toLowerCase();
-      const phoneMatches=!!authVerify.phone_verified&&String(me.phone||"").replace(/\D/g,"").slice(-10)===String(ch?.phone||"").replace(/\D/g,"").slice(-10);
-      if(!emailMatches||!phoneMatches)throw new Error("Verify the Chamber email and phone by OTP first, then submit KYC.");
-      const required=["identity_front","profile_photo","chamber_address_proof"],types=new Set(docs.filter(d=>["pending","verified"].includes(d.verification_status)).map(d=>d.document_type)),missing=required.filter(t=>!types.has(t));
-      if(missing.length)throw new Error("Please upload: "+missing.map(x=>x.replace(/_/g," ")).join(", "));
-      const {error}=await sb.from("chamber_partner_profiles").update({kyc_status:"pending",submitted_at:new Date().toISOString()}).eq("id",profile.id);if(error)throw error;
-      toast("KYC submitted for Admin review.");await init();route();
-    }catch(e){toast(e.message||"Could not submit KYC.");submit.disabled=false;submit.textContent="Submit KYC for Admin Review"}
-  };
-  icons();
+  const readOnly=["pending","under_review","suspended"].includes(kycStatus);
+  const {data:partner,error:pe}=await sb.from("chamber_partner_profiles").select("*").eq("user_id",me.id).maybeSingle();if(pe)throw pe;
+  const {data:rows,error:de}=await sb.from("partner_kyc_documents").select("*").eq("partner_user_id",me.id).order("created_at",{ascending:false});if(de)throw de;
+  let docs=rows||[],step=1;
+  const definitions={identity_front:["Government ID — Front",1,true],identity_back:["Government ID — Back",1,false],profile_photo:["Owner / Manager passport-size photo",1,true],chamber_front_photo:["Chamber front photo",2,true],consultation_room_photo:["Consultation room photo",2,true],ownership_proof:["Ownership / tenancy proof",2,true],chamber_address_proof:["Chamber address proof",2,true],reception_photo:["Reception photo",2,false],clinic_registration:["Clinic registration certificate",2,false],bank_proof:["Bank proof / cancelled cheque",3,true]};
+  const safe=v=>esc(String(v??""));
+  const field=(name,label,value,type,required,extra)=>"<label class=\"f\"><span>"+label+(required?" *":"")+"</span><input name=\""+name+"\" type=\""+(type||"text")+"\" value=\""+safe(value||"")+"\" "+(required?"required":"") +" "+(extra||"")+"></label>";
+  const fileField=key=>"<label class=\"f\"><span>"+definitions[key][0]+(definitions[key][2]?" *":" (optional)")+"</span><input type=\"file\" name=\""+key+"\" accept=\"image/jpeg,image/png,image/webp,application/pdf\"><small class=\"section-note\">JPG, PNG, WEBP or PDF · Max 10 MB</small></label>";
+  const old=k=>partner?.[k]||"";
+  const names=["Owner KYC","Chamber Verification","Chamber Contact & Payment","Review & Submit"];
+  function render(){
+    let html=head(id,"Complete the four steps to submit Chamber Partner KYC.");
+    html+="<div class=\"card\"><div class=\"qa\" style=\"justify-content:space-between\"><b>Chamber KYC status</b>"+badge(kycStatus)+"</div>";
+    if(locked)html+="<div class=\"alert-info\">Your KYC is verified and locked. Contact Admin for corrections.</div>";
+    else if(readOnly)html+="<div class=\"alert-info\">Your application is awaiting Admin review. No new submission is needed.</div>";
+    html+="<div class=\"qa\" style=\"gap:7px;margin-top:18px\">"+names.map((n,i)=>"<div style=\"flex:1;min-width:0\"><div style=\"height:5px;border-radius:8px;background:"+(i<step?"var(--red)":"var(--bd)")+"\"></div><small>"+(i+1)+". "+n+"</small></div>").join("")+"</div></div>";
+    html+="<div class=\"card\" style=\"margin-top:14px\"><h2>"+step+". "+names[step-1]+"</h2><form id=\"kycStepForm\" class=\"form\" style=\"margin-top:14px\">";
+    if(step===1){
+      html+=field("legal_name","Owner / Manager legal name",old("legal_name"),"text",true);
+      html+="<label class=\"f\"><span>Identity document *</span><select name=\"identity_document_type\" required>"+[["masked_aadhaar","Masked Aadhaar"],["digilocker_aadhaar","DigiLocker Aadhaar"],["pan_card","PAN Card"],["voter_id","Voter ID"],["passport","Passport"],["driving_licence","Driving Licence"]].map(x=>"<option value=\""+x[0]+"\" "+(old("identity_document_type")===x[0]?"selected":"")+">"+x[1]+"</option>").join("")+"</select></label>";
+      html+=field("identity_last4","Last 4 characters of ID number",old("identity_last4"),"text",true,'maxlength="4" pattern="[0-9A-Za-z]{4}"');
+      html+="<p class=\"section-note\">Do not enter the full Aadhaar number.</p>"+fileField("identity_front")+fileField("identity_back")+fileField("profile_photo");
+      html+="<label class=\"f\"><span><input type=\"checkbox\" name=\"consent_personal_data\" required "+(partner?.consent_personal_data?"checked":"")+"> I consent to secure processing of KYC documents.</span></label><label class=\"f\"><span><input type=\"checkbox\" name=\"terms_accepted\" required "+(partner?.terms_accepted?"checked":"")+"> I accept the Chamber Partner Terms and Privacy Policy.</span></label>";
+    }
+    if(step===2){
+      html+=field("chamber_name","Registered chamber / clinic name",ch?.chamber_name,"text",true)+fileField("chamber_front_photo")+fileField("consultation_room_photo")+fileField("ownership_proof")+fileField("chamber_address_proof")+fileField("reception_photo")+fileField("clinic_registration");
+    }
+    if(step===3){
+      html+=field("phone","Chamber contact mobile",ch?.phone,"tel",true)+field("whatsapp_phone","WhatsApp number",ch?.whatsapp_phone||ch?.phone,"tel",true)+field("email","Chamber email",ch?.email||me.email,"email",true);
+      html+=field("receptionist_name","Receptionist / manager name",old("receptionist_name"))+field("receptionist_mobile","Receptionist mobile",old("receptionist_mobile"),"tel")+field("emergency_contact","Emergency contact",old("emergency_contact"),"tel");
+      html+=field("bank_account_holder_name","Bank account holder name",old("bank_account_holder_name"),"text",true)+field("bank_account_number","Bank account number",old("bank_account_number"),"text",true)+field("bank_ifsc_code","IFSC code",old("bank_ifsc_code"),"text",true,'pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}"');
+      html+=field("upi_id","UPI ID (optional)",old("upi_id"))+field("pan_number","PAN (optional)",old("pan_number"))+field("gstin","GSTIN (optional)",old("gstin"))+fileField("bank_proof")+"<p class=\"section-note\">Verify chamber email and phone by OTP before submission.</p>";
+    }
+    if(step===4){
+      html+="<div class=\"alert-info\">Review the details and documents. Doctor KYC is not separate: the chamber can add doctors, but required doctor documents must be uploaded in Add Doctor.</div><h3>Owner KYC</h3><p>"+safe(old("legal_name"))+"</p><h3>Chamber</h3><p>"+safe(ch?.chamber_name)+"</p><h3>Contact</h3><p>"+safe(ch?.phone)+" · "+safe(ch?.email||me.email)+"</p><h3>Document checklist</h3>";
+      Object.keys(definitions).forEach(k=>{let ok=docs.some(d=>d.document_type===k&&["pending","verified"].includes(d.verification_status));html+="<p class=\"section-note\">"+(ok?"✓":"○")+" "+definitions[k][0]+(definitions[k][2]?" (required)":"")+"</p>"});
+      html+="<label class=\"f\"><span><input type=\"checkbox\" name=\"review_confirm\" required> I confirm that the information and documents are accurate.</span></label>";
+    }
+    html+="<div class=\"qa\" style=\"justify-content:space-between;margin-top:16px\">"+(step>1?"<button class=\"btn\" type=\"button\" id=\"kycPrev\">Back</button>":"<span></span>")+(step<4?"<button class=\"btn p\" type=\"submit\">Save & Continue</button>":"<button class=\"btn p\" type=\"submit\" "+(canSubmit?"":"disabled")+">Submit KYC for Admin Review</button>")+"</div></form></div>";
+    html+="<div class=\"card\" style=\"margin-top:14px\"><h2>Uploaded Documents</h2><div id=\"dl\"></div></div>";$("#view").innerHTML=html;
+    $("#dl").innerHTML=docs.length?docs.map(d=>"<div class=\"doc-row\"><div><b>"+safe(String(d.document_type).replace(/_/g," "))+"</b><div class=\"section-note\">"+safe(d.original_file_name||"Uploaded file")+"</div>"+badge(d.verification_status)+"</div><button class=\"btn\" type=\"button\" data-doc-open=\""+safe(d.storage_path)+"\">View</button></div>").join(""):empty("file-up","No documents uploaded yet.");
+    $("#dl").querySelectorAll("[data-doc-open]").forEach(btn=>btn.onclick=async()=>{const {data,error}=await sb.storage.from("medifinder-partner-kyc").createSignedUrl(btn.dataset.docOpen,60);if(error){toast(error.message);return}window.open(data.signedUrl,"_blank","noopener")});
+    $("#kycPrev")?.addEventListener("click",()=>{step--;render()});
+    $("#kycStepForm").onsubmit=e=>submitForm(e,async v=>{
+      if(!canSubmit)throw new Error("Your KYC is already submitted or locked.");
+      if(step===1){const now=new Date().toISOString(),payload={user_id:me.id,partner_type:"chamber_owner",legal_name:v.legal_name.trim(),phone:ch?.phone||"",whatsapp_phone:ch?.whatsapp_phone||ch?.phone||"",email:ch?.email||me.email||"",address_line1:ch?.address_line1||"",city:ch?.city||"",district:ch?.district||"",state:ch?.state||"",police_station:ch?.police_station||null,identity_document_type:v.identity_document_type,identity_last4:v.identity_last4.toUpperCase(),kyc_status:"draft",consent_personal_data:true,consent_personal_data_at:now,terms_accepted:true,terms_accepted_at:now};const r=partner?await sb.from("chamber_partner_profiles").update(payload).eq("id",partner.id):await sb.from("chamber_partner_profiles").insert(payload);if(r.error)throw r.error;}
+      if(step===2){const {error}=await sb.from("chambers").update({chamber_name:v.chamber_name.trim()}).eq("id",ch.id);if(error)throw error;}
+      if(step===3){const {error:ce}=await sb.from("chambers").update({phone:v.phone.trim(),whatsapp_phone:v.whatsapp_phone.trim(),email:v.email.trim()}).eq("id",ch.id);if(ce)throw ce;const {error:pe2}=await sb.from("chamber_partner_profiles").update({phone:v.phone.trim(),whatsapp_phone:v.whatsapp_phone.trim(),email:v.email.trim(),receptionist_name:v.receptionist_name||null,receptionist_mobile:v.receptionist_mobile||null,emergency_contact:v.emergency_contact||null,bank_account_holder_name:v.bank_account_holder_name.trim(),bank_account_number:v.bank_account_number.trim(),bank_ifsc_code:v.bank_ifsc_code.trim().toUpperCase(),upi_id:v.upi_id||null,pan_number:v.pan_number||null,gstin:v.gstin||null}).eq("user_id",me.id);if(pe2)throw pe2;}
+      const form=$("#kycStepForm");
+      for(const [key,def] of Object.entries(definitions)){if(def[1]!==step)continue;const file=form.querySelector('[name="'+key+'"]')?.files?.[0];if(!file)continue;if(file.size>10*1024*1024)throw new Error(def[0]+" must be 10 MB or smaller.");if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))throw new Error("Only JPG, PNG, WEBP or PDF files are allowed.");if(["profile_photo","chamber_front_photo","consultation_room_photo","reception_photo"].includes(key)&&!file.type.startsWith("image/"))throw new Error(def[0]+" must be an image.");const path=me.id+"/"+(ch?.id||"chamber")+"/"+key+"-"+crypto.randomUUID()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const up=await sb.storage.from("medifinder-partner-kyc").upload(path,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;const ins=await sb.from("partner_kyc_documents").insert({partner_user_id:me.id,chamber_id:ch?.id||null,document_type:key,storage_path:path,original_file_name:file.name,mime_type:file.type,file_size_bytes:file.size,verification_status:"pending"});if(ins.error){await sb.storage.from("medifinder-partner-kyc").remove([path]);throw ins.error;}docs.unshift({document_type:key,storage_path:path,original_file_name:file.name,created_at:new Date().toISOString(),verification_status:"pending"});}
+      if(step===4){const required=Object.keys(definitions).filter(k=>definitions[k][2]);const present=new Set(docs.filter(d=>["pending","verified"].includes(d.verification_status)).map(d=>d.document_type));const missing=required.filter(k=>!present.has(k));if(missing.length)throw new Error("Upload required documents: "+missing.map(k=>definitions[k][0]).join(", "));const {data:authRows,error:ae}=await sb.rpc("get_chamber_auth_verification");if(ae)throw ae;const auth=Array.isArray(authRows)?authRows[0]||{}:authRows||{};if(!auth.email_verified||!auth.phone_verified)throw new Error("Verify chamber email and phone by OTP first.");const {data:p,error:pf}=await sb.from("chamber_partner_profiles").select("id,kyc_status").eq("user_id",me.id).maybeSingle();if(pf)throw pf;if(!p||!["draft","rejected","resubmission_required"].includes(p.kyc_status))throw new Error("KYC profile is missing or already submitted.");const {error}=await sb.from("chamber_partner_profiles").update({kyc_status:"pending",submitted_at:new Date().toISOString()}).eq("id",p.id);if(error)throw error;toast("Chamber KYC submitted for Admin review.");await init();route();return;}
+      step++;render();toast("Step saved successfully.");
+    });icons();
+  }
+  render();
 }
 async function pLoc(id){
  $("#view").innerHTML=head(id,"Address and map pin.")+need();if(!ch)return;
