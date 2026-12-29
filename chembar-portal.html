@@ -146,7 +146,7 @@ async function doctorsMap(){const {data}=await sb.from("chamber_memberships").se
 async function route(){
  const id=location.hash.slice(1)||"overview";$("#view").classList.remove("page-enter");void $("#view").offsetWidth;$("#view").classList.add("page-enter");
  document.querySelectorAll("[data-go]").forEach(e=>e.classList.toggle("on",e.dataset.go===id&&(e.classList.contains("nav")||e.closest(".bottom"))));
- $("#side").classList.remove("open");
+ closeMenu();
  if(id==="more"){$("#side").classList.add("open");return}
  if(!me){location.replace("auth.html?panel=login&partner=chamber_provider");return}
  const P={overview,chamber:pChamber,kyc:pKyc,location:pLoc,doctors:pDoctors,"add-doctor":pAddDoc,schedules:pSched,appointments:pAppt,queue:pQueue,patients:pPat,payments:pPay,campaigns:pCampaigns,reports:pRep,staff:pStaff,notifications:pNotifications,settings:pSet,help:pHelp};
@@ -426,16 +426,15 @@ async function pStaff(id){
 function pSet(id){$("#view").innerHTML=head(id,"Appearance and account.")+`<div class="card"><h2>Appearance</h2><button class="btn" id="th">Toggle light / dark</button><h2 style="margin-top:18px">Account</h2><p class="sub">${esc(me?.email||"")}</p><button class="btn" id="pw">Send password reset email</button></div>`;
  $("#th").onclick=()=>$("#theme").click();$("#pw").onclick=async()=>{const {error}=await sb.auth.resetPasswordForEmail(me.email);toast(error?error.message:"Reset email sent")}}
 function pHelp(id){$("#view").innerHTML=head(id,"We are here to help.")+`<div class="card"><p>Email: <a href="mailto:support@medifinderindia.com">support@medifinderindia.com</a></p><p>Helpline: <a href="tel:9593625498">9593625498</a></p></div>`}
-const buildNav=()=>{$("#side").innerHTML='<div class="brand">Medifinder India <button class="ic" type="button" id="closeMenu" aria-label="Close menu"><i data-lucide="x"></i></button></div>'+NAV.map(([g,it])=>(g?`<div class="grp">${g}</div>`:"")+it.map(([i,l,ic])=>`<button class="nav" data-go="${i}"><i data-lucide="${ic}"></i>${l}</button>`).join("")).join()+'<div class="grp">Account</div><button class="nav" type="button" id="sideLogout"><i data-lucide="log-out"></i>Log out</button>';
+const buildNav=()=>{$("#side").innerHTML='<div class="brand">Medifinder India <button class="ic" type="button" id="closeMenu" aria-label="Close menu"><i data-lucide="x"></i></button></div>'+NAV.map(([g,it])=>(g?`<div class="grp">${g}</div>`:"")+it.map(([i,l,ic])=>`<button class="nav" data-go="${i}"><i data-lucide="${ic}"></i>${l}</button>`).join("")).join("")+'<div class="grp">Account</div><button class="nav" type="button" id="sideLogout"><i data-lucide="log-out"></i>Log out</button>';
  $("#bn").innerHTML=[["overview","Home","home"],["appointments","Appointments","clipboard-list"],["doctors","Doctors","stethoscope"],["queue","Queue","ticket"],["more","More","menu"]].map(([i,l,ic])=>`<button data-go="${i}"><i data-lucide="${ic}"></i>${l}</button>`).join("")};
 const closeMenu=()=>{$("#side").classList.remove("open");$("#menuOverlay").classList.remove("open");$("#menuOverlay").setAttribute("aria-hidden","true")};
 const openMenu=()=>{$("#side").classList.add("open");$("#menuOverlay").classList.add("open");$("#menuOverlay").setAttribute("aria-hidden","false");$("#closeMenu")?.focus()};
 document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g){closeMenu();location.hash=g.dataset.go}});
 $("#menuBtn").onclick=()=>$("#side").classList.contains("open")?closeMenu():openMenu();
 $("#menuOverlay").onclick=closeMenu;
-$("#closeMenu").onclick=closeMenu;
 const showLogoutConfirm=()=>{$("#logoutConfirm").hidden=false;$("#cancelLogout").focus()};
-$("#sideLogout").onclick=showLogoutConfirm;
+document.addEventListener("click",e=>{if(e.target.closest("#closeMenu"))closeMenu();if(e.target.closest("#sideLogout"))showLogoutConfirm()});
 $("#cancelLogout").onclick=()=>{$("#logoutConfirm").hidden=true};
 $("#logoutConfirm").addEventListener("click",e=>{if(e.target===$("#logoutConfirm"))$("#logoutConfirm").hidden=true});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeMenu();$("#logoutConfirm").hidden=true}});
@@ -444,7 +443,7 @@ $("#theme").onclick=()=>{const d=document.documentElement;d.dataset.theme=d.data
 try{const t=localStorage.getItem("mf_theme");if(t&&t!=="light")document.documentElement.dataset.theme=t}catch(_){}
 $("#gs").addEventListener("keydown",e=>{if(e.key==="Enter")location.hash="appointments"});
 addEventListener("hashchange",route);
-buildNav();icons();init().then(route);
+buildNav();$("#closeMenu").onclick=closeMenu;$("#sideLogout").onclick=showLogoutConfirm;icons();init().then(route);
 </script>
 </body>
 </html>
