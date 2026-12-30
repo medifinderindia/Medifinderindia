@@ -742,16 +742,34 @@ console.log("marchent.js v15 loaded");
   }
 
   async function uploadKycDoc(kind, file) {
-    const { data: s } = await sb.auth.getSession();
+    if (!file || !file.size) throw new Error('Choose a document before uploading.');
+    const { data: s, error: sessionError } = await sb.auth.getSession();
+    if (sessionError) throw sessionError;
     const uid = s && s.session ? s.session.user.id : null;
-    if (!uid) throw appError('AUTH_REQUIRED', 'Please sign in.');
-    if (file.size > 8 * 1024 * 1024) throw new Error('File must be under 8 MB');
-    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
-    const path = `${uid}/merchant-${kind}-${Date.now()}.${ext}`;
-    const { error } = await sb.storage.from('license_docs').upload(path, file, { contentType: file.type || undefined, upsert: false });
-    if (error) throw error;
-    const { data, error: e2 } = await sb.storage.from('license_docs').createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
-    if (e2) throw e2;
+    if (!uid) throw appError('AUTH_REQUIRED', 'Please sign in again before uploading KYC documents.');
+    if (file.size > 8 * 1024 * 1024) throw new Error('KYC documents must be 8 MB or smaller.');
+    const ext = (file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const mimeByExt = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf' };
+    const allowed = ['image/jpeg', 'image/png', 'application/pdf'];
+    const contentType = allowed.includes(file.type) ? file.type :
+      ((!file.type || file.type === 'application/octet-stream') ? (mimeByExt[ext] || '') : '');
+    if (!contentType || (mimeByExt[ext] && mimeByExt[ext] !== contentType)) {
+      throw new Error('Unsupported KYC file. Upload a JPG, PNG or PDF document only.');
+    }
+    const safeExt = contentType === 'application/pdf' ? 'pdf' : (contentType === 'image/png' ? 'png' : 'jpg');
+    const path = `${uid}/merchant-${kind}-${Date.now()}.${safeExt}`;
+    const { error } = await sb.storage.from('license_docs').upload(path, file, {
+      contentType, upsert: false, cacheControl: '3600'
+    });
+    if (error) {
+      const detail = error.message || error.error || 'Storage rejected the upload.';
+      throw new Error('KYC document upload failed: ' + detail);
+    }
+    const { data, error: signedError } = await sb.storage.from('license_docs').createSignedUrl(path, 60 * 60 * 24 * 365);
+    if (signedError || !data || !data.signedUrl) {
+      try { await sb.storage.from('license_docs').remove([path]); } catch (_) {}
+      throw new Error('The document uploaded, but its secure preview link could not be created. Please check your connection and try again.');
+    }
     return data.signedUrl;
   }
 
@@ -1057,6 +1075,15 @@ console.log("marchent.js v15 loaded");
     submitKyc: async (d, files) => {
       const mid = await requireMerchantId();
       const cur = await loadMerchantRow(true);
+      // Check the server-required contact OTP state before uploading large private documents.
+      const emailVerified = !!cur.email_verified_at &&
+        String(cur.email_verified_value || '').trim().toLowerCase() === String(cur.email || '').trim().toLowerCase();
+      if (!emailVerified) throw new Error('Verify the exact email address in Merchant KYC with its OTP before submitting.');
+      const phoneDigits = String(cur.phone || '').replace(/\\D/g, '');
+      const verifiedPhoneDigits = String(cur.phone_verified_value || '').replace(/\\D/g, '');
+      const phoneVerified = !!cur.phone_verified_at && phoneDigits.length === 10 &&
+        verifiedPhoneDigits.slice(-10) === phoneDigits;
+      if (!phoneVerified) throw new Error('Verify the exact 10-digit mobile number in Merchant KYC with its OTP before submitting.');
       // Server writes are blocked until every required section is complete in the current draft.
       const requiredSections = kycChecklist(d);
       const missingSections = requiredSections.filter(item => !item[2]).map(item => item[1]);
@@ -5777,7 +5804,7 @@ console.log("marchent.js v15 loaded");
           <label class="field"><span>Pickup PIN code*</span><input type="text" name="warehousePincode" value="${esc(w.pincode)}" required pattern="[0-9]{6}" inputmode="numeric" maxlength="6"></label>
         </div>
         <p class="field-hint">Pickup location is saved separately from the shop address. GPS coordinates can be added later when a verified warehouse map flow is available.</p>
-        <label class="field"><span>Warehouse proof <span class="field-hint">(optional)</span></span><input type="file" name="warehouseProof" accept="image/*,.pdf">${fileHint(w.proof, 'warehouse')}</label>
+        <label class="field"><span>Warehouse proof <span class="field-hint">(optional)</span></span><input type="file" name="warehouseProof" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf">${fileHint(w.proof, 'warehouse')}</label>
         <div class="hint" style="margin:12px 0;padding:12px;border:1px solid var(--line,#e5e5e5);border-radius:12px">
           <b>NimbusPost pickup OTP</b>
           <p class="field-hint" style="margin:6px 0">Save your shop name, pickup address and contact phone. MediFinder will request the NimbusPost OTP, verify it, and register this pickup address. After successful OTP verification, the warehouse becomes Verified automatically — Admin approval is not required.</p>
@@ -5807,7 +5834,7 @@ console.log("marchent.js v15 loaded");
       </div>`;
     else if (s.key === 'license') {
       const c = catInfo(d.category), dc = d.docs || (d.docs = { business: {}, gst: {}, trade: {}, fssai: {}, pharmacist: {}, invoice: {}, extra: {} });
-      const up = (label, name, kind, doc, req) => `<label class="field"><span>${label}${req ? '*' : ' <span class="field-hint">(optional)</span>'}</span><input type="file" name="${name}" accept="image/*,.pdf"${req && !(doc || state.wizard.files[kind]) ? ' required' : ''}>${fileHint(doc, kind)}</label>`;
+      const up = (label, name, kind, doc, req) => `<label class="field"><span>${label}${req ? '*' : ' <span class="field-hint">(optional)</span>'}</span><input type="file" name="${name}" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"${req && !(doc || state.wizard.files[kind]) ? ' required' : ''}>${fileHint(doc, kind)}</label>`;
       if (!d.category) inner = `<p class="cell-muted">Choose your business category in the first step to see the documents you need.</p>`;
       else inner = `
         <div class="rejection-note" style="background:var(--ink-50,#f4f6f8);border-color:var(--ink-200,#dde1e6);color:var(--ink-700,#333)"><strong>${esc(d.category)}</strong><br>${esc(c.hint || '')}<br><span style="font-size:12px">Identity (KYC) and bank details come in the next steps.</span></div>
@@ -5855,7 +5882,7 @@ console.log("marchent.js v15 loaded");
         <select name="idType" required>${['Aadhaar', 'PAN', 'Voter ID', 'Passport'].map(t => `<option${d.identity.idType === t ? ' selected' : ''}>${t}</option>`).join('')}</select>
       </label>
       <label class="field"><span>ID number*</span><input type="text" name="idNumber" value="${esc(d.identity.idNumber)}" required></label>
-      <label class="field"><span>ID document*</span><input type="file" name="doc" accept="image/*,.pdf"${d.identity.doc || state.wizard.files.identity ? '' : ' required'}>${fileHint(d.identity.doc, 'identity')}</label>
+      <label class="field"><span>ID document*</span><input type="file" name="doc" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"${d.identity.doc || state.wizard.files.identity ? '' : ' required'}>${fileHint(d.identity.doc, 'identity')}</label>
       <label class="field"><span>Signature image <span class="field-hint">(optional)</span></span><input type="file" name="signature" accept="image/png,image/jpeg,image/webp">
         <span class="field-hint">${state.wizard.files.signature ? 'Selected: ' + esc(state.wizard.files.signature.name) : d.signature ? 'Already added — choose a file only to replace it.' : 'Printed on your order receipts. Sign on white paper, take a clear photo and upload it. You can add or change it later from Profile.'}</span>
       </label>`;
@@ -5866,7 +5893,7 @@ console.log("marchent.js v15 loaded");
         <label class="field"><span>IFSC*</span><input type="text" name="ifsc" value="${esc(d.bank.ifsc)}" required pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" title="e.g. SBIN0004521" style="text-transform:uppercase"></label>
       </div>
       <label class="field"><span>UPI ID <span class="field-hint">(optional)</span></span><input type="text" name="upi" value="${esc(d.bank.upi || '')}"></label>
-      <label class="field"><span>Bank document*</span><input type="file" name="doc" accept="image/*,.pdf"${d.bank.doc || state.wizard.files.bank ? '' : ' required'}>${fileHint(d.bank.doc, 'bank')}</label>`;
+      <label class="field"><span>Bank document*</span><input type="file" name="doc" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"${d.bank.doc || state.wizard.files.bank ? '' : ' required'}>${fileHint(d.bank.doc, 'bank')}</label>`;
     else if (s.key === 'review') inner = renderWizardReview(d);
 
     const isLast = step === WIZARD_STEPS.length - 1;
