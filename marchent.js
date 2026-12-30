@@ -6292,9 +6292,9 @@ console.log("marchent.js v15 loaded");
         showToast('Verify your phone number and email with OTP before submitting KYC.', 'error');
         state.wizard.step = 0; redraw(); return;
       }
-      if (latestMerchant.kyc.status === 'verified') {
+      if (latestMerchant.kyc.status === 'verified' && latestMerchant.kyc.adminReviewStatus !== 'correction_requested') {
         state.merchant = latestMerchant; state.wizard.draft = null; state.wizard.files = {};
-        showToast('This merchant is already verified. Contact Support for verification changes.', 'error');
+        showToast('This merchant is already verified. Admin must request a correction before KYC can be resubmitted.', 'error');
         navigate('profile'); return;
       }
       const d = state.wizard.draft;
