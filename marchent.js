@@ -1707,9 +1707,33 @@ console.log("marchent.js v15 loaded");
     /* ---- notifications ---- */
     getNotifications: async () => {
       const mid = await requireMerchantId();
-      const { data, error } = await sb.from('merchant_notifications').select('*').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(60);
+      const [{ data, error }, merchantRow] = await Promise.all([
+        sb.from('merchant_notifications').select('*').eq('merchant_id', mid).order('created_at', { ascending: false }).limit(60),
+        loadMerchantRow(true)
+      ]);
       if (error) throw error;
-      return (data || []).map(n => ({ id: n.id, type: n.category || n.type || 'system', title: n.title, message: n.message || '', time: n.created_at, read: !!n.is_read }));
+
+      // KYC notifications must agree with the authoritative merchant KYC status.
+      // Older/incorrect "approved" messages must not appear while the application is pending.
+      const currentKycStatus = normalizeKyc(merchantRow || {});
+      const isKycNotice = (n) => /kyc|verification|verified|approved|rejected|correction/i.test(
+        String(n.title || '') + ' ' + String(n.message || '')
+      );
+      const matchesCurrentKyc = (n) => {
+        if (!isKycNotice(n)) return true;
+        const text = String(n.title || '') + ' ' + String(n.message || '');
+        if (currentKycStatus === 'verified') return !/pending|awaiting|under review|submitted|correction/i.test(text);
+        if (currentKycStatus === 'rejected') return !/approved|verified|pending|awaiting/i.test(text);
+        if (currentKycStatus === 'correction_required') return !/approved|verified|pending|awaiting/i.test(text);
+        if (['pending_review', 'in_progress', 'not_started'].includes(currentKycStatus)) {
+          return !/approved|verified|successfully verified|shop is verified/i.test(text);
+        }
+        return true;
+      };
+      return (data || []).filter(matchesCurrentKyc).map(n => ({
+        id: n.id, type: n.category || n.type || 'system',
+        title: n.title, message: n.message || '', time: n.created_at, read: !!n.is_read
+      }));
     },
     markNotifRead: async (id) => {
       const mid = await requireMerchantId();
