@@ -1008,8 +1008,9 @@ console.log("marchent.js v15 loaded");
       if (Object.prototype.hasOwnProperty.call(safePatch, 'email') && String(safePatch.email || '').trim().toLowerCase() !== String(current.email || '').trim().toLowerCase()) {
         safePatch.email_verified_at = null; safePatch.email_verified_value = null;
       }
-      const { error } = await sb.from('merchants').update(safePatch).eq('id', mid);
+      const { data: savedMerchant, error } = await sb.from('merchants').update(safePatch).eq('id', mid).select('id').maybeSingle();
       if (error) throw error;
+      if (!savedMerchant) throw new Error('Merchant details could not be saved. Please refresh and sign in again.');
       merchantRowCache = null;
       return DB.getMerchant();
     },
@@ -6123,7 +6124,9 @@ console.log("marchent.js v15 loaded");
             const phoneInput = document.querySelector('#wizardForm [name="phone"]');
             const phone = String(phoneInput?.value || '').replace(/\D/g, '');
             if (!/^\d{10}$/.test(phone)) throw new Error('Enter a valid 10-digit Indian mobile number first.');
-            if (state.merchant && normalizedIndianPhone(phone) !== normalizedIndianPhone(state.merchant.phone)) {
+            {
+              // Always persist the KYC phone to merchants.phone. state.merchant.phone
+              // may be a fallback from profiles.phone, which the OTP Edge Function does not read.
               state.merchant = await DB.updateMerchant({ phone });
               state.wizard.draft.phone = phone;
               const contactLine = button.closest('.merchant-contact-line');
