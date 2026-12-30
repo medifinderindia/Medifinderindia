@@ -2234,7 +2234,9 @@ console.log("marchent.js v15 loaded");
     merchantIdCache = null; merchantRowCache = null; productsCache = null; invalidateOrders();
     state.merchant = await DB.getMerchant();
     refreshMerchantChrome();
-    await refreshBadges();
+    // Do not block the first dashboard render on secondary notification/badge queries.
+    // A slow or RLS-blocked badge request must never leave the whole portal blank.
+    refreshBadges().catch(err => console.warn('Merchant badge refresh unavailable:', err));
     startRealtime();
     DB.applyDueScheduledPrices().then(n => { if (n) showToast(`${n} scheduled price change${n > 1 ? 's' : ''} applied`); }).catch(() => {});
   }
@@ -6349,7 +6351,8 @@ console.log("marchent.js v15 loaded");
     try { await bootSession(); } catch (e) { console.warn('Not signed in yet or merchant not found', e && e.message); }
     if (!state.merchant) { goHome(); return; }
     if (!location.hash) location.hash = '#/dashboard';
-    else render();
+    // Render immediately after merchant identity is available; do not depend on hashchange timing.
+    await render();
   }
 
   document.addEventListener('DOMContentLoaded', init);
