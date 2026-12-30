@@ -1914,23 +1914,21 @@ const Actions = {
   "merchant-correction": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; openModal('Request KYC correction — '+m.name, `<div class="hint">The merchant will see this exact reason in their Profile and can reopen KYC to replace documents and resubmit.</div><div class="field"><label>Correction reason *</label><textarea id="merchantCorrectionReason" minlength="5" maxlength="1000" placeholder="e.g. Drug licence photo is blurred. Upload a clear, complete copy."></textarea></div>`, `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="merchant-correction-confirm" data-id="${m.id}">Send correction request</button>`); },
   "merchant-correction-confirm": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; const reason=$('#merchantCorrectionReason').value.trim(); if(reason.length<5){toast('Write a clear correction reason (at least 5 characters)','danger');return;} const {error}=await supabase.from('merchants').update({kyc_status:'correction_required',kyc_admin_review_status:'correction_requested',kyc_correction_reason:reason,kyc_rejection_reason:reason}).eq('id',m.id); if(error){toast('Correction request failed: '+error.message,'danger');return;} const ev=await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'correction_requested',event_note:reason}); if(ev.error) toast('Correction saved, but timeline event could not be saved: '+ev.error.message,'danger'); await supabase.from('merchant_notifications').insert({merchant_id:m.id,title:'KYC correction required',message:reason,type:'warning',category:'kyc'}); await logAdminAction('Requested KYC correction for '+m.name+' — '+reason); closeModal(); await refreshLiveData(); render(); toast('Correction request sent to merchant'); },
   "merchant-approve": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
-    if(!m.submittedAt){toast('Cannot verify: Merchant KYC has not been submitted. Ask the merchant to submit KYC from the Merchant Portal first.','danger');return;}
+    if(!m.submittedAt){toast('Cannot verify: KYC submission record is missing. Refresh the Admin panel; if the merchant already accepted the application, the database approval check will report the exact remaining requirement.','danger');return;}
     if(!m.kycAcceptedAt){toast('Accept the application first, then you can approve the KYC.','danger');return;}
-    // Do not show a merchant as verified until the database has validated every required KYC item.
+    // The SECURITY DEFINER RPC is the single source of truth: it validates all required pharmacy documents
+    // and writes the final approved state atomically. Do not overwrite its result with a second client update.
     const { error } = await supabase.rpc('approve_merchant_license', { merchant_id_input: m.id });
     if(error){
       console.error("[admin] merchant KYC approval rejected", { merchantId:m.id, message:error.message, code:error.code, details:error.details, hint:error.hint });
       toast("KYC approval blocked: "+(error.message || "Required pharmacy verification is incomplete"),"danger");
       await refreshLiveData(); render(); return;
     }
-    const approvedAt = new Date().toISOString();
-    const { error: approvalSaveError } = await supabase.from('merchants').update({ kyc_status:'approved', kyc_admin_review_status:'approved', kyc_approved_at:approvedAt, kyc_rejection_reason:'', kyc_correction_reason:'', partner_application_status:'approved', partner_status_reason:null, partner_status_updated_at:approvedAt, signature_status: m.signature ? 'verified' : 'not_submitted', signature_reviewed_at: m.signature ? approvedAt : null }).eq('id', m.id);
-    if (approvalSaveError) { toast("Approval status could not be saved: "+approvalSaveError.message,"danger"); return; }
-    await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'approved',event_note:'KYC approved by admin'});
-    m.kycApprovedAt=approvedAt; m.kycAdminReviewStatus='approved';
-    Promise.all([
-      supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Shop verified', message:'Your shop & drug licence have been verified. You are now live on MediFinder India.', type:'success', category:'kyc' })
-    ]).catch(e=>console.warn("[admin] merchant approve follow-up", e));
+    const ev = await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'approved',event_note:'KYC approved by admin'});
+    if(ev.error) console.warn("[admin] approval timeline event failed", ev.error);
+    const notice = await supabase.from('merchant_notifications').insert({ merchant_id:m.id, title:'Shop verified', message:'Your shop & drug licence have been verified. You are now live on MediFinder India.', type:'success', category:'kyc' });
+    if(notice.error) console.warn("[admin] approval notification failed", notice.error);
+    await refreshLiveData(); render(); toast('Merchant KYC verified successfully');
   },
   "merchant-reject": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
     openModal(`Reject — ${m.name}`, `
