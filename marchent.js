@@ -1178,6 +1178,12 @@ console.log("marchent.js v15 loaded");
       if (error) throw error;
       // Submit the application through a SECURITY DEFINER RPC which verifies ownership,
       // confirmed email/mobile and document formats without letting the merchant set admin fields.
+      const { data: warehouseRows, error: warehouseCheckError } = await sb.from('merchant_warehouses').select('status,nimbus_sync_status,nimbus_warehouse_id').eq('merchant_id', mid).order('updated_at', { ascending: false }).limit(1);
+      if (warehouseCheckError) throw warehouseCheckError;
+      const verifiedWarehouse = warehouseRows && warehouseRows[0];
+      if (!verifiedWarehouse || String(verifiedWarehouse.status).toLowerCase() !== 'verified' || !['verified','synced'].includes(String(verifiedWarehouse.nimbus_sync_status || '').toLowerCase()) || !verifiedWarehouse.nimbus_warehouse_id) {
+        throw new Error('Complete NimbusPost warehouse OTP verification before submitting KYC. Return to Warehouse & Shipping and tap Verify with NimbusPost OTP.');
+      }
       const { data: submitResult, error: submitError } = await sb.rpc('merchant_submit_kyc', { p_merchant_id: mid });
       if (submitError) throw submitError;
       if (!submitResult || submitResult.success !== true) throw new Error('KYC submission could not be confirmed. Please retry.');
@@ -5929,7 +5935,7 @@ console.log("marchent.js v15 loaded");
       </label>
       <label class="field"><span>ID number*</span><input type="text" name="idNumber" value="${esc(d.identity.idNumber)}" required></label>
       <label class="field"><span>ID document*</span><input type="file" name="doc" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"${d.identity.doc || state.wizard.files.identity ? '' : ' required'}>${fileHint(d.identity.doc, 'identity')}</label>
-      <label class="field"><span>Signature image <span class="field-hint">(optional)</span></span><input type="file" name="signature" accept="image/png,image/jpeg,image/webp">
+      <label class="field"><span>Signature image <b>* Required</b></span><input type="file" name="signature" accept="image/png,image/jpeg,image/webp">
         <span class="field-hint">${state.wizard.files.signature ? 'Selected: ' + esc(state.wizard.files.signature.name) : d.signature ? 'Already added — choose a file only to replace it.' : 'Printed on your order receipts. Sign on white paper, take a clear photo and upload it. You can add or change it later from Profile.'}</span>
       </label>`;
     else if (s.key === 'bank') inner = `
