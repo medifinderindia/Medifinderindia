@@ -295,7 +295,8 @@ body.kb-open .bottom-nav{transform:translateY(100%);pointer-events:none;}
   display:inline-flex;align-items:center;gap:6px;
 }
 .filter-chip.active{border-color:var(--red-500);color:var(--red-600);background:var(--red-50);}
-.chip-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;}
+.chip-row{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 8px;max-width:100%;min-width:0;scrollbar-width:thin;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;}
+.chip-row>*{flex:0 0 auto;max-width:100%;white-space:nowrap;scroll-snap-align:start;}
 .chip-row::-webkit-scrollbar{display:none;}
 
 /* Item cards (mobile lists) */
