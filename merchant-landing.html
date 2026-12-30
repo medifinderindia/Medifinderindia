@@ -332,16 +332,19 @@ h2 { font-size: clamp(28px, 3.8vw, 46px); }
 ========================================================= */
 .marquee-bar {
   background: linear-gradient(90deg, var(--navy-mid), #17254A, var(--navy-mid));
-  color: #fff; padding: 16px 0; overflow: hidden;
+  color: #fff; padding: 16px 0; overflow-x: auto; overflow-y: hidden;
+  -webkit-overflow-scrolling: touch; overscroll-behavior-inline: contain;
+  scrollbar-width: none;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
+.marquee-bar::-webkit-scrollbar { display: none; }
 .marquee-track {
-  display: flex; gap: 22px; width: max-content;
-  animation: marqueeScroll 40s linear infinite;
-  will-change: transform;
+  display: flex; align-items: center; gap: 12px; width: max-content;
+  min-width: 100%; padding-inline: max(24px, calc((100vw - 1220px) / 2));
+  animation: none; transform: none; will-change: auto;
 }
-.marquee-bar:hover .marquee-track { animation-play-state: paused; }
+.marquee-track .m-pill { flex: 0 0 auto; }
 @keyframes marqueeScroll {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
@@ -1102,7 +1105,7 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
   var mHtml = keywords.map(function (k) {
     return '<span class="m-pill"><svg class="ico"><use href="#i-check"/></svg>' + k + '</span>';
   }).join('');
-  document.getElementById('marqueeTrack').innerHTML = mHtml + mHtml;
+  document.getElementById('marqueeTrack').innerHTML = mHtml;
 
   /* Merchant Benefits Cards */
   var benefits = [
