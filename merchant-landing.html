@@ -599,6 +599,22 @@ td { padding: 12px 8px; border-bottom: 1px solid rgba(20, 33, 61, 0.05); }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .reveal { opacity: 1; transform: none; }
 }
+/* Keep the three hero feature cards perfectly still on desktop and mobile. */
+.float-card,
+.float-card:nth-child(2),
+.float-card:nth-child(3) {
+  animation: none !important;
+  transform: none !important;
+  will-change: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 </style>
 </head>
 <body>
