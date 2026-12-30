@@ -2873,7 +2873,7 @@ Object.assign(Actions, {
         <div class="hint" style="margin-top:6px">Tap a document to view it full size.</div>` : `<div class="cell-sub">No documents uploaded.</div>`}
       <div class="hint" style="font-weight:600;margin:14px 0 4px">KYC history</div>
       ${detailRow("Submitted", esc(r.submitted||"—"))}${detailRow("Current status", statusBadge(r.status))}${r.reason ? detailRow("Reason / correction required", esc(r.reason)) : ""}`,
-      `<button class="btn" data-close-modal>Close</button>` + (r.status==="pending" && r.kind!=="warehouse" ? `
+      `<button class="btn" data-close-modal>Close</button>` + (r.kind==='merchant' ? `<button class="btn" data-act="merchant-correction" data-id="${esc(r.id)}">Correction</button>` : '') + (r.status==="pending" && r.kind!=="warehouse" ? `
         ${r.kind==='merchant' ? `<button class="btn" data-act="merchant-accept" data-id="${esc(r.id)}" ${r.kycAcceptedAt?'disabled':''}>${r.kycAcceptedAt?'Accepted ✓':'Accept application'}</button><button class="btn" data-act="merchant-correction" data-id="${esc(r.id)}">Request correction</button>` : ''}
         <button class="btn danger" data-act="kyc-reject" data-kind="${r.kind}" data-id="${esc(r.id)}">Reject</button>
         <button class="btn primary" data-act="kyc-approve" data-kind="${r.kind}" data-id="${esc(r.id)}" ${r.kind==='merchant'&&!r.kycAcceptedAt?'disabled title="Accept the application first"':''}>Approve</button>` : ""));
