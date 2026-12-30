@@ -2481,7 +2481,7 @@ function kycAllRowsRaw(){
   const mk = {}; R.merchantKyc.forEach(k=>{ mk[k.merchant_id] = k; });
   DATA.merchants.forEach(m=>{
     const k = mk[m.id] || {};
-    const agreement = (R.merchantAgreementAcceptances || []).find(a=>a.partner_type==="merchant" && String(a.partner_id)===String(m.id) && a.terms_version==="pharmacy-partnership-2026-12-17-v1");
+    const agreement = (R.merchantAgreementAcceptances || []).find(a=>a.partner_type==="merchant" && String(a.partner_id)===String(m.id) && a.terms_version===String(m.agreementVersion || "merchant-terms-2026-12-17-v2") && String(a.auth_user_id || "")===String(m.authUserId || ""));
     const missing = [];
     if(!m.phone || m.phone==="—") missing.push("Phone number");
     if(!m.bizImg) missing.push("Business proof document");
@@ -2494,10 +2494,10 @@ function kycAllRowsRaw(){
     if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && (!m.proprietorPan || !m.proprietorPanImg)) missing.push("Proprietor PAN number / document");
     if(/pharmacy|medical store|retail pharmacy/.test(categoryText) && !agreement) missing.push("Pharmacy Partnership Agreement acceptance");
     let st = null;
-    if(m.kycAdminReviewStatus === 'correction_requested') st = 'pending';
+    if(m.kycStatusRaw==="approved" || m.kycStatusRaw==="verified" || m.license==="verified" || String(m.status||"").toLowerCase()==="active" && String(m.partnerApplicationStatus||"").toLowerCase()==="approved") st = "verified";
+    else if(m.kycAdminReviewStatus === 'correction_requested') st = 'pending';
     else if(m.license==="rejected" || m.kycStatusRaw==="rejected") st = "rejected";
     else if(missing.length) st = "pending";
-    else if(m.license==="verified" || m.kycStatusRaw==="verified" || m.kycStatusRaw==="approved") st = "verified";
     else if(m.kycStatusRaw==="pending_review" || k.status==="pending") st = "pending";
     if(!st) return;
     const reviewReason = missing.length ? "Pending — missing: "+missing.join(", ") : (m.kycReason||k.rejection_reason||"");
