@@ -1079,7 +1079,7 @@ console.log("marchent.js v15 loaded");
       const emailVerified = !!cur.email_verified_at &&
         String(cur.email_verified_value || '').trim().toLowerCase() === String(cur.email || '').trim().toLowerCase();
       if (!emailVerified) throw new Error('Verify the exact email address in Merchant KYC with its OTP before submitting.');
-      const phoneDigits = String(cur.phone || '').replace(/\D/g, '');
+      const phoneDigits = String(cur.phone || '').replace(/\D/g, '').slice(-10);
       const verifiedPhoneDigits = String(cur.phone_verified_value || '').replace(/\D/g, '');
       const phoneVerified = !!cur.phone_verified_at && phoneDigits.length === 10 &&
         verifiedPhoneDigits.slice(-10) === phoneDigits;
