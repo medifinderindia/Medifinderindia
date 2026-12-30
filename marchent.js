@@ -2044,11 +2044,13 @@ console.log("marchent.js v15 loaded");
     document.querySelectorAll('.nav-item, .bnav-item, .drawer-profile').forEach(el => {
       el.classList.toggle('active', el.dataset.route === navRoute);
     });
-    document.getElementById('topbarTitle').textContent = route === 'add-product' ? (param ? 'Edit product' : 'Add product') : (ROUTE_TITLE[route] || 'Dashboard');
-    document.getElementById('topbarShopName').textContent = state.merchant && state.merchant.shopName ? state.merchant.shopName : 'MediFinder India';
-    if (window.MFMerchantI18n && typeof window.MFMerchantI18n.reapply === 'function') {
-      window.MFMerchantI18n.reapply();
-    }
+    const title = document.getElementById('topbarTitle');
+    const shop = document.getElementById('topbarShopName');
+    if (title) title.textContent = route === 'add-product' ? (param ? 'Edit product' : 'Add product') : (ROUTE_TITLE[route] || 'Dashboard');
+    if (shop) shop.textContent = state.merchant && state.merchant.shopName ? state.merchant.shopName : 'Medifinder India';
+    try {
+      if (window.MFMerchantI18n && typeof window.MFMerchantI18n.reapply === 'function') window.MFMerchantI18n.reapply();
+    } catch (err) { console.warn('Merchant language refresh failed:', err); }
   }
 
   function refreshMerchantChrome() {
@@ -2191,33 +2193,44 @@ console.log("marchent.js v15 loaded");
   async function render(silent) {
     const [route, param] = parseHash();
     const seq = ++renderSeq;
-    setActiveNav(route, param);
-    document.body.classList.toggle('wizard-mode', route === 'add-product');
     const outlet = document.getElementById('pageOutlet');
-    if (!silent) outlet.innerHTML = loadingHtml(route);
-    const scrollY = window.scrollY;
-    if (!state.merchant) {
-      try { state.merchant = await DB.getMerchant(); refreshMerchantChrome(); } catch (e) { /* the page renderer surfaces auth errors */ }
-    }
-    const renderer = PAGES[route] || PAGES.dashboard;
+    const safeError = (err) => {
+      console.error('Merchant page render failed:', err);
+      if (!outlet) return;
+      const msg = err && err.message ? String(err.message) : 'Unexpected error while loading this page.';
+      outlet.innerHTML = `<div class="state-block error" role="alert" style="margin:18px;padding:24px">
+        <div class="state-icon">${icon('close')}</div><h4>Dashboard could not load</h4>
+        <p>${esc(msg)}</p><button class="btn btn-primary btn-sm" type="button" data-retry="${esc(route)}">Try again</button>
+      </div>`;
+    };
     try {
+      setActiveNav(route, param);
+      document.body.classList.toggle('wizard-mode', route === 'add-product');
+      if (!outlet) throw new Error('Dashboard container #pageOutlet is missing from marchent.html.');
+      if (!silent) outlet.innerHTML = loadingHtml(route);
+      const scrollY = window.scrollY;
+      if (!state.merchant) {
+        state.merchant = await DB.getMerchant();
+        refreshMerchantChrome();
+      }
+      const renderer = PAGES[route] || PAGES.dashboard;
       const html = await renderer(param);
-      if (seq !== renderSeq) return;            // a newer navigation superseded this one
+      if (seq !== renderSeq) return;
       outlet.innerHTML = html;
       if (AFTER[route]) AFTER[route](param);
       window.scrollTo(0, silent ? scrollY : 0);
     } catch (err) {
       if (seq !== renderSeq) return;
-      console.error(err);
       if (err && err.code === 'AUTH_REQUIRED') { goHome(); return; }
-      else if (err && err.code === 'NO_MERCHANT') outlet.innerHTML = `<div class="state-block error"><div class="state-icon">${icon('lock')}</div><h4>No merchant account</h4><p>${esc(err.message)}</p><button class="btn btn-outline btn-sm" id="signOutBtn">Sign out</button></div>`;
-      else outlet.innerHTML = errorBlock(route);
-      document.getElementById('signOutBtn')?.addEventListener('click', doSignOut);
+      if (err && err.code === 'NO_MERCHANT') {
+        outlet.innerHTML = `<div class="state-block error" role="alert"><div class="state-icon">${icon('lock')}</div><h4>No merchant account</h4><p>${esc(err.message)}</p><button class="btn btn-outline btn-sm" id="signOutBtn">Sign out</button></div>`;
+        document.getElementById('signOutBtn')?.addEventListener('click', doSignOut);
+      } else safeError(err);
     }
-    renderShellNav();
-    if (window.MFMerchantI18n && typeof window.MFMerchantI18n.reapply === 'function') {
-      window.MFMerchantI18n.reapply();
-    }
+    try { renderShellNav(); } catch (err) { safeError(err); }
+    try {
+      if (window.MFMerchantI18n && typeof window.MFMerchantI18n.reapply === 'function') window.MFMerchantI18n.reapply();
+    } catch (err) { console.warn('Merchant language refresh failed:', err); }
   }
 
   function loginHtml() {
@@ -6348,11 +6361,16 @@ console.log("marchent.js v15 loaded");
     // Show the page-shaped skeleton right away; bootSession (session, merchant, badges) can take
     // a while on slow networks and the outlet would otherwise be blank. render() replaces it.
     document.getElementById('pageOutlet').innerHTML = loadingHtml(parseHash()[0]);
-    try { await bootSession(); } catch (e) { console.warn('Not signed in yet or merchant not found', e && e.message); }
+    try { await bootSession(); } catch (e) { console.warn('Merchant session bootstrap failed:', e && e.message); }
     if (!state.merchant) { goHome(); return; }
-    if (!location.hash) location.hash = '#/dashboard';
-    // Render immediately after merchant identity is available; do not depend on hashchange timing.
-    await render();
+    if (!location.hash) history.replaceState(null, '', '#/dashboard');
+    // Render once after merchant identity is available. Keep a visible error instead of a blank outlet.
+    try { await render(); }
+    catch (err) {
+      console.error('Merchant dashboard startup failed:', err);
+      const outlet = document.getElementById('pageOutlet');
+      if (outlet) outlet.innerHTML = `<div class="state-block error" role="alert" style="margin:18px;padding:24px"><h4>Dashboard startup error</h4><p>${esc(err && err.message ? err.message : 'Please refresh and try again.')}</p><button class="btn btn-primary btn-sm" data-retry="dashboard">Try again</button></div>`;
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);
