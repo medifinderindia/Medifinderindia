@@ -5782,6 +5782,12 @@ console.log("marchent.js v15 loaded");
 
   const fileHint = (doc, kind) => state.wizard.files[kind] ? `<span class="field-hint">Selected: ${esc(state.wizard.files[kind].name)}</span>` : (doc ? `<span class="field-hint">Already uploaded — choose a file only to replace it.</span>` : '');
 
+  const INDIA_STATES=['Andaman and Nicobar Islands','Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chandigarh','Chhattisgarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Goa','Gujarat','Haryana','Himachal Pradesh','Jammu and Kashmir','Jharkhand','Karnataka','Kerala','Ladakh','Lakshadweep','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Puducherry','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal'];
+  let __indiaGeoPromise=null;const __ifscVerifiedCache=new Map();
+  function loadIndiaGeoData(){if(!__indiaGeoPromise)__indiaGeoPromise=fetch(location.origin+'/data/india-states-districts.json',{cache:'force-cache'}).then(r=>{if(!r.ok)throw new Error('Location list unavailable');return r.json();}).catch(e=>{console.warn('District list unavailable; manual entry remains enabled.',e);return [];});return __indiaGeoPromise;}
+  function fillDatalist(id,values){const el=document.getElementById(id);if(el)el.innerHTML=[...new Set((values||[]).filter(Boolean))].map(v=>'<option value="'+esc(v)+'"></option>').join('');}
+  async function initKycLocationFields(){const form=document.getElementById('wizardForm');if(!form)return;const geo=await loadIndiaGeoData();[{state:'state',district:'district',city:'city',pin:'pincode',prefix:'shop'},{state:'warehouseState',district:'warehouseDistrict',city:'warehouseCity',pin:'warehousePincode',prefix:'warehouse'}].forEach(({state,district,city,pin,prefix})=>{const st=form.querySelector('[name="'+state+'"]'),dt=form.querySelector('[name="'+district+'"]'),ct=form.querySelector('[name="'+city+'"]'),pc=form.querySelector('[name="'+pin+'"]');if(!st||!dt||!ct||!pc)return;fillDatalist(prefix+'-state-options',INDIA_STATES);const refresh=()=>{const x=geo.find(v=>String(v.name).toLowerCase()===st.value.trim().toLowerCase());fillDatalist(prefix+'-district-options',x?x.districts.map(v=>v.name):[]);};st.addEventListener('input',refresh);st.addEventListener('change',refresh);refresh();const lookup=async()=>{const p=pc.value.replace(/\D/g,'');if(p.length!==6)return;try{const r=await fetch('https://api.postalpincode.in/pincode/'+encodeURIComponent(p));if(!r.ok)return;const j=await r.json(),offices=j&&j[0]&&j[0].Status==='Success'?j[0].PostOffice||[]:[];if(!offices.length)return;const ps=offices[0].State||'',pd=offices[0].District||'';if(!st.value.trim())st.value=ps;else if(st.value.trim().toLowerCase()!==ps.toLowerCase()){st.setCustomValidity('This PIN belongs to '+ps+'. Check the state.');st.reportValidity();return;}st.setCustomValidity('');refresh();if(!dt.value.trim())dt.value=pd;else if(dt.value.trim().toLowerCase()!==pd.toLowerCase()){dt.setCustomValidity('This PIN belongs to '+pd+'. Check the district.');dt.reportValidity();}else dt.setCustomValidity('');fillDatalist(prefix+'-city-options',offices.map(o=>o.Name).concat(offices.map(o=>o.Block)).filter(Boolean));}catch(e){console.warn('PIN lookup unavailable; manual entry remains enabled.',e);}};pc.addEventListener('change',lookup);pc.addEventListener('blur',lookup);});}
+  async function lookupValidIfsc(value){const code=String(value||'').trim().toUpperCase();if(!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(code))throw new Error('Enter a valid 11-character IFSC code.');if(__ifscVerifiedCache.has(code))return __ifscVerifiedCache.get(code);const r=await fetch('https://ifsc.razorpay.com/'+encodeURIComponent(code),{headers:{Accept:'application/json'}});if(!r.ok)throw new Error('This IFSC was not found in the bank directory.');const b=await r.json();if(!b||b.IFSC!==code||!b.BANK||!b.BRANCH)throw new Error('This IFSC could not be verified as a valid bank branch.');const result={ifsc:code,bank:b.BANK,branch:b.BRANCH,city:b.CITY||b.CENTRE||'',state:b.STATE||''};__ifscVerifiedCache.set(code,result);return result;}
   function renderWizardStepBody(step, d) {
     const s = WIZARD_STEPS[step];
     let inner = '';
@@ -5812,11 +5818,11 @@ console.log("marchent.js v15 loaded");
         <label class="field"><span>Warehouse / pickup point name*</span><input type="text" name="warehouseName" value="${esc(w.warehouseName)}" required placeholder="Main pickup warehouse"></label>
         <label class="field"><span>Pickup address*</span><input type="text" name="warehouseAddress" value="${esc(w.address)}" required></label>
         <div class="form-row two">
-          <label class="field"><span>City*</span><input type="text" name="warehouseCity" value="${esc(w.city)}" required></label>
-          <label class="field"><span>District</span><input type="text" name="warehouseDistrict" value="${esc(w.district)}"></label>
+          <label class="field"><span>State*</span><input name="warehouseState" list="warehouse-state-options" value="${esc(w.state)}" required placeholder="Select or type state"><datalist id="warehouse-state-options"></datalist></label>
+          <label class="field"><span>District</span><input name="warehouseDistrict" list="warehouse-district-options" value="${esc(w.district)}" placeholder="Select or type district"><datalist id="warehouse-district-options"></datalist></label>
         </div>
         <div class="form-row two">
-          <label class="field"><span>State*</span><input type="text" name="warehouseState" value="${esc(w.state)}" required></label>
+          <label class="field"><span>City / Town*</span><input name="warehouseCity" list="warehouse-city-options" value="${esc(w.city)}" required placeholder="Select suggestion or type city"><datalist id="warehouse-city-options"></datalist></label>
           <label class="field"><span>Pickup PIN code*</span><input type="text" name="warehousePincode" value="${esc(w.pincode)}" required pattern="[0-9]{6}" inputmode="numeric" maxlength="6"></label>
         </div>
         <p class="field-hint">Pickup location is saved separately from the shop address. GPS coordinates can be added later when a verified warehouse map flow is available.</p>
@@ -5830,11 +5836,11 @@ console.log("marchent.js v15 loaded");
     else if (s.key === 'address') inner = `
       <label class="field"><span>Full address*</span><input type="text" name="fullAddress" value="${esc(d.address.fullAddress)}" required></label>
       <div class="form-row two">
-        <label class="field"><span>City*</span><input type="text" name="city" value="${esc(d.address.city)}" required></label>
-        <label class="field"><span>District*</span><input type="text" name="district" value="${esc(d.address.district)}" required></label>
+        <label class="field"><span>State*</span><input name="state" list="shop-state-options" value="${esc(d.address.state)}" required placeholder="Select or type state"><datalist id="shop-state-options"></datalist></label>
+        <label class="field"><span>District*</span><input name="district" list="shop-district-options" value="${esc(d.address.district)}" required placeholder="Select or type district"><datalist id="shop-district-options"></datalist></label>
       </div>
       <div class="form-row two">
-        <label class="field"><span>State*</span><input type="text" name="state" value="${esc(d.address.state)}" required></label>
+        <label class="field"><span>City / Town*</span><input name="city" list="shop-city-options" value="${esc(d.address.city)}" required placeholder="Select suggestion or type city"><datalist id="shop-city-options"></datalist></label>
         <label class="field"><span>Pincode*</span><input type="text" name="pincode" value="${esc(d.address.pincode)}" required pattern="[0-9]{6}" inputmode="numeric" maxlength="6"></label>
       </div>
       <label class="field"><span>GPS location*</span><div style="display:flex;gap:8px"><input type="text" name="gps" value="${esc(d.address.gps || '')}" placeholder="lat, lng" required pattern="\\s*-?[0-9]{1,3}(\\.[0-9]+)?\\s*,\\s*-?[0-9]{1,3}(\\.[0-9]+)?\\s*" title="Tap Detect, or enter: latitude, longitude" style="flex:1;min-width:0"><button type="button" class="btn btn-outline" id="detectGps">Use my GPS</button></div></label>
@@ -5906,8 +5912,9 @@ console.log("marchent.js v15 loaded");
       <p class="cell-muted" style="font-size:12.5px;margin-bottom:12px">Account holder: <b>${esc(d.ownerName || 'owner name')}</b> — must match your bank passbook.</p>
       <div class="form-row two">
         <label class="field"><span>Account number*</span><input type="text" name="accountNumber" value="${esc(d.bank.accountNumber)}" required inputmode="numeric" pattern="[0-9]{9,18}" title="9–18 digits"></label>
-        <label class="field"><span>IFSC*</span><input type="text" name="ifsc" value="${esc(d.bank.ifsc)}" required pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" title="e.g. SBIN0004521" style="text-transform:uppercase"></label>
+        <label class="field"><span>IFSC*</span><input type="text" name="ifsc" value="${esc(d.bank.ifsc)}" required maxlength="11" minlength="11" pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" title="Enter a real 11-character bank IFSC" style="text-transform:uppercase" autocomplete="off" placeholder="e.g. SBIN0004521"></label>
       </div>
+      <p class="field-hint" id="ifscLookupStatus" aria-live="polite">IFSC will be checked against the live bank-branch directory before continuing.</p>
       <label class="field"><span>UPI ID <span class="field-hint">(optional)</span></span><input type="text" name="upi" value="${esc(d.bank.upi || '')}"></label>
       <label class="field"><span>Bank document*</span><input type="file" name="doc" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"${d.bank.doc || state.wizard.files.bank ? '' : ' required'}>${fileHint(d.bank.doc, 'bank')}</label>`;
     else if (s.key === 'review') inner = renderWizardReview(d);
@@ -6046,6 +6053,8 @@ console.log("marchent.js v15 loaded");
       if (!state.wizard.files.signature && !d.signature) { showToast('Receipt signature is required for KYC verification', 'error'); return false; }
     } else if (s === 'bank') {
       d.bank = { ...d.bank, accountNumber: fd.get('accountNumber').trim(), ifsc: fd.get('ifsc').trim().toUpperCase(), upi: fd.get('upi').trim() };
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(d.bank.ifsc)) { showToast('Enter a valid 11-character IFSC code.', 'error'); return false; }
+      if (!__ifscVerifiedCache.has(d.bank.ifsc)) { showToast('Verify the IFSC code against the bank directory before continuing.', 'error'); return false; }
       if (file) { state.wizard.files.bank = file; d.bank.doc = d.bank.doc || 'pending-upload'; }
       if (!state.wizard.files.bank && !d.bank.doc) { showToast('Upload your bank passbook / cancelled cheque', 'error'); return false; }
     } else if (s === 'review') {
@@ -6180,10 +6189,10 @@ console.log("marchent.js v15 loaded");
       state.wizard.step -= 1; redraw();
     });
     document.getElementById('wizardNext')?.addEventListener('click', async (e) => {
-      const nb = e.currentTarget;
-      if (!saveStepIntoDraft(state.wizard.step, state.wizard.draft)) return;
-      BtnState.start(nb, 'Saving…'); await BtnState.ok(nb, 'Saved', 350);
-      state.wizard.step += 1; redraw();
+      const nb=e.currentTarget;
+      if(WIZARD_STEPS[state.wizard.step]?.key==='bank'){BtnState.start(nb,'Verifying IFSC…');try{const b=await lookupValidIfsc(document.querySelector('#wizardForm [name="ifsc"]')?.value||'');const status=document.getElementById('ifscLookupStatus');if(status)status.textContent='✓ Verified: '+b.bank+' · '+b.branch+(b.city?' · '+b.city:'');document.querySelector('#wizardForm [name="ifsc"]')?.setCustomValidity('');}catch(e){BtnState.fail(nb,'Invalid IFSC — Retry');const input=document.querySelector('#wizardForm [name="ifsc"]');input?.setCustomValidity(e.message||'Invalid IFSC');input?.reportValidity();showToast(e.message||'Please enter a valid IFSC code.','error');return;}}
+      if(!saveStepIntoDraft(state.wizard.step,state.wizard.draft)){BtnState.reset(nb);return;}
+      BtnState.start(nb,'Saving…');await BtnState.ok(nb,'Saved',350);state.wizard.step+=1;redraw();
     });
     const sameShop = document.querySelector('#wizardForm [name="sameAsShop"]');
     const warehouseFields = [
@@ -6214,6 +6223,9 @@ console.log("marchent.js v15 loaded");
       }
     });
     syncWarehouseAddress();
+    initKycLocationFields();
+    const ifscInput=document.querySelector('#wizardForm [name="ifsc"]');
+    ifscInput?.addEventListener('blur',async()=>{const status=document.getElementById('ifscLookupStatus');if(!ifscInput.value.trim())return;if(status)status.textContent='Checking IFSC with bank directory…';try{const b=await lookupValidIfsc(ifscInput.value);if(status)status.textContent='✓ Verified: '+b.bank+' · '+b.branch+(b.city?' · '+b.city:'');ifscInput.setCustomValidity('');}catch(e){if(status)status.textContent='✕ '+e.message;ifscInput.setCustomValidity(e.message);}});
     initShopPinMap();
     document.getElementById('detectGps')?.addEventListener('click', (e) => {
       const gbtn = e.currentTarget;
