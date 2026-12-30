@@ -1142,20 +1142,34 @@ function closeModal(fromHistory){
 window.addEventListener("popstate", ()=>{ if(_pageOpen) closeModal(true); });
 document.addEventListener("keydown", (e)=>{ if(e.key === "Escape" && _pageOpen) closeModal(); });
 
-/* Simple SVG bar chart */
+/* Defensive SVG bar chart: never emit NaN/Infinity SVG coordinates. */
 function svgBarChart(values, labels, opts={}){
-  const w = opts.width || 640, h = opts.height || 200, pad = 28;
-  const max = Math.max(...values) * 1.15;
-  const bw = (w - pad*2) / values.length - 10;
-  const bars = values.map((v,i)=>{
-    const bh = (v/max) * (h - pad*2);
-    const x = pad + i*((w-pad*2)/values.length) + 5;
+  const w = Math.max(240, Number(opts.width) || 640);
+  const h = Math.max(120, Number(opts.height) || 200);
+  const pad = 28;
+  const raw = Array.isArray(values) ? values : [];
+  const nums = raw.map(v => {
+    const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g,""));
+    return Number.isFinite(n) ? Math.max(0,n) : 0;
+  });
+  const names = Array.isArray(labels) ? labels : [];
+  if(!nums.length) return '<div class="chart-wrap"><div class="hint" style="padding:28px;text-align:center">No chart data available yet.</div></div>';
+  const maxValue = Math.max(0, ...nums);
+  const scaleMax = maxValue > 0 ? maxValue * 1.15 : 1;
+  const plotW = Math.max(1, w - pad*2), plotH = Math.max(1, h - pad*2);
+  const slot = plotW / nums.length;
+  const bw = Math.max(1, Math.min(42, slot - 10));
+  const bars = nums.map((v,i)=>{
+    const bh = Number.isFinite(v / scaleMax * plotH) ? Math.max(0, v / scaleMax * plotH) : 0;
+    const x = pad + i*slot + (slot-bw)/2;
     const y = h - pad - bh;
+    const label = esc(String(names[i] ?? ""));
+    const display = Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2)));
     return `<rect class="bar" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="4"></rect>
-            <text x="${(x+bw/2).toFixed(1)}" y="${h-8}" text-anchor="middle">${esc(labels[i])}</text>
-            <text x="${(x+bw/2).toFixed(1)}" y="${(y-6).toFixed(1)}" text-anchor="middle">${v}</text>`;
+            <text x="${(x+bw/2).toFixed(1)}" y="${(h-8).toFixed(1)}" text-anchor="middle">${label}</text>
+            <text x="${(x+bw/2).toFixed(1)}" y="${Math.max(12,y-6).toFixed(1)}" text-anchor="middle">${display}</text>`;
   }).join("");
-  return `<div class="chart-wrap"><svg class="bar-chart" viewBox="0 0 ${w} ${h}" width="100%" height="${h}">${bars}</svg></div>`;
+  return `<div class="chart-wrap"><svg class="bar-chart" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-label="Bar chart">${bars}</svg></div>`;
 }
 
 const VIEWS = {};
@@ -1901,10 +1915,13 @@ const Actions = {
   "merchant-correction-confirm": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; const reason=$('#merchantCorrectionReason').value.trim(); if(reason.length<5){toast('Write a clear correction reason (at least 5 characters)','danger');return;} const {error}=await supabase.from('merchants').update({kyc_status:'correction_required',kyc_admin_review_status:'correction_requested',kyc_correction_reason:reason,kyc_rejection_reason:reason}).eq('id',m.id); if(error){toast('Correction request failed: '+error.message,'danger');return;} const ev=await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'correction_requested',event_note:reason}); if(ev.error) toast('Correction saved, but timeline event could not be saved: '+ev.error.message,'danger'); await supabase.from('merchant_notifications').insert({merchant_id:m.id,title:'KYC correction required',message:reason,type:'warning',category:'kyc'}); await logAdminAction('Requested KYC correction for '+m.name+' — '+reason); closeModal(); await refreshLiveData(); render(); toast('Correction request sent to merchant'); },
   "merchant-approve": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return;
     if(!m.kycAcceptedAt){toast('Accept the application first, then you can approve the KYC.','danger');return;}
-    const prev = { status:m.status, license:m.license, kycReason:m.kycReason };
-    m.status="active"; m.license="verified"; m.kycReason=""; render(); toast("Merchant approved / KYC verified");   // instant
+    // Do not show a merchant as verified until the database has validated every required KYC item.
     const { error } = await supabase.rpc('approve_merchant_license', { merchant_id_input: m.id });
-    if(error){ Object.assign(m, prev); render(); toast("Approve failed: "+error.message,"danger"); return; }
+    if(error){
+      console.error("[admin] merchant KYC approval rejected", { merchantId:m.id, message:error.message, code:error.code, details:error.details, hint:error.hint });
+      toast("KYC approval blocked: "+(error.message || "Required pharmacy verification is incomplete"),"danger");
+      await refreshLiveData(); render(); return;
+    }
     const approvedAt = new Date().toISOString();
     const { error: approvalSaveError } = await supabase.from('merchants').update({ kyc_status:'approved', kyc_admin_review_status:'approved', kyc_approved_at:approvedAt, kyc_rejection_reason:'', kyc_correction_reason:'', partner_application_status:'approved', partner_status_reason:null, partner_status_updated_at:approvedAt, signature_status: m.signature ? 'verified' : 'not_submitted', signature_reviewed_at: m.signature ? approvedAt : null }).eq('id', m.id);
     if (approvalSaveError) { toast("Approval status could not be saved: "+approvalSaveError.message,"danger"); return; }
