@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Invoice | MediFinder India</title>
+<title>Invoice | Medifinder India</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="favicon.png">
 <style>
@@ -307,7 +307,7 @@ function renderOrder(o,m){
    courierName:String(o.courier_name||o.delivery_partner||o.courier_provider||''),
    courierBrand:String(o.courier_provider||'').toLowerCase()==='nimbuspost'?'NimbusPost':String(o.courier_provider||'').toLowerCase()==='shiprocket'?'Shiprocket':String(o.courier_name||'Courier'),
    trackingUrl:String(o.courier_provider||'').toLowerCase()==='nimbuspost'?'https://app.nimbuspost.com/':'https://www.shiprocket.in/shipment-tracking/',
-   bottom2:'Sold by the pharmacy named above; MediFinder India acts as the marketplace platform. Medicines once delivered are returnable only as per the return policy. For support, use the Help Desk in the MediFinder India app.',
+   bottom2:'Sold by the pharmacy named above; Medifinder India acts as the marketplace platform. Medicines once delivered are returnable only as per the return policy. For support, use the Help Desk in the Medifinder India app.',
    signFor:'For '+esc(shopName)
  });
 }
@@ -324,7 +324,7 @@ async function loadNurse(){
  renderService({
    docTitle:'Service Invoice — Home Nurse Booking',
    leftHead:'Service Provided By',
-   leftHtml:`<p><b>${esc(pick(b.nurse_name,'Nurse to be assigned'))}</b>${b.nurse_qualification?'<br>'+esc(b.nurse_qualification):''}${b.nurse_contact?'<br>Phone: '+esc(b.nurse_contact):''}</p><p style="margin-top:4px">Booked via <b>MediFinder India</b></p>`,
+   leftHtml:`<p><b>${esc(pick(b.nurse_name,'Nurse to be assigned'))}</b>${b.nurse_qualification?'<br>'+esc(b.nurse_qualification):''}${b.nurse_contact?'<br>Phone: '+esc(b.nurse_contact):''}</p><p style="margin-top:4px">Booked via <b>Medifinder India</b></p>`,
    midHead:'Patient / Booked By',
    midHtml:`<p><b>${esc(pick(b.patient_name,'Patient'))}</b>${b.patient_age?' ('+esc(b.patient_age)+' yrs'+(b.gender?', '+esc(b.gender):'')+')':''}<br>${b.contact_no?'Phone: '+esc(b.contact_no)+'<br>':''}${esc(addr)}</p>
      <div class="invoice-meta"><div><span class="label">Payment:</span> <span class="value">${esc(pay)}</span></div><div><span class="label">Pay Status:</span> <span class="value">${esc(pick(b.payment_status,'—'))}</span></div>${(b.utr_number||b.payment_utr)?`<div><span class="label">UTR:</span> <span class="value">${esc(pick(b.utr_number,b.payment_utr))}</span></div>`:''}</div>`,
@@ -354,7 +354,7 @@ async function loadLab(){
  renderService({
    docTitle:'Service Invoice — Lab Test (Home Sample Collection)',
    leftHead:'Service Provided By',
-   leftHtml:`<p><b>MediFinder India — Partner Diagnostic Lab</b><br>Home sample collection${t?.sample_type?'<br>Sample: '+esc(t.sample_type):''}</p>`,
+   leftHtml:`<p><b>Medifinder India — Partner Diagnostic Lab</b><br>Home sample collection${t?.sample_type?'<br>Sample: '+esc(t.sample_type):''}</p>`,
    midHead:'Patient',
    midHtml:`<p><b>${esc(pick(b.patient_name,'Patient'))}</b>${b.patient_age?' ('+esc(b.patient_age)+' yrs'+(b.patient_gender?', '+esc(b.patient_gender):'')+')':''}<br>${b.patient_phone?'Phone: '+esc(b.patient_phone)+'<br>':''}${esc(addr)}</p>
      <div class="invoice-meta"><div><span class="label">Payment:</span> <span class="value">${esc(pay)}</span></div><div><span class="label">Pay Status:</span> <span class="value">${esc(pick(b.payment_status,'—'))}</span></div>${b.payment_utr?`<div><span class="label">UTR:</span> <span class="value">${esc(b.payment_utr)}</span></div>`:''}</div>`,
@@ -385,7 +385,7 @@ async function loadAmbulance(){
  renderService({
    docTitle:'Service Invoice — Ambulance Ride',
    leftHead:'Service Provided By',
-   leftHtml:`<p><b>${esc(pick(d?.driver_name,'Ambulance driver not assigned'))}</b>${d?.plate_number?'<br>Vehicle: '+esc(typeLbl)+' · '+esc(d.plate_number):''}${d?.phone?'<br>Phone: '+esc(d.phone):''}</p><p style="margin-top:4px">Booked via <b>MediFinder India</b></p>`,
+   leftHtml:`<p><b>${esc(pick(d?.driver_name,'Ambulance driver not assigned'))}</b>${d?.plate_number?'<br>Vehicle: '+esc(typeLbl)+' · '+esc(d.plate_number):''}${d?.phone?'<br>Phone: '+esc(d.phone):''}</p><p style="margin-top:4px">Booked via <b>Medifinder India</b></p>`,
    midHead:'Patient / Booked By',
    midHtml:`<p><b>${esc(pick(b.patient_name,'Patient'))}</b><br>${b.contact_phone?'Phone: '+esc(b.contact_phone)+'<br>':''}</p>
      <div class="kv"><span class="k">Pickup</span><span>${esc(b.pickup_address)}</span><span class="k">Drop</span><span>${esc(b.drop_address)}</span></div>
@@ -406,12 +406,12 @@ async function loadAmbulance(){
 }
 
 function renderService(c){
- shell({...c,bottom2:c.bottom2||'This is a computer generated service invoice. MediFinder India is the booking platform; the service is delivered by the provider named above. For support, use the Help Desk in the MediFinder India app.',signFor:c.signFor||'For MediFinder India'});
+ shell({...c,bottom2:c.bottom2||'This is a computer generated service invoice. Medifinder India is the booking platform; the service is delivered by the provider named above. For support, use the Help Desk in the Medifinder India app.',signFor:c.signFor||'For Medifinder India'});
 }
 
 function shell(c){
  const qr='https://api.qrserver.com/v1/create-qr-code/?size=180x180&data='+encodeURIComponent(location.origin+location.pathname+'?'+c.qrQuery+'&v=1');
- document.title='Invoice '+c.invoiceNo+' | MediFinder India';
+ document.title='Invoice '+c.invoiceNo+' | Medifinder India';
  const vid=verifyId(c);
  const canVerify=['order','nurse','ambulance'].includes(type);
  const qp=new URLSearchParams(c.qrQuery);
@@ -464,7 +464,7 @@ function shell(c){
        <a href="https://www.youtube.com/@medifinderindia" target="_blank" rel="noopener">YouTube</a> ·
        <a href="https://www.instagram.com/medifinderindia.com_/" target="_blank" rel="noopener">Instagram</a>
      </div>
-     Thank you for choosing <b>MediFinder India</b><br><b>Your Health in Safe Hand</b>
+     Thank you for choosing <b>Medifinder India</b><br><b>Your Health in Safe Hand</b>
    </div>
  </div></div>`;
 }
@@ -618,7 +618,7 @@ async function submitVerify(method,signature){
 }
 async function shareInvoice(){
  const url=location.href.split('#')[0].replace(/([?&])download=1&?/,'$1');
- try{ if(navigator.share){await navigator.share({title:document.title,text:'MediFinder India invoice',url});return} }catch(e){if(e&&e.name==='AbortError')return}
+ try{ if(navigator.share){await navigator.share({title:document.title,text:'Medifinder India invoice',url});return} }catch(e){if(e&&e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(url);alert('Invoice link copied')}catch(e){prompt('Copy invoice link',url)}
 }
 function amountWords(n){
@@ -637,7 +637,7 @@ function amountWords(n){
  if(paise)out+=' and '+two(paise)+' Paise';
  return (out+' only').replace(/\s+/g,' ');
 }
-async function downloadPdf(){
+async async function downloadPdf(){
  const btn=document.getElementById('dlBtn'), el=document.querySelector('.invoice-wrap');
  if(!el)return;
  const old=btn.textContent; btn.disabled=true; btn.textContent='Preparing PDF…';
