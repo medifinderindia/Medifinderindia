@@ -1298,7 +1298,7 @@ function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFi
                     const isRx = prod.prescription_req ? prod.prescription_req === 'Yes' : (prod.is_rx === true || prod.is_rx === 'true');
                     const freeDelivery = sellingPrice >= 499;
                     const img = prod.image_url || prod.img || 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400';
-                    const categoryLabel = prod.category || prod.dosage_form || 'Medicine';
+                    const categoryLabel = [prod.category, prod.dosage_form, prod.subcategory, prod.product_type].filter(Boolean).join(' ') || 'Medicine';
                     const categoryKey = normalizeCategoryKey(categoryLabel);
                     const manufacturer = prod.manufacturer || '';
                     const productName = prod.name || prod.product_name || 'Unnamed';
@@ -2083,6 +2083,7 @@ async function setupHomePageModules() {
                 thumb: isImage ? URL.createObjectURL(file) : ''
             });
             localStorage.setItem('medi_prescription_box', JSON.stringify(myBox));
+            mfSavePrescriptionRecord({ fileName:file.name, url:uploadedPrescriptionUrl, storagePath, source:'upload' });
         } else {
             finishProgress();
         }
@@ -7170,6 +7171,31 @@ async function getMerchantNameCached(merchantId) {
     }
 }
 
+window.mfRequestOrderFieldChange = async function(orderId, field, status) {
+    if (!supabase || ['shipped','broadcasted','picked_up','delivered','cancelled'].includes(String(status || '').toLowerCase())) {
+        showToast('Order changes are no longer available after dispatch.', 'error'); return;
+    }
+    const labels = {scheduled_delivery_at:'New delivery date (YYYY-MM-DD)',delivery_address:'Enter the complete new delivery address',customer_phone:'Enter the new 10-digit mobile number'};
+    if (!labels[field]) return;
+    let value = window.prompt(labels[field] + ':');
+    if (value == null) return;
+    value = String(value).trim();
+    if (!value) { showToast('Please enter a value.', 'error'); return; }
+    if (field === 'customer_phone' && !/^\d{10}$/.test(value.replace(/\D/g,''))) { showToast('Enter a valid 10-digit mobile number.', 'error'); return; }
+    if (field === 'scheduled_delivery_at' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) { showToast('Use YYYY-MM-DD format.', 'error'); return; }
+    if (field === 'customer_phone') value = value.replace(/\D/g,'');
+    try {
+        const { data: auth } = await supabase.auth.getUser();
+        if (!auth?.user?.id) throw new Error('Please sign in again.');
+        const patch = field === 'scheduled_delivery_at' ? { scheduled_delivery_at: new Date(value + 'T10:00:00').toISOString() } : field === 'delivery_address' ? { delivery_address:value, customer_address:value, address:value, delivery_address_updated_at:new Date().toISOString() } : { customer_phone:value, user_phone:value };
+        const { error } = await supabase.from('orders').update(patch).eq('order_id', orderId).or('customer_id.eq.' + auth.user.id + ',user_id.eq.' + auth.user.id);
+        if (error) throw error;
+        showToast('Order details updated.', 'success');
+        if (typeof refreshOrdersFromServer === 'function') refreshOrdersFromServer();
+        document.getElementById('order-detail-modal')?.remove();
+    } catch (e) { showToast(e.message || 'Could not update this order.', 'error'); }
+};
+
 window.openOrderInvoice = function (orderId, merchantId, autoDownload) {
     if (!orderId) { showToast("Invoice not available for this order.", "error"); return; }
     window.open(
@@ -7924,6 +7950,24 @@ window.openOrderDetailModal = async function (orderId) {
           </div>` : ''}
         `;
 
+
+        if (showInvoice) {
+            const invoiceBtn = document.createElement('button');
+            invoiceBtn.type = 'button'; invoiceBtn.className = 'mf-od-invoice-btn';
+            invoiceBtn.innerHTML = '<i class="fa-solid fa-file-arrow-down"></i> Download Invoice';
+            invoiceBtn.addEventListener('click', () => window.openOrderInvoice(id, order.merchant_id || '', true));
+            const actionRow = bodyEl.querySelector('div[style*="display:flex"][style*="flex-wrap:wrap"]');
+            if (actionRow) actionRow.appendChild(invoiceBtn);
+        }
+        if (!isRx && !['shipped','broadcasted','picked_up','delivered','cancelled'].includes(s)) {
+            const changePanel = document.createElement('section');
+            changePanel.className = 'mf-od-action-panel';
+            changePanel.innerHTML = '<h4><i class="fa-solid fa-headset"></i> Need to update your order?</h4><p>Changes are available until the pharmacy dispatches your parcel.</p><div class="mf-od-action-grid"><button type="button" data-order-change="scheduled_delivery_at"><i class="fa-regular fa-calendar"></i><span><b>Change delivery date</b><small>Choose another date</small></span></button><button type="button" data-order-change="delivery_address"><i class="fa-solid fa-location-dot"></i><span><b>Change address</b><small>Update delivery location</small></span></button><button type="button" data-order-change="customer_phone"><i class="fa-solid fa-mobile-screen"></i><span><b>Change mobile number</b><small>Update contact number</small></span></button></div>';
+            const addressCard = Array.from(bodyEl.children).find(el => /Delivery Address/.test(el.textContent || ''));
+            if (addressCard) addressCard.insertAdjacentElement('afterend', changePanel);
+            changePanel.querySelectorAll('[data-order-change]').forEach(btn => btn.addEventListener('click', () => window.mfRequestOrderFieldChange(id, btn.dataset.orderChange, s)));
+        }
+
         // Open the real product detail page from an item in this order.
         bodyEl.querySelectorAll('.mf-od-product-link').forEach((productBtn) => {
             productBtn.addEventListener('click', async () => {
@@ -8467,14 +8511,7 @@ window.openLiveTrackingModal = function(orderId, forceVehicle = "Bike", shopLat 
         };
     }
 
-    // Bill Summary (same breakdown style as the checkout page) + a
-    // downloadable order-receipt.html invoice, shown below the live map
-    // and status timeline for every order — pending, shipping, or delivered.
-    const billingContainer = document.getElementById('tracking-billing-container');
-    if (billingContainer) {
-        billingContainer.innerHTML = `<div style="text-align:center;padding:12px;color:#a4b0be;font-size:0.78rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading bill summary...</div>`;
-        fetchOrderForBilling(orderId).then(order => renderTrackingBillingSection(billingContainer, order));
-    }
+    // Tracking view is intentionally status-only. Billing and invoice actions live in Order Details.
 };
 
 window.openRxOrderTrackingModal = function(rxId, status) {
@@ -9918,6 +9955,23 @@ async function confirmDeleteAccount(reason, btn) {
     }
 }
 
+async function mfSavePrescriptionRecord(entry) {
+    if (!supabase || !entry || !entry.url) return;
+    try {
+        const uid = await getCurrentAuthUserId();
+        if (!uid) return;
+        const { error } = await supabase.from('user_prescriptions').insert({
+            user_id: uid,
+            file_name: entry.fileName || 'Prescription',
+            file_url: entry.url,
+            storage_path: entry.storagePath || null,
+            source: entry.source || 'upload',
+            order_id: entry.orderId || null
+        });
+        if (error && error.code !== '23505') console.warn('[prescription archive]', error.message);
+    } catch (e) { console.warn('[prescription archive]', e); }
+}
+
 function openMyPrescriptionBox() {
     if (typeof window.navigateTo === 'function') window.navigateTo('prescriptions');
 }
@@ -10014,12 +10068,14 @@ async function renderPrescriptionPage() {
     try {
         const uid = await getCurrentAuthUserId();
         if (!uid) return;
-        const [ordersRes, rxRes] = await Promise.all([
+        const [ordersRes, rxRes, savedRes] = await Promise.all([
             supabase.from('orders').select('order_id, rx_prescription_url, created_at').eq('user_id', uid).not('rx_prescription_url', 'is', null).order('created_at', { ascending: false }).limit(100),
-            supabase.from('prescription_orders').select('id, prescription_url, created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(100)
+            supabase.from('prescription_orders').select('id, prescription_url, created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(100),
+            supabase.from('user_prescriptions').select('file_name,file_url,source,order_id,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(200)
         ]);
         (ordersRes.data || []).forEach(o => push(o.rx_prescription_url, 'Prescription - Order ' + (o.order_id || ''), o.created_at ? new Date(o.created_at).getTime() : 0, '', 'order'));
         (rxRes.data || []).forEach(r => push(r.prescription_url, 'Prescription request', r.created_at ? new Date(r.created_at).getTime() : 0, '', 'server'));
+        (savedRes.data || []).forEach(p => push(p.file_url, p.file_name, p.created_at ? new Date(p.created_at).getTime() : 0, '', p.source || 'upload'));
         draw();
     } catch (e) { /* non-fatal — the local archive is already shown */ }
 }
@@ -16186,7 +16242,7 @@ window.addEventListener("load", () => {
             const uid = auth.user.id;
             const results = await Promise.all([
                 supabase.from('returns')
-                    .select('id,order_id,medicine_name,quantity,status,refund_amount,refund_actual_amount,refund_status,refund_method,refund_processed_at,refund_reference,updated_at,created_at')
+                    .select('id,order_id,order_item_id,medicine_id,medicine_name,quantity,status,refund_amount,refund_actual_amount,refund_status,refund_method,refund_processed_at,refund_reference,request_type,reason,description,delivered_at,return_received_date,updated_at,created_at')
                     .eq('customer_id', uid).order('created_at', { ascending: false }).limit(50),
                 supabase.from('order_refund_requests')
                     .select('id,order_id,paid_amount,refund_amount,status,payment_method,refund_reference,refunded_at,updated_at,created_at')
@@ -16195,7 +16251,8 @@ window.addEventListener("load", () => {
             const returnResult = results[0], cancelResult = results[1];
             if (returnResult.error && cancelResult.error) throw returnResult.error;
             const returnRows = (returnResult.data || []).map(r => ({
-                id:r.id, order_id:r.order_id, medicine_name:r.medicine_name, quantity:r.quantity,
+                id:r.id, order_id:r.order_id, order_item_id:r.order_item_id, medicine_id:r.medicine_id, medicine_name:r.medicine_name, quantity:r.quantity,
+                request_type:r.request_type, reason:r.reason, description:r.description, delivered_at:r.delivered_at, return_received_date:r.return_received_date,
                 status:r.refund_status || r.status, refund_amount:r.refund_actual_amount ?? r.refund_amount,
                 refund_method:r.refund_method, refund_processed_at:r.refund_processed_at,
                 refund_reference:r.refund_reference, updated_at:r.updated_at, created_at:r.created_at
@@ -16218,7 +16275,7 @@ window.addEventListener("load", () => {
                 const done = !!r.refund_processed_at || /refunded|completed|processed/i.test(status);
                 const estimated = /approved|processing|pending.transfer|pending_transfer/i.test(status) && !done ? mfBusinessDaysFrom(base, 7) : null;
                 const estimateText = done ? 'Credited / processed: ' + mfDate(r.refund_processed_at || base) : estimated ? 'Estimated credit by: ' + mfDate(estimated) + ' (up to 7 business days; bank timing may vary)' : 'Credit date will appear after the refund is approved.';
-                return '<article style="border:1px solid #e7eaf0;border-radius:14px;padding:14px;margin:0 0 12px;"><div style="display:flex;justify-content:space-between;gap:10px;"><strong>' + mfEsc(r.medicine_name || ('Order ' + (r.order_id || ''))) + '</strong><strong>₹' + amount.toFixed(2) + '</strong></div><p style="margin:7px 0;color:#667085;font-size:13px;">Order: ' + mfEsc(r.order_id || '—') + (r.quantity ? ' · Qty: ' + Number(r.quantity) : '') + '</p><p style="margin:4px 0;text-transform:capitalize;font-weight:700;color:#b45309;">' + mfEsc(status) + '</p><p style="margin:6px 0 0;font-size:12px;color:#667085;">' + mfEsc(estimateText) + '</p>' + (r.refund_reference ? '<p style="margin:5px 0 0;font-size:12px;color:#667085;">Reference: ' + mfEsc(r.refund_reference) + '</p>' : '') + '</article>';
+                return '<article class="mf-refund-card"><div class="mf-refund-card-top"><div><strong>' + mfEsc(r.medicine_name || ('Order ' + (r.order_id || ''))) + '</strong><small>Order ID: ' + mfEsc(r.order_id || '—') + '</small></div><b>₹' + amount.toFixed(2) + '</b></div><div class="mf-refund-meta"><span>Product ID <b>' + mfEsc(r.medicine_id || r.order_item_id || 'Not available') + '</b></span><span>Ordered <b>' + mfEsc(mfDate(r.created_at)) + '</b></span><span>Cancelled / requested <b>' + mfEsc(mfDate(r.updated_at || r.created_at)) + '</b></span><span>Quantity <b>' + Number(r.quantity || 1) + '</b></span></div><p class="mf-refund-status">' + mfEsc(status) + '</p><p class="mf-refund-reason">' + mfEsc(r.reason || r.description || r.request_type || 'Refund request') + '</p><p class="mf-refund-credit">' + mfEsc(estimateText) + '</p>' + (r.refund_method ? '<p class="mf-refund-credit">Refund method: ' + mfEsc(r.refund_method) + '</p>' : '') + (r.refund_reference ? '<p class="mf-refund-credit">Reference: ' + mfEsc(r.refund_reference) + '</p>' : '') + '</article>';
             }).join('');
         } catch (e) { body.innerHTML = '<p style="color:#b42318;">' + mfEsc(e.message || 'Could not load refunds.') + '</p>'; }
     };
