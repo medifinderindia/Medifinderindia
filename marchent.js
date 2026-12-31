@@ -718,7 +718,8 @@ console.log("marchent.js v15 loaded");
       about: r.about_shop || '',
       signature: r.signature_url || '', weeklyHours: r.weekly_hours || {}, openingTime: r.opening_time || '09:00:00', closingTime: r.closing_time || '21:00:00',
       // own profile photo first; if none, fall back to the shop photo uploaded in KYC (Shop photo with signboard)
-      photo: r.avatar_url || r.merchant_avatar || ((r.business_proof_type === 'Shop photo with signboard' && r.business_proof_img && !/\.pdf(\?|#|$)/i.test(r.business_proof_img)) ? r.business_proof_img : ''),
+      photo: r.shop_image_url || r.avatar_url || r.merchant_avatar || ((r.business_proof_type === 'Shop photo with signboard' && r.business_proof_img && !/\.pdf(\?|#|$)/i.test(r.business_proof_img)) ? r.business_proof_img : ''),
+      shopImage: r.shop_image_url || '', shopBanner: r.shop_banner_url || '',
       phone: r.phone || '',
       email: r.email || email || '',
       phoneVerifiedAt: r.phone_verified_at || null,
@@ -1034,6 +1035,18 @@ console.log("marchent.js v15 loaded");
       if (error) throw error;
       const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
       return DB.updateMerchant({ avatar_url: url });
+    },
+    uploadShopMedia: async (file, kind) => {
+      if (!file || !/^image\/(png|jpe?g|webp)$/i.test(file.type)) throw new Error('Choose a JPG, PNG or WebP image.');
+      if (file.size > 8 * 1024 * 1024) throw new Error('Shop images must be 8 MB or smaller.');
+      if (!['shop_image_url', 'shop_banner_url'].includes(kind)) throw new Error('Invalid shop image type.');
+      const mid = await requireMerchantId();
+      const ext = file.type.includes('png') ? 'png' : file.type.includes('webp') ? 'webp' : 'jpg';
+      const path = `merchant-${mid}/${kind}-${Date.now()}.${ext}`;
+      const { error } = await sb.storage.from('avatars').upload(path, file, { contentType: file.type, upsert: false, cacheControl: '3600' });
+      if (error) throw error;
+      const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+      return DB.updateMerchant({ [kind]: url });
     },
     /* Optional signature image printed on order receipts. Public bucket (receipts are public); PNG/JPG/WebP, max 2 MB. */
     uploadSignature: async (file, reason) => {
@@ -5512,7 +5525,7 @@ console.log("marchent.js v15 loaded");
     ];
     const eventLabels = {submitted:'Application submitted',resubmitted:'Corrected documents resubmitted',admin_accepted:'Application accepted by Admin',review_started:'Document verification started',correction_requested:'Admin requested a correction',approved:'KYC approved',rejected:'KYC rejected'};
     const eventHistoryHtml = (m.kyc.events || []).length ? `<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px"><b style="font-size:13px">Activity history</b>${m.kyc.events.map(ev=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)"><span style="width:8px;height:8px;border-radius:50%;background:${ev.event_type==='approved'?'#16a36a':ev.event_type==='rejected'?'#dc3545':'#64748b'};margin-top:6px;flex:0 0 8px"></span><div style="min-width:0"><b style="font-size:12px">${esc(eventLabels[ev.event_type] || ev.event_type)}</b><div style="font-size:11px;color:var(--ink-500)">${esc(fmtDateTime(ev.created_at))}</div>${ev.event_note?`<div style="font-size:12px;margin-top:2px;white-space:pre-wrap">${esc(ev.event_note)}</div>`:''}</div></div>`).join('')}</div>` : '';
-    const timelineHtml = `<div class="card" style="padding:18px;border-radius:18px;margin:14px 0;background:var(--surface,#fff);border:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">KYC verification timeline</h3><span class="pill ${m.kyc.status==='verified'?'pill-green':m.kyc.status==='correction_required'?'pill-red':'pill-amber'}">${esc(meta.label)}</span></div><div style="margin-top:16px;display:grid;gap:0">${timelineSteps.map((step,i)=>{const done=!!step.at;return `<div style="display:grid;grid-template-columns:22px 1fr;gap:10px;min-height:58px"><div style="display:flex;flex-direction:column;align-items:center"><span style="width:12px;height:12px;border-radius:50%;background:${done?'#16a36a':'var(--line,#d7dce2)'};border:2px solid ${done?'#16a36a':'#aab2bd'};display:block"></span>${i<timelineSteps.length-1?`<span style="width:2px;flex:1;min-height:36px;background:${done&&timelineSteps[i+1].at?'#16a36a':'var(--line,#d7dce2)'}"></span>`:''}</div><div style="padding-bottom:14px"><b style="font-size:13px">${step.label}</b><div style="font-size:12px;color:var(--ink-500);margin-top:3px">${done?esc(fmtDateTime(step.at)): 'Waiting for Admin action'}</div><div style="font-size:11.5px;color:var(--ink-500)">${step.note}</div></div></div>`}).join('')}</div>${m.kyc.correctionReason?`<div class="rejection-note"><b>Correction reason:</b> ${esc(m.kyc.correctionReason)}</div>`:''}${eventHistoryHtml}<div style="font-size:11px;color:var(--ink-500);margin-top:6px">Timeline timestamps are recorded from actual Admin actions. No automatic approval or simulated progress.</div></div>`;
+    const timelineHtml = ''; // Keep the profile simple: show the current KYC status only, not a step-by-step activity timeline.
 
     return `
     <div class="page-head"><h1>Profile</h1></div>
@@ -5539,7 +5552,22 @@ console.log("marchent.js v15 loaded");
     </div>
 
     <div class="nav-section-label">BUSINESS</div>
-    <div class="profile-list">${businessRows}
+    <div class="profile-list">
+      <div class="profile-row card" style="display:block;padding:14px">
+        <div style="font-weight:700;margin-bottom:8px">Shop image (storefront / signboard)</div>
+        <div style="display:flex;align-items:center;gap:12px">
+          ${m.shopImage ? `<img src="${esc(m.shopImage)}" alt="Shop image" style="width:64px;height:64px;object-fit:cover;border-radius:10px">` : `<span style="width:64px;height:64px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center">${icon('store')}</span>`}
+          <label class="btn btn-outline btn-sm" for="merchantShopImageInput">${m.shopImage ? 'Change shop image' : 'Upload shop image'}</label>
+          <input type="file" id="merchantShopImageInput" accept="image/jpeg,image/png,image/webp" hidden>
+        </div>
+      </div>
+      <div class="profile-row card" style="display:block;padding:14px">
+        <div style="font-weight:700;margin-bottom:8px">Shop banner</div>
+        ${m.shopBanner ? `<img src="${esc(m.shopBanner)}" alt="Shop banner" style="width:100%;max-height:110px;object-fit:cover;border-radius:10px;margin-bottom:8px">` : ''}
+        <label class="btn btn-outline btn-sm" for="merchantShopBannerInput">${m.shopBanner ? 'Change banner' : 'Upload banner'}</label>
+        <input type="file" id="merchantShopBannerInput" accept="image/jpeg,image/png,image/webp" hidden>
+      </div>
+      ${businessRows}
       <div class="profile-row card" data-profile-action="warehouse"><div class="profile-row-icon">${icon('store')}</div><span class="profile-row-label"><b>Warehouse &amp; Pickup</b><small style="display:block;color:var(--ink-500);font-size:11.5px;margin-top:2px">${esc(m.warehouse?.warehouseName || 'No warehouse added')}</small></span><span class="cell-muted" style="font-size:12px">${isWarehouseVerified(m.warehouse) ? 'Verified ✓' : 'Verification required'}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
       <div class="profile-row card" data-profile-action="hours"><div class="profile-row-icon">${icon('clock')}</div><span class="profile-row-label">Opening / Closing Hours</span><span class="cell-muted" style="font-size:12.5px">${esc(String(m.openingTime || '09:00').slice(0,5))} – ${esc(String(m.closingTime || '21:00').slice(0,5))}</span><span class="profile-row-chevron">${icon('chevronR')}</span></div>
     </div>
@@ -5689,6 +5717,13 @@ console.log("marchent.js v15 loaded");
       const f = e.target.files && e.target.files[0]; if (!f) return;
       try { state.merchant = await DB.uploadAvatar(f); refreshMerchantChrome(); showToast('Photo updated'); render(true); }
       catch (err) { console.error(err); showToast(err.message || 'Could not upload the photo', 'error'); }
+    });
+    [['merchantShopImageInput','shop_image_url','Shop image'],['merchantShopBannerInput','shop_banner_url','Shop banner']].forEach(([id,field,label]) => {
+      document.getElementById(id)?.addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        try { state.merchant = await DB.uploadShopMedia(f, field); refreshMerchantChrome(); showToast(label + ' updated'); render(true); }
+        catch (err) { console.error(err); showToast(err.message || ('Could not upload ' + label.toLowerCase()), 'error'); }
+      });
     });
   };
 
