@@ -1160,7 +1160,7 @@ async function renderShopInfoCard(m, merchantId) {
     if (!productsSection || !productsSection.parentNode) return;
     document.getElementById('shop-info-card')?.remove();
 
-    const shopImg = m.shop_image_url || m.logo_url || m.profile_image || m.avatar_url || m.shop_image || '';
+    const shopImg = m.shop_image_url || m.shop_image || m.logo_url || m.profile_image || m.merchant_avatar || m.avatar_url || '';
     const ownerName = m.merchant_name || 'Not available';
     const isVerified = String(m.license_status || '').toLowerCase() === 'verified';
     const hasRxField = (m.accepts_prescription !== undefined && m.accepts_prescription !== null) || (m.prescription_allowed !== undefined && m.prescription_allowed !== null);
@@ -1810,10 +1810,9 @@ async function setupHomePageModules() {
 
     function setSearchModeSections(isSearching) {
         document.body.classList.toggle('search-docked', isSearching);
-        if (isSearching) {
-            const mainScroll = document.getElementById('main-scroll');
-            if (mainScroll) mainScroll.scrollTo({ top: 0, behavior: 'smooth' });
-        }
+        // Do not scroll the page while the user is typing: on mobile this can
+        // move the focused input and dismiss the on-screen keyboard after spaces,
+        // edits or voice-search updates.
         if (merchantFilterId) return; // seller-storefront mode already hides these permanently
         const permanentlyHiddenClasses = isInstrumentMode
             ? ['auto-slider-section']
@@ -4017,7 +4016,7 @@ function renderShopDetail(m, totalOrders) {
 
     const bannerImg = document.getElementById('sd-banner-img');
     const logoImg = document.getElementById('sd-logo-img');
-    const logoSrc = m.merchant_avatar || m.avatar_url || '';
+    const logoSrc = m.shop_image_url || m.merchant_avatar || m.avatar_url || '';
     if (bannerImg) bannerImg.src = m.shop_banner_url || logoSrc || '';
     if (logoImg) {
         if (logoSrc) { logoImg.src = logoSrc; logoImg.style.display = 'block'; }
