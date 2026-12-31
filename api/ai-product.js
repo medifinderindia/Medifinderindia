@@ -110,7 +110,7 @@ module.exports = async function handler(req, res) {
         lastStatus = upstream.status;
         lastErr = (await upstream.text()).slice(0, 220);
         console.error('[ai-product] model failed:', model, lastStatus, lastErr);
-        if (lastStatus !== 404 && lastStatus !== 429) break;
+        if (![404, 429, 500, 503].includes(lastStatus)) break;
       }
     }
     if (!rawText) {
