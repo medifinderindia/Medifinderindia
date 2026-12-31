@@ -23,9 +23,9 @@ a{color:#b30000}
 <body>
 <main class="wrap">
 <a href="/admin.html">← Back to Admin Panel</a>
-<h1>BALAJI MEDICINE – Proposed Selling Price Import</h1>
+<h1>BALAJI MEDICINE – Selling Price Import</h1>
 <p>Upload the latest stock Excel file. This tool matches existing merchant 67 inventory by product + batch. If a database batch is blank, it updates only when that product has one unique Net Rate across all Excel batches.</p>
-<p><strong>Only Proposed Selling Price</strong> (extra_details.x.proposedSellingPrice) is changed from Excel <strong>Net Rate (Rs)</strong>. Actual selling price, MRP, stock and separate batch rows are not changed.</p>
+<p><strong>Actual Selling Price and Proposed Selling Price are updated from Excel <strong>Net Rate (Rs)</strong>. MRP, stock quantities and separate batch rows are not changed.</p>
 <form id="importForm">
 <label for="excelFile">Excel file (.xlsx)</label>
 <input id="excelFile" type="file" accept=".xlsx,.xls" required>
@@ -41,16 +41,16 @@ a{color:#b30000}
  document.getElementById('importForm').addEventListener('submit',async function(e){
   e.preventDefault(); const file=document.getElementById('excelFile').files[0];
   if(!file){show('Please select the Excel file.');return;}
-  if(!window.supabase||!window.SUPABASE_URL||!window.SUPABASE_KEY){show('Supabase configuration is unavailable.');return;}
+  if(!window.supabase||typeof SUPABASE_URL==='undefined'||typeof SUPABASE_KEY==='undefined'||!SUPABASE_URL||!SUPABASE_KEY){show('Supabase configuration is unavailable. Check that supabase-constants.js and the Supabase JS library loaded.');return;}
   btn.disabled=true;show('Checking your Admin session…');
   try{
-   const client=window.supabase.createClient(window.SUPABASE_URL||SUPABASE_URL,window.SUPABASE_KEY||SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+   const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
    const {data,error}=await client.auth.getSession();
    if(error||!data.session){throw new Error('Admin session not found. Please sign in again from the Admin Panel.');}
    const form=new FormData();form.append('file',file,file.name);
    show('Uploading and matching product + batch records… Please keep this page open.');
-   const response=await fetch((window.SUPABASE_URL||SUPABASE_URL)+'/functions/v1/admin-medicine-proposed-price-import',{
-    method:'POST',headers:{'Authorization':'Bearer '+data.session.access_token,'apikey':(window.SUPABASE_KEY||SUPABASE_KEY)},body:form
+   const response=await fetch(SUPABASE_URL+'/functions/v1/admin-medicine-proposed-price-import',{
+    method:'POST',headers:{'Authorization':'Bearer '+data.session.access_token,'apikey':SUPABASE_KEY},body:form
    });
    const result=await response.json();
    if(!response.ok&&!result.matched_and_updated){throw new Error(result.error||'Import failed');}
