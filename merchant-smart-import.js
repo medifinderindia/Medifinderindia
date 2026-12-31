@@ -182,8 +182,9 @@
     } catch (e) { return null; }
   }
 
-  async function enrichBatchWithGemini(items) {
+  async function enrichBatchWithGemini(items, attempt) {
     if (!items.length) return { ok: false, results: [] };
+    const tries = attempt || 0;
     try {
       const payload = items.map(it => ({ name: it.name, packSize: it.packSize || '', barcode: it.barcode || '' }));
       const res = await fetch('/api/ai-product', {
@@ -193,10 +194,19 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
+        const retryable = res.status >= 500 || res.status === 429;
+        if (retryable && tries < 2 && data.code !== 'GEMINI_KEY_MISSING') {
+          await new Promise(r => setTimeout(r, 1500 * (tries + 1)));
+          return enrichBatchWithGemini(items, tries + 1);
+        }
         return { ok: false, code: data.code || 'ERROR', error: data.error || ('HTTP ' + res.status), results: [] };
       }
       return { ok: true, results: Array.isArray(data.results) ? data.results : [] };
     } catch (e) {
+      if (tries < 2) {
+        await new Promise(r => setTimeout(r, 1500 * (tries + 1)));
+        return enrichBatchWithGemini(items, tries + 1);
+      }
       console.warn('[SmartImport] /api/ai-product failed:', e);
       return { ok: false, code: 'NETWORK', error: e.message, results: [] };
     }
@@ -496,11 +506,11 @@
     // 1. Fast MediFinder catalog match + OpenFoodFacts image lookup
     let aiCount = 0;
     let geminiMissing = false;
-    const BATCH = 12;
+    const BATCH = 10;
     for (let i = 0; i < targets.length; i += BATCH) {
       const slice = targets.slice(i, i + BATCH);
       setStatus(`Gemini AI filling details (${Math.min(i + BATCH, targets.length)}/${targets.length})...`);
-      const g = await enrichBatchWithGemini(slice);
+      const g = await enrichBatchWithGemini(slice, 0);
       if (g.ok) {
         g.results.forEach((ai, k) => {
           const target = slice[typeof ai.idx === 'number' ? ai.idx : k];
@@ -526,6 +536,7 @@
         }
       }));
       bar.style.width = Math.round((Math.min(i + BATCH, targets.length) / targets.length) * 100) + '%';
+      if (i + BATCH < targets.length) await new Promise(r => setTimeout(r, 600));
     }
 
     btn.disabled = false;
