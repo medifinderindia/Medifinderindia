@@ -4017,7 +4017,10 @@ function renderShopDetail(m, totalOrders) {
     const bannerImg = document.getElementById('sd-banner-img');
     const logoImg = document.getElementById('sd-logo-img');
     const logoSrc = m.shop_image_url || m.merchant_avatar || m.avatar_url || '';
-    if (bannerImg) bannerImg.src = m.shop_banner_url || logoSrc || '';
+    if (bannerImg) {
+        bannerImg.src = m.shop_banner_url || '';
+        bannerImg.style.display = m.shop_banner_url ? 'block' : 'none';
+    }
     if (logoImg) {
         if (logoSrc) { logoImg.src = logoSrc; logoImg.style.display = 'block'; }
         else { logoImg.style.display = 'none'; }
