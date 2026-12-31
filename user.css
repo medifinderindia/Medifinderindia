@@ -12628,3 +12628,59 @@ html[data-theme="dark"] #page-lab-test .lb-empty-btn:not(.primary) {
 
 .mf-od-invoice-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:10px 14px;border:0;border-radius:12px;background:#E10600;color:#fff;font-size:.78rem;font-weight:800;box-shadow:0 5px 14px rgba(225,6,0,.18)}
 .mf-od-invoice-btn:active{transform:scale(.98)}
+
+
+/* Medifinder India — customer portal visual refinement */
+:root{
+  --mf-brand:#E10600;--mf-brand-dark:#B30000;--mf-soft:#fff4f3;
+  --mf-ink:#182230;--mf-muted:#667085;--mf-line:#e9edf2;
+}
+.profile-screen{background:linear-gradient(180deg,#fff7f6 0,#f6f8fb 220px,#f6f8fb 100%)!important}
+.profile-header-card{background:linear-gradient(135deg,#E10600 0%,#B30000 72%,#7f1010 100%)!important;box-shadow:0 14px 30px rgba(177,0,0,.18)!important}
+.profile-screen .profile-card,.profile-screen .profile-menu-card,.profile-screen .profile-section,
+.profile-screen .settings-card,.profile-screen .menu-card{
+  border:1px solid #edf0f4!important;border-radius:18px!important;
+  box-shadow:0 5px 18px rgba(16,24,40,.045)!important;
+}
+.profile-screen button,.app-page button,.profile-screen a[role=button]{
+  -webkit-tap-highlight-color:transparent;
+}
+.product-card .product-title-row h4{font-size:.91rem!important;font-weight:800!important;line-height:1.3!important;color:#172033!important}
+.product-card .prod-cat-label{font-size:.68rem!important;font-weight:650!important;color:#7b8493!important;letter-spacing:.015em}
+.product-card .price>span:first-child{font-weight:850!important;color:#182230!important}
+.product-card .img-container{background:#fff!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important}
+.product-card .img-container img{width:100%!important;height:100%!important;object-fit:contain!important;object-position:center!important;padding:8px!important}
+.wishlist-item img,.wishlist-card img,.wish-product-card img,.mf-wishlist-card img{
+  width:100%!important;height:100%!important;object-fit:contain!important;object-position:center!important;
+}
+.wishlist-item .img-container,.wishlist-card .img-container,.wish-product-card .img-container,.mf-wishlist-card .img-container{
+  background:#fff!important;overflow:hidden!important;display:flex!important;align-items:center!important;justify-content:center!important;
+}
+input[type=search],.search-input,#medicine-search-input{font-weight:650!important;letter-spacing:.005em}
+.search-results .product-title,.search-result-item .title{font-weight:750!important}
+.mf-account-page-back,.mf-account-page-back:focus-visible{
+  width:44px!important;height:44px!important;min-width:44px!important;border:1px solid #e6eaf0!important;
+  border-radius:14px!important;background:#fff!important;color:#253247!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  box-shadow:0 3px 10px rgba(16,24,40,.06)!important;font-size:20px!important;
+}
+.mf-account-page-title{font-size:clamp(19px,5vw,23px)!important;font-weight:850!important;letter-spacing:-.025em!important}
+#page-my-refunds .mf-refund-card,#page-refill-medicines .mf-refill-card{
+  background:#fff!important;border:1px solid #e9edf2!important;border-radius:17px!important;
+  padding:15px!important;margin:0 0 12px!important;box-shadow:0 5px 18px rgba(16,24,40,.045)!important;
+}
+#page-my-refunds .mf-refund-card-top strong{font-size:.94rem!important;font-weight:800!important;color:#182230!important}
+#page-my-refunds .mf-refund-meta{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+#page-my-refunds .mf-refund-meta span{font-size:.72rem!important;color:#667085!important;line-height:1.45!important}
+#page-my-refunds .mf-refund-meta b{display:block!important;color:#263244!important;font-size:.76rem!important;font-weight:750!important}
+#page-my-refunds .mf-refund-credit{background:#f5f8fc!important;border-radius:10px!important;padding:9px 10px!important;font-size:.76rem!important;line-height:1.5!important}
+#page-refill-medicines .mf-account-page-body{font-size:.88rem!important;line-height:1.55!important}
+.mf-account-page-body{color:#273449!important}
+.mf-account-page-body h2,.mf-account-page-body h3{font-weight:800!important;letter-spacing:-.02em!important}
+.mf-account-page-body button{min-height:42px!important;border-radius:12px!important;font-weight:750!important}
+@media(max-width:480px){
+  .profile-screen{padding-left:12px!important;padding-right:12px!important}
+  .profile-header-card{padding:20px 16px!important}
+  .product-card .product-title-row h4{font-size:.86rem!important}
+  #page-my-refunds .mf-refund-meta{grid-template-columns:1fr 1fr!important}
+}
