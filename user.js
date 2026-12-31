@@ -7511,7 +7511,7 @@ window.handleCancelOrderFlow = function(orderId, pipelineStatus) {
         if (supabase) {
             try {
                 const { error: updateErr } = await supabase.from('orders')
-                    .update({ status: 'cancelled', cancellation_reason: 'Cancelled by user' })
+                    .update({ status: 'cancelled', cancellation_reason: 'Cancelled by user', cancelled_at: new Date().toISOString() })
                     .eq('order_id', orderId);
                 if (updateErr) showToast('Order status update error: ' + (updateErr.message || updateErr), 'error');
 
@@ -7523,7 +7523,8 @@ window.handleCancelOrderFlow = function(orderId, pipelineStatus) {
                     total_amount: targetOrder?.total_amount || targetOrder?.total_bill || 0,
                     reason: 'Cancelled by user',
                     payment: targetOrder?.payment_mode || 'Online',
-                    status: 'Pending'
+                    status: 'Pending',
+                    cancelled_at: new Date().toISOString()
                 }]);
                 if (cancelInsertErr) showToast('Cancelled-order record save error: ' + (cancelInsertErr.message || cancelInsertErr), 'error');
                 const cancelUid = await getCurrentAuthUserId();
@@ -9989,6 +9990,9 @@ function openMyPrescriptionBox() {
 function addToPrescriptionBox(entry) {
     try {
         if (!entry || !entry.url) return;
+        // Save to the signed-in user's Supabase archive as well as local cache,
+        // so uploaded prescriptions remain available on another device.
+        void mfSavePrescriptionRecord(entry);
         let box = JSON.parse(localStorage.getItem('medi_prescription_box')) || [];
         if (box.some(p => p.url === entry.url)) return;
         box.push({
@@ -16259,19 +16263,43 @@ window.addEventListener("load", () => {
             ]);
             const returnResult = results[0], cancelResult = results[1];
             if (returnResult.error && cancelResult.error) throw returnResult.error;
-            const returnRows = (returnResult.data || []).map(r => ({
-                id:r.id, order_id:r.order_id, order_item_id:r.order_item_id, medicine_id:r.medicine_id, medicine_name:r.medicine_name, quantity:r.quantity,
-                request_type:r.request_type, reason:r.reason, description:r.description, delivered_at:r.delivered_at, return_received_date:r.return_received_date,
-                status:r.refund_status || r.status, refund_amount:r.refund_actual_amount ?? r.refund_amount,
-                refund_method:r.refund_method, refund_processed_at:r.refund_processed_at,
-                refund_reference:r.refund_reference, updated_at:r.updated_at, created_at:r.created_at
-            }));
-            const cancelRows = (cancelResult.data || []).map(r => ({
-                id:r.id, order_id:r.order_id, medicine_name:'Order cancellation refund', quantity:1,
-                status:r.status, refund_amount:r.refund_amount ?? r.paid_amount,
-                refund_method:r.payment_method, refund_processed_at:r.refunded_at,
-                refund_reference:r.refund_reference, updated_at:r.updated_at, created_at:r.created_at
-            }));
+            const rawReturns = returnResult.data || [], rawCancels = cancelResult.data || [];
+            const orderIds = [...new Set([...rawReturns, ...rawCancels].map(r => r.order_id).filter(Boolean))];
+            const orderMeta = new Map(), productIdsByOrder = new Map();
+            if (orderIds.length) {
+                const [ordersMetaRes, itemsMetaRes] = await Promise.all([
+                    supabase.from('orders').select('order_id,created_at,cancelled_at').in('order_id', orderIds),
+                    supabase.from('order_items').select('order_id,medicine_id,product_name').in('order_id', orderIds)
+                ]);
+                (ordersMetaRes.data || []).forEach(o => orderMeta.set(o.order_id, o));
+                (itemsMetaRes.data || []).forEach(i => {
+                    const ids = productIdsByOrder.get(i.order_id) || [];
+                    if (i.medicine_id && !ids.includes(String(i.medicine_id))) ids.push(String(i.medicine_id));
+                    productIdsByOrder.set(i.order_id, ids);
+                });
+            }
+            const returnRows = rawReturns.map(r => {
+                const orderMetaRow = orderMeta.get(r.order_id) || {};
+                return {
+                    id:r.id, order_id:r.order_id, order_item_id:r.order_item_id, medicine_id:r.medicine_id, medicine_name:r.medicine_name, quantity:r.quantity,
+                    request_type:r.request_type, reason:r.reason, description:r.description, delivered_at:r.delivered_at, return_received_date:r.return_received_date,
+                    status:r.refund_status || r.status, refund_amount:r.refund_actual_amount ?? r.refund_amount,
+                    refund_method:r.refund_method, refund_processed_at:r.refund_processed_at,
+                    refund_reference:r.refund_reference, updated_at:r.updated_at, created_at:r.created_at,
+                    ordered_at:orderMetaRow.created_at || null, cancelled_at:null
+                };
+            });
+            const cancelRows = rawCancels.map(r => {
+                const orderMetaRow = orderMeta.get(r.order_id) || {};
+                return {
+                    id:r.id, order_id:r.order_id, medicine_name:'Order cancellation refund', quantity:1,
+                    product_ids:(productIdsByOrder.get(r.order_id) || []).join(', ') || 'Not available',
+                    status:r.status, refund_amount:r.refund_amount ?? r.paid_amount,
+                    refund_method:r.payment_method, refund_processed_at:r.refunded_at,
+                    refund_reference:r.refund_reference, updated_at:r.updated_at, created_at:r.created_at,
+                    ordered_at:orderMetaRow.created_at || null, cancelled_at:orderMetaRow.cancelled_at || r.created_at
+                };
+            });
             const data = returnRows.concat(cancelRows).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
             if (!data.length) {
                 body.innerHTML = '<div style="text-align:center;padding:28px 8px;color:#667085;"><i class="fa-solid fa-wallet" style="font-size:32px;"></i><h3 style="color:#202633;">No refunds yet</h3><p>Your eligible return, exchange or cancellation refunds will appear here.</p></div>';
@@ -16284,7 +16312,7 @@ window.addEventListener("load", () => {
                 const done = !!r.refund_processed_at || /refunded|completed|processed/i.test(status);
                 const estimated = /approved|processing|pending.transfer|pending_transfer/i.test(status) && !done ? mfBusinessDaysFrom(base, 7) : null;
                 const estimateText = done ? 'Credited / processed: ' + mfDate(r.refund_processed_at || base) : estimated ? 'Estimated credit by: ' + mfDate(estimated) + ' (up to 7 business days; bank timing may vary)' : 'Credit date will appear after the refund is approved.';
-                return '<article class="mf-refund-card"><div class="mf-refund-card-top"><div><strong>' + mfEsc(r.medicine_name || ('Order ' + (r.order_id || ''))) + '</strong><small>Order ID: ' + mfEsc(r.order_id || '—') + '</small></div><b>₹' + amount.toFixed(2) + '</b></div><div class="mf-refund-meta"><span>Product ID <b>' + mfEsc(r.medicine_id || r.order_item_id || 'Not available') + '</b></span><span>Ordered <b>' + mfEsc(mfDate(r.created_at)) + '</b></span><span>Cancelled / requested <b>' + mfEsc(mfDate(r.updated_at || r.created_at)) + '</b></span><span>Quantity <b>' + Number(r.quantity || 1) + '</b></span></div><p class="mf-refund-status">' + mfEsc(status) + '</p><p class="mf-refund-reason">' + mfEsc(r.reason || r.description || r.request_type || 'Refund request') + '</p><p class="mf-refund-credit">' + mfEsc(estimateText) + '</p>' + (r.refund_method ? '<p class="mf-refund-credit">Refund method: ' + mfEsc(r.refund_method) + '</p>' : '') + (r.refund_reference ? '<p class="mf-refund-credit">Reference: ' + mfEsc(r.refund_reference) + '</p>' : '') + '</article>';
+                return '<article class="mf-refund-card"><div class="mf-refund-card-top"><div><strong>' + mfEsc(r.medicine_name || ('Order ' + (r.order_id || ''))) + '</strong><small>Order ID: ' + mfEsc(r.order_id || '—') + '</small></div><b>₹' + amount.toFixed(2) + '</b></div><div class="mf-refund-meta"><span>Product ID <b>' + mfEsc(r.medicine_id || r.order_item_id || r.product_ids || 'Not available') + '</b></span><span>Ordered <b>' + mfEsc(mfDate(r.ordered_at || r.created_at)) + '</b></span><span>Cancelled / requested <b>' + mfEsc(mfDate(r.cancelled_at || r.created_at)) + '</b></span><span>Quantity <b>' + Number(r.quantity || 1) + '</b></span></div><p class="mf-refund-status">' + mfEsc(status) + '</p><p class="mf-refund-reason">' + mfEsc(r.reason || r.description || r.request_type || 'Refund request') + '</p><p class="mf-refund-credit">' + mfEsc(estimateText) + '</p>' + (r.refund_method ? '<p class="mf-refund-credit">Refund method: ' + mfEsc(r.refund_method) + '</p>' : '') + (r.refund_reference ? '<p class="mf-refund-credit">Reference: ' + mfEsc(r.refund_reference) + '</p>' : '') + '</article>';
             }).join('');
         } catch (e) { body.innerHTML = '<p style="color:#b42318;">' + mfEsc(e.message || 'Could not load refunds.') + '</p>'; }
     };
