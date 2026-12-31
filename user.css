@@ -12588,3 +12588,40 @@ html[data-theme="dark"] #page-lab-test .lb-empty-btn:not(.primary) {
 
 
 
+
+
+/* Medifinder India — user portal visual refinement */
+:root{--mf-primary:#E10600;--mf-primary-dark:#B30000;--mf-soft:#FFF1F0;--mf-line:#E9EDF2}
+#page-profile{background:linear-gradient(180deg,#fff4f3 0,#f6f8fb 220px,#f6f8fb 100%)!important}
+#page-profile .profile-screen{background:transparent!important;padding:16px 14px 110px!important}
+#page-profile .profile-header-card{background:linear-gradient(135deg,#E10600 0%,#B30000 100%)!important;color:#fff!important;border:0!important;border-radius:24px!important;box-shadow:0 14px 32px rgba(179,0,0,.2)!important;padding:22px 18px!important}
+#page-profile .profile-header-card h2,#page-profile .profile-header-card p{color:#fff!important}
+#page-profile .profile-header-card .edit-btn{background:#fff!important;color:#B30000!important;border:0!important;border-radius:999px!important;font-weight:800!important;padding:9px 15px!important}
+#page-profile .profile-menu-list{display:grid;gap:10px;margin-top:16px}
+#page-profile .menu-card-item{background:#fff!important;border:1px solid #edf0f4!important;border-radius:17px!important;box-shadow:0 5px 18px rgba(20,32,50,.045)!important;padding:13px!important;min-height:72px}
+#page-profile .menu-icon{width:44px!important;height:44px!important;border-radius:14px!important;display:grid!important;place-items:center!important;font-size:18px!important}
+#page-profile .menu-text h3{font-size:.91rem!important;font-weight:800!important;color:#202b3c!important}
+#page-profile .menu-text p{font-size:.73rem!important;line-height:1.45!important;color:#758195!important}
+#page-profile .menu-card-item>i:last-child{color:#9aa4b2!important}
+.product-card{border:1px solid #e9edf2!important;border-radius:18px!important;box-shadow:0 5px 18px rgba(18,30,48,.055)!important}
+.product-card h4{font-size:.86rem!important;font-weight:800!important;line-height:1.35!important;color:#182435!important}
+.product-card .price,.product-card .product-price,.product-card .selling-price{font-weight:850!important}
+.img-container{height:128px!important;background:linear-gradient(145deg,#fff,#f6f8fb)!important;border:1px solid #edf0f4!important;border-radius:15px!important}
+.img-container img,.mf-wishlist-card img,.wishlist-product-card img{width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important}
+.pd-back-btn,#page-product-detail .pd-share-btn,.mf-account-page-back,.mf-info-header button{width:44px!important;height:44px!important;border:1px solid #e7eaf0!important;border-radius:50%!important;background:#fff!important;color:#E10600!important;box-shadow:0 4px 12px rgba(20,30,45,.07)!important}
+.mf-account-page-title{font-size:1.15rem!important;font-weight:850!important}
+.mf-account-page-body{font-size:.9rem!important;line-height:1.55!important}
+.mf-refund-card{background:#fff;border:1px solid #e8edf2;border-radius:17px;padding:15px;margin:0 0 12px;box-shadow:0 6px 20px rgba(20,30,45,.045)}
+.mf-refund-card-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.mf-refund-card-top>div{display:grid;gap:4px;min-width:0}
+.mf-refund-card-top strong{font-size:.9rem;color:#1f2937}
+.mf-refund-card-top small{font-size:.7rem;color:#7b8796}
+.mf-refund-card-top>b{font-size:1.02rem;color:#087A50;white-space:nowrap}
+.mf-refund-meta{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:13px 0;padding:11px;border-radius:12px;background:#f7f9fc}
+.mf-refund-meta span{display:grid;gap:3px;font-size:.67rem;color:#7b8796}
+.mf-refund-meta b{font-size:.75rem;color:#273449;overflow-wrap:anywhere}
+.mf-refund-status{display:inline-flex;margin:0 0 6px;padding:5px 10px;border-radius:999px;background:#fff5e8;color:#a65b00;font-size:.72rem;font-weight:800;text-transform:capitalize}
+.mf-refund-reason,.mf-refund-credit{font-size:.74rem;color:#64748b;margin:5px 0;line-height:1.45}
+#tracking-modal .tracking-billing-container{display:none!important}
+#tracking-modal .tracking-premium-modal{padding-bottom:24px!important}
+@media(max-width:380px){.mf-refund-meta{grid-template-columns:1fr}.product-card h4{font-size:.82rem!important}}
