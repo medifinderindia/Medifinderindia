@@ -12625,3 +12625,6 @@ html[data-theme="dark"] #page-lab-test .lb-empty-btn:not(.primary) {
 #tracking-modal .tracking-billing-container{display:none!important}
 #tracking-modal .tracking-premium-modal{padding-bottom:24px!important}
 @media(max-width:380px){.mf-refund-meta{grid-template-columns:1fr}.product-card h4{font-size:.82rem!important}}
+
+.mf-od-invoice-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:10px 14px;border:0;border-radius:12px;background:#E10600;color:#fff;font-size:.78rem;font-weight:800;box-shadow:0 5px 14px rgba(225,6,0,.18)}
+.mf-od-invoice-btn:active{transform:scale(.98)}
