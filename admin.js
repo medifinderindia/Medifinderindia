@@ -5156,13 +5156,16 @@ function phoneOk(v){
   return /^[6-9]\d{9}$/.test(n) || /^0[6-9]\d{9}$/.test(n) || /^91[6-9]\d{9}$/.test(n);
 }
 
-function showAdminSetup(email, name){
-  gateShow(`
-    <h2>Welcome${name ? ", "+esc(name) : ""}</h2>
-    <p class="gate-sub">Signed in as <b>${esc(email)}</b>. Create your sign-in details. You will need <b>all three</b> every time you log in.</p>
+function showAdminSetup(email, name, passwordSetupRequired=true){
+  const passwordFields = passwordSetupRequired ? `
     <div class="field"><label>1. Create password</label><input id="gsPass" type="password" autocomplete="new-password"></div>
     <ul class="pw-rules" id="gsRules"></ul>
-    <div class="field"><label>Confirm password</label><input id="gsPass2" type="password" autocomplete="new-password"></div>
+    <div class="field"><label>Confirm password</label><input id="gsPass2" type="password" autocomplete="new-password"></div>` : `
+    <p class="gate-sub">Your existing User account password will remain unchanged. Use that same password for Admin sign-in.</p>`;
+  gateShow(`
+    <h2>Welcome${name ? ", "+esc(name) : ""}</h2>
+    <p class="gate-sub">Signed in as <b>${esc(email)}</b>. Complete the Admin security setup. You will need your password, phone and 6-digit code to log in.</p>
+    ${passwordFields}
     <div class="field"><label>2. Phone number</label><input id="gsPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile number"></div>
     <div class="field"><label>3. Create a 6-digit code</label><input id="gsPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 digits"></div>
     <div class="field"><label>Confirm 6-digit code</label><input id="gsPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 digits"></div>
@@ -5170,36 +5173,39 @@ function showAdminSetup(email, name){
     <button class="btn primary gate-btn" id="gsSave">Save and continue</button>
     <button class="btn gate-btn" id="gsCancel">Cancel and sign out</button>`);
   const $g = (id)=>document.getElementById(id);
-  const drawRules = ()=>{ $g("gsRules").innerHTML = pwRules($g("gsPass").value, email).map(r=>`<li class="${r.ok?"ok":""}">${r.ok?"✔":"○"} ${esc(r.t)}</li>`).join(""); };
-  drawRules(); $g("gsPass").addEventListener("input", drawRules);
+  const drawRules = ()=>{ if(passwordSetupRequired && $g("gsRules")) $g("gsRules").innerHTML = pwRules($g("gsPass").value, email).map(r=>`<li class="${r.ok?"ok":""}">${r.ok?"✔":"○"} ${esc(r.t)}</li>`).join(""); };
+  if(passwordSetupRequired){ drawRules(); $g("gsPass").addEventListener("input", drawRules); }
   $g("gsPin").addEventListener("input", ()=>{ $g("gsPin").value = $g("gsPin").value.replace(/\D/g,"").slice(0,6); });
   $g("gsPin2").addEventListener("input", ()=>{ $g("gsPin2").value = $g("gsPin2").value.replace(/\D/g,"").slice(0,6); });
   $g("gsCancel").addEventListener("click", async ()=>{ try{ await supabase.auth.signOut(); }catch(e){} goHome(); });
   $g("gsSave").addEventListener("click", async ()=>{
     const err = (m)=>{ $g("gsErr").textContent = m || ""; };
-    const pass=$g("gsPass").value, pass2=$g("gsPass2").value, phone=$g("gsPhone").value.trim(), pin=$g("gsPin").value, pin2=$g("gsPin2").value;
-    const bad = pwRules(pass, email).find(r=>!r.ok);
-    if(bad){ err("Password is too weak - "+bad.t.toLowerCase()); return; }
-    if(pass!==pass2){ err("The two passwords do not match"); return; }
+    const pass=passwordSetupRequired ? $g("gsPass").value : "", pass2=passwordSetupRequired ? $g("gsPass2").value : "";
+    const phone=$g("gsPhone").value.trim(), pin=$g("gsPin").value, pin2=$g("gsPin2").value;
+    if(passwordSetupRequired){
+      const bad = pwRules(pass, email).find(r=>!r.ok);
+      if(bad){ err("Password is too weak - "+bad.t.toLowerCase()); return; }
+      if(pass!==pass2){ err("The two passwords do not match"); return; }
+    }
     if(!phoneOk(phone)){ err("Enter a valid 10-digit Indian mobile number"); return; }
     const pp = pinProblem(pin); if(pp){ err(pp); return; }
     if(pin!==pin2){ err("The two 6-digit codes do not match"); return; }
     err(""); const btn=$g("gsSave"); btn.disabled=true; btn.textContent="Saving...";
     try{
-      /* password first: if the next step fails the person can simply press Save again */
-      const up = await supabase.auth.updateUser({ password: pass });
-      if(up.error) throw up.error;
+      if(passwordSetupRequired){
+        const up = await supabase.auth.updateUser({ password: pass });
+        if(up.error) throw up.error;
+      }
       const r = await supabase.rpc('admin_setup_security', { p_phone: phone, p_pin: pin });
       if(r.error) throw r.error;
       try{ localStorage.removeItem('admin_auth_in_progress'); }catch(e){}
-      window.location.replace(adminLoginUrl());     // reload: now verified, dashboard opens
+      window.location.replace(adminLoginUrl());
     }catch(e){
       err((e && e.message) || "Could not save. Please try again.");
       btn.disabled=false; btn.textContent="Save and continue";
     }
   });
 }
-
 let _adminWatch = null;
 function startAdminSessionWatch(){
   if(_adminWatch || !supabase) return;
@@ -5261,7 +5267,7 @@ async function init(){
     return;
   }
   if(st.status==="invited" || !st.has_security){
-    showAdminSetup(session.user.email, st.name);   // first time: create password, phone, 6-digit code
+    showAdminSetup(session.user.email, st.name, st.password_setup_required !== false);   // first time: create password, phone, 6-digit code
     return;
   }
   // Active admin, but this session has not passed password + phone + 6-digit code: full login needed every time
