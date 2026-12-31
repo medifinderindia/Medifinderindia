@@ -1,6 +1,6 @@
 // Vercel Serverless Function: /api/ai-product
-// Securely calls Google Gemini API using process.env.GEMINI_API_KEY
-// (Never exposes API key to the browser!)
+// Dual-Engine AI: Groq (ultra-fast primary) -> Google Gemini (auto-backup)
+// Keys are read ONLY from Vercel Environment Variables (never exposed to browser!)
 
 const VALID_CATEGORIES = [
   'General Medicine',
@@ -19,8 +19,117 @@ const VALID_CATEGORIES = [
   'Grocery'
 ];
 
+function parseResults(rawText) {
+  if (!rawText) return null;
+  try {
+    const parsed = JSON.parse(rawText);
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && Array.isArray(parsed.results)) return parsed.results;
+    if (parsed && Array.isArray(parsed.products)) return parsed.products;
+    if (parsed && Array.isArray(parsed.items)) return parsed.items;
+  } catch (e) {}
+  const match = rawText.match(/\[[\s\S]*\]/);
+  if (match) {
+    try { return JSON.parse(match[0]); } catch (e) {}
+  }
+  return null;
+}
+
+async function fetchWithTimeout(url, options, ms) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), ms);
+  try {
+    return await fetch(url, { ...options, signal: ac.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function tryGroq(groqKey, prompt, tried) {
+  const MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+  for (const model of MODELS) {
+    try {
+      const upstream = await fetchWithTimeout(
+        'https://api.groq.com/openai/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${groqKey}`
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.2,
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: 'You are an Indian pharmacy catalog assistant. Always respond with valid JSON object {"results": [...]} only.' },
+              { role: 'user', content: prompt + '\nWrap the array in {"results": [...]}.' }
+            ]
+          })
+        },
+        9000
+      );
+      if (upstream.ok) {
+        const data = await upstream.json();
+        const raw = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        const results = parseResults(raw);
+        if (results && results.length) {
+          return { ok: true, provider: 'groq', model, results };
+        }
+        tried.push({ provider: 'groq', model, status: 'bad_json' });
+      } else {
+        const errTxt = (await upstream.text()).slice(0, 180);
+        tried.push({ provider: 'groq', model, status: upstream.status, detail: errTxt });
+        if (![404, 429, 500, 502, 503, 504].includes(upstream.status)) break;
+      }
+    } catch (e) {
+      tried.push({ provider: 'groq', model, status: e.name === 'AbortError' ? 'timeout' : 'network' });
+    }
+  }
+  return { ok: false };
+}
+
+async function tryGemini(geminiKey, prompt, tried) {
+  const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
+  for (const model of MODELS) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const upstream = await fetchWithTimeout(
+        endpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: 'application/json'
+            }
+          })
+        },
+        11000
+      );
+      if (upstream.ok) {
+        const data = await upstream.json();
+        const raw = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+        const results = parseResults(raw);
+        if (results && results.length) {
+          return { ok: true, provider: 'gemini', model, results };
+        }
+        tried.push({ provider: 'gemini', model, status: 'bad_json' });
+      } else {
+        const errTxt = (await upstream.text()).slice(0, 180);
+        tried.push({ provider: 'gemini', model, status: upstream.status, detail: errTxt });
+        if (![404, 429, 500, 502, 503, 504].includes(upstream.status)) break;
+      }
+    } catch (e) {
+      tried.push({ provider: 'gemini', model, status: e.name === 'AbortError' ? 'timeout' : 'network' });
+    }
+  }
+  return { ok: false };
+}
+
 module.exports = async function handler(req, res) {
-  // CORS for merchant.medifinderindia.com and www.medifinderindia.com
   const origin = req.headers.origin || '';
   if (/^https:\/\/(merchant\.|www\.)?medifinderindia\.com$/i.test(origin) || /^http:\/\/localhost(:\d+)?$/i.test(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
@@ -32,12 +141,13 @@ module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' });
 
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) {
+  const groqKey = (process.env.GROQ_API_KEY || '').trim();
+  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!groqKey && !geminiKey) {
     return res.status(503).json({
       ok: false,
       code: 'GEMINI_KEY_MISSING',
-      error: 'GEMINI_API_KEY is not configured in Vercel Environment Variables yet.'
+      error: 'Neither GROQ_API_KEY nor GEMINI_API_KEY is configured in Vercel Environment Variables.'
     });
   }
 
@@ -78,74 +188,25 @@ module.exports = async function handler(req, res) {
     '- dosageForm (e.g. "Tablet", "Capsule", "Syrup", "Eye Drop", "Cream", "Injection", "Device", empty string if unknown)',
     '- description (concise 1-sentence factual customer description, no medical claims/dosage advice)',
     '- rxRequired (boolean: true for Schedule H/H1/X prescription medicines like clonazepam, antibiotics, steroids; false for OTC/general items)',
-    'Return ONLY valid JSON array, no markdown fences, no commentary.',
     '',
     'Products:',
     JSON.stringify(items)
   ].join('\n');
 
-  const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
-  try {
-    let rawText = '';
-    let lastStatus = 0;
-    let lastErr = '';
-    const tried = [];
-    for (const model of MODELS) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 12000);
-      let upstream;
-      try {
-        upstream = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: ac.signal,
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.2,
-              responseMimeType: 'application/json'
-            }
-          })
-        });
-      } catch (fe) {
-        clearTimeout(timer);
-        lastStatus = 504;
-        lastErr = fe.name === 'AbortError' ? `${model} timed out after 12s` : String(fe.message || fe);
-        tried.push({ model, status: lastStatus });
-        console.error('[ai-product] fetch error:', model, lastErr);
-        continue;
-      }
-      clearTimeout(timer);
-      if (upstream.ok) {
-        const data = await upstream.json();
-        rawText = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || '';
-        if (rawText) break;
-      } else {
-        lastStatus = upstream.status;
-        lastErr = (await upstream.text()).slice(0, 220);
-        tried.push({ model, status: lastStatus });
-        console.error('[ai-product] model failed:', model, lastStatus, lastErr);
-        if (![404, 429, 500, 503].includes(lastStatus)) break;
-      }
-    }
-    if (!rawText) {
-      return res.status(502).json({
-        ok: false,
-        code: 'GEMINI_UPSTREAM_ERROR',
-        error: `Gemini API returned HTTP ${lastStatus}`,
-        tried,
-        detail: lastErr
-      });
-    }
-    const jsonMatch = rawText.match(/\[[\s\S]*\]/);
-    if (!jsonMatch) {
-      return res.status(502).json({ ok: false, error: 'Gemini returned invalid JSON.' });
-    }
-    const results = JSON.parse(jsonMatch[0]);
-    return res.status(200).json({ ok: true, results });
-  } catch (err) {
-    console.error('[ai-product] exception:', err);
-    return res.status(500).json({ ok: false, error: err.message || 'AI enrichment failed' });
+  const tried = [];
+  if (groqKey) {
+    const g = await tryGroq(groqKey, prompt, tried);
+    if (g.ok) return res.status(200).json(g);
   }
+  if (geminiKey) {
+    const gm = await tryGemini(geminiKey, prompt, tried);
+    if (gm.ok) return res.status(200).json(gm);
+  }
+
+  return res.status(502).json({
+    ok: false,
+    code: 'AI_UPSTREAM_ERROR',
+    error: 'Both Groq and Gemini failed temporarily.',
+    tried
+  });
 };
