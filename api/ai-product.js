@@ -84,11 +84,12 @@ module.exports = async function handler(req, res) {
     JSON.stringify(items)
   ].join('\n');
 
-  const MODELS = ['gemini-3.8-flash', 'gemini-3.8-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+  const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
   try {
     let rawText = '';
     let lastStatus = 0;
     let lastErr = '';
+    const tried = [];
     for (const model of MODELS) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const ac = new AbortController();
@@ -110,7 +111,8 @@ module.exports = async function handler(req, res) {
       } catch (fe) {
         clearTimeout(timer);
         lastStatus = 504;
-        lastErr = fe.name === 'AbortError' ? `${model} timed out after 9s` : String(fe.message || fe);
+        lastErr = fe.name === 'AbortError' ? `${model} timed out after 12s` : String(fe.message || fe);
+        tried.push({ model, status: lastStatus });
         console.error('[ai-product] fetch error:', model, lastErr);
         continue;
       }
@@ -122,6 +124,7 @@ module.exports = async function handler(req, res) {
       } else {
         lastStatus = upstream.status;
         lastErr = (await upstream.text()).slice(0, 220);
+        tried.push({ model, status: lastStatus });
         console.error('[ai-product] model failed:', model, lastStatus, lastErr);
         if (![404, 429, 500, 503].includes(lastStatus)) break;
       }
@@ -131,6 +134,7 @@ module.exports = async function handler(req, res) {
         ok: false,
         code: 'GEMINI_UPSTREAM_ERROR',
         error: `Gemini API returned HTTP ${lastStatus}`,
+        tried,
         detail: lastErr
       });
     }
