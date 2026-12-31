@@ -1559,7 +1559,7 @@ function mfCatNorm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+
 function mfMatchSel(productType, category, sel) {
   if (!sel) return true;
   if (sel.other) return !Object.keys(MF_SD_QUICK).some(k => mfMatchSel(productType, category, MF_SD_QUICK[k]));
-  if (sel.type && mfTypeKey(productType) !== sel.type) return false;
+  if (sel.type && mfTypeKey(String(productType || '') + ' ' + String(category || '')) !== sel.type) return false;
   if (!sel.cat) return true;
   const g = MF_CATALOG.find(c => c.type === sel.type);
   const c = mfCatNorm(category), s = mfCatNorm(sel.cat);
