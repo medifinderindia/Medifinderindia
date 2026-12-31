@@ -7181,9 +7181,9 @@ window.mfRequestOrderFieldChange = async function(orderId, field, status) {
     if (value == null) return;
     value = String(value).trim();
     if (!value) { showToast('Please enter a value.', 'error'); return; }
-    if (field === 'customer_phone' && !/^\\d{10}$/.test(value.replace(/\\D/g,''))) { showToast('Enter a valid 10-digit mobile number.', 'error'); return; }
-    if (field === 'scheduled_delivery_at' && !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) { showToast('Use YYYY-MM-DD format.', 'error'); return; }
-    if (field === 'customer_phone') value = value.replace(/\\D/g,'');
+    if (field === 'customer_phone' && !/^\d{10}$/.test(value.replace(/\D/g,''))) { showToast('Enter a valid 10-digit mobile number.', 'error'); return; }
+    if (field === 'scheduled_delivery_at' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) { showToast('Use YYYY-MM-DD format.', 'error'); return; }
+    if (field === 'customer_phone') value = value.replace(/\D/g,'');
     try {
         const { data: auth } = await supabase.auth.getUser();
         if (!auth?.user?.id) throw new Error('Please sign in again.');
