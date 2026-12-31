@@ -84,32 +84,43 @@ module.exports = async function handler(req, res) {
     JSON.stringify(items)
   ].join('\n');
 
+  const MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash'];
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const upstream = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json'
-        }
-      })
-    });
-
-    if (!upstream.ok) {
-      const errTxt = await upstream.text();
-      console.error('[ai-product] Gemini error:', upstream.status, errTxt.slice(0, 300));
+    let rawText = '';
+    let lastStatus = 0;
+    let lastErr = '';
+    for (const model of MODELS) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const upstream = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+      if (upstream.ok) {
+        const data = await upstream.json();
+        rawText = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || '';
+        if (rawText) break;
+      } else {
+        lastStatus = upstream.status;
+        lastErr = (await upstream.text()).slice(0, 220);
+        console.error('[ai-product] model failed:', model, lastStatus, lastErr);
+        if (lastStatus !== 404 && lastStatus !== 429) break;
+      }
+    }
+    if (!rawText) {
       return res.status(502).json({
         ok: false,
         code: 'GEMINI_UPSTREAM_ERROR',
-        error: `Gemini API returned HTTP ${upstream.status}`
+        error: `Gemini API returned HTTP ${lastStatus}`,
+        detail: lastErr
       });
     }
-
-    const data = await upstream.json();
-    const rawText = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || '';
     const jsonMatch = rawText.match(/\[[\s\S]*\]/);
     if (!jsonMatch) {
       return res.status(502).json({ ok: false, error: 'Gemini returned invalid JSON.' });
