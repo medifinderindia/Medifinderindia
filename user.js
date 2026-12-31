@@ -7511,7 +7511,7 @@ window.handleCancelOrderFlow = function(orderId, pipelineStatus) {
         if (supabase) {
             try {
                 const { error: updateErr } = await supabase.from('orders')
-                    .update({ status: 'cancelled', cancellation_reason: 'Cancelled by user' })
+                    .update({ status: 'cancelled', cancellation_reason: 'Cancelled by user', cancelled_at: new Date().toISOString() })
                     .eq('order_id', orderId);
                 if (updateErr) showToast('Order status update error: ' + (updateErr.message || updateErr), 'error');
 
@@ -7523,7 +7523,8 @@ window.handleCancelOrderFlow = function(orderId, pipelineStatus) {
                     total_amount: targetOrder?.total_amount || targetOrder?.total_bill || 0,
                     reason: 'Cancelled by user',
                     payment: targetOrder?.payment_mode || 'Online',
-                    status: 'Pending'
+                    status: 'Pending',
+                    cancelled_at: new Date().toISOString()
                 }]);
                 if (cancelInsertErr) showToast('Cancelled-order record save error: ' + (cancelInsertErr.message || cancelInsertErr), 'error');
                 const cancelUid = await getCurrentAuthUserId();
