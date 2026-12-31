@@ -1542,8 +1542,17 @@ const MF_SD_QUICK = {
   injection: { type: 'medicine', cat: 'Injection' }, cream: { type: 'medicine', cat: 'Cream' }, drops: { type: 'medicine', cat: 'Drops' }
 };
 function mfTypeKey(t) {
-  const x = String(t || '').toLowerCase();
-  return /instrument/.test(x) ? 'instrument' : /baby|mother/.test(x) ? 'baby_mother' : /nutrition|supplement/.test(x) ? 'nutrition' : /personal/.test(x) ? 'personal_care' : /general/.test(x) ? 'general' : /grocery|food/.test(x) ? 'grocery' : 'medicine';
+  const x = String(t || '').toLowerCase().replace(/[_-]+/g, ' ');
+  // Product imports often label devices with their actual type/category rather
+  // than the exact word "instrument". Recognise those values before the
+  // medicine fallback so the Medical Devices category does not become empty.
+  return /instrument|medical device|device|equipment|diagnostic|bp monitor|glucometer|thermometer|oximeter|nebulizer|stethoscope|surgical|crutch|hearing aid|syringe|needle/.test(x) ? 'instrument'
+    : /baby|mother|infant|diaper|maternity/.test(x) ? 'baby_mother'
+    : /nutrition|supplement|protein powder|vitamin|ors|electrolyte/.test(x) ? 'nutrition'
+    : /personal|hygiene|toothpaste|toothbrush|shampoo|moisturizer|sanitary/.test(x) ? 'personal_care'
+    : /general|daily essential|household|detergent|cleaning|tissue/.test(x) ? 'general'
+    : /grocery|food|health drink|diabetic food|nutrition bar/.test(x) ? 'grocery'
+    : 'medicine';
 }
 function mfCatNorm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
 // sel: null = everything | { type, cat } | { other: true } (anything the 6 quick chips don't cover)
