@@ -1037,7 +1037,7 @@ console.log("marchent.js v15 loaded");
       return DB.updateMerchant({ avatar_url: url });
     },
     uploadShopMedia: async (file, kind) => {
-      if (!file || !/^image\\/(png|jpe?g|webp)$/i.test(file.type)) throw new Error('Choose a JPG, PNG or WebP image.');
+      if (!file || !/^image\/(png|jpe?g|webp)$/i.test(file.type)) throw new Error('Choose a JPG, PNG or WebP image.');
       if (file.size > 8 * 1024 * 1024) throw new Error('Shop images must be 8 MB or smaller.');
       if (!['shop_image_url', 'shop_banner_url'].includes(kind)) throw new Error('Invalid shop image type.');
       const mid = await requireMerchantId();
