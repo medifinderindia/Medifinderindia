@@ -2083,6 +2083,7 @@ async function setupHomePageModules() {
                 thumb: isImage ? URL.createObjectURL(file) : ''
             });
             localStorage.setItem('medi_prescription_box', JSON.stringify(myBox));
+            mfSavePrescriptionRecord({ fileName:file.name, url:uploadedPrescriptionUrl, storagePath, source:'upload' });
         } else {
             finishProgress();
         }
@@ -9954,6 +9955,23 @@ async function confirmDeleteAccount(reason, btn) {
     }
 }
 
+async function mfSavePrescriptionRecord(entry) {
+    if (!supabase || !entry || !entry.url) return;
+    try {
+        const uid = await getCurrentAuthUserId();
+        if (!uid) return;
+        const { error } = await supabase.from('user_prescriptions').insert({
+            user_id: uid,
+            file_name: entry.fileName || 'Prescription',
+            file_url: entry.url,
+            storage_path: entry.storagePath || null,
+            source: entry.source || 'upload',
+            order_id: entry.orderId || null
+        });
+        if (error && error.code !== '23505') console.warn('[prescription archive]', error.message);
+    } catch (e) { console.warn('[prescription archive]', e); }
+}
+
 function openMyPrescriptionBox() {
     if (typeof window.navigateTo === 'function') window.navigateTo('prescriptions');
 }
@@ -10050,12 +10068,14 @@ async function renderPrescriptionPage() {
     try {
         const uid = await getCurrentAuthUserId();
         if (!uid) return;
-        const [ordersRes, rxRes] = await Promise.all([
+        const [ordersRes, rxRes, savedRes] = await Promise.all([
             supabase.from('orders').select('order_id, rx_prescription_url, created_at').eq('user_id', uid).not('rx_prescription_url', 'is', null).order('created_at', { ascending: false }).limit(100),
-            supabase.from('prescription_orders').select('id, prescription_url, created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(100)
+            supabase.from('prescription_orders').select('id, prescription_url, created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(100),
+            supabase.from('user_prescriptions').select('file_name,file_url,source,order_id,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(200)
         ]);
         (ordersRes.data || []).forEach(o => push(o.rx_prescription_url, 'Prescription - Order ' + (o.order_id || ''), o.created_at ? new Date(o.created_at).getTime() : 0, '', 'order'));
         (rxRes.data || []).forEach(r => push(r.prescription_url, 'Prescription request', r.created_at ? new Date(r.created_at).getTime() : 0, '', 'server'));
+        (savedRes.data || []).forEach(p => push(p.file_url, p.file_name, p.created_at ? new Date(p.created_at).getTime() : 0, '', p.source || 'upload'));
         draw();
     } catch (e) { /* non-fatal — the local archive is already shown */ }
 }
