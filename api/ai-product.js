@@ -84,24 +84,37 @@ module.exports = async function handler(req, res) {
     JSON.stringify(items)
   ].join('\n');
 
-  const MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash'];
+  const MODELS = ['gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
   try {
     let rawText = '';
     let lastStatus = 0;
     let lastErr = '';
     for (const model of MODELS) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const upstream = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: 'application/json'
-          }
-        })
-      });
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 9000);
+      let upstream;
+      try {
+        upstream = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: ac.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: 'application/json'
+            }
+          })
+        });
+      } catch (fe) {
+        clearTimeout(timer);
+        lastStatus = 504;
+        lastErr = fe.name === 'AbortError' ? `${model} timed out after 9s` : String(fe.message || fe);
+        console.error('[ai-product] fetch error:', model, lastErr);
+        continue;
+      }
+      clearTimeout(timer);
       if (upstream.ok) {
         const data = await upstream.json();
         rawText = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || '';
