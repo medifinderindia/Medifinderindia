@@ -7170,6 +7170,31 @@ async function getMerchantNameCached(merchantId) {
     }
 }
 
+window.mfRequestOrderFieldChange = async function(orderId, field, status) {
+    if (!supabase || ['shipped','broadcasted','picked_up','delivered','cancelled'].includes(String(status || '').toLowerCase())) {
+        showToast('Order changes are no longer available after dispatch.', 'error'); return;
+    }
+    const labels = {scheduled_delivery_at:'New delivery date (YYYY-MM-DD)',delivery_address:'Enter the complete new delivery address',customer_phone:'Enter the new 10-digit mobile number'};
+    if (!labels[field]) return;
+    let value = window.prompt(labels[field] + ':');
+    if (value == null) return;
+    value = String(value).trim();
+    if (!value) { showToast('Please enter a value.', 'error'); return; }
+    if (field === 'customer_phone' && !/^\\d{10}$/.test(value.replace(/\\D/g,''))) { showToast('Enter a valid 10-digit mobile number.', 'error'); return; }
+    if (field === 'scheduled_delivery_at' && !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) { showToast('Use YYYY-MM-DD format.', 'error'); return; }
+    if (field === 'customer_phone') value = value.replace(/\\D/g,'');
+    try {
+        const { data: auth } = await supabase.auth.getUser();
+        if (!auth?.user?.id) throw new Error('Please sign in again.');
+        const patch = field === 'scheduled_delivery_at' ? { scheduled_delivery_at: new Date(value + 'T10:00:00').toISOString() } : field === 'delivery_address' ? { delivery_address:value, customer_address:value, address:value, delivery_address_updated_at:new Date().toISOString() } : { customer_phone:value, user_phone:value };
+        const { error } = await supabase.from('orders').update(patch).eq('order_id', orderId).or('customer_id.eq.' + auth.user.id + ',user_id.eq.' + auth.user.id);
+        if (error) throw error;
+        showToast('Order details updated.', 'success');
+        if (typeof refreshOrdersFromServer === 'function') refreshOrdersFromServer();
+        document.getElementById('order-detail-modal')?.remove();
+    } catch (e) { showToast(e.message || 'Could not update this order.', 'error'); }
+};
+
 window.openOrderInvoice = function (orderId, merchantId, autoDownload) {
     if (!orderId) { showToast("Invoice not available for this order.", "error"); return; }
     window.open(
@@ -7923,6 +7948,24 @@ window.openOrderDetailModal = async function (orderId) {
             <button type="button" id="od-feedback-submit" style="width:100%;padding:10px;border:none;border-radius:10px;background:#1c82aa;color:#fff;font-weight:600;cursor:pointer;">Submit Feedback</button>
           </div>` : ''}
         `;
+
+
+        if (showInvoice) {
+            const invoiceBtn = document.createElement('button');
+            invoiceBtn.type = 'button'; invoiceBtn.className = 'mf-od-invoice-btn';
+            invoiceBtn.innerHTML = '<i class="fa-solid fa-file-arrow-down"></i> Download Invoice';
+            invoiceBtn.addEventListener('click', () => window.openOrderInvoice(id, order.merchant_id || '', true));
+            const actionRow = bodyEl.querySelector('div[style*="display:flex"][style*="flex-wrap:wrap"]');
+            if (actionRow) actionRow.appendChild(invoiceBtn);
+        }
+        if (!isRx && !['shipped','broadcasted','picked_up','delivered','cancelled'].includes(s)) {
+            const changePanel = document.createElement('section');
+            changePanel.className = 'mf-od-action-panel';
+            changePanel.innerHTML = '<h4><i class="fa-solid fa-headset"></i> Need to update your order?</h4><p>Changes are available until the pharmacy dispatches your parcel.</p><div class="mf-od-action-grid"><button type="button" data-order-change="scheduled_delivery_at"><i class="fa-regular fa-calendar"></i><span><b>Change delivery date</b><small>Choose another date</small></span></button><button type="button" data-order-change="delivery_address"><i class="fa-solid fa-location-dot"></i><span><b>Change address</b><small>Update delivery location</small></span></button><button type="button" data-order-change="customer_phone"><i class="fa-solid fa-mobile-screen"></i><span><b>Change mobile number</b><small>Update contact number</small></span></button></div>';
+            const addressCard = Array.from(bodyEl.children).find(el => /Delivery Address/.test(el.textContent || ''));
+            if (addressCard) addressCard.insertAdjacentElement('afterend', changePanel);
+            changePanel.querySelectorAll('[data-order-change]').forEach(btn => btn.addEventListener('click', () => window.mfRequestOrderFieldChange(id, btn.dataset.orderChange, s)));
+        }
 
         // Open the real product detail page from an item in this order.
         bodyEl.querySelectorAll('.mf-od-product-link').forEach((productBtn) => {
