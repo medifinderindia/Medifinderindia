@@ -1298,7 +1298,7 @@ function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFi
                     const isRx = prod.prescription_req ? prod.prescription_req === 'Yes' : (prod.is_rx === true || prod.is_rx === 'true');
                     const freeDelivery = sellingPrice >= 499;
                     const img = prod.image_url || prod.img || 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400';
-                    const categoryLabel = prod.category || prod.dosage_form || 'Medicine';
+                    const categoryLabel = [prod.category, prod.dosage_form, prod.subcategory, prod.product_type].filter(Boolean).join(' ') || 'Medicine';
                     const categoryKey = normalizeCategoryKey(categoryLabel);
                     const manufacturer = prod.manufacturer || '';
                     const productName = prod.name || prod.product_name || 'Unnamed';
@@ -8467,14 +8467,7 @@ window.openLiveTrackingModal = function(orderId, forceVehicle = "Bike", shopLat 
         };
     }
 
-    // Bill Summary (same breakdown style as the checkout page) + a
-    // downloadable order-receipt.html invoice, shown below the live map
-    // and status timeline for every order — pending, shipping, or delivered.
-    const billingContainer = document.getElementById('tracking-billing-container');
-    if (billingContainer) {
-        billingContainer.innerHTML = `<div style="text-align:center;padding:12px;color:#a4b0be;font-size:0.78rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading bill summary...</div>`;
-        fetchOrderForBilling(orderId).then(order => renderTrackingBillingSection(billingContainer, order));
-    }
+    // Tracking view is intentionally status-only. Billing and invoice actions live in Order Details.
 };
 
 window.openRxOrderTrackingModal = function(rxId, status) {
@@ -16186,7 +16179,7 @@ window.addEventListener("load", () => {
             const uid = auth.user.id;
             const results = await Promise.all([
                 supabase.from('returns')
-                    .select('id,order_id,medicine_name,quantity,status,refund_amount,refund_actual_amount,refund_status,refund_method,refund_processed_at,refund_reference,updated_at,created_at')
+                    .select('id,order_id,order_item_id,medicine_id,medicine_name,quantity,status,refund_amount,refund_actual_amount,refund_status,refund_method,refund_processed_at,refund_reference,request_type,reason,description,delivered_at,return_received_date,updated_at,created_at')
                     .eq('customer_id', uid).order('created_at', { ascending: false }).limit(50),
                 supabase.from('order_refund_requests')
                     .select('id,order_id,paid_amount,refund_amount,status,payment_method,refund_reference,refunded_at,updated_at,created_at')
@@ -16195,7 +16188,8 @@ window.addEventListener("load", () => {
             const returnResult = results[0], cancelResult = results[1];
             if (returnResult.error && cancelResult.error) throw returnResult.error;
             const returnRows = (returnResult.data || []).map(r => ({
-                id:r.id, order_id:r.order_id, medicine_name:r.medicine_name, quantity:r.quantity,
+                id:r.id, order_id:r.order_id, order_item_id:r.order_item_id, medicine_id:r.medicine_id, medicine_name:r.medicine_name, quantity:r.quantity,
+                request_type:r.request_type, reason:r.reason, description:r.description, delivered_at:r.delivered_at, return_received_date:r.return_received_date,
                 status:r.refund_status || r.status, refund_amount:r.refund_actual_amount ?? r.refund_amount,
                 refund_method:r.refund_method, refund_processed_at:r.refund_processed_at,
                 refund_reference:r.refund_reference, updated_at:r.updated_at, created_at:r.created_at
@@ -16218,7 +16212,7 @@ window.addEventListener("load", () => {
                 const done = !!r.refund_processed_at || /refunded|completed|processed/i.test(status);
                 const estimated = /approved|processing|pending.transfer|pending_transfer/i.test(status) && !done ? mfBusinessDaysFrom(base, 7) : null;
                 const estimateText = done ? 'Credited / processed: ' + mfDate(r.refund_processed_at || base) : estimated ? 'Estimated credit by: ' + mfDate(estimated) + ' (up to 7 business days; bank timing may vary)' : 'Credit date will appear after the refund is approved.';
-                return '<article style="border:1px solid #e7eaf0;border-radius:14px;padding:14px;margin:0 0 12px;"><div style="display:flex;justify-content:space-between;gap:10px;"><strong>' + mfEsc(r.medicine_name || ('Order ' + (r.order_id || ''))) + '</strong><strong>₹' + amount.toFixed(2) + '</strong></div><p style="margin:7px 0;color:#667085;font-size:13px;">Order: ' + mfEsc(r.order_id || '—') + (r.quantity ? ' · Qty: ' + Number(r.quantity) : '') + '</p><p style="margin:4px 0;text-transform:capitalize;font-weight:700;color:#b45309;">' + mfEsc(status) + '</p><p style="margin:6px 0 0;font-size:12px;color:#667085;">' + mfEsc(estimateText) + '</p>' + (r.refund_reference ? '<p style="margin:5px 0 0;font-size:12px;color:#667085;">Reference: ' + mfEsc(r.refund_reference) + '</p>' : '') + '</article>';
+                return '<article class="mf-refund-card"><div class="mf-refund-card-top"><div><strong>' + mfEsc(r.medicine_name || ('Order ' + (r.order_id || ''))) + '</strong><small>Order ID: ' + mfEsc(r.order_id || '—') + '</small></div><b>₹' + amount.toFixed(2) + '</b></div><div class="mf-refund-meta"><span>Product ID <b>' + mfEsc(r.medicine_id || r.order_item_id || 'Not available') + '</b></span><span>Ordered <b>' + mfEsc(mfDate(r.created_at)) + '</b></span><span>Cancelled / requested <b>' + mfEsc(mfDate(r.updated_at || r.created_at)) + '</b></span><span>Quantity <b>' + Number(r.quantity || 1) + '</b></span></div><p class="mf-refund-status">' + mfEsc(status) + '</p><p class="mf-refund-reason">' + mfEsc(r.reason || r.description || r.request_type || 'Refund request') + '</p><p class="mf-refund-credit">' + mfEsc(estimateText) + '</p>' + (r.refund_method ? '<p class="mf-refund-credit">Refund method: ' + mfEsc(r.refund_method) + '</p>' : '') + (r.refund_reference ? '<p class="mf-refund-credit">Reference: ' + mfEsc(r.refund_reference) + '</p>' : '') + '</article>';
             }).join('');
         } catch (e) { body.innerHTML = '<p style="color:#b42318;">' + mfEsc(e.message || 'Could not load refunds.') + '</p>'; }
     };
