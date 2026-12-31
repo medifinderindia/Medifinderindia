@@ -42,7 +42,6 @@
 </head>
 <body>
 <div class="app-shell" id="appShell">
-
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-head">
       <div class="brand-mark">M</div>
@@ -50,51 +49,35 @@
       <button class="sidebar-collapse-btn" id="collapseBtn" title="Collapse sidebar">«</button>
     </div>
     <nav class="sidebar-scroll" id="sidebarScroll"></nav>
-    <div class="sidebar-foot">
-      <div class="admin-chip" data-nav="adminroles">
-        <div class="admin-avatar">A</div>
-        <div class="admin-meta"><strong>Admin</strong><span>Loading…</span></div>
-      </div>
-    </div>
+    <div class="sidebar-foot"><div class="admin-chip" data-nav="adminroles"><div class="admin-avatar">A</div><div class="admin-meta"><strong>Admin</strong><span>Loading…</span></div></div></div>
   </aside>
-
   <div class="drawer-overlay" id="drawerOverlay"></div>
-
   <div class="main-col">
     <header class="topbar">
       <button class="hamburger" id="hamburgerBtn">☰</button>
       <div class="topbar-title" id="topbarTitle">Dashboard</div>
-      <div class="topbar-search" id="globalSearchWrap">
-        <span class="ic">⌕</span>
-        <input type="text" id="globalSearch" autocomplete="off" placeholder="Search orders, users, pharmacies, riders, medicines...">
-        <div class="global-search-results" id="globalSearchResults"></div>
-      </div>
-      <div class="topbar-actions"><a class="icon-btn" href="admin-chambers.html" title="Chamber KYC Management" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:0 12px;font-size:12px;font-weight:600">Chamber KYC</a>
+      <div class="topbar-search" id="globalSearchWrap"><span class="ic">⌕</span><input type="text" id="globalSearch" autocomplete="off" placeholder="Search orders, users, pharmacies, riders, medicines..."><div class="global-search-results" id="globalSearchResults"></div></div>
+      <div class="topbar-actions">
+        <a class="icon-btn" href="admin-chambers.html" title="Chamber KYC Management" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:0 12px;font-size:12px;font-weight:600">Chamber KYC</a>
+        <a class="icon-btn" href="admin-medicine-price-import.html" title="Import BALAJI MEDICINE Excel prices" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:0 12px;font-size:12px;font-weight:600">Medicine Price Import</a>
         <div class="live-pill" id="livePill" title="Connecting…"><span class="blip"></span><span id="liveLabel">Live</span></div>
         <button class="icon-btn" title="Notifications">◔<span class="dot"></span></button>
         <button class="icon-btn" id="themeBtn" title="Switch theme" aria-label="Switch theme">☾</button>
         <button class="icon-btn" title="Settings" data-nav="settings">⚙</button>
       </div>
     </header>
-
     <main class="content" id="content"><div class="sk-page"><div class="sk-grid"><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div></div><div class="sk sk-table"></div></div></main>
-
     <nav class="bottom-nav" id="bottomNav"></nav>
   </div>
 </div>
-
-<div id="modalRoot"></div>
-<div class="toast-stack" id="toastStack"></div>
-
+<div id="modalRoot"></div><div class="toast-stack" id="toastStack"></div>
 <script src="permission-every.js?v=efefec8d"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script defer src="supabase-constants.js"></script>
 <script defer src="medifinder-language.js?v=4c114e6f"></script>
-    <script defer src="admin.js?v=20261231-preserve-user-password"></script>
+<script defer src="admin.js?v=20261231-preserve-user-password"></script>
 <script defer src="campaign-page.js?v=4c1ae7d7"></script>
 <script defer src="admin-campaign-builder.js?v=a172d7fe"></script>
 <script defer src="push-notifications.js?v=9226bf7f"></script>
-
-</body>
-</html>
+</body></html>
