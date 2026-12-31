@@ -95,7 +95,9 @@
     var isHome = /(^|\/)home\.html$/.test(p);
     var isPublic = /(^|\/)(home|auth|login|signup|merchant-auth|merchant-landing|index)\.html$/.test(p) || p === '/login' || p === '/signup' || /\/$/.test(p);
 
-    // Merchant subdomain: never show the consumer home/index/auth pages
+    // Merchant subdomain: never show the consumer home/index/auth pages;
+    // and auto-resume logged-in merchants straight into marchent.html!
+    var _stayLanding = /[?&]stay=1(&|$)/.test(location.search);
     if (_isMerchantHost && (isHome || /(^|\/)(index|auth)\.html$/.test(p) || /\/$/.test(p))) {
         if (sbKeys().length > 0 && routeFor(readUser()) === 'marchent.html') {
             go('marchent.html');
@@ -103,6 +105,13 @@
             go('merchant-landing.html');
         }
         return;
+    }
+    if (_isMerchantHost && !_stayLanding && /(^|\/)(merchant-landing|merchant-auth)\.html$/.test(p)) {
+        if (sbKeys().length > 0 && routeFor(readUser()) === 'marchent.html') {
+            touch();
+            go('marchent.html');
+            return;
+        }
     }
 
     try {

@@ -455,7 +455,17 @@ console.log("marchent.js v15 loaded");
   const SB_URL = window.MF_SUPABASE_URL || globalPick(['SUPABASE_URL', 'supabaseUrl', 'SUPABASE_PROJECT_URL', 'SUPA_URL']) || _cfg.url || _cfg.SUPABASE_URL || 'https://rnpbglinkpsikeszcjcl.supabase.co';
   const SB_KEY = window.MF_SUPABASE_KEY || globalPick(['SUPABASE_ANON_KEY', 'SUPABASE_KEY', 'supabaseAnonKey', 'supabaseKey', 'SUPABASE_PUBLISHABLE_KEY', 'SUPA_KEY']) || _cfg.anonKey || _cfg.key || _cfg.SUPABASE_ANON_KEY || 'sb_publishable_Ogc4JOrhQXAl9zRTDU0y3g_oGnitfuZ';
   const _lib = window.supabase;
-  const sb = (_lib && _lib.createClient) ? _lib.createClient(SB_URL, SB_KEY) : ((_lib && _lib.auth) ? _lib : null);
+  const sb = (_lib && _lib.createClient)
+    ? _lib.createClient(SB_URL, SB_KEY, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          storage: window.localStorage
+        }
+      })
+    : ((_lib && _lib.auth) ? _lib : null);
+  window.MFMerchantSB = sb;
   const PRODUCT_BUCKET = 'products';   // existing public storage bucket (authenticated upload)
   let productsCache = null;
   let merchantIdCache = null;
@@ -2946,7 +2956,7 @@ console.log("marchent.js v15 loaded");
     return `
     <div class="page-head">
       <div><h1>Inventory</h1><p class="page-sub">${products.length} products</p></div>
-      <div class="page-head-actions"><button class="btn btn-primary" id="addProductBtn">${icon('plus')}<span>Add product</span></button></div>
+      <div class="page-head-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-outline" id="smartImportBtn" type="button"><span>QR / Excel / PDF</span></button><button class="btn btn-primary" id="addProductBtn">${icon('plus')}<span>Add product</span></button></div>
     </div>
     <div class="toolbar">
       <div class="search-box">${icon('search')}<input type="text" id="invSearch" placeholder="Search medicine or generic name" value="${esc(f.q)}"></div>
@@ -2983,6 +2993,36 @@ console.log("marchent.js v15 loaded");
     document.getElementById('invSearch')?.addEventListener('input', (e) => { state.filters.inventory.q = e.target.value; refreshInventoryOnly(); });
     document.querySelectorAll('[data-inv-filter]').forEach(b => b.addEventListener('click', () => { state.filters.inventory.status = b.dataset.invFilter; refreshInventoryOnly(); }));
     document.getElementById('addProductBtn')?.addEventListener('click', () => navigate('add-product'));
+    document.getElementById('smartImportBtn')?.addEventListener('click', () => {
+      if (window.MFSmartProductImport) window.MFSmartProductImport.open('scan');
+    });
+    window.MFMerchantToast = (msg, type) => showToast(msg, type);
+    window.MFMerchantRefreshInventory = () => { productsCache = null; refreshInventoryOnly(); };
+    window.MFMerchantImportSave = async (item) => {
+      const product = {
+        type: 'medicine',
+        name: String(item.name || '').trim(),
+        generic: String(item.generic || '').trim(),
+        brand: String(item.brand || '').trim(),
+        category: String(item.category || 'General Medicine').trim(),
+        subCategory: '',
+        description: String(item.description || '').trim(),
+        images: item.image ? [String(item.image)] : [],
+        mrp: Number(item.mrp || item.price || 0) || 0,
+        price: Number(item.price || item.mrp || 0) || 0,
+        stock: Math.max(0, Number(item.stock || 0) || 0),
+        minStock: 5,
+        unitType: 'Pack',
+        packSize: String(item.packSize || '').trim(),
+        gst: item.gst === '' || item.gst == null ? '' : Number(item.gst),
+        rxRequired: !!item.rxRequired,
+        batches: [],
+        docs: [],
+        x: { manufacturer: String(item.brand || '').trim(), barcode: String(item.barcode || '').trim() },
+        status: 'pending'
+      };
+      return DB.saveProduct(product);
+    };
     document.querySelectorAll('[data-edit-product]').forEach(b => b.addEventListener('click', () => navigate('add-product', b.dataset.editProduct)));
     document.querySelectorAll('[data-pause-product]').forEach(b => b.addEventListener('click', async () => {
       const id = b.dataset.pauseProduct, resume = b.dataset.pauseTo === 'resume';
