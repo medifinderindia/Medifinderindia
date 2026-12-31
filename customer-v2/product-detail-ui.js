@@ -29,16 +29,35 @@
       price:Number(value(p.selling_price,p.unit_price,p.price,0))||0,
       mrp:Number(value(p.mrp,p.selling_price,p.price,0))||0,
       images,description:value(p.description,p.product_description,p.desc),
-      manufacturer:value(p.manufacturer,p.brand_name),category:value(p.category,p.categoryRaw,p.dosage_form,p.product_type),
+      manufacturer:value(p.manufacturer),brand:value(p.brand_name),genericName:value(p.generic_name),
+      category:value(p.category,p.categoryRaw,p.dosage_form,p.product_type),
       stock:Number(value(p.stock_qty,p.stock,0))||0,
       isRx:String(p.prescription_req||"").trim().toLowerCase()==="yes"||p.is_rx===true||String(p.is_rx).toLowerCase()==="true"||p.isRx===true||String(p.isRx).toLowerCase()==="true",
-      merchantId:value(p.merchant_id,p.merchantId),weightKg:Number(value(p.weight_kg,p.weightKg,0.5))||0.5,
-      composition:value(p.composition),strength:value(p.strength),dosageForm:value(p.dosage_form)
+      prescriptionReq:value(p.prescription_req),merchantId:value(p.merchant_id,p.merchantId),weightKg:Number(value(p.weight_kg,p.weightKg,0.5))||0.5,
+      composition:value(p.composition),strength:value(p.strength),dosageForm:value(p.dosage_form),
+      sideEffects:value(p.side_effects),hsnCode:value(p.hsn_code),gstRate:value(p.gst_rate),failedImages:new Set()
     };
   }
-  function selectImage(src,activeButton){
+  function loadMainImage(src){
     if(!src)return;
-    image.src=src;image.hidden=false;
+    const target=current;
+    image.onerror=()=>{
+      if(current!==target)return;
+      const failed=image.dataset.mfCurrentSrc||src;
+      target.failedImages.add(failed);
+      const next=target.images.find(candidate=>!target.failedImages.has(candidate));
+      if(next){loadMainImage(next);return;}
+      image.hidden=true;
+      status.textContent="Product images could not be loaded. Please contact the seller.";
+    };
+    image.dataset.mfCurrentSrc=src;
+    image.src=src;
+    image.hidden=false;
+  }
+  function selectImage(src,activeButton){
+    if(!src||!current)return;
+    current.failedImages.delete(src);
+    loadMainImage(src);
     gallery.querySelectorAll("button").forEach(button=>button.classList.toggle("active",button===activeButton));
   }
   function paint(p){
@@ -47,18 +66,28 @@
     mrp.textContent=current.mrp>current.price?money(current.mrp):"";
     description.textContent=current.description||"Product details are provided by the verified catalogue partner.";
     meta.replaceChildren();
-    [current.category,current.manufacturer,current.strength,current.dosageForm,current.composition].filter(Boolean).forEach(v=>meta.append(node("span","",v)));
+    [
+      ["Brand",current.brand],["Generic",current.genericName],["Category",current.category],
+      ["Manufacturer",current.manufacturer],["Strength",current.strength],["Dosage form",current.dosageForm],
+      ["Composition",current.composition],["Side effects",current.sideEffects],
+      ["HSN",current.hsnCode],["GST",current.gstRate!==""?current.gstRate+"%":""],
+      ["Prescription",current.prescriptionReq||(current.isRx?"Yes":"")]
+    ].filter(([,v])=>v!==undefined&&v!==null&&String(v).trim()!=="")
+      .forEach(([labelText,v])=>meta.append(node("span","",labelText+": "+v)));
     gallery.replaceChildren();
     image.hidden=!current.images.length;
+    image.alt=current.name;
     if(current.images.length){
-      image.src=current.images[0];image.alt=current.name;
+      loadMainImage(current.images[0]);
       current.images.forEach((src,index)=>{
         const button=node("button","v2-detail-thumbnail");button.type="button";button.setAttribute("aria-label","View product image "+(index+1));
-        const thumb=node("img");thumb.src=src;thumb.alt="";thumb.loading="lazy";button.append(thumb);
+        const thumb=node("img");thumb.src=src;thumb.alt="";thumb.loading="lazy";
+        thumb.onerror=()=>{button.hidden=true;};
+        button.append(thumb);
         button.classList.toggle("active",index===0);
         button.addEventListener("click",()=>selectImage(src,button));gallery.append(button);
       });
-    }else image.removeAttribute("src");
+    }else{image.onerror=null;image.removeAttribute("src");status.textContent="No product image has been added yet.";}
     gallery.hidden=current.images.length<2;
     rx.hidden=!current.isRx;qtyText.textContent="1";
     const add=$("[data-product-add]");add.disabled=current.stock<=0||current.price<=0;
