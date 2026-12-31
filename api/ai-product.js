@@ -84,7 +84,7 @@ module.exports = async function handler(req, res) {
     JSON.stringify(items)
   ].join('\n');
 
-  const MODELS = ['gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+  const MODELS = ['gemini-3.8-flash', 'gemini-3.8-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
   try {
     let rawText = '';
     let lastStatus = 0;
@@ -92,7 +92,7 @@ module.exports = async function handler(req, res) {
     for (const model of MODELS) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 9000);
+      const timer = setTimeout(() => ac.abort(), 12000);
       let upstream;
       try {
         upstream = await fetch(endpoint, {
