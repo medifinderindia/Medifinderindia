@@ -290,3 +290,24 @@ $function$;
 drop trigger if exists mf_sync_custom_order_totals_after_items on public.order_items;
 create trigger mf_sync_custom_order_totals_after_items after insert on public.order_items
 referencing new table as new_rows for each statement execute function public.mf_sync_custom_order_totals();
+
+-- Allocate globally unique 12-digit numeric order IDs from a database sequence.
+create sequence if not exists public.mf_merchant_order_id_seq
+  as bigint minvalue 100000000000 maxvalue 999999999999 start with 100000000000 increment by 1 no cycle;
+select setval('public.mf_merchant_order_id_seq',
+  greatest(100000000000::bigint,coalesce(max(order_id::bigint)+1,100000000000::bigint)),false)
+from public.orders where order_id ~ '^[0-9]{12}$';
+create or replace function public.mf_allocate_merchant_order_id()
+returns text language plpgsql security definer set search_path to ''
+as $function$
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.merchants m
+    where m.auth_user_id=auth.uid()
+       or lower(coalesce(m.email,''))=lower(coalesce(auth.email(),''))
+  ) then raise exception 'Merchant access required.' using errcode='42501'; end if;
+  return nextval('public.mf_merchant_order_id_seq')::text;
+end;
+$function$;
+revoke all on function public.mf_allocate_merchant_order_id() from public,anon;
+grant execute on function public.mf_allocate_merchant_order_id() to authenticated;
