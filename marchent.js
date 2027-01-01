@@ -1254,7 +1254,7 @@ console.log("marchent.js v15 loaded");
       riderRows.forEach(r => { riders[r.id] = r; });
       const list = rows.map(o => rowToOrder(o, itemsMap[o.order_id], riders[o.rider_id]));
       // Prescription files live in the private customer-prescriptions bucket; issue short-lived merchant URLs.
-      await Promise.all(list.filter(o => o.rxRequired && o.prescriptionUrl && !/^https?:\\/\\//i.test(o.prescriptionUrl)).map(async o => {
+      await Promise.all(list.filter(o => o.rxRequired && o.prescriptionUrl && !/^https?:\/\//i.test(o.prescriptionUrl)).map(async o => {
         const { data: signed, error: signError } = await sb.storage.from('customer-prescriptions').createSignedUrl(o.prescriptionUrl, 3600);
         if (!signError && signed?.signedUrl) o.prescriptionUrl = signed.signedUrl;
       }));
@@ -1411,9 +1411,9 @@ console.log("marchent.js v15 loaded");
       if (!raw) return null;
       let q = sb.from('profiles').select('id,email,phone,full_name,address,city,state,pincode,role').limit(2);
       if (kind === 'phone') {
-        const digits = raw.replace(/\\D/g, '');
+        const digits = raw.replace(/\D/g, '');
         const ten = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
-        if (!/^[6-9]\\d{9}$/.test(ten)) throw appError('INVALID_PHONE', 'Enter a valid 10-digit Indian mobile number.');
+        if (!/^[6-9]\d{9}$/.test(ten)) throw appError('INVALID_PHONE', 'Enter a valid 10-digit Indian mobile number.');
         q = q.in('phone', [ten, '+91' + ten, '91' + ten]);
       } else if (kind === 'email') {
         q = q.ilike('email', raw);
@@ -1464,7 +1464,7 @@ console.log("marchent.js v15 loaded");
         }
       }
       const fullAddress = [opts.address, opts.city, opts.state, opts.pincode].filter(Boolean).join(', ');
-      if (!String(opts.name || '').trim() || !/^[6-9]\\d{9}$/.test(String(opts.phone || '').replace(/\\D/g,'')) || !String(opts.address || '').trim() || !/^[1-9]\\d{5}$/.test(String(opts.pincode || '').trim())) {
+      if (!String(opts.name || '').trim() || !/^[6-9]\d{9}$/.test(String(opts.phone || '').replace(/\D/g,'')) || !String(opts.address || '').trim() || !/^[1-9]\d{5}$/.test(String(opts.pincode || '').trim())) {
         throw appError('ADDRESS_REQUIRED', 'Enter customer name, valid mobile number, complete address and 6-digit PIN code.');
       }
       const requestKey = 'merchant-assisted:' + merchantUser.id + ':' + crypto.randomUUID();
@@ -1473,8 +1473,8 @@ console.log("marchent.js v15 loaded");
         order_id: legacyId, user_id: customer.id, customer_id: customer.id,
         user_email: customer.email || '', customer_email: customer.email || '',
         merchant_id: mid, customer_name: String(opts.name).trim(),
-        user_name: String(opts.name).trim(), customer_phone: String(opts.phone).replace(/\\D/g,''),
-        user_phone: String(opts.phone).replace(/\\D/g,''), customer_address: fullAddress,
+        user_name: String(opts.name).trim(), customer_phone: String(opts.phone).replace(/\D/g,''),
+        user_phone: String(opts.phone).replace(/\D/g,''), customer_address: fullAddress,
         delivery_address: fullAddress, address: fullAddress,
         items: cleanLines.map(l=>({id:l.id,name:l.name,qty:l.qty,quantity:l.qty,price:l.price,mrp:l.mrp,is_custom:l.custom})),
         items_text: cleanLines.map(l=>l.name+' × '+l.qty).join(', '),
@@ -2650,7 +2650,7 @@ console.log("marchent.js v15 loaded");
     card.hidden=false;
     card.innerHTML='<strong>'+esc(c.name || 'Customer')+'</strong><span>'+esc(c.phone || 'No mobile')+'</span><span>'+esc(c.email || 'No email')+'</span><small>Account: '+esc(c.id)+'</small>';
     document.getElementById('coName').value=c.name||'';
-    document.getElementById('coPhone').value=String(c.phone||'').replace(/\\D/g,'').slice(-10);
+    document.getElementById('coPhone').value=String(c.phone||'').replace(/\D/g,'').slice(-10);
     document.getElementById('coAddress').value=c.address||'';
     document.getElementById('coCity').value=c.city||'';
     document.getElementById('coState').value=c.state||'';
