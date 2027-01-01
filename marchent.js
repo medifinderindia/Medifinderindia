@@ -1429,13 +1429,21 @@ console.log("marchent.js v15 loaded");
         return null;
       }
       const p = matches[0];
-      const contact = await DB.getRxContact(p.id).catch(() => null);
+      const { data: addressRows, error: addressError } = await sb.rpc('mf_get_customer_addresses_for_merchant', { p_user_id: p.id });
+      if (addressError) throw addressError;
+      const addresses = (Array.isArray(addressRows) ? addressRows : []).map(a => ({
+        id: a.id, tag: a.tag || 'Address', name: a.name || '', phone: a.phone || '',
+        address1: a.address1 || '', address2: a.address2 || '', landmark: a.landmark || '',
+        city: a.city || '', state: a.state || '', pincode: a.pincode || '', isDefault: !!a.is_default
+      }));
+      const saved = addresses.find(a => a.isDefault) || addresses[0] || null;
+      const savedAddress = saved ? [saved.address1, saved.address2, saved.landmark].filter(Boolean).join(', ') : '';
       return {
-        id: p.id, name: p.full_name || contact?.name || '',
-        email: p.email || '', phone: p.phone || contact?.phone || '',
-        address: contact?.address || p.address || '',
-        city: p.city || '', state: p.state || '', pincode: p.pincode || '',
-        saved: contact || null
+        id: p.id, name: p.full_name || saved?.name || '',
+        email: p.email || '', phone: p.phone || saved?.phone || '',
+        address: savedAddress || p.address || '',
+        city: saved?.city || p.city || '', state: saved?.state || p.state || '',
+        pincode: saved?.pincode || p.pincode || '', addresses
       };
     },
     createMerchantAssistedOrder: async (customer, lines, opts) => {
@@ -2614,6 +2622,7 @@ console.log("marchent.js v15 loaded");
         </section>
         <section class="card panel">
           <div class="custom-section-title"><span class="custom-step">2</span><div><h3>Delivery details</h3><p>Use the saved address or enter the address requested by the customer.</p></div></div>
+          <label class="field" id="coSavedAddressWrap" hidden><span>Saved customer address</span><select id="coSavedAddress"><option value="">Select saved address</option></select></label>
           <div class="custom-form-grid">
             <label class="field"><span>Customer name *</span><input id="coName" placeholder="Full name"></label>
             <label class="field"><span>Mobile number *</span><input id="coPhone" inputmode="numeric" maxlength="10" placeholder="10-digit number"></label>
@@ -2651,6 +2660,15 @@ console.log("marchent.js v15 loaded");
     card.innerHTML='<strong>'+esc(c.name || 'Customer')+'</strong><span>'+esc(c.phone || 'No mobile')+'</span><span>'+esc(c.email || 'No email')+'</span><small>Account: '+esc(c.id)+'</small>';
     document.getElementById('coName').value=c.name||'';
     document.getElementById('coPhone').value=String(c.phone||'').replace(/\D/g,'').slice(-10);
+    const addressWrap=document.getElementById('coSavedAddressWrap');
+    const addressSelect=document.getElementById('coSavedAddress');
+    if(addressWrap&&addressSelect){
+      const addresses=Array.isArray(c.addresses)?c.addresses:[];
+      addressWrap.hidden=!addresses.length;
+      addressSelect.innerHTML='<option value="">Select saved address</option>'+addresses.map((a,i)=>'<option value="'+i+'">'+esc((a.tag||'Address')+' · '+[a.address1,a.address2,a.city,a.pincode].filter(Boolean).join(', '))+'</option>').join('');
+      const selected=addresses.findIndex(a=>a.isDefault);
+      if(selected>=0)addressSelect.value=String(selected);
+    }
     document.getElementById('coAddress').value=c.address||'';
     document.getElementById('coCity').value=c.city||'';
     document.getElementById('coState').value=c.state||'';
@@ -2912,6 +2930,16 @@ console.log("marchent.js v15 loaded");
     document.getElementById('coFindPhone')?.addEventListener('click',()=>coFindCustomer('phone'));
     document.getElementById('coFindEmail')?.addEventListener('click',()=>coFindCustomer('email'));
     document.getElementById('coFindId')?.addEventListener('click',()=>coFindCustomer('id'));
+    document.getElementById('coSavedAddress')?.addEventListener('change',e=>{
+      const a=coDraft.customer?.addresses?.[Number(e.target.value)];
+      if(!a)return;
+      document.getElementById('coName').value=a.name||coDraft.customer.name||'';
+      document.getElementById('coPhone').value=String(a.phone||coDraft.customer.phone||'').replace(/\\D/g,'').slice(-10);
+      document.getElementById('coAddress').value=[a.address1,a.address2,a.landmark].filter(Boolean).join(', ');
+      document.getElementById('coCity').value=a.city||'';
+      document.getElementById('coState').value=a.state||'';
+      document.getElementById('coPin').value=a.pincode||'';
+    });
     document.getElementById('coProductSearch')?.addEventListener('input',e=>coSearchInventory(e.target.value));
     document.getElementById('coOrderType')?.addEventListener('change',e=>{document.getElementById('coRxUpload').hidden=e.target.value!=='rx';});
     document.getElementById('coProductResults')?.addEventListener('click',e=>{
