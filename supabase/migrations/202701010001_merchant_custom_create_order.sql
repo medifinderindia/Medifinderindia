@@ -100,3 +100,34 @@ begin
   return new;
 end;
 $function$;
+
+-- Prescription uploads are stored in the private customer-prescriptions bucket.
+-- The path is <customer-user-id>/<order-uuid>/<random-file> and access is scoped
+-- to the customer owner and the merchant that owns the parent order.
+drop policy if exists merchant_custom_order_prescriptions_insert on storage.objects;
+create policy merchant_custom_order_prescriptions_insert
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'customer-prescriptions'
+  and exists (
+    select 1 from public.orders o
+    join public.merchants m on m.id=o.merchant_id
+    where o.id::text = (storage.foldername(name))[2]
+      and o.user_id = (storage.foldername(name))[1]
+      and (m.auth_user_id=auth.uid() or lower(coalesce(m.email,''))=lower(coalesce(auth.email(),'')))
+  )
+);
+drop policy if exists merchant_custom_order_prescriptions_read on storage.objects;
+create policy merchant_custom_order_prescriptions_read
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'customer-prescriptions'
+  and exists (
+    select 1 from public.orders o
+    join public.merchants m on m.id=o.merchant_id
+    where o.prescription_url = name
+      and o.id::text = (storage.foldername(name))[2]
+      and o.user_id = (storage.foldername(name))[1]
+      and (m.auth_user_id=auth.uid() or lower(coalesce(m.email,''))=lower(coalesce(auth.email(),'')))
+  )
+);
