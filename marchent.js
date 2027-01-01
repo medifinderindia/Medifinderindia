@@ -1450,7 +1450,7 @@ console.log("marchent.js v15 loaded");
         id: l.id ? Number(l.id) : null, name: String(l.name || '').trim(),
         qty: Math.max(1, Math.floor(num(l.qty))), price: Math.round(num(l.price) * 100) / 100,
         mrp: Math.round(num(l.mrp || l.price) * 100) / 100,
-        custom: !l.id, batch: String(l.batch || '').trim(), expiry: String(l.expiry || '').trim(),
+        stock: num(l.stock), custom: !l.id, batch: String(l.batch || '').trim(), expiry: String(l.expiry || '').trim(),
         weight: num(l.weight), img: String(l.img || '')
       }));
       if (cleanLines.some(l => !l.name || l.qty < 1 || l.price <= 0)) throw appError('INVALID_ITEMS', 'Every item needs a name, quantity and valid price.');
@@ -1511,6 +1511,12 @@ console.log("marchent.js v15 loaded");
         await sb.from('orders').update({status:'cancelled',cancellation_reason:'Order item creation failed'}).eq('id',created.id).eq('merchant_id',mid);
         throw itemError;
       }
+      const { error: stockError } = await sb.rpc('mf_reserve_merchant_order_stock', { p_order_id: created.id });
+      if (stockError) {
+        await sb.from('orders').update({status:'cancelled',cancellation_reason:'Inventory reservation failed'}).eq('id',created.id).eq('merchant_id',mid);
+        throw stockError;
+      }
+      productsCache = null;
       await notifyCustomer({userId:customer.id,email:customer.email,phone:opts.phone}, {
         title:'New order created by pharmacy',
         message:'Your order ' + code + ' has been created by ' + (state.merchant?.shopName || 'your pharmacy') + '. Please review your order details.',
@@ -2910,7 +2916,7 @@ console.log("marchent.js v15 loaded");
     document.getElementById('coOrderType')?.addEventListener('change',e=>{document.getElementById('coRxUpload').hidden=e.target.value!=='rx';});
     document.getElementById('coProductResults')?.addEventListener('click',e=>{
       const b=e.target.closest('[data-co-product]');if(!b)return;const m=coDraft.results[Number(b.dataset.coProduct)];if(!m)return;
-      const old=coDraft.lines.find(x=>x.id===m.id);if(old)old.qty++;else coDraft.lines.push({id:m.id,name:m.name,price:m.price,mrp:m.mrp||m.price,qty:1,img:m.img,custom:false});
+      const old=coDraft.lines.find(x=>x.id===m.id);if(old){if(old.qty>=m.stock){showToast('No more stock available.','error');return;}old.qty++;}else coDraft.lines.push({id:m.id,name:m.name,price:m.price,mrp:m.mrp||m.price,qty:1,img:m.img,stock:m.stock,custom:false});
       coRenderItems();showToast('Product added');
     });
     document.getElementById('coAddCustom')?.addEventListener('click',()=>{
