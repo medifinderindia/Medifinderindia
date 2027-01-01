@@ -1265,6 +1265,7 @@ console.log("marchent.js v15 loaded");
       invalidateOrders();
     },
     acceptOrder: async (order) => {
+      if (order.rxRequired && !order.rxVerified) throw appError('RX_REVIEW_REQUIRED', 'Review and verify the prescription before accepting this order.');
       await DB.updateOrder(order.id, { status: 'accepted' });
       await notifyMerchant('Order Accepted', `Order ${order.code} accepted. Customer: ${order.customer}.`, 'order', order.id);
       await notifyCustomer(order, { title: 'Order accepted', message: `Your order ${order.code} has been accepted and is being prepared.`, orderCode: order.code });
@@ -2747,7 +2748,8 @@ console.log("marchent.js v15 loaded");
     const warehouseVerified = String(state.merchant?.warehouse?.status || '').toLowerCase() === 'verified';
 
     let actions = '';
-    if (order.status === 'pending') actions = `<button class="btn btn-primary" data-order-action="accept" data-order-id="${order.id}">Accept order</button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Reject order</button>`;
+    if (order.status === 'pending' && order.rxRequired && !order.rxVerified) actions = `<button class="btn btn-primary" data-order-action="verify-rx" data-order-id="${order.id}">Mark prescription reviewed</button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Reject order</button>`;
+    else if (order.status === 'pending') actions = `<button class="btn btn-primary" data-order-action="accept" data-order-id="${order.id}">Accept order</button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Reject order</button>`;
     else if (order.status === 'accepted') actions = `<button class="btn btn-primary" data-order-action="dispatch" data-order-id="${order.id}"${warehouseVerified ? '' : ' disabled title="Verify your warehouse before dispatch"'}>${icon('truck')}<span>${warehouseVerified ? 'Dispatch order' : 'Warehouse verification required'}</span></button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Cancel order</button>`;
     else if (order.status === 'shipped' && courier) actions = order.courierProvider ? `<p class="cell-muted" style="font-size:12.5px">${esc(order.courierName)} · AWB ${esc(order.courierTracking)} — status updates automatically when the courier delivers.</p>` : (!order.courierTracking && !order.courierShipmentId && !order.courierOrderId ? `<button class="btn btn-primary" data-order-action="reaccept" data-order-id="${order.id}">Accept again for dispatch</button><p class="cell-muted" style="font-size:12px;margin-top:8px">No AWB or shipment ID is saved. Re-accepting will allow a fresh courier booking.</p>` : `<button class="btn btn-primary" data-order-action="delivered" data-order-id="${order.id}">Mark delivered</button><button class="btn btn-outline" data-order-action="courier" data-order-id="${order.id}">Edit tracking</button>`);
 
@@ -2937,7 +2939,8 @@ console.log("marchent.js v15 loaded");
       const act = b.dataset.orderAction;
       const done = () => render();
       try {
-        if (act === 'accept') { BtnState.start(b, 'Accepting…'); await DB.acceptOrder(order); await BtnState.ok(b, 'Order Accepted', 500); showToast('Order accepted'); done(); }
+        if (act === 'verify-rx') { if (!order.prescriptionUrl) throw appError('RX_MISSING','Prescription file is missing.'); const ok = await confirmDialog('Confirm prescription review', 'Confirm that you have opened and checked the uploaded prescription. Only verify it after pharmacist review.'); if (ok) { BtnState.start(b, 'Saving review…'); await DB.updateOrder(order.id, { prescription_verified: true, rx_verified: true }); await notifyCustomer(order, { title: 'Prescription reviewed', message: 'The pharmacy has reviewed the prescription for order ' + order.code + '.', orderCode: order.code, type: 'order' }); BtnState.ok(b, 'Prescription reviewed', 500); showToast('Prescription marked as reviewed'); done(); } }
+        else if (act === 'accept') { BtnState.start(b, 'Accepting…'); await DB.acceptOrder(order); await BtnState.ok(b, 'Order Accepted', 500); showToast('Order accepted'); done(); }
         else if (act === 'reaccept') { const ok = await confirmDialog('Accept this order again?', 'This will only reset the order to Accepted if no courier provider, AWB, order ID, or shipment ID exists. It will not create a courier shipment yet.'); if (ok) { BtnState.start(b, 'Re-opening…'); await DB.reopenCourierOrder(order); await BtnState.ok(b, 'Accepted Again', 500); showToast('Order returned to Accepted — ready for courier dispatch'); done(); } }
         else if (act === 'delivered') { const ok = await confirmDialog('Mark as delivered?', 'The customer will be notified.'); if (ok) { BtnState.start(b, 'Updating…'); await DB.markDelivered(order); await BtnState.ok(b, 'Delivered', 500); showToast('Order delivered'); done(); } }
         else if (act === 'dispatch') {
