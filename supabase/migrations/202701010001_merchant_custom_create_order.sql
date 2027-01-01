@@ -131,3 +131,49 @@ using (
       and (m.auth_user_id=auth.uid() or lower(coalesce(m.email,''))=lower(coalesce(auth.email(),'')))
   )
 );
+
+-- Reserve all inventory-backed lines atomically. If any item lacks stock, the
+-- function raises and the whole reservation transaction is rolled back.
+create or replace function public.mf_reserve_merchant_order_stock(p_order_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_order record;
+  v_item record;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode='28000';
+  end if;
+  select o.id,o.order_id,o.merchant_id into v_order
+  from public.orders o
+  join public.merchants m on m.id=o.merchant_id
+  where o.id=p_order_id
+    and (m.auth_user_id=auth.uid() or lower(coalesce(m.email,''))=lower(coalesce(auth.email(),'')))
+  for update of o;
+  if not found then
+    raise exception 'Order does not belong to this merchant.' using errcode='42501';
+  end if;
+  for v_item in
+    select oi.medicine_id, sum(oi.quantity)::integer as qty
+    from public.order_items oi
+    where oi.order_id=v_order.order_id
+      and oi.merchant_id=v_order.merchant_id
+      and oi.medicine_id is not null
+    group by oi.medicine_id
+  loop
+    update public.medicines
+       set stock_qty=stock_qty-v_item.qty
+     where id=v_item.medicine_id
+       and merchant_id=v_order.merchant_id
+       and lower(coalesce(status,'')) in ('approved','active')
+       and coalesce(stock_qty,0)>=v_item.qty;
+    if not found then
+      raise exception 'Insufficient stock for one or more products. Refresh inventory and retry.' using errcode='P0001';
+    end if;
+  end loop;
+end;
+$function$;
+grant execute on function public.mf_reserve_merchant_order_stock(uuid) to authenticated;
