@@ -1575,7 +1575,7 @@ function mfMatchSel(productType, category, sel) {
     const g = MF_CATALOG.find(c => c.type === sel.type);
     return !g || !g.cats.some(k => !/^other/i.test(k) && haystack.includes(' ' + mfCatNorm(k) + ' '));
   }
-  return haystack.includes(' ' + needle + ' ');
+  return haystack.includes(' ' + needle + ' ') || haystack.includes(' ' + needle + 's ');
 }
 function mfSelTitle(sel) {
   if (!sel) return 'Available Products';
