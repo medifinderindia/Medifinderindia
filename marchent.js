@@ -376,6 +376,26 @@ console.log("marchent.js v15 loaded");
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
+  function playOrderTone() {
+    // A short, distinct order-only chime. Browsers may require prior user interaction to enable audio.
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const now = ctx.currentTime;
+      [880, 1175].forEach((freq, i) => {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, now + i * 0.13);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.13 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.13 + 0.19);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now + i * 0.13); osc.stop(now + i * 0.13 + 0.2);
+      });
+      setTimeout(() => ctx.close().catch(() => {}), 700);
+    } catch (e) { console.debug('Order tone unavailable', e); }
+  }
+
   function showToast(msg, type) {
     const t = document.getElementById('toast');
     t.textContent = msg;
@@ -2314,7 +2334,7 @@ console.log("marchent.js v15 loaded");
     try {
       rtChannel = sb.channel('merchant-live-' + mid)
         .on('postgres_changes', cfg('orders', `merchant_id=eq.${mid}`), (p) => {
-          if (p.eventType === 'INSERT') showToast('New order received');
+          if (p.eventType === 'INSERT') { showToast('New order received'); playOrderTone(); }
           rtRefresh();
         })
         .on('postgres_changes', cfg('prescription_orders', null, 'INSERT'), () => { showToast('New prescription request'); rtRefresh(); })
