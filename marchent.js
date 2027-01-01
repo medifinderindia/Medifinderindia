@@ -2321,6 +2321,18 @@ console.log("marchent.js v15 loaded");
         .on('postgres_changes', cfg('prescription_orders', null, 'UPDATE'), () => rtRefresh())
         .on('postgres_changes', cfg('returns', `merchant_id=eq.${mid}`), (p) => { if (p.eventType === 'INSERT') showToast('New return request'); rtRefresh(); })
         .on('postgres_changes', cfg('merchant_notifications', `merchant_id=eq.${mid}`, 'INSERT'), () => rtRefresh())
+        .on('postgres_changes', cfg('medicines', `merchant_id=eq.${mid}`), (p) => {
+          const before = String((p.old || {}).status || '').toLowerCase();
+          const after = String((p.new || {}).status || '').toLowerCase();
+          if (p.eventType === 'UPDATE' && before !== after) {
+            if (['approved','active'].includes(after)) showToast('Product approved and updated in your inventory', 'success');
+            else if (['rejected','restricted'].includes(after)) showToast('A product review status has changed. Check Inventory.', 'error');
+            else if (after === 'pending') showToast('Product submitted for admin approval');
+          }
+          productsCache = null;
+          if (parseHash()[0] === 'inventory') refreshInventoryOnly();
+          else rtRefresh();
+        })
         .subscribe();
     } catch (e) { console.warn('realtime unavailable', e); }
   }
@@ -5640,6 +5652,15 @@ console.log("marchent.js v15 loaded");
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
           if (form.confirm.value.trim() !== 'DELETE') return;
+          const checks = [
+            ['First confirmation', 'You understand that deleting this merchant account is permanent. Continue?'],
+            ['Second confirmation', 'Your shop profile and access will be removed. Have you saved anything you need?'],
+            ['Final confirmation', 'Final check: confirm that you want to proceed with account deletion.']
+          ];
+          for (const [title, message] of checks) {
+            const accepted = await confirmDialog(title, message);
+            if (!accepted) { showToast('Account deletion cancelled'); return; }
+          }
           btn.disabled = true; btn.textContent = 'Deleting…';
           try {
             await DB.deleteAccount();
