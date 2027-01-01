@@ -1494,7 +1494,7 @@ console.log("marchent.js v15 loaded");
         const path = customer.id + '/' + created.id + '/' + (crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2))) + '.' + ext;
         const { error: uploadError } = await sb.storage.from('customer-prescriptions').upload(path, rxFile, { upsert: false, contentType: rxFile.type });
         if (uploadError) { await sb.from('orders').update({status:'cancelled',cancellation_reason:'Prescription upload failed'}).eq('id',created.id).eq('merchant_id',mid); throw uploadError; }
-        const { error: linkError } = await sb.from('orders').update({prescription_url:path}).eq('id',created.id).eq('merchant_id',mid);
+        const { error: linkError } = await sb.from('orders').update({prescription_url:path,rx_prescription_url:path}).eq('id',created.id).eq('merchant_id',mid);
         if (linkError) { await sb.from('orders').update({status:'cancelled',cancellation_reason:'Prescription could not be linked'}).eq('id',created.id).eq('merchant_id',mid); throw linkError; }
       }
       const itemRows = cleanLines.map(l=>({
