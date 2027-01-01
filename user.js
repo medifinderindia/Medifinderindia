@@ -1188,7 +1188,7 @@ async function renderShopInfoCard(m, merchantId) {
     card.style.cssText = 'background:#fff;border-radius:16px;padding:16px;margin:0 0 12px;box-shadow:0 4px 18px rgba(47,53,66,0.08);';
     card.innerHTML = `
         <div style="width:100%;height:120px;border-radius:12px;overflow:hidden;background:#f8f9fa;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">
-            ${shopImg ? `<img src="${shopImg}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML='<i class=\\'fa-solid fa-shop\\' style=\\'font-size:2.4rem;color:#ccd3da;\\'></i>'">` : `<i class="fa-solid fa-shop" style="font-size:2.4rem;color:#ccd3da;"></i>`}
+            ${shopImg ? `<img src="${mfEsc(shopImg)}" alt="${mfEsc(m.shop_name || m.merchant_name || 'Shop')}" loading="lazy" style="width:100%;height:100%;object-fit:contain;background:#fff;" onerror="this.onerror=null;this.style.display='none';this.parentElement.classList.add('mf-shop-photo-missing');this.parentElement.innerHTML='<i class=\\'fa-solid fa-shop\\'></i><span>Shop photo unavailable</span>'">` : `<i class="fa-solid fa-shop" style="font-size:2.4rem;color:#ccd3da;"></i>`}
         </div>
         <h3 style="margin:0;font-size:1.05rem;color:#2f3542;">${mfEsc(m.shop_name || m.merchant_name || 'Pharmacy')}</h3>
         <p style="margin:2px 0 10px;font-size:0.8rem;color:#747d8c;">by ${ownerName}</p>
@@ -4054,14 +4054,19 @@ function renderShopDetail(m, totalOrders) {
 
     const bannerImg = document.getElementById('sd-banner-img');
     const logoImg = document.getElementById('sd-logo-img');
-    const logoSrc = m.shop_image_url || m.merchant_avatar || m.avatar_url || '';
+    const logoSrc = m.shop_image_url || m.shop_image || m.logo_url || m.profile_image || m.merchant_avatar || m.avatar_url || '';
+    const bannerWrap = bannerImg?.closest('.sd-banner-wrap');
+    const logoWrap = logoImg?.closest('.sd-logo-wrap');
     if (bannerImg) {
-        bannerImg.src = m.shop_banner_url || '';
-        bannerImg.style.display = m.shop_banner_url ? 'block' : 'none';
+        const bannerSrc = m.shop_banner_url || '';
+        bannerImg.onerror = () => { bannerImg.onerror = null; bannerImg.style.display = 'none'; bannerWrap?.classList.add('sd-no-banner'); };
+        if (bannerSrc) { bannerImg.src = bannerSrc; bannerImg.style.display = 'block'; bannerWrap?.classList.remove('sd-no-banner'); }
+        else { bannerImg.removeAttribute('src'); bannerImg.style.display = 'none'; bannerWrap?.classList.add('sd-no-banner'); }
     }
     if (logoImg) {
-        if (logoSrc) { logoImg.src = logoSrc; logoImg.style.display = 'block'; }
-        else { logoImg.style.display = 'none'; }
+        logoImg.onerror = () => { logoImg.onerror = null; logoImg.style.display = 'none'; logoWrap?.classList.add('sd-no-logo'); };
+        if (logoSrc) { logoImg.src = logoSrc; logoImg.style.display = 'block'; logoWrap?.classList.remove('sd-no-logo'); }
+        else { logoImg.removeAttribute('src'); logoImg.style.display = 'none'; logoWrap?.classList.add('sd-no-logo'); }
     }
 
     const statusBadge = document.getElementById('sd-status-badge');
