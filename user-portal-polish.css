@@ -271,3 +271,19 @@
 .mf-account-page-title,.rxpage-header h2{font-size:1.2rem!important;font-weight:800!important;letter-spacing:-.02em!important;}
 #page-my-refunds .mf-account-page-body,#page-refill-medicines .mf-account-page-body{font-size:.88rem;line-height:1.5;}
 @media(max-width:420px){.mf-wishlist-image-frame{height:108px}.mf-wishlist-grid{gap:9px}#page-profile .profile-menu-list{padding-left:10px!important;padding-right:10px!important}}
+
+
+/* Shop media: never leave a tall empty banner or a blank white logo tile. */
+.sd-banner-wrap.sd-no-banner{height:118px!important;min-height:118px!important;background:linear-gradient(135deg,#fff1f2 0%,#f8fafc 52%,#eef2f7 100%)!important;border-radius:0 0 22px 22px!important;position:relative;overflow:hidden;}
+.sd-banner-wrap.sd-no-banner:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 18% 35%,rgba(225,6,0,.07),transparent 42%);pointer-events:none;}
+.sd-banner-wrap.sd-no-banner #sd-banner-img{display:none!important;}
+.sd-logo-wrap.sd-no-logo{background:#fff!important;border:1px solid #edf0f4!important;box-shadow:0 8px 24px rgba(31,41,55,.10)!important;display:flex!important;align-items:center!important;justify-content:center!important;}
+.sd-logo-wrap.sd-no-logo:after{content:"";width:44px;height:44px;border-radius:14px;background:#fff1f2;display:block;}
+.sd-logo-wrap.sd-no-logo:before{content:"";position:absolute;z-index:1;width:26px;height:26px;background:#e10600;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M3 21V7l9-5 9 5v14h-6v-7H9v7z'/%3E%3C/svg%3E") center/contain no-repeat;}
+.mf-shop-photo-missing{flex-direction:column!important;gap:7px;color:#94a3b8;font-size:.75rem;font-weight:650;}
+.mf-shop-photo-missing i{font-size:2rem;color:#cbd5e1;}
+#sd-banner-img{max-width:100%;}
+
+/* Product grid image loading: preserve the full pack image and avoid broken-image icons. */
+#main-products-grid .product-card .img-container{display:flex;align-items:center;justify-content:center;background:#fff;overflow:hidden;}
+#main-products-grid .product-card .img-container img{width:100%;height:100%;object-fit:contain!important;object-position:center!important;padding:7px;box-sizing:border-box;}
