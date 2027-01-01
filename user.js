@@ -10119,7 +10119,16 @@ async function renderPrescriptionPage() {
             supabase.from('prescription_orders').select('id, prescription_url, created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(100),
             supabase.from('user_prescriptions').select('file_name,file_url,source,order_id,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(200)
         ]);
-        (ordersRes.data || []).forEach(o => push(o.rx_prescription_url, 'Prescription - Order ' + (o.order_id || ''), o.created_at ? new Date(o.created_at).getTime() : 0, '', 'order'));
+        const resolveOrderPrescription = async (value) => {
+            const path = String(value || '');
+            if (!path || /^https?:\/\//i.test(path) || !path.includes('/')) return path;
+            const { data, error } = await supabase.storage.from('customer-prescriptions').createSignedUrl(path, 3600);
+            return !error && data?.signedUrl ? data.signedUrl : path;
+        };
+        for (const o of (ordersRes.data || [])) {
+            const url = await resolveOrderPrescription(o.rx_prescription_url);
+            push(url, 'Prescription - Order ' + (o.order_id || ''), o.created_at ? new Date(o.created_at).getTime() : 0, '', 'order');
+        }
         (rxRes.data || []).forEach(r => push(r.prescription_url, 'Prescription request', r.created_at ? new Date(r.created_at).getTime() : 0, '', 'server'));
         (savedRes.data || []).forEach(p => push(p.file_url, p.file_name, p.created_at ? new Date(p.created_at).getTime() : 0, '', p.source || 'upload'));
         draw();
