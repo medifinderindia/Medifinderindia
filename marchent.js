@@ -1478,7 +1478,7 @@ console.log("marchent.js v15 loaded");
       const { data: allocatedOrderId, error: idError } = await sb.rpc('mf_allocate_merchant_order_id');
       if (idError) throw idError;
       const legacyId = String(allocatedOrderId || '');
-      if (!/^\\d{12}$/.test(legacyId)) throw appError('ORDER_ID', 'Could not allocate a valid 12-digit order ID. Please retry.');
+      if (!/^\d{12}$/.test(legacyId)) throw appError('ORDER_ID', 'Could not allocate a valid 12-digit order ID. Please retry.');
       const orderRow = {
         order_id: legacyId, user_id: customer.id, customer_id: customer.id,
         user_email: customer.email || '', customer_email: customer.email || '',
