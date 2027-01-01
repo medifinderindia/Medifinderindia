@@ -3221,10 +3221,11 @@ console.log("marchent.js v15 loaded");
       if (f.status === 'pending' && isApproved(p)) return false;
       return true;
     });
-    if (f.q) list = list.filter(p => p.name.toLowerCase().includes(f.q.toLowerCase()) || p.generic.toLowerCase().includes(f.q.toLowerCase()));
+    if (f.q) { const q = String(f.q).trim().toLocaleLowerCase(); list = list.filter(p => [p.name,p.generic,p.brand,p.category].some(v => String(v || '').toLocaleLowerCase().includes(q))); }
 
     const rows = list.map(p => `
       <tr>
+        <td><input type="checkbox" class="inv-product-select" value="${esc(p.id)}" aria-label="Select ${esc(p.name)}"></td>
         <td class="cell-strong"><div class="prod-cell">${productThumb(p, 'prod-thumb')}<div>${esc(p.name)}<div class="cell-muted" style="font-size:12px">${esc(p.generic || p.brand || '')}</div>${p.adminVisibilityReason ? `<div class="rejection-note" style="margin-top:6px;font-size:12px"><b>Admin note:</b> ${esc(p.adminVisibilityReason)}</div>` : ''}</div></div></td>
         <td class="cell-muted">${esc(p.category)}</td>
         <td class="cell-mono">♥ ${likesOf(p)}</td>
@@ -3252,12 +3253,13 @@ console.log("marchent.js v15 loaded");
     </div>
     <div class="toolbar">
       <div class="search-box">${icon('search')}<input type="text" id="invSearch" placeholder="Search medicine or generic name" value="${esc(f.q)}"></div>
+      <button class="btn btn-danger btn-sm" id="invBulkDelete" type="button" disabled>${icon('trash')}<span>Delete selected (0)</span></button>
     </div>
     <div class="chip-row" style="margin-bottom:16px">
       ${[['all', 'All'], ['low', 'Low stock'], ['out', 'Out of stock'], ['active', 'Active'], ['inactive', 'Paused'], ['pending', 'Drafts & pending']].map(([k, l]) => `<button class="filter-chip${f.status === k ? ' active' : ''}" data-inv-filter="${k}">${l}</button>`).join('')}
     </div>
     <div class="card">
-      <div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Category</th><th>Likes</th><th>Price</th><th>Stock</th><th>RX</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th><input type="checkbox" id="invSelectAll" aria-label="Select all products"></th><th>Product</th><th>Category</th><th>Likes</th><th>Price</th><th>Stock</th><th>RX</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="item-cards" style="padding:10px">${cards}</div>
       ${list.length ? '' : emptyBlock('inventory', 'No products found', 'Try a different search or filter, or add a new product.')}
     </div>`;
@@ -3300,6 +3302,20 @@ console.log("marchent.js v15 loaded");
       } else empty?.remove();
     });
     document.querySelectorAll('[data-inv-filter]').forEach(b => b.addEventListener('click', () => { state.filters.inventory.status = b.dataset.invFilter; refreshInventoryOnly(); }));
+    const bulkBtn = document.getElementById('invBulkDelete');
+    const selectedIds = () => [...document.querySelectorAll('.inv-product-select:checked')].map(x => x.value);
+    const syncBulk = () => { const ids = selectedIds(); if (bulkBtn) { bulkBtn.disabled = !ids.length; const label = bulkBtn.querySelector('span'); if (label) label.textContent = 'Delete selected (' + ids.length + ')'; } };
+    document.getElementById('invSelectAll')?.addEventListener('change', (e) => { document.querySelectorAll('.inv-product-select').forEach(x => { if (!x.closest('tr')?.hidden) x.checked = e.target.checked; }); syncBulk(); });
+    document.querySelectorAll('.inv-product-select').forEach(x => x.addEventListener('change', syncBulk));
+    bulkBtn?.addEventListener('click', async () => {
+      const ids = selectedIds(); if (!ids.length) return;
+      const ok = await confirmDialog('Delete ' + ids.length + ' selected products?', 'This cannot be undone. Only selected products will be removed.');
+      if (!ok) return;
+      bulkBtn.disabled = true; let deleted = 0, failed = 0;
+      for (const id of ids) { try { await DB.deleteProduct(id); deleted++; } catch (err) { console.error('Bulk delete failed', id, err); failed++; } }
+      showToast(deleted + ' product(s) deleted' + (failed ? '; ' + failed + ' failed' : ''), failed ? 'error' : 'success');
+      await refreshInventoryOnly();
+    });
     document.getElementById('addProductBtn')?.addEventListener('click', () => navigate('add-product'));
     document.getElementById('smartImportBtn')?.addEventListener('click', () => {
       if (window.MFSmartProductImport) window.MFSmartProductImport.open('scan');
