@@ -1122,3 +1122,62 @@ html[data-theme="dark"] .alert-card-warn{
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Merchant-assisted custom order */
+.custom-order-layout{display:grid;gap:16px;max-width:1120px;margin:0 auto 28px}
+.custom-order-layout>.card{padding:20px}
+.custom-section-title{display:flex;align-items:flex-start;gap:12px;margin-bottom:18px}
+.custom-section-title h3,.custom-submit-panel h3{font-size:16px;margin:0 0 4px;color:var(--ink-900)}
+.custom-section-title p{font-size:12.5px;color:var(--ink-500);margin:0}
+.custom-step{width:30px;height:30px;flex:0 0 30px;border-radius:10px;background:rgba(225,6,0,.09);color:var(--red-500);display:grid;place-items:center;font-weight:800}
+.custom-lookup-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin:10px 0}
+.custom-lookup-row .field,.custom-form-grid .field{min-width:0}
+.custom-feedback{margin-top:12px;padding:11px 13px;border-radius:10px;background:var(--surface-2,var(--ink-50));font-size:12.5px;color:var(--ink-600)}
+.custom-customer-card{margin-top:10px;border:1px solid var(--green-200,#a7d9bd);background:var(--green-50,#f1fbf5);border-radius:12px;padding:13px;display:grid;gap:4px;color:#17643b;font-size:13px;overflow-wrap:anywhere}
+.custom-customer-card[hidden]{display:none}
+.custom-customer-card small{font-size:11px;opacity:.8}
+.custom-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.custom-form-grid .full{grid-column:1/-1}
+.custom-rx-upload{margin:14px 0;padding:13px;border:1px dashed var(--red-300,#e7a3a0);border-radius:12px;background:rgba(225,6,0,.035)}
+.custom-rx-upload[hidden]{display:none}
+.custom-product-search{margin-top:18px;position:relative}
+.custom-search-results{display:grid;gap:7px;margin-top:8px}
+.custom-result{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;text-align:left;padding:11px 12px;border:1px solid var(--ink-100);border-radius:10px;background:var(--white);color:var(--ink-900);cursor:pointer}
+.custom-result:hover{border-color:var(--red-300,#e7a3a0);background:rgba(225,6,0,.025)}
+.custom-result span{min-width:0;display:grid;gap:3px}
+.custom-result small{font-size:11px;color:var(--ink-500)}
+.custom-result b{white-space:nowrap}
+.custom-add-custom{margin-top:18px;padding:15px;border:1px solid var(--ink-100);border-radius:12px;background:var(--surface-1,var(--white))}
+.custom-add-custom h4,.custom-items-heading h4{font-size:14px;margin:0 0 4px;color:var(--ink-900)}
+.custom-add-custom p{font-size:12px;color:var(--ink-500);margin:0 0 12px}
+.custom-items-wrap{margin-top:20px}
+.custom-items-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.custom-items-heading span{font-size:12px;color:var(--ink-500)}
+.custom-items{display:grid;gap:8px}
+.custom-item-row{display:grid;grid-template-columns:minmax(0,1fr) 74px auto auto;align-items:center;gap:10px;padding:11px;border:1px solid var(--ink-100);border-radius:10px}
+.custom-item-main{display:grid;gap:3px;min-width:0}
+.custom-item-main strong{font-size:13px;overflow-wrap:anywhere}
+.custom-item-main small{font-size:11px;color:var(--ink-500)}
+.custom-item-row label{display:grid;gap:3px;font-size:10px;color:var(--ink-500)}
+.custom-item-row input{width:100%;height:34px;border:1px solid var(--ink-200);border-radius:8px;padding:0 7px;background:var(--white);color:var(--ink-900)}
+.custom-submit-panel{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.custom-total{display:grid;gap:3px;margin-left:auto}
+.custom-total span{font-size:11px;color:var(--ink-500)}
+.custom-total strong{font-size:20px;color:var(--ink-900)}
+.custom-disclaimer{width:100%;margin:0;color:var(--ink-500);font-size:11.5px}
+@media(max-width:640px){
+ .custom-order-layout>.card{padding:15px}
+ .custom-lookup-row{grid-template-columns:1fr}
+ .custom-lookup-row>.btn{width:100%}
+ .custom-form-grid{grid-template-columns:1fr}
+ .custom-form-grid .full{grid-column:auto}
+ .custom-result{grid-template-columns:minmax(0,1fr) auto}
+ .custom-result>small:last-child{grid-column:1/-1}
+ .custom-item-row{grid-template-columns:minmax(0,1fr) 62px;gap:8px}
+ .custom-item-row>strong{justify-self:start}
+ .custom-item-row>.btn{justify-self:end}
+ .custom-submit-panel{align-items:stretch}
+ .custom-total{margin-left:0}
+ .custom-submit-panel>.btn{width:100%}
+}
