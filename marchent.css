@@ -1213,3 +1213,49 @@ html[data-theme="dark"] .alert-card-warn{
   .toolbar #invBulkDelete{width:100%;justify-content:center}
   .inv-card-select{margin-bottom:10px}
 }
+
+
+/* Readability fix: keep words intact instead of stacking letters vertically. */
+.page-outlet :where(p,span,a,label,button,h1,h2,h3,h4,li,.cell-strong,.cell-muted,.page-sub,.item-card-title,.item-card-sub){
+  word-break:normal;
+  overflow-wrap:break-word;
+  hyphens:none;
+}
+.page-outlet .data-table{
+  width:100%;
+  min-width:980px;
+  table-layout:auto;
+}
+.page-outlet .table-wrap{
+  width:100%;
+  max-width:100%;
+  overflow-x:auto;
+  overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;
+}
+.page-outlet .data-table th,
+.page-outlet .data-table td{
+  word-break:normal;
+  overflow-wrap:normal;
+  white-space:nowrap;
+  vertical-align:middle;
+  line-height:1.4;
+}
+.page-outlet .data-table th:nth-child(2),
+.page-outlet .data-table td:nth-child(2){
+  min-width:260px;
+  white-space:normal;
+}
+.page-outlet .data-table th:nth-child(3),
+.page-outlet .data-table td:nth-child(3){min-width:105px;}
+.page-outlet .data-table th:nth-child(5),
+.page-outlet .data-table td:nth-child(5){min-width:105px;text-align:right;}
+.page-outlet .data-table th:nth-child(8),
+.page-outlet .data-table td:nth-child(8){min-width:145px;}
+.page-outlet .data-table th:last-child,
+.page-outlet .data-table td:last-child{min-width:125px;}
+.page-outlet .prod-cell{display:flex;align-items:center;gap:10px;min-width:230px;white-space:normal;}
+.page-outlet .prod-cell>div{min-width:0;line-height:1.45;overflow-wrap:break-word;}
+.page-outlet .prod-cell .cell-muted{white-space:normal;overflow-wrap:break-word;}
+.page-outlet .data-table thead th{letter-spacing:.02em;line-height:1.35;}
+.page-outlet .pill{white-space:nowrap;word-break:normal;}
