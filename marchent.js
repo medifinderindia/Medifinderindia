@@ -3399,6 +3399,44 @@ console.log("marchent.js v15 loaded");
       catch (err) { console.error(err); showToast('Could not delete this product', 'error'); }
       refreshInventoryOnly();
     }));
+    // Persistent horizontal control: stays at the viewport bottom while inventory rows scroll.
+    const wrap = document.querySelector('#pageOutlet .table-wrap');
+    if (wrap) {
+      let dock = document.getElementById('invHorizontalScrollDock');
+      if (!dock) {
+        dock = document.createElement('div');
+        dock.id = 'invHorizontalScrollDock';
+        dock.className = 'inv-horizontal-dock';
+        dock.innerHTML = '<div class="inv-horizontal-dock-track"></div>';
+        document.body.appendChild(dock);
+      }
+      const track = dock.firstElementChild;
+      const table = wrap.querySelector('table');
+      const syncSize = () => {
+        const active = /inventory/.test(location.hash);
+        dock.hidden = !active || !table || table.scrollWidth <= wrap.clientWidth + 2;
+        if (dock.hidden) return;
+        const rect = wrap.getBoundingClientRect();
+        const left = Math.max(8, rect.left);
+        dock.style.left = left + 'px';
+        dock.style.width = Math.max(180, Math.min(rect.width, window.innerWidth-left-8)) + 'px';
+        track.style.width = table.scrollWidth + 'px';
+        dock.scrollLeft = wrap.scrollLeft;
+      };
+      if (!dock.dataset.bound) {
+        dock.dataset.bound = '1';
+        dock.addEventListener('scroll', () => {
+          const current = document.querySelector('#pageOutlet .table-wrap');
+          if (current && current.scrollLeft !== dock.scrollLeft) current.scrollLeft = dock.scrollLeft;
+        }, {passive:true});
+        window.addEventListener('resize', syncSize);
+        window.addEventListener('scroll', syncSize, {passive:true});
+        wrap.addEventListener('scroll', () => {
+          if (dock.scrollLeft !== wrap.scrollLeft) dock.scrollLeft = wrap.scrollLeft;
+        }, {passive:true});
+      }
+      syncSize();
+    }
   };
   async function refreshInventoryOnly() {
     const outlet = document.getElementById('pageOutlet');
