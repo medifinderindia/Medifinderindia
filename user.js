@@ -1330,7 +1330,7 @@ function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFi
                     const disabledBtn = isOutOfStock ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : '';
                     
                     return `
-                    <div class="product-card" data-id="${prod.id}" data-sponsored="${__mfFeaturedProductIds.has(String(prod.id)) ? 'true' : 'false'}" data-sponsored-rank="${__mfFeaturedProductRank.get(String(prod.id)) ?? ''}" data-category="${categoryKey}" data-name="${mfEsc(productName)}" data-price="${sellingPrice}" data-mrp-orig="${prod.mrp || ''}" data-img="${mfEsc(img)}" data-img2="${mfEsc(prod.image_url_2 || '')}" data-img3="${mfEsc(prod.image_url_3 || '')}" data-img4="${mfEsc(prod.image_url_4 || '')}" data-expiry="${mfEsc(prod.expiry_date || prod.expiry || '')}" data-rating="${rating}" data-manufacturer="${manufacturer}" data-desc="${mfEsc(prod.description || '')}" data-is-rx="${isRx}" data-prescription-req="${prod.prescription_req || (isRx ? 'Yes' : 'No')}" data-merchant-id="${prod.merchant_id || ''}" data-mrp="${mrp}" data-stock="${stock}" data-likes="${prod.likes_count || 0}" data-composition="${(prod.composition || '').replace(/"/g,'&quot;')}" data-dosage-form="${prod.dosage_form || ''}" data-strength="${prod.strength || ''}" data-category-raw="${categoryLabel}" data-product-type="${prod.product_type || 'Medicine'}" data-weight-kg="${prod.weight_kg || ''}">
+                    <div class="product-card" data-id="${prod.id}" data-sponsored="${__mfFeaturedProductIds.has(String(prod.id)) ? 'true' : 'false'}" data-sponsored-rank="${__mfFeaturedProductRank.get(String(prod.id)) ?? ''}" data-category="${categoryKey}" data-name="${mfEsc(productName)}" data-price="${sellingPrice}" data-mrp-orig="${prod.mrp || ''}" data-img="${mfEsc(img)}" data-img2="${mfEsc(prod.image_url_2 || '')}" data-img3="${mfEsc(prod.image_url_3 || '')}" data-img4="${mfEsc(prod.image_url_4 || '')}" data-expiry="${mfEsc(prod.expiry_date || prod.expiry || '')}" data-rating="${rating}" data-manufacturer="${mfEsc(manufacturer)}" data-brand="${mfEsc(prod.brand_name || '')}" data-generic="${mfEsc(prod.generic_name || '')}" data-desc="${mfEsc(prod.description || '')}" data-is-rx="${isRx}" data-prescription-req="${prod.prescription_req || (isRx ? 'Yes' : 'No')}" data-merchant-id="${prod.merchant_id || ''}" data-mrp="${mrp}" data-stock="${stock}" data-likes="${prod.likes_count || 0}" data-composition="${(prod.composition || '').replace(/"/g,'&quot;')}" data-dosage-form="${prod.dosage_form || ''}" data-strength="${prod.strength || ''}" data-category-raw="${categoryLabel}" data-product-type="${prod.product_type || 'Medicine'}" data-weight-kg="${prod.weight_kg || ''}">
                         <!-- ✅ FIX: the opening <div class="product-card" ...> tag above was
                              never actually closed with a ">" before this point — every
                              attribute list ran straight into the badge/image markup that
@@ -1340,7 +1340,7 @@ function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFi
                              fixes the product image and name positions on the Home page. -->
                         ${overlayBadges}
                         <div class="img-container">
-                            <img src="${mfEsc(img)}" alt="${mfEsc(productName)}" loading="lazy" decoding="async">
+                            <img src="${mfEsc(img)}" alt="${mfEsc(productName)}" loading="lazy" decoding="async" style="object-fit:contain;object-position:center;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400';">
                         </div>
                         ${expressBadge ? `<div class="badge-express-row" style="display:flex; justify-content:flex-end; padding:4px 6px 0;">${expressBadge}</div>` : ''}
                         <div class="prod-info">
@@ -1395,7 +1395,7 @@ async function loadHomeProductGrid(isInstrumentMode, merchantFilterId) {
     if (!productsGrid) return allProductNames;
     if (supabase) {
         try {
-            const _mfGridKey = 'mf_hg1:' + (merchantFilterId || '') + ':' + (isInstrumentMode ? 'i' : 'm');
+            const _mfGridKey = 'mf_hg2:' + (merchantFilterId || '') + ':' + (isInstrumentMode ? 'i' : 'm');
             try {
                 const _c = JSON.parse(localStorage.getItem(_mfGridKey) || 'null');
                 if (_c && Array.isArray(_c.p) && _c.p.length && Date.now() - _c.t < 24 * 3600 * 1000) {
@@ -1407,10 +1407,29 @@ async function loadHomeProductGrid(isInstrumentMode, merchantFilterId) {
                     productsGrid.dataset.mfSig = ''; // first visit: the existing skeleton cards stay until real data arrives
                 }
             } catch (e) {}
-            let medQuery = supabase.from('medicines').select('*').eq('status', 'Approved').order('id', { ascending: false }).limit(merchantFilterId ? 300 : 120); // PERF: never pull the whole catalogue in one request
-            if (merchantFilterId) medQuery = medQuery.eq('merchant_id', merchantFilterId);
-            if (isInstrumentMode) medQuery = medQuery.eq('product_type', 'Instrument');
-            const { data: dbProducts, error: dbError } = await medQuery;
+            // Load the complete approved catalogue in safe PostgREST pages.
+            // The previous 120-row home cap silently hid older medicines (for
+            // example PAN 40, which exists in the database but is below the
+            // newest 120 IDs). Search and category filters can only match rows
+            // present in this catalogue, so never truncate it at the first page.
+            const pageSize = 500;
+            const dbProducts = [];
+            let pageFrom = 0;
+            let dbError = null;
+            while (true) {
+                let medQuery = supabase.from('medicines').select('*')
+                    .eq('status', 'Approved')
+                    .order('id', { ascending: false })
+                    .range(pageFrom, pageFrom + pageSize - 1);
+                if (merchantFilterId) medQuery = medQuery.eq('merchant_id', merchantFilterId);
+                if (isInstrumentMode) medQuery = medQuery.eq('product_type', 'Instrument');
+                const pageResult = await medQuery;
+                if (pageResult.error) { dbError = pageResult.error; break; }
+                const pageRows = pageResult.data || [];
+                dbProducts.push(...pageRows);
+                if (pageRows.length < pageSize) break;
+                pageFrom += pageSize;
+            }
             
             if (!dbError && dbProducts && dbProducts.length > 0) {
                 allProductNames = dbProducts.map(p => p.name || p.product_name);
@@ -1914,43 +1933,41 @@ async function setupHomePageModules() {
             let matchedCount = 0;
             if (typeof window.mfResetHomeCategory === 'function') window.mfResetHomeCategory();
 
-            // Relevance ranking: the product TYPE the shopper searched for
-            // (tablet / baby / food ...) is pushed to the top. Cards are
-            // re-ordered with CSS `order`, so nothing is removed or re-rendered.
-            const typeAliases = {
-                tablet: ['tablet', 'tablets', 'pill', 'pills', 'medicine', 'medicines'],
-                capsule: ['capsule', 'capsules'],
-                syrup: ['syrup', 'syrups', 'liquid', 'cough syrup'],
-                insulin: ['insulin', 'diabetes', 'diabetic'],
-                baby: ['baby', 'babies', 'infant', 'kids', 'kid', 'child', 'diaper', 'diapers', 'baby care'],
-                food: ['food', 'foods', 'drink', 'drinks', 'nutrition', 'supplement', 'supplements', 'health food', 'food & drinks'],
-                others: ['essential', 'essentials', 'others', 'other', 'daily essentials']
-            };
-            const queryTypeKeys = Object.keys(typeAliases).filter(k => k === query || typeAliases[k].includes(query));
-            const words = query.split(/\s+/).filter(Boolean);
+            const normSearch = value => String(value || '').toLowerCase()
+                .normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
+                .replace(/[^a-z0-9]+/g, ' ').trim();
+            const compactSearch = value => normSearch(value).replace(/\\s+/g, '');
+            const qNorm = normSearch(query);
+            const qCompact = compactSearch(query);
+            const words = qNorm.split(/\\s+/).filter(Boolean);
             productCards.forEach(card => {
-                const name = (card.dataset.name || "").toLowerCase();
-                const desc = (card.dataset.desc || "").toLowerCase();
-                const mfg = (card.dataset.manufacturer || "").toLowerCase();
-                const cat = (card.dataset.category || "").toLowerCase();
-                const catRaw = (card.dataset.categoryRaw || "").toLowerCase();
-                const comp = (card.dataset.composition || "").toLowerCase();
+                const name = normSearch(card.dataset.name);
+                const fields = [
+                    card.dataset.name, card.dataset.brand, card.dataset.generic,
+                    card.dataset.manufacturer, card.dataset.category,
+                    card.dataset.categoryRaw, card.dataset.composition,
+                    card.dataset.desc, card.dataset.productType,
+                    card.dataset.dosage, card.dataset.strength
+                ];
+                const haystack = normSearch(fields.join(' '));
+                const compactHaystack = haystack.replace(/\\s+/g, '');
+                const tokensMatch = words.length > 0 && words.every(word => haystack.includes(word));
+                const compactMatch = qCompact.length >= 2 && compactHaystack.includes(qCompact);
                 let score = 0;
-                if (name === query) score += 120;
-                else if (name.startsWith(query)) score += 100;
-                else if (words.length && name.split(/[\s\-\/(),]+/).some(w => w.startsWith(words[0]))) score += 80;
-                else if (name.includes(query)) score += 60;
-                if (queryTypeKeys.includes(cat)) score += 70;            // same product type as searched
-                if (catRaw.includes(query) || cat.includes(query)) score += 50;
-                if (comp.includes(query)) score += 30;
-                if (desc.includes(query)) score += 20;
-                if (mfg.includes(query)) score += 15;
+                if (name === qNorm || compactSearch(card.dataset.name) === qCompact) score += 160;
+                else if (name.startsWith(qNorm) || compactSearch(card.dataset.name).startsWith(qCompact)) score += 120;
+                else if (name.includes(qNorm) || compactMatch) score += 90;
+                else if (tokensMatch) score += 75;
+                else if (haystack.includes(qNorm)) score += 50;
                 if (score > 0) {
-                    score += (card.dataset.sponsored === 'true' ? 10000 - (Number(card.dataset.sponsoredRank) || 0) : 0) + (Number(card.dataset.stock) > 0 ? 5 : 0) + Math.min(5, Number(card.dataset.rating) || 0);
-                    card.style.display = "block"; matchedCount++;
-                    card.style.order = String(-score);                   // higher score -> earlier in the grid
+                    score += (card.dataset.sponsored === 'true' ? 10000 - (Number(card.dataset.sponsoredRank) || 0) : 0)
+                        + (Number(card.dataset.stock) > 0 ? 5 : 0)
+                        + Math.min(5, Number(card.dataset.rating) || 0);
+                    card.style.display = 'block';
+                    matchedCount++;
+                    card.style.order = String(-score);
                 } else {
-                    card.style.display = "none";
+                    card.style.display = 'none';
                     card.style.order = '';
                 }
             });
