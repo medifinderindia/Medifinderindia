@@ -3401,9 +3401,15 @@ console.log("marchent.js v15 loaded");
     }));
   };
   async function refreshInventoryOnly() {
-    try { document.getElementById('pageOutlet').innerHTML = renderInventoryList(await DB.getProducts(), await DB.getCategories()); }
-    catch (err) { console.error(err); document.getElementById('pageOutlet').innerHTML = errorBlock('inventory'); return; }
+    const outlet = document.getElementById('pageOutlet');
+    const scrollY = window.scrollY;
+    const outletScroll = outlet ? outlet.scrollTop : 0;
+    try { outlet.innerHTML = renderInventoryList(await DB.getProducts(), await DB.getCategories()); }
+    catch (err) { console.error(err); outlet.innerHTML = errorBlock('inventory'); return; }
     AFTER.inventory();
+    // Keep the merchant at the same place after add/edit/delete/filter actions.
+    window.scrollTo(0, scrollY);
+    outlet.scrollTop = outletScroll;
   }
 
   const HEALTH_FOOD = ['Protein Powder', 'Health Drinks', 'Vitamins & Supplements', 'Diabetic Food', 'Energy & Nutrition Bars'];
@@ -4298,7 +4304,7 @@ console.log("marchent.js v15 loaded");
       await BtnState.ok(main, mode === 'publish' ? 'Submitted Successfully' : mode === 'draft' ? 'Draft Saved' : 'Saved Successfully');
       P.done = { mode, name: d.name, editing: !!P.editingId };
       P.dirty = false;
-      rerenderProduct();
+      rerenderProduct(true);
       if (saved && saved.privateFailed) showToast('Saved, but purchase prices could not be stored', 'error');
     } catch (err) {
       console.error('PRODUCT SAVE ERROR:', err && err.message, err && err.details, err && err.hint, err && err.code, err);
