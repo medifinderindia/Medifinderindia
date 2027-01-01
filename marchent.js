@@ -1467,7 +1467,7 @@ console.log("marchent.js v15 loaded");
         throw appError('ADDRESS_REQUIRED', 'Enter customer name, valid mobile number, complete address and 6-digit PIN code.');
       }
       const requestKey = 'merchant-assisted:' + merchantUser.id + ':' + crypto.randomUUID();
-      const legacyId = 'MF-' + crypto.randomUUID().replace(/-/g,'').toUpperCase();
+      const legacyId = Date.now().toString().slice(-8) + String(Math.floor(Math.random()*10000)).padStart(4,'0');
       const orderRow = {
         order_id: legacyId, user_id: customer.id, customer_id: customer.id,
         user_email: customer.email || '', customer_email: customer.email || '',
