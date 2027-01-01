@@ -1181,3 +1181,35 @@ html[data-theme="dark"] .alert-card-warn{
  .custom-total{margin-left:0}
  .custom-submit-panel>.btn{width:100%}
 }
+
+
+/* Merchant UX polish: consistent rounded fields and responsive inventory selection */
+.page-outlet input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.page-outlet select,
+.page-outlet textarea,
+.merchant-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.merchant-sheet select,
+.merchant-sheet textarea{
+  border-radius:12px;
+  min-height:42px;
+  border:1px solid var(--ink-200);
+  padding:10px 12px;
+  box-sizing:border-box;
+}
+.page-outlet input:focus,
+.page-outlet select:focus,
+.page-outlet textarea:focus{
+  outline:0;
+  border-color:var(--red-500);
+  box-shadow:0 0 0 3px rgba(225,6,0,.10);
+}
+.inv-card-select{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-500);margin:0 0 8px}
+.inv-card-select input,.inv-product-select,#invSelectAll{width:17px;height:17px;accent-color:var(--red-600);cursor:pointer}
+#invBulkDelete{white-space:nowrap}
+#invBulkDelete:disabled{opacity:.45;cursor:not-allowed}
+.data-table th:first-child,.data-table td:first-child{width:42px;text-align:center}
+.data-table td{vertical-align:middle}
+@media(max-width:760px){
+  .toolbar #invBulkDelete{width:100%;justify-content:center}
+  .inv-card-select{margin-bottom:10px}
+}
