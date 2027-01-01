@@ -1475,8 +1475,10 @@ console.log("marchent.js v15 loaded");
       if (!String(opts.name || '').trim() || !/^[6-9]\d{9}$/.test(String(opts.phone || '').replace(/\D/g,'')) || !String(opts.address || '').trim() || !/^[1-9]\d{5}$/.test(String(opts.pincode || '').trim())) {
         throw appError('ADDRESS_REQUIRED', 'Enter customer name, valid mobile number, complete address and 6-digit PIN code.');
       }
-      const requestKey = 'merchant-assisted:' + merchantUser.id + ':' + crypto.randomUUID();
-      const legacyId = Date.now().toString().slice(-8) + String(Math.floor(Math.random()*10000)).padStart(4,'0');
+      const { data: allocatedOrderId, error: idError } = await sb.rpc('mf_allocate_merchant_order_id');
+      if (idError) throw idError;
+      const legacyId = String(allocatedOrderId || '');
+      if (!/^\\d{12}$/.test(legacyId)) throw appError('ORDER_ID', 'Could not allocate a valid 12-digit order ID. Please retry.');
       const orderRow = {
         order_id: legacyId, user_id: customer.id, customer_id: customer.id,
         user_email: customer.email || '', customer_email: customer.email || '',
