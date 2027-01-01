@@ -1253,6 +1253,11 @@ console.log("marchent.js v15 loaded");
       const riders = {};
       riderRows.forEach(r => { riders[r.id] = r; });
       const list = rows.map(o => rowToOrder(o, itemsMap[o.order_id], riders[o.rider_id]));
+      // Prescription files live in the private customer-prescriptions bucket; issue short-lived merchant URLs.
+      await Promise.all(list.filter(o => o.rxRequired && o.prescriptionUrl && !/^https?:\/\//i.test(o.prescriptionUrl)).map(async o => {
+        const { data: signed, error: signError } = await sb.storage.from('customer-prescriptions').createSignedUrl(o.prescriptionUrl, 3600);
+        if (!signError && signed?.signedUrl) o.prescriptionUrl = signed.signedUrl;
+      }));
       ordersCache = { t: Date.now(), data: list };
       return list;
     },
@@ -1265,6 +1270,7 @@ console.log("marchent.js v15 loaded");
       invalidateOrders();
     },
     acceptOrder: async (order) => {
+      if (order.rxRequired && !order.rxVerified) throw appError('RX_REVIEW_REQUIRED', 'Review and verify the prescription before accepting this order.');
       await DB.updateOrder(order.id, { status: 'accepted' });
       await notifyMerchant('Order Accepted', `Order ${order.code} accepted. Customer: ${order.customer}.`, 'order', order.id);
       await notifyCustomer(order, { title: 'Order accepted', message: `Your order ${order.code} has been accepted and is being prepared.`, orderCode: order.code });
@@ -1397,6 +1403,127 @@ console.log("marchent.js v15 loaded");
       if (error) throw error;
       if (data !== true) throw appError('TAKEN', 'This request expired or is no longer assigned to your pharmacy.');
       return { id, accepted_by: mid };
+    },
+    // Customer lookup for merchant-assisted orders. Only existing Medifinder accounts are eligible.
+    lookupCustomOrderCustomer: async (term, kind) => {
+      const mid = await requireMerchantId();
+      const raw = String(term || '').trim();
+      if (!raw) return null;
+      let q = sb.from('profiles').select('id,email,phone,full_name,address,city,state,pincode,role').limit(2);
+      if (kind === 'phone') {
+        const digits = raw.replace(/\D/g, '');
+        const ten = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+        if (!/^[6-9]\d{9}$/.test(ten)) throw appError('INVALID_PHONE', 'Enter a valid 10-digit Indian mobile number.');
+        q = q.in('phone', [ten, '+91' + ten, '91' + ten]);
+      } else if (kind === 'email') {
+        q = q.ilike('email', raw);
+      } else {
+        if (!RX_UUID_RE.test(raw)) throw appError('INVALID_ID', 'Enter a valid customer account ID.');
+        q = q.eq('id', raw);
+      }
+      const { data, error } = await q;
+      if (error) throw error;
+      const matches = data || [];
+      if (matches.length !== 1) {
+        if (matches.length > 1) throw appError('AMBIGUOUS_CUSTOMER', 'More than one account matched. Use the exact customer email or account ID.');
+        return null;
+      }
+      const p = matches[0];
+      const contact = await DB.getRxContact(p.id).catch(() => null);
+      return {
+        id: p.id, name: p.full_name || contact?.name || '',
+        email: p.email || '', phone: p.phone || contact?.phone || '',
+        address: contact?.address || p.address || '',
+        city: p.city || '', state: p.state || '', pincode: p.pincode || '',
+        saved: contact || null
+      };
+    },
+    createMerchantAssistedOrder: async (customer, lines, opts) => {
+      const mid = await requireMerchantId();
+      const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+      if (sessionError) throw sessionError;
+      const merchantUser = sessionData?.session?.user;
+      if (!merchantUser) throw appError('AUTH_REQUIRED', 'Please sign in again.');
+      if (!customer?.id || !RX_UUID_RE.test(String(customer.id))) throw appError('CUSTOMER_REQUIRED', 'Select an existing Medifinder customer account first.');
+      if (!Array.isArray(lines) || !lines.length) throw appError('EMPTY_ORDER', 'Add at least one product.');
+      const cleanLines = lines.map(l => ({
+        id: l.id ? Number(l.id) : null, name: String(l.name || '').trim(),
+        qty: Math.max(1, Math.floor(num(l.qty))), price: Math.round(num(l.price) * 100) / 100,
+        mrp: Math.round(num(l.mrp || l.price) * 100) / 100,
+        stock: num(l.stock), custom: !l.id, batch: String(l.batch || '').trim(), expiry: String(l.expiry || '').trim(),
+        weight: num(l.weight), img: String(l.img || '')
+      }));
+      if (cleanLines.some(l => !l.name || l.qty < 1 || l.price <= 0)) throw appError('INVALID_ITEMS', 'Every item needs a name, quantity and valid price.');
+      const subtotal = Math.round(cleanLines.reduce((a,l)=>a+l.price*l.qty,0)*100)/100;
+      let prescriptionUrl = '';
+      const rxFile = opts?.file || null;
+      if (opts?.rx) {
+        if (!rxFile) throw appError('RX_REQUIRED', 'Upload the prescription image or PDF before creating this order.');
+        if (!['application/pdf','image/jpeg','image/png','image/webp'].includes(rxFile.type) || rxFile.size > 10*1024*1024) {
+          throw appError('RX_FILE', 'Prescription must be JPG, PNG, WEBP or PDF, up to 10 MB.');
+        }
+      }
+      const fullAddress = [opts.address, opts.city, opts.state, opts.pincode].filter(Boolean).join(', ');
+      if (!String(opts.name || '').trim() || !/^[6-9]\d{9}$/.test(String(opts.phone || '').replace(/\D/g,'')) || !String(opts.address || '').trim() || !/^[1-9]\d{5}$/.test(String(opts.pincode || '').trim())) {
+        throw appError('ADDRESS_REQUIRED', 'Enter customer name, valid mobile number, complete address and 6-digit PIN code.');
+      }
+      const requestKey = 'merchant-assisted:' + merchantUser.id + ':' + crypto.randomUUID();
+      const legacyId = Date.now().toString().slice(-8) + String(Math.floor(Math.random()*10000)).padStart(4,'0');
+      const orderRow = {
+        order_id: legacyId, user_id: customer.id, customer_id: customer.id,
+        user_email: customer.email || '', customer_email: customer.email || '',
+        merchant_id: mid, customer_name: String(opts.name).trim(),
+        user_name: String(opts.name).trim(), customer_phone: String(opts.phone).replace(/\D/g,''),
+        user_phone: String(opts.phone).replace(/\D/g,''), customer_address: fullAddress,
+        delivery_address: fullAddress, address: fullAddress,
+        items: cleanLines.map(l=>({id:l.id,name:l.name,qty:l.qty,quantity:l.qty,price:l.price,mrp:l.mrp,is_custom:l.custom})),
+        items_text: cleanLines.map(l=>l.name+' × '+l.qty).join(', '),
+        total_amount: subtotal, total: subtotal, final_amount: subtotal,
+        total_bill: '₹' + subtotal.toFixed(2),
+        payment_mode: 'COD', payment_method: 'cod', payment_status: 'Pending',
+        status: 'pending', prescription_required: !!opts.rx, prescription_verified: false,
+        rx_verified: false, prescription_url: null,
+        notes: 'Merchant-assisted order created from Custom Create Order.',
+        date_string: new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'})
+      };
+      const { data: created, error: orderError } = await sb.from('orders').insert(orderRow).select('id,order_id').single();
+      if (orderError) throw orderError;
+      const code = created.order_id;
+      if (opts?.rx && rxFile) {
+        const ext = rxFile.type === 'application/pdf' ? 'pdf' : rxFile.type === 'image/png' ? 'png' : rxFile.type === 'image/webp' ? 'webp' : 'jpg';
+        const path = customer.id + '/' + created.id + '/' + (crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2))) + '.' + ext;
+        const { error: uploadError } = await sb.storage.from('customer-prescriptions').upload(path, rxFile, { upsert: false, contentType: rxFile.type });
+        if (uploadError) { await sb.from('orders').update({status:'cancelled',cancellation_reason:'Prescription upload failed'}).eq('id',created.id).eq('merchant_id',mid); throw uploadError; }
+        const { error: linkError } = await sb.from('orders').update({prescription_url:path}).eq('id',created.id).eq('merchant_id',mid);
+        if (linkError) { await sb.from('orders').update({status:'cancelled',cancellation_reason:'Prescription could not be linked'}).eq('id',created.id).eq('merchant_id',mid); throw linkError; }
+      }
+      const itemRows = cleanLines.map(l=>({
+        order_id: code, medicine_id: l.id, merchant_id: mid,
+        product_name: l.name, name: l.name, quantity: l.qty,
+        unit_price: l.price, price: l.price, mrp: l.mrp,
+        total_price: Math.round(l.price*l.qty*100)/100, total: Math.round(l.price*l.qty*100)/100,
+        product_image: l.img, image_url: l.img, batch_number: l.batch || null,
+        expiry_date: l.expiry || null, weight_kg: l.weight || null,
+        is_custom: l.custom, product_snapshot: { source: l.custom ? 'merchant_custom' : 'merchant_inventory', name: l.name }
+      }));
+      const { error: itemError } = await sb.from('order_items').insert(itemRows);
+      if (itemError) {
+        await sb.from('orders').update({status:'cancelled',cancellation_reason:'Order item creation failed'}).eq('id',created.id).eq('merchant_id',mid);
+        throw itemError;
+      }
+      const { error: stockError } = await sb.rpc('mf_reserve_merchant_order_stock', { p_order_id: created.id });
+      if (stockError) {
+        await sb.from('orders').update({status:'cancelled',cancellation_reason:'Inventory reservation failed'}).eq('id',created.id).eq('merchant_id',mid);
+        throw stockError;
+      }
+      productsCache = null;
+      await notifyCustomer({userId:customer.id,email:customer.email,phone:opts.phone}, {
+        title:'New order created by pharmacy',
+        message:'Your order ' + code + ' has been created by ' + (state.merchant?.shopName || 'your pharmacy') + '. Please review your order details.',
+        orderCode:code,type:'order'
+      });
+      invalidateOrders();
+      return { id: created.id, code, subtotal };
     },
     // search this merchant's own live inventory so the price is picked up automatically
     searchMedicines: async (q) => {
@@ -2028,6 +2155,7 @@ console.log("marchent.js v15 loaded");
     { route: 'add-product', label: 'Add Product', icon: 'plus' },
     { route: 'inventory', label: 'Inventory', icon: 'inventory' },
     { route: 'orders', label: 'Orders', icon: 'orders', badge: 'orders' },
+    { route: 'custom-order', label: 'Custom Create Order', icon: 'plus' },
     { route: 'delivery', label: 'Shipping & Delivery', icon: 'truck' },
     { route: 'prescription', label: 'Prescriptions', icon: 'rx', badge: 'rx' },
     { route: 'promotions', label: 'Offers & Coupons', icon: 'percent' },
@@ -2042,7 +2170,7 @@ console.log("marchent.js v15 loaded");
     { route: 'faq', label: 'FAQs', icon: 'help' }
   ];
   const BOTTOM_MAIN = ['dashboard', 'orders', 'inventory', 'payments'];
-  const DRAWER_ROUTES = ['kyc-wizard', 'add-product', 'categories', 'promotions', 'customers', 'returns', 'delivery', 'prescription', 'analytics', 'notifications', 'settings', 'support', 'faq'];
+  const DRAWER_ROUTES = ['kyc-wizard', 'add-product', 'custom-order', 'categories', 'promotions', 'customers', 'returns', 'delivery', 'prescription', 'analytics', 'notifications', 'settings', 'support', 'faq'];
   const BOTTOM_ICON_OVERRIDE = { dashboard: 'home' };
   const BOTTOM_LABEL_OVERRIDE = { inventory: 'Products', payments: 'Earnings' };
   const ROUTE_TITLE = Object.fromEntries(NAV_FULL.map(n => [n.route, n.label]));
@@ -2472,6 +2600,87 @@ console.log("marchent.js v15 loaded");
 
   const ORDER_TABS = [['all', 'All'], ['pending', 'New'], ['accepted', 'Accepted'], ['shipped', 'Dispatched'], ['picked_up', 'Out for delivery'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled']];
 
+  PAGES['custom-order'] = async () => {
+    return `
+      <div class="page-head"><div><h1>Custom Create Order</h1><p class="page-sub">Create an order for a customer who ordered by phone or WhatsApp.</p></div><button class="btn btn-outline" data-route="orders">View orders</button></div>
+      <div class="custom-order-layout">
+        <section class="card panel">
+          <div class="custom-section-title"><span class="custom-step">1</span><div><h3>Find customer account</h3><p>Search by mobile first, then email or account ID.</p></div></div>
+          <div class="custom-lookup-row"><label class="field"><span>Mobile number</span><input id="coPhoneSearch" type="tel" inputmode="numeric" placeholder="10-digit mobile number" maxlength="13"></label><button class="btn btn-primary" type="button" id="coFindPhone">Find customer</button></div>
+          <div class="custom-lookup-row"><label class="field"><span>Email address</span><input id="coEmailSearch" type="email" placeholder="customer@example.com"></label><button class="btn btn-outline" type="button" id="coFindEmail">Search email</button></div>
+          <div class="custom-lookup-row"><label class="field"><span>Customer account ID (optional)</span><input id="coIdSearch" type="text" placeholder="Paste existing account UUID"></label><button class="btn btn-outline" type="button" id="coFindId">Find account</button></div>
+          <div id="coCustomerStatus" class="custom-feedback" aria-live="polite">No customer selected. An existing Medifinder account is required.</div>
+          <div id="coCustomerCard" class="custom-customer-card" hidden></div>
+        </section>
+        <section class="card panel">
+          <div class="custom-section-title"><span class="custom-step">2</span><div><h3>Delivery details</h3><p>Use the saved address or enter the address requested by the customer.</p></div></div>
+          <div class="custom-form-grid">
+            <label class="field"><span>Customer name *</span><input id="coName" placeholder="Full name"></label>
+            <label class="field"><span>Mobile number *</span><input id="coPhone" inputmode="numeric" maxlength="10" placeholder="10-digit number"></label>
+            <label class="field full"><span>Delivery address *</span><textarea id="coAddress" rows="2" placeholder="House / street / area"></textarea></label>
+            <label class="field"><span>City *</span><input id="coCity" placeholder="City"></label>
+            <label class="field"><span>State *</span><input id="coState" placeholder="State"></label>
+            <label class="field"><span>PIN code *</span><input id="coPin" inputmode="numeric" maxlength="6" placeholder="6-digit PIN"></label>
+          </div>
+        </section>
+        <section class="card panel">
+          <div class="custom-section-title"><span class="custom-step">3</span><div><h3>Order type & products</h3><p>Choose prescription type, then add products from inventory or manually.</p></div></div>
+          <label class="field"><span>Order type</span><select id="coOrderType"><option value="normal">Normal order</option><option value="rx">Prescription order</option></select></label>
+          <div id="coRxUpload" class="custom-rx-upload" hidden><label class="field"><span>Prescription file (JPG, PNG, WEBP or PDF, max 10 MB) *</span><input id="coPrescription" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label></div>
+          <div class="custom-product-search"><label class="field"><span>Search your active inventory</span><input id="coProductSearch" placeholder="Type medicine or product name…"></label><div id="coProductResults" class="custom-search-results"></div></div>
+          <div class="custom-add-custom"><h4>Not in inventory?</h4><p>Add a custom product. It will be clearly marked and won't change stock.</p><div class="custom-form-grid"><label class="field"><span>Product name *</span><input id="coCustomName" placeholder="Product name"></label><label class="field"><span>Unit price (₹) *</span><input id="coCustomPrice" type="number" min="0.01" step="0.01" placeholder="0.00"></label><label class="field"><span>Quantity *</span><input id="coCustomQty" type="number" min="1" step="1" value="1"></label><label class="field"><span>Batch (optional)</span><input id="coCustomBatch" placeholder="Batch number"></label><label class="field"><span>Expiry (optional)</span><input id="coCustomExpiry" type="date"></label><label class="field"><span>Weight kg (optional)</span><input id="coCustomWeight" type="number" min="0" step="0.001" placeholder="0.000"></label></div><button class="btn btn-outline" type="button" id="coAddCustom">Add custom product</button></div>
+          <div class="custom-items-wrap"><div class="custom-items-heading"><h4>Order items</h4><span id="coItemCount">0 items</span></div><div id="coItems" class="custom-items"><p class="cell-muted">No products added yet.</p></div></div>
+        </section>
+        <section class="card panel custom-submit-panel">
+          <div><h3>Order summary</h3><p class="page-sub">Payment is set to Cash on Delivery for merchant-assisted orders. Invoice and warehouse verification remain mandatory.</p></div>
+          <div class="custom-total"><span>Items subtotal</span><strong id="coSubtotal">₹0.00</strong></div>
+          <button class="btn btn-primary" type="button" id="coCreateOrder" disabled>Create order</button>
+          <p class="custom-disclaimer">The order will be created as Pending. Accept it from Orders and complete the existing prescription, invoice, warehouse and delivery checks.</p>
+        </section>
+      </div>`;
+  };
+
+  const coDraft = { customer:null, lines:[], results:[], busy:false };
+  function coPaintCustomer(c) {
+    coDraft.customer = c || null;
+    const status = document.getElementById('coCustomerStatus');
+    const card = document.getElementById('coCustomerCard');
+    if (!c) { status.textContent='No matching Medifinder account found. Check the mobile number or email.'; card.hidden=true; return; }
+    status.textContent='Existing Medifinder account linked successfully.';
+    card.hidden=false;
+    card.innerHTML='<strong>'+esc(c.name || 'Customer')+'</strong><span>'+esc(c.phone || 'No mobile')+'</span><span>'+esc(c.email || 'No email')+'</span><small>Account: '+esc(c.id)+'</small>';
+    document.getElementById('coName').value=c.name||'';
+    document.getElementById('coPhone').value=String(c.phone||'').replace(/\D/g,'').slice(-10);
+    document.getElementById('coAddress').value=c.address||'';
+    document.getElementById('coCity').value=c.city||'';
+    document.getElementById('coState').value=c.state||'';
+    document.getElementById('coPin').value=c.pincode||'';
+    coUpdateButton();
+  }
+  function coUpdateButton() {
+    const b=document.getElementById('coCreateOrder');
+    if (b) b.disabled=coDraft.busy || !coDraft.customer || !coDraft.lines.length;
+  }
+  function coRenderItems() {
+    const host=document.getElementById('coItems'); if(!host)return;
+    document.getElementById('coItemCount').textContent=coDraft.lines.length+' item'+(coDraft.lines.length===1?'':'s');
+    document.getElementById('coSubtotal').textContent='₹'+coDraft.lines.reduce((s,l)=>s+l.price*l.qty,0).toFixed(2);
+    host.innerHTML=coDraft.lines.length?coDraft.lines.map((l,i)=>'<div class="custom-item-row"><div class="custom-item-main"><strong>'+esc(l.name)+'</strong><small>'+(l.custom?'Custom product':'Inventory product')+' · '+money(l.price)+' each</small></div><label>Qty<input type="number" min="1" step="1" value="'+l.qty+'" data-co-qty="'+i+'"></label><strong>'+money(l.price*l.qty)+'</strong><button type="button" class="btn btn-ghost btn-sm" data-co-remove="'+i+'" aria-label="Remove '+esc(l.name)+'">Remove</button></div>').join(''):'<p class="cell-muted">No products added yet.</p>';
+    coUpdateButton();
+  }
+  async function coFindCustomer(kind) {
+    const el=kind==='phone'?'coPhoneSearch':kind==='email'?'coEmailSearch':'coIdSearch';
+    const value=document.getElementById(el)?.value.trim();
+    if(!value){showToast('Enter a '+kind+' first.','error');return;}
+    const status=document.getElementById('coCustomerStatus');status.textContent='Searching account…';
+    try{const c=await DB.lookupCustomOrderCustomer(value,kind);coPaintCustomer(c);}catch(e){status.textContent=e.message||'Customer lookup failed.';coDraft.customer=null;coUpdateButton();}
+  }
+  const coSearchInventory=debounce(async(q)=>{
+    const host=document.getElementById('coProductResults');if(!host)return;
+    if(!q.trim()){host.innerHTML='';return;}
+    host.innerHTML='<p class="cell-muted">Searching inventory…</p>';
+    try{const rows=await DB.searchMedicines(q);coDraft.results=rows;host.innerHTML=rows.length?rows.map((m,i)=>'<button type="button" class="custom-result" data-co-product="'+i+'"><span><strong>'+esc(m.name)+'</strong><small>'+esc([m.brand,m.meta].filter(Boolean).join(' · '))+'</small></span><b>'+money(m.price)+'</b><small>Stock '+m.stock+'</small></button>').join(''):'<p class="cell-muted">No matching active in-stock product. Use Add custom product below.</p>';}catch(e){host.textContent=e.message||'Inventory search failed.';}
+  },260);
   PAGES.orders = async (param) => {
     const orders = await DB.getOrders();
     if (param) return renderOrderDetail(orders.find(o => o.id === param || o.code === param), orders);
@@ -2553,7 +2762,8 @@ console.log("marchent.js v15 loaded");
     const warehouseVerified = String(state.merchant?.warehouse?.status || '').toLowerCase() === 'verified';
 
     let actions = '';
-    if (order.status === 'pending') actions = `<button class="btn btn-primary" data-order-action="accept" data-order-id="${order.id}">Accept order</button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Reject order</button>`;
+    if (order.status === 'pending' && order.rxRequired && !order.rxVerified) actions = `<button class="btn btn-primary" data-order-action="verify-rx" data-order-id="${order.id}">Mark prescription reviewed</button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Reject order</button>`;
+    else if (order.status === 'pending') actions = `<button class="btn btn-primary" data-order-action="accept" data-order-id="${order.id}">Accept order</button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Reject order</button>`;
     else if (order.status === 'accepted') actions = `<button class="btn btn-primary" data-order-action="dispatch" data-order-id="${order.id}"${warehouseVerified ? '' : ' disabled title="Verify your warehouse before dispatch"'}>${icon('truck')}<span>${warehouseVerified ? 'Dispatch order' : 'Warehouse verification required'}</span></button><button class="btn btn-outline" data-order-action="cancel" data-order-id="${order.id}">Cancel order</button>`;
     else if (order.status === 'shipped' && courier) actions = order.courierProvider ? `<p class="cell-muted" style="font-size:12.5px">${esc(order.courierName)} · AWB ${esc(order.courierTracking)} — status updates automatically when the courier delivers.</p>` : (!order.courierTracking && !order.courierShipmentId && !order.courierOrderId ? `<button class="btn btn-primary" data-order-action="reaccept" data-order-id="${order.id}">Accept again for dispatch</button><p class="cell-muted" style="font-size:12px;margin-top:8px">No AWB or shipment ID is saved. Re-accepting will allow a fresh courier booking.</p>` : `<button class="btn btn-primary" data-order-action="delivered" data-order-id="${order.id}">Mark delivered</button><button class="btn btn-outline" data-order-action="courier" data-order-id="${order.id}">Edit tracking</button>`);
 
@@ -2697,6 +2907,43 @@ console.log("marchent.js v15 loaded");
     // Merchant confirms the saved warehouse location using NimbusPost OTP.
     document.querySelector('[data-warehouse-verify]')?.addEventListener('click', openNimbusWarehouseSheet);
   };
+  AFTER['custom-order'] = () => {
+    coDraft.customer=null;coDraft.lines=[];coDraft.results=[];coDraft.busy=false;coRenderItems();coPaintCustomer(null);
+    document.getElementById('coFindPhone')?.addEventListener('click',()=>coFindCustomer('phone'));
+    document.getElementById('coFindEmail')?.addEventListener('click',()=>coFindCustomer('email'));
+    document.getElementById('coFindId')?.addEventListener('click',()=>coFindCustomer('id'));
+    document.getElementById('coProductSearch')?.addEventListener('input',e=>coSearchInventory(e.target.value));
+    document.getElementById('coOrderType')?.addEventListener('change',e=>{document.getElementById('coRxUpload').hidden=e.target.value!=='rx';});
+    document.getElementById('coProductResults')?.addEventListener('click',e=>{
+      const b=e.target.closest('[data-co-product]');if(!b)return;const m=coDraft.results[Number(b.dataset.coProduct)];if(!m)return;
+      const old=coDraft.lines.find(x=>x.id===m.id);if(old){if(old.qty>=m.stock){showToast('No more stock available.','error');return;}old.qty++;}else coDraft.lines.push({id:m.id,name:m.name,price:m.price,mrp:m.mrp||m.price,qty:1,img:m.img,stock:m.stock,custom:false});
+      coRenderItems();showToast('Product added');
+    });
+    document.getElementById('coAddCustom')?.addEventListener('click',()=>{
+      const name=document.getElementById('coCustomName').value.trim(),price=Number(document.getElementById('coCustomPrice').value),qty=Math.floor(Number(document.getElementById('coCustomQty').value)||1);
+      if(!name||!Number.isFinite(price)||price<=0||qty<1){showToast('Enter a product name, valid price and quantity.','error');return;}
+      coDraft.lines.push({name,price,mrp:price,qty,custom:true,batch:document.getElementById('coCustomBatch').value,expiry:document.getElementById('coCustomExpiry').value,weight:Number(document.getElementById('coCustomWeight').value)||0});
+      document.getElementById('coCustomName').value='';document.getElementById('coCustomPrice').value='';document.getElementById('coCustomQty').value='1';document.getElementById('coCustomBatch').value='';document.getElementById('coCustomExpiry').value='';document.getElementById('coCustomWeight').value='';
+      coRenderItems();showToast('Custom product added');
+    });
+    document.getElementById('coItems')?.addEventListener('input',e=>{const i=Number(e.target.dataset.coQty);if(Number.isInteger(i)&&coDraft.lines[i]){coDraft.lines[i].qty=Math.max(1,Math.floor(Number(e.target.value)||1));coRenderItems();}});
+    document.getElementById('coItems')?.addEventListener('click',e=>{const b=e.target.closest('[data-co-remove]');if(b){coDraft.lines.splice(Number(b.dataset.coRemove),1);coRenderItems();}});
+    document.getElementById('coCreateOrder')?.addEventListener('click',async e=>{
+      if(!coDraft.customer||!coDraft.lines.length)return;
+      const b=e.currentTarget;coDraft.busy=true;coUpdateButton();BtnState.start(b,'Creating order…');
+      try{
+        const rx=document.getElementById('coOrderType').value==='rx';
+        const file=document.getElementById('coPrescription').files[0];
+        const result=await DB.createMerchantAssistedOrder(coDraft.customer,coDraft.lines,{
+          rx,file,name:document.getElementById('coName').value,phone:document.getElementById('coPhone').value,
+          address:document.getElementById('coAddress').value,city:document.getElementById('coCity').value,
+          state:document.getElementById('coState').value,pincode:document.getElementById('coPin').value
+        });
+        BtnState.ok(b,'Order created');showToast('Order '+result.code+' created successfully');
+        invalidateOrders();navigate('orders',result.id);
+      }catch(err){console.error('custom order create failed',err);BtnState.fail(b,'Failed — Retry');showToast(err.message||'Could not create order','error');coDraft.busy=false;coUpdateButton();}
+    });
+  };
   AFTER.orders = () => {
     document.getElementById('orderSearch')?.addEventListener('input', (e) => { state.filters.orders.q = e.target.value; renderOrdersOnly('orderSearch'); });
     document.querySelectorAll('[data-order-filter]').forEach(b => b.addEventListener('click', () => { state.filters.orders.status = b.dataset.orderFilter; renderOrdersOnly(); }));
@@ -2706,7 +2953,8 @@ console.log("marchent.js v15 loaded");
       const act = b.dataset.orderAction;
       const done = () => render();
       try {
-        if (act === 'accept') { BtnState.start(b, 'Accepting…'); await DB.acceptOrder(order); await BtnState.ok(b, 'Order Accepted', 500); showToast('Order accepted'); done(); }
+        if (act === 'verify-rx') { if (!order.prescriptionUrl) throw appError('RX_MISSING','Prescription file is missing.'); const ok = await confirmDialog('Confirm prescription review', 'Confirm that you have opened and checked the uploaded prescription. Only verify it after pharmacist review.'); if (ok) { BtnState.start(b, 'Saving review…'); await DB.updateOrder(order.id, { prescription_verified: true, rx_verified: true }); await notifyCustomer(order, { title: 'Prescription reviewed', message: 'The pharmacy has reviewed the prescription for order ' + order.code + '.', orderCode: order.code, type: 'order' }); BtnState.ok(b, 'Prescription reviewed', 500); showToast('Prescription marked as reviewed'); done(); } }
+        else if (act === 'accept') { BtnState.start(b, 'Accepting…'); await DB.acceptOrder(order); await BtnState.ok(b, 'Order Accepted', 500); showToast('Order accepted'); done(); }
         else if (act === 'reaccept') { const ok = await confirmDialog('Accept this order again?', 'This will only reset the order to Accepted if no courier provider, AWB, order ID, or shipment ID exists. It will not create a courier shipment yet.'); if (ok) { BtnState.start(b, 'Re-opening…'); await DB.reopenCourierOrder(order); await BtnState.ok(b, 'Accepted Again', 500); showToast('Order returned to Accepted — ready for courier dispatch'); done(); } }
         else if (act === 'delivered') { const ok = await confirmDialog('Mark as delivered?', 'The customer will be notified.'); if (ok) { BtnState.start(b, 'Updating…'); await DB.markDelivered(order); await BtnState.ok(b, 'Delivered', 500); showToast('Order delivered'); done(); } }
         else if (act === 'dispatch') {
