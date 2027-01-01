@@ -3249,6 +3249,7 @@ console.log("marchent.js v15 loaded");
       </tr>`).join('');
     const cards = list.map(p => `
       <div class="item-card">
+        <label class="inv-card-select"><input type="checkbox" class="inv-product-select" value="${esc(p.id)}" aria-label="Select ${esc(p.name)}"> Select</label>
         ${productThumb(p, 'item-card-thumb')}
         <div class="item-card-body">
           <div class="item-card-title">${esc(p.name)}</div>
@@ -3315,7 +3316,7 @@ console.log("marchent.js v15 loaded");
     });
     document.querySelectorAll('[data-inv-filter]').forEach(b => b.addEventListener('click', () => { state.filters.inventory.status = b.dataset.invFilter; refreshInventoryOnly(); }));
     const bulkBtn = document.getElementById('invBulkDelete');
-    const selectedIds = () => [...document.querySelectorAll('.inv-product-select:checked')].map(x => x.value);
+    const selectedIds = () => [...new Set([...document.querySelectorAll('.inv-product-select:checked')].map(x => x.value))];
     const syncBulk = () => { const ids = selectedIds(); if (bulkBtn) { bulkBtn.disabled = !ids.length; const label = bulkBtn.querySelector('span'); if (label) label.textContent = 'Delete selected (' + ids.length + ')'; } };
     document.getElementById('invSelectAll')?.addEventListener('change', (e) => { document.querySelectorAll('.inv-product-select').forEach(x => { if (!x.closest('tr')?.hidden) x.checked = e.target.checked; }); syncBulk(); });
     document.querySelectorAll('.inv-product-select').forEach(x => x.addEventListener('change', syncBulk));
