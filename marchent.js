@@ -2931,10 +2931,11 @@ console.log("marchent.js v15 loaded");
     document.getElementById('coFindEmail')?.addEventListener('click',()=>coFindCustomer('email'));
     document.getElementById('coFindId')?.addEventListener('click',()=>coFindCustomer('id'));
     document.getElementById('coSavedAddress')?.addEventListener('change',e=>{
+      if(e.target.value==='')return;
       const a=coDraft.customer?.addresses?.[Number(e.target.value)];
       if(!a)return;
       document.getElementById('coName').value=a.name||coDraft.customer.name||'';
-      document.getElementById('coPhone').value=String(a.phone||coDraft.customer.phone||'').replace(/\\D/g,'').slice(-10);
+      document.getElementById('coPhone').value=String(a.phone||coDraft.customer.phone||'').replace(/\D/g,'').slice(-10);
       document.getElementById('coAddress').value=[a.address1,a.address2,a.landmark].filter(Boolean).join(', ');
       document.getElementById('coCity').value=a.city||'';
       document.getElementById('coState').value=a.state||'';
