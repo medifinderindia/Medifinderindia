@@ -1558,13 +1558,24 @@ function mfCatNorm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+
 // sel: null = everything | { type, cat } | { other: true } (anything the 6 quick chips don't cover)
 function mfMatchSel(productType, category, sel) {
   if (!sel) return true;
+  const raw = [productType, category].filter(Boolean).join(' ');
+  const detectedType = mfTypeKey(raw);
   if (sel.other) return !Object.keys(MF_SD_QUICK).some(k => mfMatchSel(productType, category, MF_SD_QUICK[k]));
-  if (sel.type && mfTypeKey(String(productType || '') + ' ' + String(category || '')) !== sel.type) return false;
+  if (sel.type && detectedType !== sel.type) return false;
   if (!sel.cat) return true;
-  const g = MF_CATALOG.find(c => c.type === sel.type);
-  const c = mfCatNorm(category), s = mfCatNorm(sel.cat);
-  if (/^other/.test(s)) return !g || !g.cats.some(k => !/^other/i.test(k) && (mfCatNorm(k) === c || (c && c.startsWith(mfCatNorm(k)))));
-  return c === s || c.startsWith(s) || (c.length > 2 && s.startsWith(c));
+
+  // Imported catalogue rows commonly store the dosage form and the therapeutic
+  // category in one combined string (e.g. "Pain Relief Tablet Medicine").
+  // Match the selected category as a whole phrase anywhere in that string,
+  // not only at the beginning, while keeping exact phrase boundaries.
+  const haystack = ' ' + mfCatNorm(raw) + ' ';
+  const needle = mfCatNorm(sel.cat);
+  if (!needle) return true;
+  if (/^other/.test(needle)) {
+    const g = MF_CATALOG.find(c => c.type === sel.type);
+    return !g || !g.cats.some(k => !/^other/i.test(k) && haystack.includes(' ' + mfCatNorm(k) + ' '));
+  }
+  return haystack.includes(' ' + needle + ' ');
 }
 function mfSelTitle(sel) {
   if (!sel) return 'Available Products';
@@ -11392,7 +11403,7 @@ async function renderProfileWishlist() {
             body.innerHTML = `<div style="text-align:center;padding:30px;color:#ccc;"><i class="fa-solid fa-heart-crack" style="font-size:2.2rem;"></i><p style="font-size:0.85rem;margin-top:8px;">Your wishlist is empty.</p></div>`;
             return;
         }
-        body.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">${products.map(prod => {
+        body.innerHTML = `<div class="mf-wishlist-grid">${products.map(prod => {
             const sellingPrice = parseFloat(prod.selling_price || prod.unit_price || prod.price || 0);
             const mrp = parseFloat(prod.mrp || 0);
             const img = prod.image_url || prod.img || 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400';
@@ -11400,9 +11411,9 @@ async function renderProfileWishlist() {
             const payload = { id: prod.id, name: productName, price: sellingPrice, mrp: mrp, img: img, manufacturer: prod.manufacturer || '', desc: prod.description || '' };
             return `
             <div class="wishlist-card-item" onclick='navigateToProductDetail(${JSON.stringify(payload).replace(/'/g, "&#39;")})' style="background:#fff;border:1px solid #eef2f5;border-radius:12px;padding:8px;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,0.04);">
-                <img src="${mfEsc(img)}" alt="${mfEsc(productName)}" style="width:100%;height:90px;object-fit:cover;border-radius:8px;margin-bottom:6px;">
-                <div style="font-size:0.78rem;font-weight:700;color:#2f3542;line-height:1.2;">${mfEsc(productName)}</div>
-                <div style="font-size:0.75rem;color:#D6334A;font-weight:700;margin-top:4px;">₹${sellingPrice.toFixed(0)}</div>
+                <span class="mf-wishlist-image-frame"><img src="${mfEsc(img)}" alt="${mfEsc(productName)}" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400';"></span>
+                <div class="mf-wishlist-product-name">${mfEsc(productName)}</div>
+                <div class="mf-wishlist-product-price">₹${sellingPrice.toFixed(0)}</div>
             </div>`;
         }).join('')}</div>`;
     } catch (e) {
