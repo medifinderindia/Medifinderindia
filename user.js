@@ -1298,7 +1298,7 @@ function mfPaintHomeGrid(dbProducts, merchantCoordsMap, productsGrid, merchantFi
                     const isRx = prod.prescription_req ? prod.prescription_req === 'Yes' : (prod.is_rx === true || prod.is_rx === 'true');
                     const freeDelivery = sellingPrice >= 499;
                     const img = prod.image_url || prod.img || 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400';
-                    const categoryLabel = [prod.category, prod.dosage_form, prod.subcategory, prod.product_type].filter(Boolean).join(' ') || 'Medicine';
+                    const categoryLabel = [prod.category, prod.dosage_form, prod.sub_category, prod.subcategory, prod.category_slug, prod.product_type, prod.drug_type, prod.device_type].filter(Boolean).join(' ') || 'Medicine';
                     const categoryKey = normalizeCategoryKey(categoryLabel);
                     const manufacturer = prod.manufacturer || '';
                     const productName = prod.name || prod.product_name || 'Unnamed';
