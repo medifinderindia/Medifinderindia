@@ -1253,6 +1253,11 @@ console.log("marchent.js v15 loaded");
       const riders = {};
       riderRows.forEach(r => { riders[r.id] = r; });
       const list = rows.map(o => rowToOrder(o, itemsMap[o.order_id], riders[o.rider_id]));
+      // Prescription files live in the private customer-prescriptions bucket; issue short-lived merchant URLs.
+      await Promise.all(list.filter(o => o.rxRequired && o.prescriptionUrl && !/^https?:\\/\\//i.test(o.prescriptionUrl)).map(async o => {
+        const { data: signed, error: signError } = await sb.storage.from('customer-prescriptions').createSignedUrl(o.prescriptionUrl, 3600);
+        if (!signError && signed?.signedUrl) o.prescriptionUrl = signed.signedUrl;
+      }));
       ordersCache = { t: Date.now(), data: list };
       return list;
     },
@@ -1451,17 +1456,12 @@ console.log("marchent.js v15 loaded");
       if (cleanLines.some(l => !l.name || l.qty < 1 || l.price <= 0)) throw appError('INVALID_ITEMS', 'Every item needs a name, quantity and valid price.');
       const subtotal = Math.round(cleanLines.reduce((a,l)=>a+l.price*l.qty,0)*100)/100;
       let prescriptionUrl = '';
+      const rxFile = opts?.file || null;
       if (opts?.rx) {
-        const file = opts.file;
-        if (!file) throw appError('RX_REQUIRED', 'Upload the prescription image or PDF before creating this order.');
-        if (!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 10*1024*1024) {
+        if (!rxFile) throw appError('RX_REQUIRED', 'Upload the prescription image or PDF before creating this order.');
+        if (!['application/pdf','image/jpeg','image/png','image/webp'].includes(rxFile.type) || rxFile.size > 10*1024*1024) {
           throw appError('RX_FILE', 'Prescription must be JPG, PNG, WEBP or PDF, up to 10 MB.');
         }
-        const ext = file.type === 'application/pdf' ? 'pdf' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-        const path = customer.id + '/merchant-orders/' + (crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2))) + '.' + ext;
-        const { error: uploadError } = await sb.storage.from('user-prescriptions').upload(path, file, { upsert: false, contentType: file.type });
-        if (uploadError) throw uploadError;
-        prescriptionUrl = sb.storage.from('user-prescriptions').getPublicUrl(path)?.data?.publicUrl || path;
       }
       const fullAddress = [opts.address, opts.city, opts.state, opts.pincode].filter(Boolean).join(', ');
       if (!String(opts.name || '').trim() || !/^[6-9]\\d{9}$/.test(String(opts.phone || '').replace(/\\D/g,'')) || !String(opts.address || '').trim() || !/^[1-9]\\d{5}$/.test(String(opts.pincode || '').trim())) {
@@ -1482,13 +1482,21 @@ console.log("marchent.js v15 loaded");
         total_bill: '₹' + subtotal.toFixed(2),
         payment_mode: 'COD', payment_method: 'cod', payment_status: 'Pending',
         status: 'pending', prescription_required: !!opts.rx, prescription_verified: false,
-        rx_verified: false, prescription_url: prescriptionUrl,
+        rx_verified: false, prescription_url: null,
         notes: 'Merchant-assisted order created from Custom Create Order.',
         date_string: new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'})
       };
       const { data: created, error: orderError } = await sb.from('orders').insert(orderRow).select('id,order_id').single();
       if (orderError) throw orderError;
       const code = created.order_id;
+      if (opts?.rx && rxFile) {
+        const ext = rxFile.type === 'application/pdf' ? 'pdf' : rxFile.type === 'image/png' ? 'png' : rxFile.type === 'image/webp' ? 'webp' : 'jpg';
+        const path = customer.id + '/' + created.id + '/' + (crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2))) + '.' + ext;
+        const { error: uploadError } = await sb.storage.from('customer-prescriptions').upload(path, rxFile, { upsert: false, contentType: rxFile.type });
+        if (uploadError) { await sb.from('orders').update({status:'cancelled',cancellation_reason:'Prescription upload failed'}).eq('id',created.id).eq('merchant_id',mid); throw uploadError; }
+        const { error: linkError } = await sb.from('orders').update({prescription_url:path}).eq('id',created.id).eq('merchant_id',mid);
+        if (linkError) { await sb.from('orders').update({status:'cancelled',cancellation_reason:'Prescription could not be linked'}).eq('id',created.id).eq('merchant_id',mid); throw linkError; }
+      }
       const itemRows = cleanLines.map(l=>({
         order_id: code, medicine_id: l.id, merchant_id: mid,
         product_name: l.name, name: l.name, quantity: l.qty,
