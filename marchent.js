@@ -3282,7 +3282,23 @@ console.log("marchent.js v15 loaded");
   }
 
   AFTER.inventory = () => {
-    document.getElementById('invSearch')?.addEventListener('input', (e) => { state.filters.inventory.q = e.target.value; refreshInventoryOnly(); });
+    document.getElementById('invSearch')?.addEventListener('input', (e) => {
+      // Filter existing rows/cards in place: never replace the input while the user is typing.
+      const q = String(e.target.value || '').trim().toLocaleLowerCase();
+      state.filters.inventory.q = e.target.value;
+      const outlet = document.getElementById('pageOutlet');
+      outlet?.querySelectorAll('.data-table tbody tr').forEach(row => {
+        row.hidden = q && !row.textContent.toLocaleLowerCase().includes(q);
+      });
+      outlet?.querySelectorAll('.item-cards .item-card').forEach(card => {
+        card.hidden = q && !card.textContent.toLocaleLowerCase().includes(q);
+      });
+      const visible = outlet ? [...outlet.querySelectorAll('.data-table tbody tr')].filter(row => !row.hidden).length : 0;
+      let empty = outlet?.querySelector('[data-inv-search-empty]');
+      if (q && !visible && !outlet?.querySelector('.item-cards .item-card:not([hidden])')) {
+        if (!empty) { empty = document.createElement('div'); empty.dataset.invSearchEmpty = '1'; empty.className = 'cell-muted'; empty.style.cssText = 'padding:18px;text-align:center'; empty.textContent = 'No matching products found.'; outlet?.querySelector('.data-table')?.parentElement?.appendChild(empty); }
+      } else empty?.remove();
+    });
     document.querySelectorAll('[data-inv-filter]').forEach(b => b.addEventListener('click', () => { state.filters.inventory.status = b.dataset.invFilter; refreshInventoryOnly(); }));
     document.getElementById('addProductBtn')?.addEventListener('click', () => navigate('add-product'));
     document.getElementById('smartImportBtn')?.addEventListener('click', () => {
