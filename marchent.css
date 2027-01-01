@@ -1375,3 +1375,28 @@ html[data-theme="dark"] .alert-card-warn{
 .page-outlet .table-wrap::-webkit-scrollbar-track{background:#e8e8e8;border-radius:10px}
 .page-outlet .table-wrap::-webkit-scrollbar-thumb{background:#999;border:3px solid #e8e8e8;border-radius:10px}
 .page-outlet .table-wrap::-webkit-scrollbar-thumb:hover{background:#666}
+
+
+/* Inventory horizontal scroll dock stays visible while the product list scrolls vertically. */
+.inv-horizontal-dock{
+  position:fixed;
+  bottom:0;
+  z-index:1200;
+  height:19px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  background:var(--surface,#fff);
+  border:1px solid var(--ink-200,#d7d7d7);
+  border-bottom:0;
+  border-radius:10px 10px 0 0;
+  box-shadow:0 -3px 14px rgba(0,0,0,.13);
+  scrollbar-width:auto;
+  scrollbar-color:#777 #e4e4e4;
+  overscroll-behavior-x:contain;
+}
+.inv-horizontal-dock[hidden]{display:none!important}
+.inv-horizontal-dock-track{height:1px;min-width:100%}
+.inv-horizontal-dock::-webkit-scrollbar{height:17px}
+.inv-horizontal-dock::-webkit-scrollbar-track{background:#e4e4e4;border-radius:10px}
+.inv-horizontal-dock::-webkit-scrollbar-thumb{background:#777;border:3px solid #e4e4e4;border-radius:10px}
+.inv-horizontal-dock::-webkit-scrollbar-thumb:hover{background:#555}
