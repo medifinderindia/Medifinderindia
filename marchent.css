@@ -1420,3 +1420,10 @@ html[data-theme="dark"] .alert-card-warn{
   -webkit-overflow-scrolling:touch;
 }
 .inv-horizontal-dock[hidden]{display:none!important}
+
+/* Always-visible custom Inventory horizontal rail; independent of OS overlay-scrollbar settings. */
+.inv-horizontal-dock{height:19px!important;padding:2px 3px;overflow:hidden!important;cursor:pointer;touch-action:pan-y;display:block;box-sizing:border-box}
+.inv-horizontal-dock[hidden]{display:none!important}
+.inv-horizontal-dock-track{position:relative;width:100%!important;height:13px;min-width:100%;border-radius:999px;background:#dedede;overflow:visible}
+.inv-horizontal-dock-thumb{position:absolute;left:0;top:0;height:13px;min-width:44px;border-radius:999px;background:#777;border:2px solid #dedede;box-sizing:border-box;cursor:grab;will-change:transform}
+.inv-horizontal-dock-thumb:active{background:#555;cursor:grabbing}
