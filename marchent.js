@@ -3329,14 +3329,23 @@ console.log("marchent.js v15 loaded");
     const returnId = state.inventoryReturnId;
     if (returnId) {
       state.inventoryReturnId = null;
-      requestAnimationFrame(() => {
-        const target = [...document.querySelectorAll('[data-inv-product]')].find(el => el.dataset.invProduct === returnId && el.getClientRects().length);
+      // Wait for layout to settle and prefer the currently visible table row/card.
+      // The inventory page is rendered asynchronously after the product save completes.
+      let attempts = 0;
+      const focusReturnedProduct = () => {
+        const matches = [...document.querySelectorAll('[data-inv-product]')]
+          .filter(el => el.dataset.invProduct === returnId);
+        const target = matches.find(el => el.getClientRects().length && getComputedStyle(el).display !== 'none');
         if (target) {
           target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
           target.classList.add('inv-return-highlight');
-          setTimeout(() => target.classList.remove('inv-return-highlight'), 2600);
-        } else showToast('Product was submitted, but it could not be located in the current inventory list.', 'error');
-      });
+          setTimeout(() => target.classList.remove('inv-return-highlight'), 3200);
+          return;
+        }
+        if (++attempts < 8) requestAnimationFrame(focusReturnedProduct);
+        else showToast('Product was saved, but it is not visible in the inventory list. Check the Pending approval filter.', 'error');
+      };
+      requestAnimationFrame(focusReturnedProduct);
     }
     document.getElementById('invSearch')?.addEventListener('input', (e) => {
       // Filter existing rows/cards in place: never replace the input while the user is typing.
