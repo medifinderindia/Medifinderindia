@@ -1471,9 +1471,26 @@ VIEWS.products = () => {
   }
   if(state.tab==="pending"){
     const pend = DATA.products.filter(p=>p.approval==="pending");
+    const merchantIds = [...new Set(pend.map(p=>String(p._merchantId||"")).filter(Boolean))];
+    const selectedMerchant = String(state.merchantId||"");
+    const merchantPending = selectedMerchant ? pend.filter(p=>String(p._merchantId)===selectedMerchant) : [];
+    const merchantOptions = merchantIds.map(id=>{
+      const m=DATA.merchants.find(x=>String(x.id)===id);
+      const count=pend.filter(p=>String(p._merchantId)===id).length;
+      return `<option value="${esc(id)}" ${selectedMerchant===id?"selected":""}>${esc(m?.name||("Merchant #"+id))} — ${count} pending</option>`;
+    }).join("");
     return `
-    <div class="view-head"><h1>Product / Medicine Management</h1><p>New medicines submitted by merchants, waiting for admin approval before going live.</p></div>
+    <div class="view-head"><h1>Product / Medicine Management</h1><p>Approve products one by one, all pending products from one merchant, or every pending product together.</p></div>
     ${toolbarTabs("products", PRODUCT_TABS)}
+    <div class="card"><div class="card-body">
+      <div class="row-flex" style="align-items:end;gap:12px;flex-wrap:wrap">
+        <div class="field" style="min-width:240px;flex:1;margin:0"><label>Merchant-wise bulk approval</label><select id="productBulkMerchant"><option value="">Select merchant</option>${merchantOptions}</select></div>
+        <div class="hint" style="margin:0">${selectedMerchant?merchantPending.length+" pending product(s) for this merchant":pend.length+" pending product(s) across "+merchantIds.length+" merchant(s)"}</div>
+        <button class="btn primary" data-act="product-approve-merchant" ${!selectedMerchant||!merchantPending.length?"disabled":""}>Approve this merchant’s all pending</button>
+        <button class="btn primary" data-act="product-approve-all" ${!pend.length?"disabled":""}>Approve all pending products</button>
+      </div>
+      <div class="hint" style="margin-top:10px">Bulk approval keeps each product’s current merchant-entered selling price. Individual approval remains available below for final price and return/exchange review.</div>
+    </div></div>
     <div class="card"><div class="card-body pad0" id="tablewrap-products-pending">
       ${renderTable("products-pending",[
         {key:"name",label:"Product",render:r=>medCell(r)},
@@ -3874,6 +3891,30 @@ async function updateMedicine(id, fields){
   return { error, partial:false };
 }
 function applyReturnToLocal(p, f){ p.returnable = f.is_returnable; p.returnDays = f.return_window_days; p.exchangeable = f.is_exchangeable; p.exchangeDays = f.exchange_window_days; }
+Actions["product-bulk-merchant-change"] = (el)=>{
+  const st=vs("products",{tab:"pending",search:""});
+  st.merchantId=el.value||"";
+  render();
+};
+async function bulkApprovePendingProducts(scope){
+  const pending=DATA.products.filter(p=>p.approval==="pending" && (scope==="all" || String(p._merchantId)===String(scope)));
+  if(!pending.length){toast("No pending products to approve.");return;}
+  const merchant=pending[0] && DATA.merchants.find(m=>String(m.id)===String(pending[0]._merchantId));
+  const label=scope==="all"?"all merchants":(merchant?.name||"this merchant");
+  if(!(await askConfirm("Approve pending products?",`Approve ${pending.length} pending product(s) for ${label}? Their current selling prices will be kept and they will become visible to customers.`,{ok:"Approve all"}))) return;
+  const ids=pending.map(p=>p.id);
+  for(let i=0;i<ids.length;i+=100){
+    const batch=ids.slice(i,i+100);
+    const {error}=await supabase.from("medicines").update({status:"Approved",admin_approved:true,is_visible:true}).in("id",batch);
+    if(error){toast("Bulk approval stopped: "+error.message,"danger");await loadProductsFromDB();render();return;}
+  }
+  pending.forEach(p=>{p.approval="approved";p.visible=true;});
+  await logAdminAction(`Bulk approved ${pending.length} medicine(s) for ${label}`);
+  render();
+  toast(`${pending.length} product(s) approved and live`);
+}
+Actions["product-approve-merchant"] = async ()=>{const st=vs("products",{tab:"pending",search:""});if(!st.merchantId){toast("Select a merchant first.","danger");return;}await bulkApprovePendingProducts(st.merchantId);};
+Actions["product-approve-all"] = async ()=>{await bulkApprovePendingProducts("all");};
 Actions["product-approve"] = (el)=>{ const p = DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
   openModal(`Approve — ${p.name}`, `<div class="hint">Set the final customer Selling Price. After approval, the merchant cannot change this price. Also decide the return / exchange rule before the product goes live.</div>
     <div class="field"><label>Final Selling Price (₹)</label><input id="apPrice" type="number" min="0.01" step="0.01" value="${Number(p.price||0)}" required></div>${returnFields(p)}`,
