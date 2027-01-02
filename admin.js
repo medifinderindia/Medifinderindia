@@ -3173,6 +3173,7 @@ document.addEventListener("change", (e)=>{
   if(t.matches("[data-act='emg-toggle']")){ Actions["emg-toggle"](t); return; }
   if(t.matches("[data-act='emg-select']")){ Actions["emg-select"](t); return; }
   if(t.matches("[data-act='fleet-zone-filter']")){ Actions["fleet-zone-filter"](t); return; }
+  if(t.id==="medicineApprovalMerchant"){ vs("products",{tab:"pending",merchantFilter:t.value}); render(); return; }
 });
 
 document.addEventListener("input", (e)=>{
