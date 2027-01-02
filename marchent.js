@@ -2436,9 +2436,9 @@ console.log("marchent.js v15 loaded");
       setActiveNav(route, param);
       document.body.classList.toggle('wizard-mode', route === 'add-product');
       if (!outlet) throw new Error('Dashboard container #pageOutlet is missing from marchent.html.');
-      // Returning from product submission should not flash the inventory skeleton.
-      // Keep the confirmation screen in place until the fresh inventory data is ready.
-      const returningToInventory = route === 'inventory' && !!param;
+      // Keep the success screen visible while inventory data is fetched. Do not replace
+      // the whole outlet with a skeleton during this in-app return.
+      const returningToInventory = route === 'inventory' && !!param && !!inventoryReturnSnapshot;
       if (!silent && !returningToInventory) outlet.innerHTML = loadingHtml(route);
       const scrollY = window.scrollY;
       if (!state.merchant) {
@@ -3240,13 +3240,28 @@ console.log("marchent.js v15 loaded");
     if (active && active.status === 'accepted') mountRxAddPanel(active);
   };
 
+  // Preserve the exact inventory viewport when a merchant opens Add/Edit Product.
+  // The return action restores this snapshot; it must not jump to the top or recenter the row.
+  let inventoryReturnSnapshot = null;
+  function captureInventoryViewport(productId) {
+    const wrap = document.querySelector('#pageOutlet .table-wrap');
+    inventoryReturnSnapshot = {
+      productId: productId == null ? '' : String(productId),
+      windowY: window.scrollY,
+      outletY: document.getElementById('pageOutlet')?.scrollTop || 0,
+      horizontalX: wrap?.scrollLeft || 0,
+      filters: { ...state.filters.inventory }
+    };
+  }
+
   let likeInfo = { byId: {}, total: 0 };
   const likesOf = (p) => likeInfo.byId[p.id] || 0;
   PAGES.inventory = async (returnProductId) => {
+    const snapshot = inventoryReturnSnapshot;
     if (returnProductId) {
-      // A newly submitted product should be visible immediately when returning from the success screen.
-      state.filters.inventory = { q: '', status: 'all' };
       state.inventoryReturnId = String(returnProductId);
+      // Keep the exact search/filter context from the inventory row the merchant edited.
+      if (snapshot) state.filters.inventory = { ...snapshot.filters };
     }
     const [products, categories, likes] = await Promise.all([DB.getProducts(), DB.getCategories(), DB.getLikeCounts()]);
     likeInfo = likes;
@@ -3334,23 +3349,26 @@ console.log("marchent.js v15 loaded");
     const returnId = state.inventoryReturnId;
     if (returnId) {
       state.inventoryReturnId = null;
-      // Wait for layout to settle and prefer the currently visible table row/card.
-      // The inventory page is rendered asynchronously after the product save completes.
-      let attempts = 0;
-      const focusReturnedProduct = () => {
-        const matches = [...document.querySelectorAll('[data-inv-product]')]
-          .filter(el => el.dataset.invProduct === returnId);
-        const target = matches.find(el => el.getClientRects().length && getComputedStyle(el).display !== 'none');
-        if (target) {
-          target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-          target.classList.add('inv-return-highlight');
-          setTimeout(() => target.classList.remove('inv-return-highlight'), 3200);
-          return;
+      const snapshot = inventoryReturnSnapshot;
+      // Restore the exact viewport that was visible before Edit/Add. Never scroll the
+      // edited product to the centre and never reset the merchant to the top of Inventory.
+      const restoreViewport = () => {
+        if (snapshot) {
+          window.scrollTo({ top: snapshot.windowY, left: 0, behavior: 'instant' });
+          const outlet = document.getElementById('pageOutlet');
+          if (outlet) outlet.scrollTop = snapshot.outletY;
+          const wrap = outlet?.querySelector('.table-wrap');
+          if (wrap) wrap.scrollLeft = snapshot.horizontalX;
+          document.getElementById('invHorizontalScrollDock')?._syncSize?.();
         }
-        if (++attempts < 8) requestAnimationFrame(focusReturnedProduct);
-        else showToast('Product was saved, but it is not visible in the inventory list. Check the Pending approval filter.', 'error');
+        const target = [...document.querySelectorAll('[data-inv-product]')]
+          .find(el => el.dataset.invProduct === returnId && el.getClientRects().length);
+        if (target) {
+          target.classList.add('inv-return-highlight');
+          setTimeout(() => target.classList.remove('inv-return-highlight'), 2200);
+        }
       };
-      requestAnimationFrame(focusReturnedProduct);
+      requestAnimationFrame(() => requestAnimationFrame(restoreViewport));
     }
     document.getElementById('invSearch')?.addEventListener('input', (e) => {
       // Filter existing rows/cards in place: never replace the input while the user is typing.
@@ -3384,7 +3402,7 @@ console.log("marchent.js v15 loaded");
       showToast(deleted + ' product(s) deleted' + (failed ? '; ' + failed + ' failed' : ''), failed ? 'error' : 'success');
       await refreshInventoryOnly();
     });
-    document.getElementById('addProductBtn')?.addEventListener('click', () => navigate('add-product'));
+    document.getElementById('addProductBtn')?.addEventListener('click', () => { captureInventoryViewport(''); navigate('add-product'); });
     document.getElementById('smartImportBtn')?.addEventListener('click', () => {
       if (window.MFSmartProductImport) window.MFSmartProductImport.open('scan');
     });
@@ -3415,7 +3433,7 @@ console.log("marchent.js v15 loaded");
       };
       return DB.saveProduct(product);
     };
-    document.querySelectorAll('[data-edit-product]').forEach(b => b.addEventListener('click', () => navigate('add-product', b.dataset.editProduct)));
+    document.querySelectorAll('[data-edit-product]').forEach(b => b.addEventListener('click', () => { captureInventoryViewport(b.dataset.editProduct); navigate('add-product', b.dataset.editProduct); }));
     document.querySelectorAll('[data-pause-product]').forEach(b => b.addEventListener('click', async () => {
       const id = b.dataset.pauseProduct, resume = b.dataset.pauseTo === 'resume';
       if (resume) {
