@@ -844,7 +844,7 @@ function subscribeLiveData(){
   supabase.channel('admin-audit-log-live')
     .on('postgres_changes', { event:'*', schema:'public', table:'admin_audit_log' }, ()=>{ loadAuditLogFromDB().then(renderSoft); })
     .subscribe();
-  const adminActivityTables = ["profiles","orders","merchants","riders","medicines","prescription_orders","lab_bookings","nurse_bookings","ambulance_bookings","merchant_payouts","admin_payout_requests","cancelled_orders","payment_transactions","admin_notification_broadcasts"];
+  const adminActivityTables = ["profiles","orders","merchants","riders","medicines","prescription_orders","lab_bookings","nurse_bookings","ambulance_bookings","merchant_payouts","admin_payout_requests","cancelled_orders","admin_notification_broadcasts"];
   const adminActivityLabels={profiles:"User",orders:"Order",merchants:"Merchant",riders:"Rider",medicines:"Medicine",prescription_orders:"Prescription",lab_bookings:"Lab booking",nurse_bookings:"Nurse booking",ambulance_bookings:"Ambulance booking",merchant_payouts:"Merchant settlement",admin_payout_requests:"Payout request",cancelled_orders:"Refund / cancellation",payment_transactions:"Payment",admin_notification_broadcasts:"Admin notification"};
   adminActivityTables.forEach(table=>{
     supabase.channel("admin-live-activity-"+table)
