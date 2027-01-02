@@ -3326,7 +3326,7 @@ console.log("marchent.js v15 loaded");
     if (returnId) {
       state.inventoryReturnId = null;
       requestAnimationFrame(() => {
-        const target = [...document.querySelectorAll('[data-inv-product]')].find(el => el.dataset.invProduct === returnId);
+        const target = [...document.querySelectorAll('[data-inv-product]')].find(el => el.dataset.invProduct === returnId && el.getClientRects().length);
         if (target) {
           target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
           target.classList.add('inv-return-highlight');
