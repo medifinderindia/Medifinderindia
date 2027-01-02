@@ -172,11 +172,23 @@ async function loadZonesFromDB(){
 
 async function loadProductsFromDB(){
   if(!supabase) return;
-  const { data, error } = await supabase.from('medicines').select('*').order('created_at', { ascending:false }).limit(500);
-  if(error){ toast("Could not load products: "+error.message, "danger"); return; }
+  // Fetch in small sequential pages: medicines SELECT has merchant/licence RLS
+  // checks, so one large 500-row request can exceed Postgres statement_timeout.
+  const pageSize = 100;
+  const data = [];
+  for(let from = 0; ; from += pageSize){
+    const { data: page, error } = await supabase
+      .from('medicines')
+      .select('*')
+      .order('created_at', { ascending:false })
+      .range(from, from + pageSize - 1);
+    if(error){ toast("Could not load products: "+error.message, "danger"); return; }
+    data.push(...(page || []));
+    if(!page || page.length < pageSize) break;
+  }
   const merchantNames = {};
   DATA.merchants.forEach(m=>{ merchantNames[m.id] = m.name; });
-  DATA.products = (data || []).map(m=>({
+  DATA.products = data.map(m=>({
     id: m.id,
     name: m.product_name || m.name || "Unnamed product",
     category: m.category || "Medicine",
