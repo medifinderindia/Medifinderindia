@@ -992,10 +992,12 @@ const NAV = [
       children:[{key:"all",label:"All Riders"},{key:"live",label:"Live Riders"}]},
     {id:"products", icon:"⬡", label:"Medicine", count:()=>DATA.products.filter(p=>p.approval==="pending").length,
       children:[{key:"products",label:"Products"},{key:"pending",label:"Pending Approval"},{key:"categories",label:"Categories"},{key:"brands",label:"Brands"}]},
+    {id:"medicineimport", icon:"⇧", label:"Medicine Price Import", href:"admin-medicine-price-import.html"},
     {id:"orders", icon:"▤", label:"Order", count:()=>DATA.orders.filter(o=>["pending","confirmed"].includes(o.status)).length,
       children:[{key:"all",label:"All Orders"},{key:"pending",label:"Pending"},{key:"active",label:"Active"},{key:"delivered",label:"Delivered"},{key:"cancelled",label:"Cancelled"}]},
   ]},
   {group:"Partners", items:[
+    {id:"chambers", icon:"✚", label:"Chamber KYC", href:"admin-chambers.html"},
     {id:"notifications", icon:"◔", label:"Notification",
       children:[{key:"user-all",label:"User · All"},{key:"user-one",label:"User · Individual"},{key:"merchant",label:"Merchant"},{key:"rider",label:"Rider"},{key:"lab",label:"Lab Partner"},{key:"nurse",label:"Nurse Partner"},{key:"ambulance",label:"Ambulance"}]},
     {id:"kyc", icon:"✔", label:"KYC", count:()=>kycAllRows().filter(r=>r.status==="pending").length,
@@ -3017,7 +3019,7 @@ function renderSidebar(){
     <div class="nav-group">
       ${g.group ? `<div class="nav-group-title">${esc(g.group)}</div>` : ""}
       ${g.items.map(item=>`
-        <div class="nav-item ${STATE.view===item.id?"active":""}" data-nav="${item.id}">
+        <div class="nav-item ${STATE.view===item.id?"active":""}" data-nav="${item.id}" data-href="${item.href||""}">
           <span class="ic">${item.icon}</span><span class="lbl">${esc(item.label)}</span>
           ${(()=>{ const n = item.count ? item.count() : 0; return n>0 ? `<span class="count">${n}</span>` : ""; })()}
         </div>
@@ -3123,7 +3125,7 @@ function runAction(el){
 }
 document.addEventListener("click", (e)=>{
   const navEl = e.target.closest("[data-nav]");
-  if(navEl){ if(navEl.dataset.nav==="logout"){ Actions["logout"](); return; } setView(navEl.dataset.nav); return; }
+  if(navEl){ if(navEl.dataset.nav==="logout"){ Actions["logout"](); return; } if(navEl.dataset.href){ window.location.href=navEl.dataset.href; return; } setView(navEl.dataset.nav); return; }
 
   const childEl = e.target.closest("[data-nav-child]");
   if(childEl){
@@ -3536,8 +3538,12 @@ function updateBell(){
   if(panel && panel.classList.contains("open")) panel.innerHTML = bellPanelHtml(items, total);
 }
 function bellPanelHtml(items, total){
+  const recent = (DATA.notificationsHistory||[]).slice(0,5);
   return `<div class="bell-head"><strong>Needs attention</strong><span>${total} item${total===1?"":"s"}</span></div>` +
-    (items.length ? items.map(x=>`<div class="bell-row" data-bell-nav="${x.nav}" data-bell-tab="${x.tab||""}"><span class="bell-ic">${x.ic}</span><span class="bell-txt">${esc(x.text)}</span><span class="bell-n">${x.n}</span></div>`).join("") : `<div class="bell-empty">✔ All clear — nothing is waiting.</div>`);
+    (items.length ? items.map(x=>`<div class="bell-row" data-bell-nav="${x.nav}" data-bell-tab="${x.tab||""}"><span class="bell-ic">${x.ic}</span><span class="bell-txt">${esc(x.text)}</span><span class="bell-n">${x.n}</span></div>`).join("") : `<div class="bell-empty">✔ All clear — nothing is waiting.</div>`) +
+    `<div class="bell-section-title">Latest admin notifications</div>` +
+    (recent.length ? recent.map(n=>`<div class="bell-recent" data-bell-nav="notifications"><strong>${esc(n.title||"Notification")}</strong><span>${esc(n.audience||"")}</span><small>${esc(n.sentAt||"")}</small></div>`).join("") : `<div class="bell-empty">No recent admin broadcasts.</div>`) +
+    `<button type="button" class="bell-view-all" data-bell-nav="notifications">Open Notification Centre →</button>`;
 }
 document.addEventListener("click", (e)=>{
   const btn = e.target.closest("#bellBtn");
