@@ -826,3 +826,11 @@ tbody td:has(.empty), tbody td[colspan]{ white-space:normal; max-width:none; }
   /* a map must not swallow the swipe that scrolls the page */
   .leaflet-box, .map-box{ touch-action:pan-y; }
 }
+
+/* Admin header search: keep the header and search results above the scrolling content. */
+.main-col{position:relative;z-index:20;isolation:isolate;overflow:visible}
+.topbar{position:sticky!important;top:0;z-index:1000!important;overflow:visible!important;isolation:isolate}
+.topbar-search{position:relative;z-index:1001!important;overflow:visible!important}
+.global-search-results{z-index:1010!important;max-height:min(68vh,560px);overscroll-behavior:contain}
+.content{position:relative;z-index:1}
+@media(max-width:760px){.topbar{overflow:visible!important}.global-search-results{max-height:60vh}}
