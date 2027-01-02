@@ -4101,11 +4101,17 @@ console.log("marchent.js v15 loaded");
     return miss;
   }
   function imageSlotHtml(i, label, src) {
-    return `<label class="img-slot${src ? ' filled' : ''}" data-slot="${i}">
-      <input type="file" accept="image/*" data-img-input="${i}">
-      ${src ? `<img src="${src}" alt="${esc(label)}"><span class="img-tag">${esc(label)}</span><button type="button" class="img-remove" data-img-remove="${i}" aria-label="Remove ${esc(label)}">${icon('close')}</button>`
-            : `${icon('camera')}<span>${esc(label)}${i === 0 ? '*' : ''}</span>`}
-    </label>`;
+    return `<div class="img-item" data-image-item="${i}">
+      <label class="img-slot${src ? ' filled' : ''}" data-slot="${i}">
+        <input type="file" accept="image/*" data-img-input="${i}">
+        ${src ? `<img src="${src}" alt="${esc(label)}"><span class="img-tag">${esc(label)}</span><button type="button" class="img-remove" data-img-remove="${i}" aria-label="Remove ${esc(label)}">${icon('close')}</button>`
+              : `${icon('camera')}<span>${esc(label)}${i === 0 ? '*' : ''}</span>`}
+      </label>
+      <input class="img-url-input" type="url" inputmode="url" autocomplete="url" spellcheck="false"
+        data-img-url="${i}" value="${esc(src || '')}" placeholder="Image address / URL"
+        aria-label="${esc(label)} image URL">
+      <span class="img-url-hint">Paste an image URL to load it automatically</span>
+    </div>`;
   }
   function docSlotHtml(i, label, doc) {
     const has = doc && doc.url;
@@ -4499,6 +4505,37 @@ console.log("marchent.js v15 loaded");
       e.preventDefault(); e.stopPropagation(); collectProductStep();
       P.draft.docs[Number(b.dataset.docRemove)] = { url: '', name: '' }; P.dirty = true; rerenderProduct(true);
     }));
+    // Image URL: pasting a direct HTTPS/HTTP image address loads it into the matching photo slot.
+    document.querySelectorAll('[data-img-url]').forEach(inp => {
+      const loadImageUrl = async () => {
+        const value = String(inp.value || '').trim();
+        const i = Number(inp.dataset.imgUrl);
+        if (!value) {
+          collectProductStep();
+          P.draft.images[i] = '';
+          P.dirty = true;
+          rerenderProduct(true);
+          return;
+        }
+        let url;
+        try { url = new URL(value); } catch (_) { showToast('Enter a valid image URL.', 'error'); return; }
+        if (!['http:', 'https:'].includes(url.protocol)) { showToast('Image URL must start with http:// or https://.', 'error'); return; }
+        const preview = new Image();
+        preview.referrerPolicy = 'no-referrer';
+        preview.onload = () => {
+          collectProductStep();
+          P.draft.images[i] = url.href;
+          P.dirty = true;
+          rerenderProduct(true);
+          showToast('Image loaded successfully.');
+        };
+        preview.onerror = () => showToast('This URL did not load an image. Use a direct, publicly accessible image URL.', 'error');
+        preview.src = url.href;
+      };
+      inp.addEventListener('change', loadImageUrl);
+      inp.addEventListener('paste', () => setTimeout(loadImageUrl, 0));
+      inp.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); loadImageUrl(); } });
+    });
     // images
     document.querySelectorAll('[data-img-input]').forEach(inp => inp.addEventListener('change', async () => {
       const file = inp.files && inp.files[0]; if (!file) return;
