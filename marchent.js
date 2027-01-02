@@ -2418,6 +2418,11 @@ console.log("marchent.js v15 loaded");
     const [route, param] = parseHash();
     const seq = ++renderSeq;
     const outlet = document.getElementById('pageOutlet');
+    // The fixed inventory rail belongs only to the Inventory route; never leave it over other pages.
+    if (route !== 'inventory') {
+      const inventoryDock = document.getElementById('invHorizontalScrollDock');
+      if (inventoryDock) inventoryDock.hidden = true;
+    }
     const safeError = (err) => {
       console.error('Merchant page render failed:', err);
       if (!outlet) return;
