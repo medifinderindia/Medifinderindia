@@ -3497,16 +3497,28 @@ console.log("marchent.js v15 loaded");
       const active = parseHash()[0] === 'inventory';
       dock.hidden = !active || !wrap || !table;
       if (dock.hidden) return;
-      const rect = wrap.getBoundingClientRect();
-      const left = Math.max(8, rect.left);
-      dock.style.left = left + 'px';
-      dock.style.width = Math.max(180, Math.min(rect.width, window.innerWidth - left - 8)) + 'px';
-      const viewportWidth = Math.max(1, dock.clientWidth);
-      // Force a real overflow range: otherwise browsers can shrink the table to fit
-      // and there is nothing for the horizontal rail to control.
+
+      // Mount the rail immediately ABOVE the table, not at the bottom of the screen.
+      // Sticky positioning keeps it visible at the top edge while the inventory list
+      // scrolls vertically, just like Excel's always-available horizontal scrollbar.
+      if (wrap.parentNode && dock.parentNode !== wrap.parentNode) {
+        wrap.parentNode.insertBefore(dock, wrap);
+      } else if (wrap.parentNode && dock.nextElementSibling !== wrap) {
+        wrap.parentNode.insertBefore(dock, wrap);
+      }
+      dock.style.position = 'sticky';
+      dock.style.top = '0px';
+      dock.style.left = 'auto';
+      dock.style.width = Math.max(180, wrap.clientWidth) + 'px';
+      dock.style.maxWidth = '100%';
+
+      // Force actual horizontal overflow so the top rail always has a usable range
+      // on desktop and smaller screens. Keep the native table viewport as scroll owner.
       table.style.minWidth = '1180px';
       table.style.width = 'max-content';
-      const contentWidth = Math.max(table.scrollWidth, wrap.clientWidth);
+      table.style.maxWidth = 'none';
+      const viewportWidth = Math.max(1, wrap.clientWidth);
+      const contentWidth = Math.max(table.scrollWidth, table.offsetWidth, wrap.clientWidth);
       const maxScroll = Math.max(0, contentWidth - wrap.clientWidth);
       const thumbWidth = maxScroll ? Math.max(44, viewportWidth * wrap.clientWidth / contentWidth) : viewportWidth;
       dock._maxScroll = maxScroll;
@@ -3547,7 +3559,7 @@ console.log("marchent.js v15 loaded");
       dock.addEventListener('pointerup', stopDrag);
       dock.addEventListener('pointercancel', stopDrag);
       window.addEventListener('resize', () => dock._syncSize?.());
-      window.addEventListener('scroll', () => dock._syncSize?.(), { passive: true });
+      // Sticky top rail only needs layout sync on resize; table scroll sync is bound below.
     }
     if (wrap && !wrap.dataset.invDockBound) {
       wrap.dataset.invDockBound = '1';
