@@ -2020,7 +2020,7 @@ const Actions = {
     if(status==="rejected"&&note.trim().length<5){toast("Add a clear rejection reason.","danger");return;}
     const {error}=await supabase.rpc("mf_admin_review_chamber_payout_account",{p_chamber_id:chamber.id,p_status:status,p_note:note.trim()||null});
     if(error){toast("Payout account review failed: "+error.message,"danger");return;}
-    await loadChamberOperationsFromDB();render();toast("Chamber payout account "+status);
+    await logAdminAction("Chamber payout account "+status+" for "+chamber.chamber_name);await loadChamberOperationsFromDB();render();toast("Chamber payout account "+status);
   },
   "chamber-settlement": async (el)=>{
     const row=DATA.chamberSettlements.find(x=>x.id===el.dataset.id); if(!row) return;
@@ -2032,7 +2032,7 @@ const Actions = {
     const note=window.prompt("Optional admin note:")||null;
     const {error}=await supabase.rpc("mf_admin_update_chamber_settlement",{p_settlement_id:row.id,p_status:action,p_reference:reference.trim(),p_note:note});
     if(error){toast("Settlement update failed: "+error.message,"danger");return;}
-    await loadChamberOperationsFromDB(); render(); toast(action==="paid"?"Chamber payout recorded":"Chamber commission receipt recorded");
+    await logAdminAction((action==="paid"?"Recorded Chamber payout ":"Recorded Chamber commission receipt ")+row.id+" · "+reference.trim()); await loadChamberOperationsFromDB(); render(); toast(action==="paid"?"Chamber payout recorded":"Chamber commission receipt recorded");
   },
   "merchant-accept": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; if(!m.submittedAt){toast('Merchant has not submitted KYC yet. Ask the merchant to complete KYC and tap Submit KYC in the Merchant Portal first.','danger');return;} if(m.kycAcceptedAt){toast('Application already accepted');return;} const at=new Date().toISOString(); const {error}=await supabase.from('merchants').update({kyc_admin_accepted_at:at,kyc_admin_review_status:'accepted'}).eq('id',m.id); if(error){toast('Could not accept application: '+error.message,'danger');return;} const ev=await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'admin_accepted',event_note:'Application accepted by Admin'}); if(ev.error) toast('Accepted, but timeline event could not be saved: '+ev.error.message,'danger'); await logAdminAction('Accepted merchant KYC application '+m.id); await refreshLiveData(); closeModal(); render(); toast('Application accepted'); },
   "merchant-correction": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; openModal('Request KYC correction — '+m.name, `<div class="hint">The merchant will see this exact reason in their Profile and can reopen KYC to replace documents and resubmit.</div><div class="field"><label>Correction reason *</label><textarea id="merchantCorrectionReason" minlength="5" maxlength="1000" placeholder="e.g. Drug licence photo is blurred. Upload a clear, complete copy."></textarea></div>`, `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="merchant-correction-confirm" data-id="${m.id}">Send correction request</button>`); },
