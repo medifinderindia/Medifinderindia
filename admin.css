@@ -826,3 +826,18 @@ tbody td:has(.empty), tbody td[colspan]{ white-space:normal; max-width:none; }
   /* a map must not swallow the swipe that scrolls the page */
   .leaflet-box, .map-box{ touch-action:pan-y; }
 }
+
+
+/* Admin dashboard: persistent, layered header and premium navigation links */
+.topbar{position:sticky;top:0;z-index:1200;overflow:visible;isolation:isolate;flex-shrink:0;background:var(--surface);box-shadow:0 5px 18px rgba(12,34,30,.10)}
+.main-col{position:relative;min-width:0}
+.topbar-search{position:relative;z-index:2}
+.global-search-results{z-index:1300;max-height:min(65vh,520px);overflow:auto}
+.nav-item.nav-link{display:flex;align-items:center;text-decoration:none;color:inherit}
+.nav-item.nav-link:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.bell-section-title{padding:12px 14px 6px;border-top:1px solid var(--line);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}
+.bell-recent{display:grid;gap:3px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.bell-recent strong{font-size:12.5px;color:var(--ink)}.bell-recent span,.bell-recent small{font-size:11px;color:var(--ink-soft)}
+.bell-recent:hover,.bell-view-all:hover{background:var(--surface-alt)}
+.bell-view-all{width:100%;border:0;background:transparent;color:var(--brand);font:600 12px inherit;padding:12px;cursor:pointer;text-align:left}
+@media(max-width:980px){.topbar{position:sticky;top:0}.global-search-results{max-width:calc(100vw - 24px)}}
