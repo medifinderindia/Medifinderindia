@@ -2424,6 +2424,11 @@ console.log("marchent.js v15 loaded");
     const [route, param] = parseHash();
     const seq = ++renderSeq;
     const outlet = document.getElementById('pageOutlet');
+    // The fixed inventory rail belongs only to the Inventory route; never leave it over other pages.
+    if (route !== 'inventory') {
+      const inventoryDock = document.getElementById('invHorizontalScrollDock');
+      if (inventoryDock) inventoryDock.hidden = true;
+    }
     const safeError = (err) => {
       console.error('Merchant page render failed:', err);
       if (!outlet) return;
@@ -2437,7 +2442,10 @@ console.log("marchent.js v15 loaded");
       setActiveNav(route, param);
       document.body.classList.toggle('wizard-mode', route === 'add-product');
       if (!outlet) throw new Error('Dashboard container #pageOutlet is missing from marchent.html.');
-      if (!silent) outlet.innerHTML = loadingHtml(route);
+      // Keep the success screen visible while inventory data is fetched. Do not replace
+      // the whole outlet with a skeleton during this in-app return.
+      const returningToInventory = route === 'inventory' && !!param;
+      if (!silent && !returningToInventory) outlet.innerHTML = loadingHtml(route);
       const scrollY = window.scrollY;
       if (!state.merchant) {
         state.merchant = await DB.getMerchant();
@@ -2448,7 +2456,8 @@ console.log("marchent.js v15 loaded");
       if (seq !== renderSeq) return;
       outlet.innerHTML = html;
       if (AFTER[route]) AFTER[route](param);
-      window.scrollTo(0, silent ? scrollY : 0);
+      // AFTER.inventory owns the scroll position when focusing the just-submitted product.
+      if (!returningToInventory) window.scrollTo(0, silent ? scrollY : 0);
     } catch (err) {
       if (seq !== renderSeq) return;
       if (err && err.code === 'AUTH_REQUIRED') { goHome(); return; }
@@ -3237,9 +3246,41 @@ console.log("marchent.js v15 loaded");
     if (active && active.status === 'accepted') mountRxAddPanel(active);
   };
 
+  // Preserve the exact inventory viewport when a merchant opens Add/Edit Product.
+  // The return action restores this snapshot; it must not jump to the top or recenter the row.
+  let inventoryReturnSnapshot = null;
+  function captureInventoryViewport(productId) {
+    const wrap = document.querySelector('#pageOutlet .table-wrap');
+    // Capture every scroll owner in the shell, not just window: some desktop layouts
+    // scroll the main panel while the browser window itself remains at scrollY=0.
+    const scrollNodes = [];
+    let node = document.getElementById('pageOutlet');
+    while (node && node !== document.body) {
+      const style = getComputedStyle(node);
+      if (node.scrollTop || node.scrollLeft || /(auto|scroll|overlay)/.test(style.overflowY + style.overflowX)) {
+        scrollNodes.push({ element: node, top: node.scrollTop, left: node.scrollLeft });
+      }
+      node = node.parentElement;
+    }
+    inventoryReturnSnapshot = {
+      productId: productId == null ? '' : String(productId),
+      windowY: window.scrollY,
+      documentY: document.scrollingElement?.scrollTop || 0,
+      scrollNodes,
+      horizontalX: wrap?.scrollLeft || 0,
+      filters: { ...state.filters.inventory }
+    };
+  }
+
   let likeInfo = { byId: {}, total: 0 };
   const likesOf = (p) => likeInfo.byId[p.id] || 0;
-  PAGES.inventory = async () => {
+  PAGES.inventory = async (returnProductId) => {
+    const snapshot = inventoryReturnSnapshot;
+    if (returnProductId) {
+      state.inventoryReturnId = String(returnProductId);
+      // Keep the exact search/filter context from the inventory row the merchant edited.
+      if (snapshot) state.filters.inventory = { ...snapshot.filters };
+    }
     const [products, categories, likes] = await Promise.all([DB.getProducts(), DB.getCategories(), DB.getLikeCounts()]);
     likeInfo = likes;
     return renderInventoryList(products, categories);
@@ -3262,7 +3303,7 @@ console.log("marchent.js v15 loaded");
     if (f.q) { const q = String(f.q).trim().toLocaleLowerCase(); list = list.filter(p => [p.name,p.generic,p.brand,p.category].some(v => String(v || '').toLocaleLowerCase().includes(q))); }
 
     const rows = list.map(p => `
-      <tr>
+      <tr data-inv-product="${esc(p.id)}">
         <td><input type="checkbox" class="inv-product-select" value="${esc(p.id)}" aria-label="Select ${esc(p.name)}"></td>
         <td class="cell-strong"><div class="prod-cell">${productThumb(p, 'prod-thumb')}<div>${esc(p.name)}<div class="cell-muted" style="font-size:12px">${esc(p.generic || p.brand || '')}</div>${p.adminVisibilityReason ? `<div class="rejection-note" style="margin-top:6px;font-size:12px"><b>Admin note:</b> ${esc(p.adminVisibilityReason)}</div>` : ''}</div></div></td>
         <td class="cell-muted">${esc(p.category)}</td>
@@ -3274,7 +3315,7 @@ console.log("marchent.js v15 loaded");
         <td><div class="row-actions">${pauseBtn(p)}<button class="btn btn-ghost btn-sm" data-edit-product="${p.id}" title="Edit">${icon('edit')}</button><button class="btn btn-ghost btn-sm" data-delete-product="${p.id}" title="Delete">${icon('trash')}</button></div></td>
       </tr>`).join('');
     const cards = list.map(p => `
-      <div class="item-card">
+      <div class="item-card" data-inv-product="${esc(p.id)}">
         <label class="inv-card-select"><input type="checkbox" class="inv-product-select" value="${esc(p.id)}" aria-label="Select ${esc(p.name)}"> Select</label>
         ${productThumb(p, 'item-card-thumb')}
         <div class="item-card-body">
@@ -3323,6 +3364,39 @@ console.log("marchent.js v15 loaded");
   }
 
   AFTER.inventory = () => {
+    const returnId = state.inventoryReturnId;
+    if (returnId) {
+      state.inventoryReturnId = null;
+      const snapshot = inventoryReturnSnapshot;
+      // Restore the exact viewport that was visible before Edit/Add. Never scroll the
+      // edited product to the centre and never reset the merchant to the top of Inventory.
+      const restoreViewport = () => {
+        if (snapshot) {
+          // Restore the same scroll containers and offsets captured before opening Edit.
+          // Do not call scrollIntoView: that changes the user's vertical position.
+          window.scrollTo(0, snapshot.windowY || snapshot.documentY || 0);
+          (snapshot.scrollNodes || []).forEach(saved => {
+            if (saved.element?.isConnected) {
+              saved.element.scrollTop = saved.top;
+              saved.element.scrollLeft = saved.left;
+            }
+          });
+          const outlet = document.getElementById('pageOutlet');
+          const wrap = outlet?.querySelector('.table-wrap');
+          if (wrap) wrap.scrollLeft = snapshot.horizontalX;
+          const dock = document.getElementById('invHorizontalScrollDock');
+          dock?._syncSize?.();
+          if (dock) dock.scrollLeft = wrap?.scrollLeft || 0;
+        }
+        const target = [...document.querySelectorAll('[data-inv-product]')]
+          .find(el => el.dataset.invProduct === returnId && el.getClientRects().length);
+        if (target) {
+          target.classList.add('inv-return-highlight');
+          setTimeout(() => target.classList.remove('inv-return-highlight'), 2200);
+        }
+      };
+      requestAnimationFrame(() => requestAnimationFrame(restoreViewport));
+    }
     document.getElementById('invSearch')?.addEventListener('input', (e) => {
       // Filter existing rows/cards in place: never replace the input while the user is typing.
       const q = String(e.target.value || '').trim().toLocaleLowerCase();
@@ -3355,7 +3429,7 @@ console.log("marchent.js v15 loaded");
       showToast(deleted + ' product(s) deleted' + (failed ? '; ' + failed + ' failed' : ''), failed ? 'error' : 'success');
       await refreshInventoryOnly();
     });
-    document.getElementById('addProductBtn')?.addEventListener('click', () => navigate('add-product'));
+    document.getElementById('addProductBtn')?.addEventListener('click', () => { captureInventoryViewport(''); navigate('add-product'); });
     document.getElementById('smartImportBtn')?.addEventListener('click', () => {
       if (window.MFSmartProductImport) window.MFSmartProductImport.open('scan');
     });
@@ -3386,7 +3460,7 @@ console.log("marchent.js v15 loaded");
       };
       return DB.saveProduct(product);
     };
-    document.querySelectorAll('[data-edit-product]').forEach(b => b.addEventListener('click', () => navigate('add-product', b.dataset.editProduct)));
+    document.querySelectorAll('[data-edit-product]').forEach(b => b.addEventListener('click', () => { captureInventoryViewport(b.dataset.editProduct); navigate('add-product', b.dataset.editProduct); }));
     document.querySelectorAll('[data-pause-product]').forEach(b => b.addEventListener('click', async () => {
       const id = b.dataset.pauseProduct, resume = b.dataset.pauseTo === 'resume';
       if (resume) {
@@ -3405,44 +3479,111 @@ console.log("marchent.js v15 loaded");
       catch (err) { console.error(err); showToast('Could not delete this product', 'error'); }
       refreshInventoryOnly();
     }));
-    // Persistent horizontal control: stays at the viewport bottom while inventory rows scroll.
+    // Persistent horizontal control: rebind to the newly rendered table on every inventory render.
     const wrap = document.querySelector('#pageOutlet .table-wrap');
-    if (wrap) {
-      let dock = document.getElementById('invHorizontalScrollDock');
-      if (!dock) {
-        dock = document.createElement('div');
-        dock.id = 'invHorizontalScrollDock';
-        dock.className = 'inv-horizontal-dock';
-        dock.innerHTML = '<div class="inv-horizontal-dock-track"></div>';
-        document.body.appendChild(dock);
-      }
-      const track = dock.firstElementChild;
-      const table = wrap.querySelector('table');
-      const syncSize = () => {
-        const active = /inventory/.test(location.hash);
-        dock.hidden = !active || !table || table.scrollWidth <= wrap.clientWidth + 2;
-        if (dock.hidden) return;
-        const rect = wrap.getBoundingClientRect();
-        const left = Math.max(8, rect.left);
-        dock.style.left = left + 'px';
-        dock.style.width = Math.max(180, Math.min(rect.width, window.innerWidth-left-8)) + 'px';
-        track.style.width = table.scrollWidth + 'px';
-        dock.scrollLeft = wrap.scrollLeft;
-      };
-      if (!dock.dataset.bound) {
-        dock.dataset.bound = '1';
-        dock.addEventListener('scroll', () => {
-          const current = document.querySelector('#pageOutlet .table-wrap');
-          if (current && current.scrollLeft !== dock.scrollLeft) current.scrollLeft = dock.scrollLeft;
-        }, {passive:true});
-        window.addEventListener('resize', syncSize);
-        window.addEventListener('scroll', syncSize, {passive:true});
-        wrap.addEventListener('scroll', () => {
-          if (dock.scrollLeft !== wrap.scrollLeft) dock.scrollLeft = wrap.scrollLeft;
-        }, {passive:true});
-      }
-      syncSize();
+    let dock = document.getElementById('invHorizontalScrollDock');
+    if (!dock) {
+      dock = document.createElement('div');
+      dock.id = 'invHorizontalScrollDock';
+      dock.className = 'inv-horizontal-dock';
+      dock.innerHTML = '<div class="inv-horizontal-dock-track"></div>';
+      dock.setAttribute('role', 'group');
+      dock.setAttribute('aria-label', 'Scroll inventory table horizontally');
+      document.body.appendChild(dock);
     }
+    // A custom painted rail stays visible even when the OS hides native scrollbars.
+    if (!dock.dataset.customRail) {
+      dock.innerHTML = '<div class="inv-horizontal-dock-track"><div class="inv-horizontal-dock-thumb"></div></div>';
+      dock.dataset.customRail = '1';
+    }
+    const track = dock.firstElementChild;
+    const thumb = track.firstElementChild;
+    const table = wrap?.querySelector('table');
+    const syncSize = () => {
+      const active = parseHash()[0] === 'inventory';
+      dock.hidden = !active || !wrap || !table;
+      if (dock.hidden) return;
+
+      // Mount the rail immediately ABOVE the table, not at the bottom of the screen.
+      // Sticky positioning keeps it visible at the top edge while the inventory list
+      // scrolls vertically, just like Excel's always-available horizontal scrollbar.
+      if (wrap.parentNode && dock.parentNode !== wrap.parentNode) {
+        wrap.parentNode.insertBefore(dock, wrap);
+      } else if (wrap.parentNode && dock.nextElementSibling !== wrap) {
+        wrap.parentNode.insertBefore(dock, wrap);
+      }
+      dock.style.position = 'sticky';
+      dock.style.top = '0px';
+      dock.style.left = 'auto';
+      dock.style.width = Math.max(180, wrap.clientWidth) + 'px';
+      dock.style.maxWidth = '100%';
+
+      // Force actual horizontal overflow so the top rail always has a usable range
+      // on desktop and smaller screens. Keep the native table viewport as scroll owner.
+      table.style.minWidth = '1180px';
+      table.style.width = 'max-content';
+      table.style.maxWidth = 'none';
+      const viewportWidth = Math.max(1, wrap.clientWidth);
+      const contentWidth = Math.max(table.scrollWidth, table.offsetWidth, wrap.clientWidth);
+      const maxScroll = Math.max(0, contentWidth - wrap.clientWidth);
+      const thumbWidth = maxScroll ? Math.max(44, viewportWidth * wrap.clientWidth / contentWidth) : viewportWidth;
+      dock._maxScroll = maxScroll;
+      dock._thumbWidth = Math.min(viewportWidth, thumbWidth);
+      thumb.style.width = dock._thumbWidth + 'px';
+      const maxThumbLeft = Math.max(0, viewportWidth - dock._thumbWidth);
+      const thumbLeft = maxScroll ? wrap.scrollLeft / maxScroll * maxThumbLeft : 0;
+      thumb.style.transform = 'translateX(' + thumbLeft + 'px)';
+      dock.style.display = 'block';
+      dock.style.visibility = 'visible';
+      dock.setAttribute('aria-valuemin', '0');
+      dock.setAttribute('aria-valuemax', String(maxScroll));
+      dock.setAttribute('aria-valuenow', String(wrap.scrollLeft));
+    };
+    const moveToPointer = (clientX) => {
+      const rect = track.getBoundingClientRect();
+      const usable = Math.max(1, rect.width - dock._thumbWidth);
+      const thumbLeft = Math.max(0, Math.min(usable, clientX - rect.left - (dock._dragOffset || dock._thumbWidth / 2)));
+      const current = document.querySelector('#pageOutlet .table-wrap');
+      if (current && dock._maxScroll > 0) current.scrollLeft = thumbLeft / usable * dock._maxScroll;
+    };
+    dock._syncSize = syncSize;
+    if (!dock.dataset.bound) {
+      dock.dataset.bound = '1';
+      dock.addEventListener('pointerdown', (event) => {
+        if (dock.hidden || !dock._maxScroll) return;
+        const rect = thumb.getBoundingClientRect();
+        dock._dragOffset = event.target === thumb ? event.clientX - rect.left : dock._thumbWidth / 2;
+        dock.setPointerCapture(event.pointerId);
+        moveToPointer(event.clientX);
+      });
+      dock.addEventListener('pointermove', (event) => {
+        if (dock.hasPointerCapture(event.pointerId)) moveToPointer(event.clientX);
+      });
+      const stopDrag = (event) => {
+        if (dock.hasPointerCapture(event.pointerId)) dock.releasePointerCapture(event.pointerId);
+      };
+      dock.addEventListener('pointerup', stopDrag);
+      dock.addEventListener('pointercancel', stopDrag);
+      window.addEventListener('resize', () => dock._syncSize?.());
+      // Sticky top rail only needs layout sync on resize; table scroll sync is bound below.
+    }
+    if (wrap && !wrap.dataset.invDockBound) {
+      wrap.dataset.invDockBound = '1';
+      wrap.addEventListener('scroll', () => dock._syncSize?.(), { passive: true });
+      // Keep the rail mounted and visible after table content changes and browser resizes.
+      if (window.MutationObserver && !dock._contentObserver) {
+        dock._contentObserver = new MutationObserver(() => requestAnimationFrame(() => dock._syncSize?.()));
+        dock._contentObserver.observe(wrap, { childList: true, subtree: true, attributes: true });
+      }
+    }
+    if (window.ResizeObserver && wrap && table) {
+      if (dock._resizeObserver) dock._resizeObserver.disconnect();
+      dock._resizeObserver = new ResizeObserver(syncSize);
+      dock._resizeObserver.observe(wrap);
+      dock._resizeObserver.observe(table);
+    }
+    syncSize();
+    requestAnimationFrame(syncSize);
   };
   async function refreshInventoryOnly() {
     const outlet = document.getElementById('pageOutlet');
@@ -4049,11 +4190,17 @@ console.log("marchent.js v15 loaded");
     return miss;
   }
   function imageSlotHtml(i, label, src) {
-    return `<label class="img-slot${src ? ' filled' : ''}" data-slot="${i}">
-      <input type="file" accept="image/*" data-img-input="${i}">
-      ${src ? `<img src="${src}" alt="${esc(label)}"><span class="img-tag">${esc(label)}</span><button type="button" class="img-remove" data-img-remove="${i}" aria-label="Remove ${esc(label)}">${icon('close')}</button>`
-            : `${icon('camera')}<span>${esc(label)}${i === 0 ? '*' : ''}</span>`}
-    </label>`;
+    return `<div class="img-item" data-image-item="${i}">
+      <label class="img-slot${src ? ' filled' : ''}" data-slot="${i}">
+        <input type="file" accept="image/*" data-img-input="${i}">
+        ${src ? `<img src="${src}" alt="${esc(label)}"><span class="img-tag">${esc(label)}</span><button type="button" class="img-remove" data-img-remove="${i}" aria-label="Remove ${esc(label)}">${icon('close')}</button>`
+              : `${icon('camera')}<span>${esc(label)}${i === 0 ? '*' : ''}</span>`}
+      </label>
+      <input class="img-url-input" type="url" inputmode="url" autocomplete="url" spellcheck="false"
+        data-img-url="${i}" value="${esc(src || '')}" placeholder="Image address / URL"
+        aria-label="${esc(label)} image URL">
+      <span class="img-url-hint">Paste an image URL to load it automatically</span>
+    </div>`;
   }
   function docSlotHtml(i, label, doc) {
     const has = doc && doc.url;
@@ -4240,7 +4387,7 @@ console.log("marchent.js v15 loaded");
   }
 
   function renderProductDone() {
-    const { mode, name, editing } = state.product.done;
+    const { mode, name, editing, productId = '' } = state.product.done;
     const msg = {
       publish: ['Submitted for approval', `“${esc(name)}” is now <b>Pending approval</b>. It will appear as Active in your store once it’s approved.`],
       draft: ['Draft saved', `“${esc(name)}” is saved as a draft. Finish and publish it any time from Inventory.`],
@@ -4251,7 +4398,7 @@ console.log("marchent.js v15 loaded");
       <h2>${msg[0]}</h2><p>${msg[1]}</p>
       <div class="pw-done-actions">
         ${editing ? '' : `<button class="btn btn-outline" id="pwAnother">${icon('plus')}<span>Add another product</span></button>`}
-        <button class="btn btn-primary" data-route="inventory">Go to inventory</button>
+        <button class="btn btn-primary" data-route="inventory" data-param="${esc(productId)}">Go to inventory</button>
       </div>
     </div>`;
   }
@@ -4346,7 +4493,7 @@ console.log("marchent.js v15 loaded");
     try {
       const saved = await DB.saveProduct(draftToProduct(d, status));
       await BtnState.ok(main, mode === 'publish' ? 'Submitted Successfully' : mode === 'draft' ? 'Draft Saved' : 'Saved Successfully');
-      P.done = { mode, name: d.name, editing: !!P.editingId };
+      P.done = { mode, name: d.name, editing: !!P.editingId, productId: saved && saved.id ? String(saved.id) : (d.id ? String(d.id) : '') };
       P.dirty = false;
       rerenderProduct(true);
       if (saved && saved.privateFailed) showToast('Saved, but purchase prices could not be stored', 'error');
@@ -4447,6 +4594,37 @@ console.log("marchent.js v15 loaded");
       e.preventDefault(); e.stopPropagation(); collectProductStep();
       P.draft.docs[Number(b.dataset.docRemove)] = { url: '', name: '' }; P.dirty = true; rerenderProduct(true);
     }));
+    // Image URL: pasting a direct HTTPS/HTTP image address loads it into the matching photo slot.
+    document.querySelectorAll('[data-img-url]').forEach(inp => {
+      const loadImageUrl = async () => {
+        const value = String(inp.value || '').trim();
+        const i = Number(inp.dataset.imgUrl);
+        if (!value) {
+          collectProductStep();
+          P.draft.images[i] = '';
+          P.dirty = true;
+          rerenderProduct(true);
+          return;
+        }
+        let url;
+        try { url = new URL(value); } catch (_) { showToast('Enter a valid image URL.', 'error'); return; }
+        if (!['http:', 'https:'].includes(url.protocol)) { showToast('Image URL must start with http:// or https://.', 'error'); return; }
+        const preview = new Image();
+        preview.referrerPolicy = 'no-referrer';
+        preview.onload = () => {
+          collectProductStep();
+          P.draft.images[i] = url.href;
+          P.dirty = true;
+          rerenderProduct(true);
+          showToast('Image loaded successfully.');
+        };
+        preview.onerror = () => showToast('This URL did not load an image. Use a direct, publicly accessible image URL.', 'error');
+        preview.src = url.href;
+      };
+      inp.addEventListener('change', loadImageUrl);
+      inp.addEventListener('paste', () => setTimeout(loadImageUrl, 0));
+      inp.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); loadImageUrl(); } });
+    });
     // images
     document.querySelectorAll('[data-img-input]').forEach(inp => inp.addEventListener('change', async () => {
       const file = inp.files && inp.files[0]; if (!file) return;
@@ -6860,6 +7038,11 @@ console.log("marchent.js v15 loaded");
 
       const routeEl = e.target.closest('[data-route]');
       if (routeEl) {
+        // Dashboard/sidebar Add Product can also be opened while Inventory is the current
+        // route. Capture the exact viewport before the wizard replaces the outlet.
+        if (routeEl.dataset.route === 'add-product' && parseHash()[0] === 'inventory' && !inventoryReturnSnapshot) {
+          captureInventoryViewport('');
+        }
         closeSheet();
         navigate(routeEl.dataset.route, routeEl.dataset.param);
         closeDrawer();
