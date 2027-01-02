@@ -1251,6 +1251,7 @@ VIEWS.chambers = () => {
       {key:"chamber_share_amount",label:"Chamber 93%",render:r=>fmt(r.chamber_share_amount)},
       {key:"settlement_direction",label:"Flow",render:r=>r.settlement_direction==="pay_chamber"?"Pay chamber":"Collect commission"},
       {key:"settlement_status",label:"Status",render:r=>badge(r.settlement_status)},
+      {key:"payout_account",label:"Payout account",render:r=>{const a=DATA.chamberPayoutAccounts.find(x=>x.id&&x.chamber_id===r.chamber_id);return a?esc((a.bank_name||"Bank")+" ····"+(a.account_last4||"----")+" · "+(a.verification_status||"pending")):"Not added";}},
       {key:"payout_reference",label:"Reference",render:r=>esc(r.payout_reference||"—")},
       {key:"_action",label:"Action",sortable:false,render:r=>["pending","processing"].includes(r.settlement_status)?`<button class="btn sm primary" data-act="chamber-settlement" data-id="${esc(r.id)}" data-direction="${esc(r.settlement_direction)}">${r.settlement_direction==="pay_chamber"?"Record payout":"Record received"}</button>`:"—"}
     ],settleRows,{emptyText:"No completed paid bookings have generated a settlement yet."})}</div></div>
@@ -2000,6 +2001,19 @@ const Actions = {
     function count(s){ return s==="all" ? DATA.users.length : DATA.users.filter(u=>userSegment(u)===s).length; }
   },
 
+  "chamber-payout-account-review": async (el)=>{
+    const chamber=DATA.chambers.find(c=>c.id===el.dataset.id); if(!chamber) return;
+    const account=DATA.chamberPayoutAccounts.find(a=>a.chamber_id===chamber.id); if(!account){toast("No payout account has been submitted for this chamber.","danger");return;}
+    const choice=window.prompt("Payout account review for "+chamber.chamber_name+"\nType VERIFIED or REJECTED:");
+    if(choice===null)return;
+    const status=choice.trim().toLowerCase();
+    if(!["verified","rejected"].includes(status)){toast("Type VERIFIED or REJECTED.","danger");return;}
+    const note=window.prompt("Admin note (required if rejected):")||"";
+    if(status==="rejected"&&note.trim().length<5){toast("Add a clear rejection reason.","danger");return;}
+    const {error}=await supabase.rpc("mf_admin_review_chamber_payout_account",{p_chamber_id:chamber.id,p_status:status,p_note:note.trim()||null});
+    if(error){toast("Payout account review failed: "+error.message,"danger");return;}
+    await loadChamberOperationsFromDB();render();toast("Chamber payout account "+status);
+  },
   "chamber-settlement": async (el)=>{
     const row=DATA.chamberSettlements.find(x=>x.id===el.dataset.id); if(!row) return;
     const action=row.settlement_direction==="pay_chamber"?"paid":"received";
@@ -3492,6 +3506,8 @@ async function loadChamberOperationsFromDB(){
   [c,d,b,p,s].forEach((x,i)=>{if(x.error) console.warn("[admin] Chamber data query "+i,x.error.message);});
   DATA.chambers=c.data||[]; DATA.doctors=d.data||[]; DATA.doctorBookings=b.data||[];
   DATA.chamberProfiles=p.data||[]; DATA.chamberSettlements=s.data||[];
+  const accounts=await Promise.all(DATA.chambers.map(async chamber=>{const {data,error}=await supabase.rpc("get_chamber_payout_account",{p_chamber_id:chamber.id});if(error){console.warn("[admin] Chamber payout account",error.message);return null;}return Array.isArray(data)?data[0]||null:data||null;}));
+  DATA.chamberPayoutAccounts=accounts.filter(Boolean);
 }
 let _refreshing = null;
 refreshLiveData = function(){
@@ -3657,6 +3673,7 @@ function pendingAlertItems(){
   const chamberKycPending=(DATA.chamberProfiles||[]).filter(p=>["pending","under_review","resubmission_required"].includes(p.kyc_status)).length;
   const chamberBookingPending=(DATA.doctorBookings||[]).filter(b=>b.status==="requested").length;
   const chamberSettlementPending=(DATA.chamberSettlements||[]).filter(s=>["pending","processing"].includes(s.settlement_status)).length;
+  const chamberPayoutReviewPending=(DATA.chamberPayoutAccounts||[]).filter(a=>a.verification_status==="pending").length;
   const kn = (k)=> kyc.filter(r=>r.kind===k).length;
   const bk = (arr)=> arr.filter(b=>b.status==="new").length;
   return [
@@ -3670,6 +3687,7 @@ function pendingAlertItems(){
     {ic:"✚", text:"Chamber KYC pending", n:chamberKycPending, nav:"chambers", tab:"kyc"},
     {ic:"✚", text:"Chamber appointments requested", n:chamberBookingPending, nav:"chambers", tab:"bookings"},
     {ic:"₹", text:"Chamber settlements waiting", n:chamberSettlementPending, nav:"chambers", tab:"settlements"},
+    {ic:"₹", text:"Chamber payout accounts to verify", n:chamberPayoutReviewPending, nav:"chambers", tab:"settlements"},
     {ic:"⬡", text:"Medicines awaiting approval", n:DATA.products.filter(p=>p.approval==="pending").length, nav:"products", tab:"pending"},
     {ic:"▦", text:"Prescriptions pending", n:DATA.prescriptions.filter(p=>p.status==="pending").length, nav:"prescriptions"},
     {ic:"✚", text:"New lab bookings", n:bk(DATA.labBookings), nav:"booking", tab:"lab"},
