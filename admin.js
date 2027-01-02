@@ -1217,13 +1217,13 @@ VIEWS.chambers = () => {
     <div class="grid two">
       <div class="card"><div class="card-head"><h3>Chamber partners</h3><a href="admin-chambers.html" class="btn sm">Open full KYC review</a></div><div class="card-body pad0">${renderTable("chamber-partners",[
         {key:"chamber_name",label:"Chamber"},{key:"city",label:"City"},
-        {key:"status",label:"Status",render:r=>badge(r.status||"pending",r.status==="active"?"green":"amber")},
-        {key:"admin_verified",label:"Verification",render:r=>badge(r.admin_verified?"Verified":"Pending",r.admin_verified?"green":"amber")}
+        {key:"status",label:"Status",render:r=>badge(r.status||"pending",r.status==="active"?"green":"gold")},
+        {key:"admin_verified",label:"Verification",render:r=>badge(r.admin_verified?"Verified":"Pending",r.admin_verified?"green":"gold")}
       ],chambers.slice(0,12),{emptyText:"No chamber partners found."})}</div></div>
       <div class="card"><div class="card-head"><h3>Doctor directory</h3></div><div class="card-body pad0">${renderTable("chamber-doctors",[
         {key:"full_name",label:"Doctor"},{key:"specialty",label:"Specialty"},
         {key:"is_active",label:"Active",render:r=>badge(r.is_active?"Active":"Inactive",r.is_active?"green":"gray")},
-        {key:"admin_verified",label:"Verified",render:r=>badge(r.admin_verified?"Yes":"Pending",r.admin_verified?"green":"amber")}
+        {key:"admin_verified",label:"Verified",render:r=>badge(r.admin_verified?"Yes":"Pending",r.admin_verified?"green":"gold")}
       ],doctors.slice(0,12),{emptyText:"No doctor profiles found."})}</div></div>
     </div>
     <div class="card"><div class="card-head"><h3>Chamber payout accounts</h3><span class="hint">Masked account details only</span></div><div class="card-body pad0">${renderTable("chamber-payout-accounts",[
@@ -1261,7 +1261,7 @@ VIEWS.chambers = () => {
       {key:"settlement_status",label:"Status",render:r=>badge(r.settlement_status)},
       {key:"payout_account",label:"Payout account",render:r=>{const a=DATA.chamberPayoutAccounts.find(x=>x.id&&x.chamber_id===r.chamber_id);return a?esc((a.bank_name||"Bank")+" ····"+(a.account_last4||"----")+" · "+(a.verification_status||"pending")):"Not added";}},
       {key:"payout_reference",label:"Reference",render:r=>esc(r.payout_reference||"—")},
-      {key:"_action",label:"Action",sortable:false,render:r=>{const a=DATA.chamberPayoutAccounts.find(x=>x.chamber_id===r.chamber_id);if(!["pending","processing"].includes(r.settlement_status))return "—";if(r.settlement_direction==="pay_chamber"&&a?.verification_status!=="verified")return badge("Verify payout account first","amber");return `<button class="btn sm primary" data-act="chamber-settlement" data-id="${esc(r.id)}" data-direction="${esc(r.settlement_direction)}">${r.settlement_direction==="pay_chamber"?"Record payout":"Record received"}</button>`;}}
+      {key:"_action",label:"Action",sortable:false,render:r=>{const a=DATA.chamberPayoutAccounts.find(x=>x.chamber_id===r.chamber_id);if(!["pending","processing"].includes(r.settlement_status))return "—";if(r.settlement_direction==="pay_chamber"&&a?.verification_status!=="verified")return badge("Verify payout account first","gold");return `<button class="btn sm primary" data-act="chamber-settlement" data-id="${esc(r.id)}" data-direction="${esc(r.settlement_direction)}">${r.settlement_direction==="pay_chamber"?"Record payout":"Record received"}</button>`;}}
     ],settleRows,{emptyText:"No completed paid bookings have generated a settlement yet."})}</div></div>
   ` : `
     <div class="card"><div class="card-head"><h3>Chamber KYC queue</h3><a href="admin-chambers.html" class="btn sm">Open document review</a></div><div class="card-body pad0">${renderTable("chamber-kyc-list",[
