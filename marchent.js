@@ -3428,7 +3428,13 @@ console.log("marchent.js v15 loaded");
       dock.setAttribute('aria-label', 'Scroll inventory table horizontally');
       document.body.appendChild(dock);
     }
+    // A custom painted rail stays visible even when the OS hides native scrollbars.
+    if (!dock.dataset.customRail) {
+      dock.innerHTML = '<div class="inv-horizontal-dock-track"><div class="inv-horizontal-dock-thumb"></div></div>';
+      dock.dataset.customRail = '1';
+    }
     const track = dock.firstElementChild;
+    const thumb = track.firstElementChild;
     const table = wrap?.querySelector('table');
     const syncSize = () => {
       const active = parseHash()[0] === 'inventory';
@@ -3438,24 +3444,48 @@ console.log("marchent.js v15 loaded");
       const left = Math.max(8, rect.left);
       dock.style.left = left + 'px';
       dock.style.width = Math.max(180, Math.min(rect.width, window.innerWidth - left - 8)) + 'px';
-      track.style.width = Math.max(table.scrollWidth, wrap.clientWidth) + 'px';
-      if (Math.abs(dock.scrollLeft - wrap.scrollLeft) > 1) dock.scrollLeft = wrap.scrollLeft;
+      const viewportWidth = Math.max(1, dock.clientWidth);
+      const contentWidth = Math.max(table.scrollWidth, wrap.clientWidth);
+      const maxScroll = Math.max(0, table.scrollWidth - wrap.clientWidth);
+      const thumbWidth = maxScroll ? Math.max(44, viewportWidth * wrap.clientWidth / contentWidth) : viewportWidth;
+      dock._maxScroll = maxScroll;
+      dock._thumbWidth = Math.min(viewportWidth, thumbWidth);
+      thumb.style.width = dock._thumbWidth + 'px';
+      const maxThumbLeft = Math.max(0, viewportWidth - dock._thumbWidth);
+      const thumbLeft = maxScroll ? wrap.scrollLeft / maxScroll * maxThumbLeft : 0;
+      thumb.style.transform = 'translateX(' + thumbLeft + 'px)';
+    };
+    const moveToPointer = (clientX) => {
+      const rect = track.getBoundingClientRect();
+      const usable = Math.max(1, rect.width - dock._thumbWidth);
+      const thumbLeft = Math.max(0, Math.min(usable, clientX - rect.left - (dock._dragOffset || dock._thumbWidth / 2)));
+      const current = document.querySelector('#pageOutlet .table-wrap');
+      if (current && dock._maxScroll > 0) current.scrollLeft = thumbLeft / usable * dock._maxScroll;
     };
     dock._syncSize = syncSize;
     if (!dock.dataset.bound) {
       dock.dataset.bound = '1';
-      dock.addEventListener('scroll', () => {
-        const current = document.querySelector('#pageOutlet .table-wrap');
-        if (current && Math.abs(current.scrollLeft - dock.scrollLeft) > 1) current.scrollLeft = dock.scrollLeft;
-      }, { passive: true });
+      dock.addEventListener('pointerdown', (event) => {
+        if (dock.hidden || !dock._maxScroll) return;
+        const rect = thumb.getBoundingClientRect();
+        dock._dragOffset = event.target === thumb ? event.clientX - rect.left : dock._thumbWidth / 2;
+        dock.setPointerCapture(event.pointerId);
+        moveToPointer(event.clientX);
+      });
+      dock.addEventListener('pointermove', (event) => {
+        if (dock.hasPointerCapture(event.pointerId)) moveToPointer(event.clientX);
+      });
+      const stopDrag = (event) => {
+        if (dock.hasPointerCapture(event.pointerId)) dock.releasePointerCapture(event.pointerId);
+      };
+      dock.addEventListener('pointerup', stopDrag);
+      dock.addEventListener('pointercancel', stopDrag);
       window.addEventListener('resize', () => dock._syncSize?.());
       window.addEventListener('scroll', () => dock._syncSize?.(), { passive: true });
     }
     if (wrap && !wrap.dataset.invDockBound) {
       wrap.dataset.invDockBound = '1';
-      wrap.addEventListener('scroll', () => {
-        if (Math.abs(dock.scrollLeft - wrap.scrollLeft) > 1) dock.scrollLeft = wrap.scrollLeft;
-      }, { passive: true });
+      wrap.addEventListener('scroll', () => dock._syncSize?.(), { passive: true });
     }
     if (window.ResizeObserver && wrap && table) {
       if (dock._resizeObserver) dock._resizeObserver.disconnect();
