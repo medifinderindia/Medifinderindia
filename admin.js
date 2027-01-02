@@ -1484,7 +1484,7 @@ VIEWS.products = () => {
     ${toolbarTabs("products", PRODUCT_TABS)}
     <div class="card"><div class="card-body">
       <div class="row-flex" style="align-items:end;gap:12px;flex-wrap:wrap">
-        <div class="field" style="min-width:240px;flex:1;margin:0"><label>Merchant-wise bulk approval</label><select id="productBulkMerchant"><option value="">Select merchant</option>${merchantOptions}</select></div>
+        <div class="field" style="min-width:240px;flex:1;margin:0"><label>Merchant-wise bulk approval</label><select id="productBulkMerchant" data-act="product-bulk-merchant-change"><option value="">Select merchant</option>${merchantOptions}</select></div>
         <div class="hint" style="margin:0">${selectedMerchant?merchantPending.length+" pending product(s) for this merchant":pend.length+" pending product(s) across "+merchantIds.length+" merchant(s)"}</div>
         <button class="btn primary" data-act="product-approve-merchant" ${!selectedMerchant||!merchantPending.length?"disabled":""}>Approve this merchant’s all pending</button>
         <button class="btn primary" data-act="product-approve-all" ${!pend.length?"disabled":""}>Approve all pending products</button>
@@ -3292,7 +3292,7 @@ document.addEventListener("click", (e)=>{
   const actEl = e.target.closest("[data-act]");
   if(actEl && Actions[actEl.dataset.act]){
     // toggles/selects are handled by the "change" listener below - running them on click too fired every action twice
-    if(/^(product-visible|zone-toggle|emg-toggle|emg-select|fleet-zone-filter)$/.test(actEl.dataset.act) && actEl.matches("input,select")) return;
+    if(/^(product-visible|zone-toggle|emg-toggle|emg-select|fleet-zone-filter|product-bulk-merchant-change)$/.test(actEl.dataset.act) && actEl.matches("input,select")) return;
     runAction(actEl); return;
   }
 
@@ -3307,6 +3307,7 @@ document.addEventListener("click", (e)=>{
 document.addEventListener("change", (e)=>{
   const t = e.target;
   if(t.matches("[data-act='product-visible']")){ Actions["product-visible"](t); return; }
+  if(t.dataset.act==="product-bulk-merchant-change"){ Actions["product-bulk-merchant-change"](t); return; }
   if(t.matches("[data-act='zone-toggle']")){ Actions["zone-toggle"](t); return; }
   if(t.matches("[data-act='emg-toggle']")){ Actions["emg-toggle"](t); return; }
   if(t.matches("[data-act='emg-select']")){ Actions["emg-select"](t); return; }
