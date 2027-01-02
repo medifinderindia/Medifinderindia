@@ -3233,7 +3233,12 @@ console.log("marchent.js v15 loaded");
 
   let likeInfo = { byId: {}, total: 0 };
   const likesOf = (p) => likeInfo.byId[p.id] || 0;
-  PAGES.inventory = async () => {
+  PAGES.inventory = async (returnProductId) => {
+    if (returnProductId) {
+      // A newly submitted product should be visible immediately when returning from the success screen.
+      state.filters.inventory = { q: '', status: 'all' };
+      state.inventoryReturnId = String(returnProductId);
+    }
     const [products, categories, likes] = await Promise.all([DB.getProducts(), DB.getCategories(), DB.getLikeCounts()]);
     likeInfo = likes;
     return renderInventoryList(products, categories);
@@ -3256,7 +3261,7 @@ console.log("marchent.js v15 loaded");
     if (f.q) { const q = String(f.q).trim().toLocaleLowerCase(); list = list.filter(p => [p.name,p.generic,p.brand,p.category].some(v => String(v || '').toLocaleLowerCase().includes(q))); }
 
     const rows = list.map(p => `
-      <tr>
+      <tr data-inv-product="${esc(p.id)}">
         <td><input type="checkbox" class="inv-product-select" value="${esc(p.id)}" aria-label="Select ${esc(p.name)}"></td>
         <td class="cell-strong"><div class="prod-cell">${productThumb(p, 'prod-thumb')}<div>${esc(p.name)}<div class="cell-muted" style="font-size:12px">${esc(p.generic || p.brand || '')}</div>${p.adminVisibilityReason ? `<div class="rejection-note" style="margin-top:6px;font-size:12px"><b>Admin note:</b> ${esc(p.adminVisibilityReason)}</div>` : ''}</div></div></td>
         <td class="cell-muted">${esc(p.category)}</td>
@@ -3268,7 +3273,7 @@ console.log("marchent.js v15 loaded");
         <td><div class="row-actions">${pauseBtn(p)}<button class="btn btn-ghost btn-sm" data-edit-product="${p.id}" title="Edit">${icon('edit')}</button><button class="btn btn-ghost btn-sm" data-delete-product="${p.id}" title="Delete">${icon('trash')}</button></div></td>
       </tr>`).join('');
     const cards = list.map(p => `
-      <div class="item-card">
+      <div class="item-card" data-inv-product="${esc(p.id)}">
         <label class="inv-card-select"><input type="checkbox" class="inv-product-select" value="${esc(p.id)}" aria-label="Select ${esc(p.name)}"> Select</label>
         ${productThumb(p, 'item-card-thumb')}
         <div class="item-card-body">
@@ -3317,6 +3322,18 @@ console.log("marchent.js v15 loaded");
   }
 
   AFTER.inventory = () => {
+    const returnId = state.inventoryReturnId;
+    if (returnId) {
+      state.inventoryReturnId = null;
+      requestAnimationFrame(() => {
+        const target = [...document.querySelectorAll('[data-inv-product]')].find(el => el.dataset.invProduct === returnId);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+          target.classList.add('inv-return-highlight');
+          setTimeout(() => target.classList.remove('inv-return-highlight'), 2600);
+        } else showToast('Product was submitted, but it could not be located in the current inventory list.', 'error');
+      });
+    }
     document.getElementById('invSearch')?.addEventListener('input', (e) => {
       // Filter existing rows/cards in place: never replace the input while the user is typing.
       const q = String(e.target.value || '').trim().toLocaleLowerCase();
@@ -3399,44 +3416,54 @@ console.log("marchent.js v15 loaded");
       catch (err) { console.error(err); showToast('Could not delete this product', 'error'); }
       refreshInventoryOnly();
     }));
-    // Persistent horizontal control: stays at the viewport bottom while inventory rows scroll.
+    // Persistent horizontal control: rebind to the newly rendered table on every inventory render.
     const wrap = document.querySelector('#pageOutlet .table-wrap');
-    if (wrap) {
-      let dock = document.getElementById('invHorizontalScrollDock');
-      if (!dock) {
-        dock = document.createElement('div');
-        dock.id = 'invHorizontalScrollDock';
-        dock.className = 'inv-horizontal-dock';
-        dock.innerHTML = '<div class="inv-horizontal-dock-track"></div>';
-        document.body.appendChild(dock);
-      }
-      const track = dock.firstElementChild;
-      const table = wrap.querySelector('table');
-      const syncSize = () => {
-        const active = /inventory/.test(location.hash);
-        dock.hidden = !active || !table || table.scrollWidth <= wrap.clientWidth + 2;
-        if (dock.hidden) return;
-        const rect = wrap.getBoundingClientRect();
-        const left = Math.max(8, rect.left);
-        dock.style.left = left + 'px';
-        dock.style.width = Math.max(180, Math.min(rect.width, window.innerWidth-left-8)) + 'px';
-        track.style.width = table.scrollWidth + 'px';
-        dock.scrollLeft = wrap.scrollLeft;
-      };
-      if (!dock.dataset.bound) {
-        dock.dataset.bound = '1';
-        dock.addEventListener('scroll', () => {
-          const current = document.querySelector('#pageOutlet .table-wrap');
-          if (current && current.scrollLeft !== dock.scrollLeft) current.scrollLeft = dock.scrollLeft;
-        }, {passive:true});
-        window.addEventListener('resize', syncSize);
-        window.addEventListener('scroll', syncSize, {passive:true});
-        wrap.addEventListener('scroll', () => {
-          if (dock.scrollLeft !== wrap.scrollLeft) dock.scrollLeft = wrap.scrollLeft;
-        }, {passive:true});
-      }
-      syncSize();
+    let dock = document.getElementById('invHorizontalScrollDock');
+    if (!dock) {
+      dock = document.createElement('div');
+      dock.id = 'invHorizontalScrollDock';
+      dock.className = 'inv-horizontal-dock';
+      dock.innerHTML = '<div class="inv-horizontal-dock-track"></div>';
+      dock.setAttribute('role', 'group');
+      dock.setAttribute('aria-label', 'Scroll inventory table horizontally');
+      document.body.appendChild(dock);
     }
+    const track = dock.firstElementChild;
+    const table = wrap?.querySelector('table');
+    const syncSize = () => {
+      const active = parseHash()[0] === 'inventory';
+      dock.hidden = !active || !wrap || !table;
+      if (dock.hidden) return;
+      const rect = wrap.getBoundingClientRect();
+      const left = Math.max(8, rect.left);
+      dock.style.left = left + 'px';
+      dock.style.width = Math.max(180, Math.min(rect.width, window.innerWidth - left - 8)) + 'px';
+      track.style.width = Math.max(table.scrollWidth, wrap.clientWidth) + 'px';
+      if (Math.abs(dock.scrollLeft - wrap.scrollLeft) > 1) dock.scrollLeft = wrap.scrollLeft;
+    };
+    if (!dock.dataset.bound) {
+      dock.dataset.bound = '1';
+      dock.addEventListener('scroll', () => {
+        const current = document.querySelector('#pageOutlet .table-wrap');
+        if (current && Math.abs(current.scrollLeft - dock.scrollLeft) > 1) current.scrollLeft = dock.scrollLeft;
+      }, { passive: true });
+      window.addEventListener('resize', syncSize);
+      window.addEventListener('scroll', syncSize, { passive: true });
+    }
+    if (wrap && !wrap.dataset.invDockBound) {
+      wrap.dataset.invDockBound = '1';
+      wrap.addEventListener('scroll', () => {
+        if (Math.abs(dock.scrollLeft - wrap.scrollLeft) > 1) dock.scrollLeft = wrap.scrollLeft;
+      }, { passive: true });
+    }
+    if (window.ResizeObserver && wrap && table) {
+      if (dock._resizeObserver) dock._resizeObserver.disconnect();
+      dock._resizeObserver = new ResizeObserver(syncSize);
+      dock._resizeObserver.observe(wrap);
+      dock._resizeObserver.observe(table);
+    }
+    syncSize();
+    requestAnimationFrame(syncSize);
   };
   async function refreshInventoryOnly() {
     const outlet = document.getElementById('pageOutlet');
@@ -4234,7 +4261,7 @@ console.log("marchent.js v15 loaded");
   }
 
   function renderProductDone() {
-    const { mode, name, editing } = state.product.done;
+    const { mode, name, editing, productId = '' } = state.product.done;
     const msg = {
       publish: ['Submitted for approval', `“${esc(name)}” is now <b>Pending approval</b>. It will appear as Active in your store once it’s approved.`],
       draft: ['Draft saved', `“${esc(name)}” is saved as a draft. Finish and publish it any time from Inventory.`],
@@ -4245,7 +4272,7 @@ console.log("marchent.js v15 loaded");
       <h2>${msg[0]}</h2><p>${msg[1]}</p>
       <div class="pw-done-actions">
         ${editing ? '' : `<button class="btn btn-outline" id="pwAnother">${icon('plus')}<span>Add another product</span></button>`}
-        <button class="btn btn-primary" data-route="inventory">Go to inventory</button>
+        <button class="btn btn-primary" data-route="inventory" data-param="${esc(productId)}">Go to inventory</button>
       </div>
     </div>`;
   }
@@ -4340,7 +4367,7 @@ console.log("marchent.js v15 loaded");
     try {
       const saved = await DB.saveProduct(draftToProduct(d, status));
       await BtnState.ok(main, mode === 'publish' ? 'Submitted Successfully' : mode === 'draft' ? 'Draft Saved' : 'Saved Successfully');
-      P.done = { mode, name: d.name, editing: !!P.editingId };
+      P.done = { mode, name: d.name, editing: !!P.editingId, productId: saved && saved.id ? String(saved.id) : (d.id ? String(d.id) : '') };
       P.dirty = false;
       rerenderProduct(true);
       if (saved && saved.privateFailed) showToast('Saved, but purchase prices could not be stored', 'error');
