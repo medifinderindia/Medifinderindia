@@ -3441,14 +3441,15 @@ console.log("marchent.js v15 loaded");
       track.style.width = Math.max(table.scrollWidth, wrap.clientWidth) + 'px';
       if (Math.abs(dock.scrollLeft - wrap.scrollLeft) > 1) dock.scrollLeft = wrap.scrollLeft;
     };
+    dock._syncSize = syncSize;
     if (!dock.dataset.bound) {
       dock.dataset.bound = '1';
       dock.addEventListener('scroll', () => {
         const current = document.querySelector('#pageOutlet .table-wrap');
         if (current && Math.abs(current.scrollLeft - dock.scrollLeft) > 1) current.scrollLeft = dock.scrollLeft;
       }, { passive: true });
-      window.addEventListener('resize', syncSize);
-      window.addEventListener('scroll', syncSize, { passive: true });
+      window.addEventListener('resize', () => dock._syncSize?.());
+      window.addEventListener('scroll', () => dock._syncSize?.(), { passive: true });
     }
     if (wrap && !wrap.dataset.invDockBound) {
       wrap.dataset.invDockBound = '1';
