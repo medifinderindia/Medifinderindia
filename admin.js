@@ -845,20 +845,20 @@ function subscribeLiveData(){
     .on('postgres_changes', { event:'*', schema:'public', table:'admin_audit_log' }, ()=>{ loadAuditLogFromDB().then(renderSoft); })
     .subscribe();
   const adminActivityTables = ["profiles","orders","merchants","riders","medicines","prescription_orders","lab_bookings","nurse_bookings","ambulance_bookings","merchant_payouts","admin_payout_requests","cancelled_orders","payment_transactions","admin_notification_broadcasts"];
-  supabase.channel("admin-live-activity-notifications")
-    .on("postgres_changes",{event:"*",schema:"public"},payload=>{
-      if(!adminActivityTables.includes(payload.table)) return;
-      const row=payload.new||payload.old||{};
-      const labels={profiles:"User",orders:"Order",merchants:"Merchant",riders:"Rider",medicines:"Medicine",prescription_orders:"Prescription",lab_bookings:"Lab booking",nurse_bookings:"Nurse booking",ambulance_bookings:"Ambulance booking",merchant_payouts:"Merchant settlement",admin_payout_requests:"Payout request",cancelled_orders:"Refund / cancellation",payment_transactions:"Payment",admin_notification_broadcasts:"Admin notification"};
-      const label=labels[payload.table]||payload.table;
-      const verb=payload.eventType==="INSERT"?"New":payload.eventType==="DELETE"?"Removed":"Updated";
-      const detail=String(row.booking_code||row.order_id||row.id||row.name||row.full_name||row.patient_name||row.title||"Record").slice(0,100);
-      DATA.chamberLiveEvents.unshift({title:verb+" "+label,detail,at:new Date().toLocaleTimeString("en-IN"),table:payload.table});
-      DATA.chamberLiveEvents=DATA.chamberLiveEvents.slice(0,40);
-      if(payload.eventType==="INSERT") toast(verb+" "+label+": "+detail,"success");
-      if(payload.table==="admin_notification_broadcasts" && payload.eventType==="INSERT") toast("New Admin notification: "+String(row.title||"Notification"),"success");
-      renderSoft();
-    }).subscribe();
+  const adminActivityLabels={profiles:"User",orders:"Order",merchants:"Merchant",riders:"Rider",medicines:"Medicine",prescription_orders:"Prescription",lab_bookings:"Lab booking",nurse_bookings:"Nurse booking",ambulance_bookings:"Ambulance booking",merchant_payouts:"Merchant settlement",admin_payout_requests:"Payout request",cancelled_orders:"Refund / cancellation",payment_transactions:"Payment",admin_notification_broadcasts:"Admin notification"};
+  adminActivityTables.forEach(table=>{
+    supabase.channel("admin-live-activity-"+table)
+      .on("postgres_changes",{event:"*",schema:"public",table},payload=>{
+        const row=payload.new||payload.old||{};
+        const label=adminActivityLabels[table]||table;
+        const verb=payload.eventType==="INSERT"?"New":payload.eventType==="DELETE"?"Removed":"Updated";
+        const detail=String(row.booking_code||row.order_id||row.id||row.name||row.full_name||row.patient_name||row.title||"Record").slice(0,100);
+        DATA.chamberLiveEvents.unshift({title:verb+" "+label,detail,at:new Date().toLocaleTimeString("en-IN"),table});
+        DATA.chamberLiveEvents=DATA.chamberLiveEvents.slice(0,40);
+        if(payload.eventType==="INSERT") toast(verb+" "+label+": "+detail,"success");
+        renderSoft();
+      }).subscribe();
+  });
   const chamberTables = ["chambers","doctors","doctor_schedules","doctor_bookings","chamber_partner_profiles","partner_kyc_documents"];
   chamberTables.forEach(table=>{
     supabase.channel("admin-chamber-"+table+"-live")
