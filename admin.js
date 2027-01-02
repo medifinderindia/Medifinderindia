@@ -3516,6 +3516,7 @@ VIEWS.dashboard = () => {
     ...DATA.systemHealth.filter(h=>h.status==="degraded"||h.status==="down").map(h=>({ic:"❤",text:`${h.name} is ${h.status}`,sub:h.meta})),
     ...DATA.merchants.filter(m=>m.status==="pending").map(m=>({ic:"⌂",text:`${m.name} awaiting KYC approval`,sub:m.city})),
     ...DATA.riders.filter(r=>r.status==="pending").map(r=>({ic:"➔",text:`${r.name} awaiting rider KYC approval`,sub:r.zone})),
+    ...DATA.chamberProfiles.filter(p=>["pending","under_review"].includes(p.kyc_status)).map(p=>({ic:"✚",text:`${p.legal_name||"Chamber"} awaiting Chamber KYC review`,sub:p.city||p.email||""})),
     ...DATA.tickets.filter(t=>t.priority==="high"&&t.status!=="closed").map(t=>({ic:"◐",text:`High priority: ${t.subject}`,sub:`${t.from} · ${t.name}`})),
   ].slice(0,6);
   const recentRegistrations = [
@@ -3540,6 +3541,7 @@ VIEWS.dashboard = () => {
     ${card("Lab Bookings Today", bookToday(DATA.labBookings))}
     ${card("Nurse Bookings Today", bookToday(DATA.nurseBookings))}
     ${card("Ambulance Rides Today", bookToday(DATA.ambulanceBookings))}
+    ${card("Chamber Appointments Today", DATA.doctorBookings.filter(b=>b.appointment_date===today).length, `<div class="delta">${DATA.chambers.length} chambers · ${DATA.doctors.length} doctors</div>`)}
     ${card("Open Complaints", DATA.tickets.filter(t=>t.status==="open").length)}
   </div>
   <div class="card"><div class="card-head"><h3>Quick actions</h3></div><div class="card-body"><div class="quick-actions-grid">
@@ -3552,7 +3554,7 @@ VIEWS.dashboard = () => {
       <div class="legend"><span><span class="sw" style="background:var(--brand)"></span>Orders placed</span></div></div>
   </div>
   <div class="card"><div class="card-head"><h3>Recent activity</h3><span class="sub">New order / status-change feed</span></div><div class="card-body">
-    ${DATA.activityFeed.slice(0,8).map(a=>`<div class="alert-item"><span class="al-ic">${a.ic}</span><div><div>${esc(a.text)}</div><div class="al-sub">${esc(a.sub||"")}</div></div></div>`).join("") || `<div class="empty"><h4>No orders yet</h4></div>`}
+    ${[...(DATA.chamberLiveEvents||[]).slice(0,4).map(a=>({ic:"✚",text:a.title,sub:a.detail+" · "+a.at})),...DATA.activityFeed.slice(0,8)].slice(0,10).map(a=>`<div class="alert-item"><span class="al-ic">${a.ic}</span><div><div>${esc(a.text)}</div><div class="al-sub">${esc(a.sub||"")}</div></div></div>`).join("") || `<div class="empty"><h4>No recent activity yet</h4></div>`}
   </div></div>
   <div class="card"><div class="card-head"><h3>Live alerts</h3></div><div class="card-body">
     ${alerts.length ? alerts.map(a=>`<div class="alert-item"><span class="al-ic">${a.ic}</span><div><div>${esc(a.text)}</div><div class="al-sub">${esc(a.sub)}</div></div></div>`).join("") : `<div class="empty"><div class="ic">▢</div><h4>All clear</h4><p>No active alerts right now.</p></div>`}
@@ -3603,10 +3605,12 @@ function updateBell(){
 }
 function bellPanelHtml(items, total){
   const recent = (DATA.notificationsHistory||[]).slice(0,5);
+  const chamberRecent = (DATA.chamberLiveEvents||[]).slice(0,6);
   return `<div class="bell-head"><strong>Needs attention</strong><span>${total} item${total===1?"":"s"}</span></div>` +
     (items.length ? items.map(x=>`<div class="bell-row" data-bell-nav="${x.nav}" data-bell-tab="${x.tab||""}"><span class="bell-ic">${x.ic}</span><span class="bell-txt">${esc(x.text)}</span><span class="bell-n">${x.n}</span></div>`).join("") : `<div class="bell-empty">✔ All clear — nothing is waiting.</div>`) +
     `<div class="bell-section-title">Latest admin notifications</div>` +
     (recent.length ? recent.map(n=>`<div class="bell-recent" data-bell-nav="notifications"><strong>${esc(n.title||"Notification")}</strong><span>${esc(n.audience||"")}</span><small>${esc(n.sentAt||"")}</small></div>`).join("") : `<div class="bell-empty">No recent admin broadcasts.</div>`) +
+    (chamberRecent.length ? `<div class="bell-section-title">Live Chamber activity</div>`+chamberRecent.map(n=>`<div class="bell-recent" data-bell-nav="chambers"><strong>${esc(n.title||"Chamber update")}</strong><span>${esc(n.detail||"")}</span><small>${esc(n.at||"Just now")}</small></div>`).join("") : "") +
     `<button type="button" class="bell-view-all" data-bell-nav="notifications">Open Notification Centre →</button>`;
 }
 document.addEventListener("click", (e)=>{
