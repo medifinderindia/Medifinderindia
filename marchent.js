@@ -475,7 +475,10 @@ console.log("marchent.js v15 loaded");
   const SB_URL = window.MF_SUPABASE_URL || globalPick(['SUPABASE_URL', 'supabaseUrl', 'SUPABASE_PROJECT_URL', 'SUPA_URL']) || _cfg.url || _cfg.SUPABASE_URL || 'https://rnpbglinkpsikeszcjcl.supabase.co';
   const SB_KEY = window.MF_SUPABASE_KEY || globalPick(['SUPABASE_ANON_KEY', 'SUPABASE_KEY', 'supabaseAnonKey', 'supabaseKey', 'SUPABASE_PUBLISHABLE_KEY', 'SUPA_KEY']) || _cfg.anonKey || _cfg.key || _cfg.SUPABASE_ANON_KEY || 'sb_publishable_Ogc4JOrhQXAl9zRTDU0y3g_oGnitfuZ';
   const _lib = window.supabase;
-  const sb = (_lib && _lib.createClient)
+  // Reuse the page-wide Supabase client so deferred scripts (e.g. push-notifications.js)
+  // do not create a second GoTrueClient with the same auth storage key.
+  const _sharedClient = window.supabaseClient || window.MFMerchantSB || null;
+  const sb = _sharedClient || ((_lib && _lib.createClient)
     ? _lib.createClient(SB_URL, SB_KEY, {
         auth: {
           persistSession: true,
@@ -484,8 +487,11 @@ console.log("marchent.js v15 loaded");
           storage: window.localStorage
         }
       })
-    : ((_lib && _lib.auth) ? _lib : null);
-  window.MFMerchantSB = sb;
+    : ((_lib && _lib.auth) ? _lib : null));
+  if (sb) {
+    window.supabaseClient = sb;
+    window.MFMerchantSB = sb;
+  }
   const PRODUCT_BUCKET = 'products';   // existing public storage bucket (authenticated upload)
   let productsCache = null;
   let merchantIdCache = null;
