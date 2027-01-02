@@ -3580,6 +3580,19 @@ subscribeLiveData = function(){
         renderSoft();
       }).subscribe();
   });
+  const activityTables={profiles:"User",orders:"Order",merchants:"Merchant",riders:"Rider",medicines:"Medicine",prescription_orders:"Prescription",lab_bookings:"Lab booking",nurse_bookings:"Nurse booking",ambulance_bookings:"Ambulance booking",merchant_payouts:"Merchant payout",admin_payout_requests:"Payout request",cancelled_orders:"Refund / cancellation",admin_notification_broadcasts:"Admin notification"};
+  Object.entries(activityTables).forEach(([table,label])=>{
+    supabase.channel("admin-activity-feed-"+table)
+      .on("postgres_changes",{event:"*",schema:"public",table},payload=>{
+        const row=payload.new||payload.old||{};
+        const verb=payload.eventType==="INSERT"?"New":payload.eventType==="DELETE"?"Removed":"Updated";
+        const detail=String(row.order_id||row.booking_id||row.booking_code||row.id||row.name||row.full_name||row.title||"Record").slice(0,100);
+        DATA.liveActivityNotifications.unshift({title:verb+" "+label,detail,at:new Date().toLocaleTimeString("en-IN"),nav:table==="orders"?"orders":table==="profiles"?"users":table==="merchants"?"merchants":table==="medicines"?"products":table.includes("booking")?"booking":"notifications",tab:table==="lab_bookings"?"lab":table==="nurse_bookings"?"nurse":table==="ambulance_bookings"?"ambulance":undefined});
+        DATA.liveActivityNotifications=DATA.liveActivityNotifications.slice(0,30);
+        if(payload.eventType==="INSERT") toast(verb+" "+label+": "+detail,"success");
+        renderSoft();
+      }).subscribe();
+  });
   supabase.channel("admin-controls-live").on("postgres_changes",{event:"*",schema:"public",table:"platform_controls"},reload(loadPlatformControls)).subscribe();
 };
 
@@ -3646,6 +3659,7 @@ VIEWS.dashboard = () => {
     ${card("Lab Bookings Today", bookToday(DATA.labBookings))}
     ${card("Nurse Bookings Today", bookToday(DATA.nurseBookings))}
     ${card("Ambulance Rides Today", bookToday(DATA.ambulanceBookings))}
+    ${card("Chamber Appointments Today", (DATA.doctorBookings||[]).filter(b=>b.appointment_date===localDayStr()).length, `<div class="delta">${(DATA.chambers||[]).length} chambers · ${(DATA.doctors||[]).length} doctors</div>`)}
     ${card("Open Complaints", DATA.tickets.filter(t=>t.status==="open").length)}
   </div>
   <div class="card"><div class="card-head"><h3>Quick actions</h3></div><div class="card-body"><div class="quick-actions-grid">
@@ -3658,7 +3672,7 @@ VIEWS.dashboard = () => {
       <div class="legend"><span><span class="sw" style="background:var(--brand)"></span>Orders placed</span></div></div>
   </div>
   <div class="card"><div class="card-head"><h3>Recent activity</h3><span class="sub">New order / status-change feed</span></div><div class="card-body">
-    ${DATA.activityFeed.slice(0,8).map(a=>`<div class="alert-item"><span class="al-ic">${a.ic}</span><div><div>${esc(a.text)}</div><div class="al-sub">${esc(a.sub||"")}</div></div></div>`).join("") || `<div class="empty"><h4>No orders yet</h4></div>`}
+    ${[...(DATA.liveActivityNotifications||[]).slice(0,5).map(a=>({ic:"✚",text:a.title,sub:a.detail+" · "+a.at})),...DATA.activityFeed].slice(0,8).map(a=>`<div class="alert-item"><span class="al-ic">${a.ic}</span><div><div>${esc(a.text)}</div><div class="al-sub">${esc(a.sub||"")}</div></div></div>`).join("") || `<div class="empty"><h4>No recent activity yet</h4></div>`}
   </div></div>
   <div class="card"><div class="card-head"><h3>Live alerts</h3></div><div class="card-body">
     ${alerts.length ? alerts.map(a=>`<div class="alert-item"><span class="al-ic">${a.ic}</span><div><div>${esc(a.text)}</div><div class="al-sub">${esc(a.sub)}</div></div></div>`).join("") : `<div class="empty"><div class="ic">▢</div><h4>All clear</h4><p>No active alerts right now.</p></div>`}
