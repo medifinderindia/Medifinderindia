@@ -1226,6 +1226,14 @@ VIEWS.chambers = () => {
         {key:"admin_verified",label:"Verified",render:r=>badge(r.admin_verified?"Yes":"Pending",r.admin_verified?"green":"amber")}
       ],doctors.slice(0,12),{emptyText:"No doctor profiles found."})}</div></div>
     </div>
+    <div class="card"><div class="card-head"><h3>Chamber payout accounts</h3><span class="hint">Masked account details only</span></div><div class="card-body pad0">${renderTable("chamber-payout-accounts",[
+      {key:"chamber_id",label:"Chamber",render:r=>esc(chamberName(r.chamber_id))},
+      {key:"account_holder_name",label:"Account holder"},
+      {key:"account_last4",label:"Bank account",render:r=>esc("•••• "+(r.account_last4||"----"))},
+      {key:"upi_id",label:"UPI",render:r=>esc(r.upi_id||"—")},
+      {key:"verification_status",label:"Verification",render:r=>badge(r.verification_status)},
+      {key:"_review",label:"Review",sortable:false,render:r=>r.verification_status==="pending"?`<button class="btn sm primary" data-act="chamber-payout-account-review" data-id="${esc(r.chamber_id)}">Review</button>`:r.verification_status==="rejected"?`<button class="btn sm" data-act="chamber-payout-account-review" data-id="${esc(r.chamber_id)}">Review again</button>`:"—"}
+    ],DATA.chamberPayoutAccounts,{emptyText:"No chamber payout accounts submitted yet."})}</div></div>
     <div class="card"><div class="card-head"><h3>Latest appointments</h3><button class="btn sm" data-tab="chambers" data-key="bookings">View all</button></div><div class="card-body pad0">${renderTable("chamber-latest",[
       {key:"booking_code",label:"Booking"},{key:"patient_name",label:"Patient"},
       {key:"appointment_date",label:"Date"},{key:"consultation_fee",label:"Fee",render:r=>fmt(r.consultation_fee)},
@@ -1253,7 +1261,7 @@ VIEWS.chambers = () => {
       {key:"settlement_status",label:"Status",render:r=>badge(r.settlement_status)},
       {key:"payout_account",label:"Payout account",render:r=>{const a=DATA.chamberPayoutAccounts.find(x=>x.id&&x.chamber_id===r.chamber_id);return a?esc((a.bank_name||"Bank")+" ····"+(a.account_last4||"----")+" · "+(a.verification_status||"pending")):"Not added";}},
       {key:"payout_reference",label:"Reference",render:r=>esc(r.payout_reference||"—")},
-      {key:"_action",label:"Action",sortable:false,render:r=>["pending","processing"].includes(r.settlement_status)?`<button class="btn sm primary" data-act="chamber-settlement" data-id="${esc(r.id)}" data-direction="${esc(r.settlement_direction)}">${r.settlement_direction==="pay_chamber"?"Record payout":"Record received"}</button>`:"—"}
+      {key:"_action",label:"Action",sortable:false,render:r=>{const a=DATA.chamberPayoutAccounts.find(x=>x.chamber_id===r.chamber_id);if(!["pending","processing"].includes(r.settlement_status))return "—";if(r.settlement_direction==="pay_chamber"&&a?.verification_status!=="verified")return badge("Verify payout account first","amber");return `<button class="btn sm primary" data-act="chamber-settlement" data-id="${esc(r.id)}" data-direction="${esc(r.settlement_direction)}">${r.settlement_direction==="pay_chamber"?"Record payout":"Record received"}</button>`;}}
     ],settleRows,{emptyText:"No completed paid bookings have generated a settlement yet."})}</div></div>
   ` : `
     <div class="card"><div class="card-head"><h3>Chamber KYC queue</h3><a href="admin-chambers.html" class="btn sm">Open document review</a></div><div class="card-body pad0">${renderTable("chamber-kyc-list",[
@@ -3506,7 +3514,7 @@ async function loadChamberOperationsFromDB(){
   [c,d,b,p,s].forEach((x,i)=>{if(x.error) console.warn("[admin] Chamber data query "+i,x.error.message);});
   DATA.chambers=c.data||[]; DATA.doctors=d.data||[]; DATA.doctorBookings=b.data||[];
   DATA.chamberProfiles=p.data||[]; DATA.chamberSettlements=s.data||[];
-  const accounts=await Promise.all(DATA.chambers.map(async chamber=>{const {data,error}=await supabase.rpc("get_chamber_payout_account",{p_chamber_id:chamber.id});if(error){console.warn("[admin] Chamber payout account",error.message);return null;}return Array.isArray(data)?data[0]||null:data||null;}));
+  const accounts=await Promise.all(DATA.chambers.map(async chamber=>{const {data,error}=await supabase.rpc("get_chamber_payout_account",{p_chamber_id:chamber.id});if(error){console.warn("[admin] Chamber payout account",error.message);return null;}const account=Array.isArray(data)?data[0]||null:data||null;return account?{...account,chamber_id:chamber.id}:null;}));
   DATA.chamberPayoutAccounts=accounts.filter(Boolean);
 }
 let _refreshing = null;
