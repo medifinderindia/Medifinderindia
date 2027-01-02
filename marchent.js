@@ -2438,7 +2438,7 @@ console.log("marchent.js v15 loaded");
       if (!outlet) throw new Error('Dashboard container #pageOutlet is missing from marchent.html.');
       // Keep the success screen visible while inventory data is fetched. Do not replace
       // the whole outlet with a skeleton during this in-app return.
-      const returningToInventory = route === 'inventory' && !!param && !!inventoryReturnSnapshot;
+      const returningToInventory = route === 'inventory' && !!param;
       if (!silent && !returningToInventory) outlet.innerHTML = loadingHtml(route);
       const scrollY = window.scrollY;
       if (!state.merchant) {
@@ -3245,10 +3245,22 @@ console.log("marchent.js v15 loaded");
   let inventoryReturnSnapshot = null;
   function captureInventoryViewport(productId) {
     const wrap = document.querySelector('#pageOutlet .table-wrap');
+    // Capture every scroll owner in the shell, not just window: some desktop layouts
+    // scroll the main panel while the browser window itself remains at scrollY=0.
+    const scrollNodes = [];
+    let node = document.getElementById('pageOutlet');
+    while (node && node !== document.body) {
+      const style = getComputedStyle(node);
+      if (node.scrollTop || node.scrollLeft || /(auto|scroll|overlay)/.test(style.overflowY + style.overflowX)) {
+        scrollNodes.push({ element: node, top: node.scrollTop, left: node.scrollLeft });
+      }
+      node = node.parentElement;
+    }
     inventoryReturnSnapshot = {
       productId: productId == null ? '' : String(productId),
       windowY: window.scrollY,
-      outletY: document.getElementById('pageOutlet')?.scrollTop || 0,
+      documentY: document.scrollingElement?.scrollTop || 0,
+      scrollNodes,
       horizontalX: wrap?.scrollLeft || 0,
       filters: { ...state.filters.inventory }
     };
@@ -3354,12 +3366,21 @@ console.log("marchent.js v15 loaded");
       // edited product to the centre and never reset the merchant to the top of Inventory.
       const restoreViewport = () => {
         if (snapshot) {
-          window.scrollTo({ top: snapshot.windowY, left: 0, behavior: 'instant' });
+          // Restore the same scroll containers and offsets captured before opening Edit.
+          // Do not call scrollIntoView: that changes the user's vertical position.
+          window.scrollTo(0, snapshot.windowY || snapshot.documentY || 0);
+          (snapshot.scrollNodes || []).forEach(saved => {
+            if (saved.element?.isConnected) {
+              saved.element.scrollTop = saved.top;
+              saved.element.scrollLeft = saved.left;
+            }
+          });
           const outlet = document.getElementById('pageOutlet');
-          if (outlet) outlet.scrollTop = snapshot.outletY;
           const wrap = outlet?.querySelector('.table-wrap');
           if (wrap) wrap.scrollLeft = snapshot.horizontalX;
-          document.getElementById('invHorizontalScrollDock')?._syncSize?.();
+          const dock = document.getElementById('invHorizontalScrollDock');
+          dock?._syncSize?.();
+          if (dock) dock.scrollLeft = wrap?.scrollLeft || 0;
         }
         const target = [...document.querySelectorAll('[data-inv-product]')]
           .find(el => el.dataset.invProduct === returnId && el.getClientRects().length);
@@ -3481,8 +3502,12 @@ console.log("marchent.js v15 loaded");
       dock.style.left = left + 'px';
       dock.style.width = Math.max(180, Math.min(rect.width, window.innerWidth - left - 8)) + 'px';
       const viewportWidth = Math.max(1, dock.clientWidth);
+      // Force a real overflow range: otherwise browsers can shrink the table to fit
+      // and there is nothing for the horizontal rail to control.
+      table.style.minWidth = '1180px';
+      table.style.width = 'max-content';
       const contentWidth = Math.max(table.scrollWidth, wrap.clientWidth);
-      const maxScroll = Math.max(0, table.scrollWidth - wrap.clientWidth);
+      const maxScroll = Math.max(0, contentWidth - wrap.clientWidth);
       const thumbWidth = maxScroll ? Math.max(44, viewportWidth * wrap.clientWidth / contentWidth) : viewportWidth;
       dock._maxScroll = maxScroll;
       dock._thumbWidth = Math.min(viewportWidth, thumbWidth);
@@ -3490,6 +3515,11 @@ console.log("marchent.js v15 loaded");
       const maxThumbLeft = Math.max(0, viewportWidth - dock._thumbWidth);
       const thumbLeft = maxScroll ? wrap.scrollLeft / maxScroll * maxThumbLeft : 0;
       thumb.style.transform = 'translateX(' + thumbLeft + 'px)';
+      dock.style.display = 'block';
+      dock.style.visibility = 'visible';
+      dock.setAttribute('aria-valuemin', '0');
+      dock.setAttribute('aria-valuemax', String(maxScroll));
+      dock.setAttribute('aria-valuenow', String(wrap.scrollLeft));
     };
     const moveToPointer = (clientX) => {
       const rect = track.getBoundingClientRect();
@@ -3522,6 +3552,11 @@ console.log("marchent.js v15 loaded");
     if (wrap && !wrap.dataset.invDockBound) {
       wrap.dataset.invDockBound = '1';
       wrap.addEventListener('scroll', () => dock._syncSize?.(), { passive: true });
+      // Keep the rail mounted and visible after table content changes and browser resizes.
+      if (window.MutationObserver && !dock._contentObserver) {
+        dock._contentObserver = new MutationObserver(() => requestAnimationFrame(() => dock._syncSize?.()));
+        dock._contentObserver.observe(wrap, { childList: true, subtree: true, attributes: true });
+      }
     }
     if (window.ResizeObserver && wrap && table) {
       if (dock._resizeObserver) dock._resizeObserver.disconnect();
@@ -6985,6 +7020,11 @@ console.log("marchent.js v15 loaded");
 
       const routeEl = e.target.closest('[data-route]');
       if (routeEl) {
+        // Dashboard/sidebar Add Product can also be opened while Inventory is the current
+        // route. Capture the exact viewport before the wizard replaces the outlet.
+        if (routeEl.dataset.route === 'add-product' && parseHash()[0] === 'inventory' && !inventoryReturnSnapshot) {
+          captureInventoryViewport('');
+        }
         closeSheet();
         navigate(routeEl.dataset.route, routeEl.dataset.param);
         closeDrawer();
