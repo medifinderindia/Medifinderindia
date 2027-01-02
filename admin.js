@@ -935,6 +935,13 @@ const DATA = {
   ambulanceBookings: [
     // Loaded live from Supabase (public.ambulance_bookings) by loadAmbulanceBookingsFromDB() — see bottom of file.
   ],
+  chambers: [],
+  doctors: [],
+  doctorBookings: [],
+  chamberProfiles: [],
+  chamberSettlements: [],
+  chamberPayoutAccounts: [],
+  liveActivityNotifications: [],
   systemHealth: [
     // Computed live (real latency/connectivity checks) by computeSystemHealthLive() — see bottom of file.
   ],
@@ -988,6 +995,7 @@ const NAV = [
       children:[{key:"all",label:"All Customers"},{key:"new",label:"New"},{key:"regular",label:"Regular"},{key:"vip",label:"VIP"},{key:"inactive",label:"Inactive"}]},
     {id:"merchants", icon:"⌂", label:"Merchant",
       children:[{key:"all",label:"All Merchants"},{key:"pending",label:"Pending Verification"},{key:"suspended",label:"Suspended"}]},
+    {id:"chambers", icon:"✚", label:"Chamber", count:()=>DATA.doctorBookings.filter(b=>b.status==="requested").length, children:[{key:"overview",label:"Overview"},{key:"bookings",label:"Appointments"},{key:"settlements",label:"Settlement"},{key:"kyc",label:"KYC Review"}]},
     {id:"riders", icon:"➔", label:"Rider",
       children:[{key:"all",label:"All Riders"},{key:"live",label:"Live Riders"}]},
     {id:"products", icon:"⬡", label:"Medicine", count:()=>DATA.products.filter(p=>p.approval==="pending").length,
@@ -1173,6 +1181,97 @@ function svgBarChart(values, labels, opts={}){
 }
 
 const VIEWS = {};
+
+VIEWS.chambers = () => {
+  const state = vs("chambers",{tab:"overview",search:""});
+  const chambers = DATA.chambers || [], doctors = DATA.doctors || [], bookings = DATA.doctorBookings || [], settlements = DATA.chamberSettlements || [];
+  const paid = bookings.filter(b=>b.payment_status==="paid");
+  const grossPaid = paid.reduce((s,b)=>s+Number(b.consultation_fee||0),0);
+  const pendingPay = settlements.filter(s=>s.settlement_direction==="pay_chamber" && ["pending","processing"].includes(s.settlement_status));
+  const pendingCollect = settlements.filter(s=>s.settlement_direction==="collect_commission" && ["pending","processing"].includes(s.settlement_status));
+  const fmt = v=>money(Number(v||0));
+  const chamberName = id => chambers.find(c=>c.id===id)?.chamber_name || "Unknown chamber";
+  const doctorName = id => doctors.find(d=>d.id===id)?.full_name || "—";
+  const match = r => !state.search || [r.booking_code,r.patient_name,r.patient_phone,r.chamber_name,r.doctor_name,r.payout_reference].join(" ").toLowerCase().includes(state.search.toLowerCase());
+  const rows = state.tab==="bookings" ? bookings.filter(match) : [];
+  const settleRows = state.tab==="settlements" ? settlements.filter(match) : [];
+  const kycRows = state.tab==="kyc" ? DATA.chamberProfiles.filter(p=>!state.search || [p.legal_name,p.phone,p.email,p.city,p.kyc_status].join(" ").toLowerCase().includes(state.search.toLowerCase())) : [];
+  return `
+  <div class="view-head"><h1>Chamber Management</h1><p>Manage chamber partners, doctor appointments and the 7% platform commission with live updates.</p></div>
+  <div class="stat-grid">
+    <div class="stat-card"><div class="lbl">Chamber Partners</div><div class="val">${chambers.length}</div><div class="delta">Registered chambers</div></div>
+    <div class="stat-card"><div class="lbl">Doctors</div><div class="val">${doctors.length}</div><div class="delta">Doctor profiles</div></div>
+    <div class="stat-card"><div class="lbl">Appointments</div><div class="val">${bookings.length}</div><div class="delta">${bookings.filter(b=>b.status==="requested").length} requested</div></div>
+    <div class="stat-card"><div class="lbl">Paid Consultation Gross</div><div class="val">${fmt(grossPaid)}</div><div class="delta">Before 7% commission split</div></div>
+    <div class="stat-card"><div class="lbl">Chamber Payout Pending</div><div class="val">${fmt(pendingPay.reduce((s,x)=>s+Number(x.chamber_share_amount||0),0))}</div><div class="delta">${pendingPay.length} online settlement(s)</div></div>
+    <div class="stat-card"><div class="lbl">Commission Due to Medifinder</div><div class="val">${fmt(pendingCollect.reduce((s,x)=>s+Number(x.commission_amount||0),0))}</div><div class="delta">${pendingCollect.length} pay-at-chamber settlement(s)</div></div>
+  </div>
+  <div class="tabs">
+    <div class="tab ${state.tab==="overview"?"active":""}" data-tab="chambers" data-key="overview">Overview</div>
+    <div class="tab ${state.tab==="bookings"?"active":""}" data-tab="chambers" data-key="bookings">Appointments</div>
+    <div class="tab ${state.tab==="settlements"?"active":""}" data-tab="chambers" data-key="settlements">Settlement Ledger</div>
+    <div class="tab ${state.tab==="kyc"?"active":""}" data-tab="chambers" data-key="kyc">KYC</div>
+  </div>
+  ${state.tab!=="overview"?`<div class="view-toolbar">${toolbarSearch("chambers","Search chamber, booking, doctor or patient")}</div>`: ""}
+  ${state.tab==="overview" ? `
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h3>Chamber partners</h3><a href="admin-chambers.html" class="btn sm">Open full KYC review</a></div><div class="card-body pad0">${renderTable("chamber-partners",[
+        {key:"chamber_name",label:"Chamber"},{key:"city",label:"City"},
+        {key:"status",label:"Status",render:r=>badge(r.status||"pending",r.status==="active"?"green":"gold")},
+        {key:"admin_verified",label:"Verification",render:r=>badge(r.admin_verified?"Verified":"Pending",r.admin_verified?"green":"gold")}
+      ],chambers.slice(0,12),{emptyText:"No chamber partners found."})}</div></div>
+      <div class="card"><div class="card-head"><h3>Doctor directory</h3></div><div class="card-body pad0">${renderTable("chamber-doctors",[
+        {key:"full_name",label:"Doctor"},{key:"specialty",label:"Specialty"},
+        {key:"is_active",label:"Active",render:r=>badge(r.is_active?"Active":"Inactive",r.is_active?"green":"gray")},
+        {key:"admin_verified",label:"Verified",render:r=>badge(r.admin_verified?"Yes":"Pending",r.admin_verified?"green":"gold")}
+      ],doctors.slice(0,12),{emptyText:"No doctor profiles found."})}</div></div>
+    </div>
+    <div class="card"><div class="card-head"><h3>Chamber payout accounts</h3><span class="hint">Masked account details only</span></div><div class="card-body pad0">${renderTable("chamber-payout-accounts",[
+      {key:"chamber_id",label:"Chamber",render:r=>esc(chamberName(r.chamber_id))},
+      {key:"account_holder_name",label:"Account holder"},
+      {key:"account_last4",label:"Bank account",render:r=>esc("•••• "+(r.account_last4||"----"))},
+      {key:"upi_id",label:"UPI",render:r=>esc(r.upi_id||"—")},
+      {key:"verification_status",label:"Verification",render:r=>badge(r.verification_status)},
+      {key:"_review",label:"Review",sortable:false,render:r=>r.verification_status==="pending"?`<button class="btn sm primary" data-act="chamber-payout-account-review" data-id="${esc(r.chamber_id)}">Review</button>`:r.verification_status==="rejected"?`<button class="btn sm" data-act="chamber-payout-account-review" data-id="${esc(r.chamber_id)}">Review again</button>`:"—"}
+    ],DATA.chamberPayoutAccounts,{emptyText:"No chamber payout accounts submitted yet."})}</div></div>
+    <div class="card"><div class="card-head"><h3>Latest appointments</h3><button class="btn sm" data-tab="chambers" data-key="bookings">View all</button></div><div class="card-body pad0">${renderTable("chamber-latest",[
+      {key:"booking_code",label:"Booking"},{key:"patient_name",label:"Patient"},
+      {key:"appointment_date",label:"Date"},{key:"consultation_fee",label:"Fee",render:r=>fmt(r.consultation_fee)},
+      {key:"payment_status",label:"Payment",render:r=>badge(r.payment_status)},
+      {key:"status",label:"Booking",render:r=>badge(r.status)}
+    ],bookings.slice(0,8),{emptyText:"No chamber appointments yet."})}</div></div>
+  ` : state.tab==="bookings" ? `
+    <div class="card"><div class="card-body pad0">${renderTable("chamber-booking-list",[
+      {key:"booking_code",label:"Booking"},{key:"patient_name",label:"Patient"},{key:"patient_phone",label:"Phone"},
+      {key:"chamber_id",label:"Chamber",render:r=>esc(chamberName(r.chamber_id))},
+      {key:"doctor_id",label:"Doctor",render:r=>esc(doctorName(r.doctor_id))},
+      {key:"appointment_date",label:"Date"},{key:"start_time",label:"Time",render:r=>esc(String(r.start_time||"").slice(0,5))},
+      {key:"consultation_fee",label:"Consultation",render:r=>fmt(r.consultation_fee)},
+      {key:"payment_method",label:"Method"},{key:"payment_status",label:"Payment",render:r=>badge(r.payment_status)},
+      {key:"status",label:"Status",render:r=>badge(r.status)}
+    ],rows,{emptyText:"No appointments match this search."})}</div></div>
+  ` : state.tab==="settlements" ? `
+    <div class="card"><div class="card-head"><h3>7% commission settlement ledger</h3><span class="hint">No extra platform fee is added to the patient checkout.</span></div><div class="card-body pad0">${renderTable("chamber-settlement-list",[
+      {key:"booking_id",label:"Booking",render:r=>esc(bookings.find(b=>b.id===r.booking_id)?.booking_code||r.booking_id.slice(0,8))},
+      {key:"chamber_id",label:"Chamber",render:r=>esc(chamberName(r.chamber_id))},
+      {key:"gross_amount",label:"Gross",render:r=>fmt(r.gross_amount)},
+      {key:"commission_amount",label:"Medifinder 7%",render:r=>fmt(r.commission_amount)},
+      {key:"chamber_share_amount",label:"Chamber 93%",render:r=>fmt(r.chamber_share_amount)},
+      {key:"settlement_direction",label:"Flow",render:r=>r.settlement_direction==="pay_chamber"?"Pay chamber":"Collect commission"},
+      {key:"settlement_status",label:"Status",render:r=>badge(r.settlement_status)},
+      {key:"payout_account",label:"Payout account",render:r=>{const a=DATA.chamberPayoutAccounts.find(x=>x.id&&x.chamber_id===r.chamber_id);return a?esc((a.bank_name||"Bank")+" ····"+(a.account_last4||"----")+" · "+(a.verification_status||"pending")):"Not added";}},
+      {key:"payout_reference",label:"Reference",render:r=>esc(r.payout_reference||"—")},
+      {key:"_action",label:"Action",sortable:false,render:r=>{const a=DATA.chamberPayoutAccounts.find(x=>x.chamber_id===r.chamber_id);if(!["pending","processing"].includes(r.settlement_status))return "—";if(r.settlement_direction==="pay_chamber"&&a?.verification_status!=="verified")return badge("Verify payout account first","gold");return `<button class="btn sm primary" data-act="chamber-settlement" data-id="${esc(r.id)}" data-direction="${esc(r.settlement_direction)}">${r.settlement_direction==="pay_chamber"?"Record payout":"Record received"}</button>`;}}
+    ],settleRows,{emptyText:"No completed paid bookings have generated a settlement yet."})}</div></div>
+  ` : `
+    <div class="card"><div class="card-head"><h3>Chamber KYC queue</h3><a href="admin-chambers.html" class="btn sm">Open document review</a></div><div class="card-body pad0">${renderTable("chamber-kyc-list",[
+      {key:"legal_name",label:"Partner / Chamber"},{key:"phone",label:"Phone"},{key:"city",label:"City"},
+      {key:"kyc_status",label:"KYC Status",render:r=>badge(r.kyc_status)},
+      {key:"created_at",label:"Applied",render:r=>esc(r.created_at?new Date(r.created_at).toLocaleDateString("en-IN"):"—")}
+    ],kycRows,{emptyText:"No chamber KYC records match this search."})}</div></div>
+  `}
+  <div class="hint" style="margin-top:12px">Settlement rule: 7% of the consultation fee is Medifinder India's commission; 93% is the chamber's share. Online payments are payable to the chamber; Pay at Chamber bookings create a commission receivable once the chamber confirms payment and marks the booking paid.</div>`;
+};
 
 /* ---- Dashboard ---- */
 const QUICK_ACTIONS = [
@@ -1910,6 +2009,31 @@ const Actions = {
     function count(s){ return s==="all" ? DATA.users.length : DATA.users.filter(u=>userSegment(u)===s).length; }
   },
 
+  "chamber-payout-account-review": async (el)=>{
+    const chamber=DATA.chambers.find(c=>c.id===el.dataset.id); if(!chamber) return;
+    const account=DATA.chamberPayoutAccounts.find(a=>a.chamber_id===chamber.id); if(!account){toast("No payout account has been submitted for this chamber.","danger");return;}
+    const choice=window.prompt("Payout account review for "+chamber.chamber_name+"\nType VERIFIED or REJECTED:");
+    if(choice===null)return;
+    const status=choice.trim().toLowerCase();
+    if(!["verified","rejected"].includes(status)){toast("Type VERIFIED or REJECTED.","danger");return;}
+    const note=window.prompt("Admin note (required if rejected):")||"";
+    if(status==="rejected"&&note.trim().length<5){toast("Add a clear rejection reason.","danger");return;}
+    const {error}=await supabase.rpc("mf_admin_review_chamber_payout_account",{p_chamber_id:chamber.id,p_status:status,p_note:note.trim()||null});
+    if(error){toast("Payout account review failed: "+error.message,"danger");return;}
+    await logAdminAction("Chamber payout account "+status+" for "+chamber.chamber_name);await loadChamberOperationsFromDB();render();toast("Chamber payout account "+status);
+  },
+  "chamber-settlement": async (el)=>{
+    const row=DATA.chamberSettlements.find(x=>x.id===el.dataset.id); if(!row) return;
+    const action=row.settlement_direction==="pay_chamber"?"paid":"received";
+    const label=action==="paid"?"bank/UPI payout reference sent to the chamber":"bank/UPI reference for commission received from the chamber";
+    const reference=window.prompt("Enter the "+label+" (required):");
+    if(reference===null) return;
+    if(reference.trim().length<4){toast("Enter a valid transaction reference (at least 4 characters).","danger");return;}
+    const note=window.prompt("Optional admin note:")||null;
+    const {error}=await supabase.rpc("mf_admin_update_chamber_settlement",{p_settlement_id:row.id,p_status:action,p_reference:reference.trim(),p_note:note});
+    if(error){toast("Settlement update failed: "+error.message,"danger");return;}
+    await logAdminAction((action==="paid"?"Recorded Chamber payout ":"Recorded Chamber commission receipt ")+row.id+" · "+reference.trim()); await loadChamberOperationsFromDB(); render(); toast(action==="paid"?"Chamber payout recorded":"Chamber commission receipt recorded");
+  },
   "merchant-accept": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; if(!m.submittedAt){toast('Merchant has not submitted KYC yet. Ask the merchant to complete KYC and tap Submit KYC in the Merchant Portal first.','danger');return;} if(m.kycAcceptedAt){toast('Application already accepted');return;} const at=new Date().toISOString(); const {error}=await supabase.from('merchants').update({kyc_admin_accepted_at:at,kyc_admin_review_status:'accepted'}).eq('id',m.id); if(error){toast('Could not accept application: '+error.message,'danger');return;} const ev=await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'admin_accepted',event_note:'Application accepted by Admin'}); if(ev.error) toast('Accepted, but timeline event could not be saved: '+ev.error.message,'danger'); await logAdminAction('Accepted merchant KYC application '+m.id); await refreshLiveData(); closeModal(); render(); toast('Application accepted'); },
   "merchant-correction": (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; openModal('Request KYC correction — '+m.name, `<div class="hint">The merchant will see this exact reason in their Profile and can reopen KYC to replace documents and resubmit.</div><div class="field"><label>Correction reason *</label><textarea id="merchantCorrectionReason" minlength="5" maxlength="1000" placeholder="e.g. Drug licence photo is blurred. Upload a clear, complete copy."></textarea></div>`, `<button class="btn" data-close-modal>Cancel</button><button class="btn primary" data-act="merchant-correction-confirm" data-id="${m.id}">Send correction request</button>`); },
   "merchant-correction-confirm": async (el)=>{ const m=DATA.merchants.find(x=>x.id===Number(el.dataset.id)); if(!m) return; const reason=$('#merchantCorrectionReason').value.trim(); if(reason.length<5){toast('Write a clear correction reason (at least 5 characters)','danger');return;} const {error}=await supabase.from('merchants').update({kyc_status:'correction_required',kyc_admin_review_status:'correction_requested',kyc_correction_reason:reason,kyc_rejection_reason:reason}).eq('id',m.id); if(error){toast('Correction request failed: '+error.message,'danger');return;} const ev=await supabase.from('merchant_kyc_status_events').insert({merchant_id:m.id,event_type:'correction_requested',event_note:reason}); if(ev.error) toast('Correction saved, but timeline event could not be saved: '+ev.error.message,'danger'); await supabase.from('merchant_notifications').insert({merchant_id:m.id,title:'KYC correction required',message:reason,type:'warning',category:'kyc'}); await logAdminAction('Requested KYC correction for '+m.name+' — '+reason); closeModal(); await refreshLiveData(); render(); toast('Correction request sent to merchant'); },
@@ -3208,6 +3332,12 @@ function globalSearchResults(q){
     .forEach(r=>out.push({group:"Riders", nav:"riders", ic:"➔", title:r.name, sub:`${r.id} · ${r.zone}`}));
   DATA.products.filter(p=>(p.id+p.name+p.brand).toLowerCase().includes(q)).slice(0,4)
     .forEach(p=>out.push({group:"Medicines", nav:"products", ic:"⬡", title:p.name, sub:`${p.id} · ${p.merchant}`}));
+  DATA.chambers.filter(c=>[c.chamber_name,c.city,c.phone].join(" ").toLowerCase().includes(q)).slice(0,4)
+    .forEach(c=>out.push({group:"Chambers",nav:"chambers",ic:"✚",title:c.chamber_name,sub:`${c.city||""} · ${c.phone||""}`}));
+  DATA.doctors.filter(d=>[d.full_name,d.specialty].join(" ").toLowerCase().includes(q)).slice(0,4)
+    .forEach(d=>out.push({group:"Doctors",nav:"chambers",ic:"⚕",title:d.full_name,sub:d.specialty||"Doctor"}));
+  DATA.doctorBookings.filter(b=>[b.booking_code,b.patient_name,b.patient_phone].join(" ").toLowerCase().includes(q)).slice(0,4)
+    .forEach(b=>out.push({group:"Chamber appointments",nav:"chambers",ic:"▣",title:b.booking_code||b.patient_name,sub:`${b.patient_name||""} · ${b.appointment_date||""}`}));
   return out;
 }
 function renderGlobalSearch(q){
@@ -3371,6 +3501,22 @@ function postProcessData(){
   DATA.users.forEach(u=>{ if(u.addr==="—") u.addr = "No address saved"; });
 }
 
+async function loadChamberOperationsFromDB(){
+  if(!supabase) return;
+  const specs = await Promise.all([
+    supabase.from("chambers").select("id,owner_user_id,chamber_name,phone,email,city,district,state,status,admin_verified,created_at").order("created_at",{ascending:false}).limit(1000),
+    supabase.from("doctors").select("id,owner_user_id,full_name,specialty,qualification,is_active,admin_verified,created_at").order("created_at",{ascending:false}).limit(1000),
+    supabase.from("doctor_bookings").select("id,booking_code,patient_user_id,doctor_id,chamber_id,appointment_date,start_time,end_time,patient_name,patient_phone,consultation_fee,payment_method,payment_status,payment_reference,status,created_at").order("created_at",{ascending:false}).limit(2000),
+    supabase.from("chamber_partner_profiles").select("id,user_id,partner_type,legal_name,phone,email,city,kyc_status,created_at").order("created_at",{ascending:false}).limit(1000),
+    supabase.from("chamber_booking_settlements").select("id,booking_id,chamber_id,gross_amount,commission_rate,commission_amount,chamber_share_amount,payment_method,settlement_direction,settlement_status,payout_reference,admin_note,processed_at,created_at").order("created_at",{ascending:false}).limit(2000)
+  ]);
+  const [c,d,b,p,s]=specs;
+  [c,d,b,p,s].forEach((x,i)=>{if(x.error) console.warn("[admin] Chamber data query "+i,x.error.message);});
+  DATA.chambers=c.data||[]; DATA.doctors=d.data||[]; DATA.doctorBookings=b.data||[];
+  DATA.chamberProfiles=p.data||[]; DATA.chamberSettlements=s.data||[];
+  const accounts=await Promise.all(DATA.chambers.map(async chamber=>{const {data,error}=await supabase.rpc("get_chamber_payout_account",{p_chamber_id:chamber.id});if(error){console.warn("[admin] Chamber payout account",error.message);return null;}const account=Array.isArray(data)?data[0]||null:data||null;return account?{...account,chamber_id:chamber.id}:null;}));
+  DATA.chamberPayoutAccounts=accounts.filter(Boolean);
+}
 let _refreshing = null;
 refreshLiveData = function(){
   if(_refreshing) return _refreshing;
@@ -3381,6 +3527,7 @@ refreshLiveData = function(){
       S(loadLabTestsFromDB), S(loadLabBookingsFromDB), S(loadNurseBookingsFromDB), S(loadAmbulanceBookingsFromDB),
       S(loadRiderPayoutsFromDB), S(loadLegacyRiderPayouts), S(loadRefundsFromDB), S(loadAdminsFromDB), S(loadAuditLogFromDB), S(loadNotificationBroadcastsFromDB),
       S(loadCounts), S(loadPlatformControls), S(loadCommissionRules), S(loadErrorLogsFromDB),
+      S(loadChamberOperationsFromDB),
     ]);
     await Promise.all([ S(loadUsersFromDB), S(loadMerchantsFromDB), S(()=>loadTransactionsFromDB()), S(loadMe) ]);
     computeWeeklyOrdersFromDB(); deriveActivityFeed(); render(); // first useful paint
@@ -3408,6 +3555,44 @@ subscribeLiveData = function(){
   }).subscribe();
   supabase.channel("admin-commission-live").on("postgres_changes",{event:"*",schema:"public",table:"commission_rules"},reload(loadCommissionRules)).subscribe();
   supabase.channel("admin-collector-commission-live").on("postgres_changes",{event:"*",schema:"public",table:"collector_commission_payments"},()=>{loadPartnerExtras().then(renderSoft)}).subscribe();
+  supabase.channel("admin-chamber-bookings-live")
+    .on("postgres_changes",{event:"*",schema:"public",table:"doctor_bookings"},payload=>{
+      loadChamberOperationsFromDB().then(renderSoft);
+      const row=payload.new||payload.old||{};
+      const action=payload.eventType==="INSERT"?"New appointment":payload.eventType==="DELETE"?"Appointment removed":"Appointment updated";
+      const label=(row.booking_code||row.patient_name||"Chamber booking");
+      DATA.liveActivityNotifications.unshift({title:action,detail:label,at:new Date().toLocaleTimeString("en-IN"),nav:"chambers",tab:"bookings"});
+      DATA.liveActivityNotifications=DATA.liveActivityNotifications.slice(0,30);
+      if(payload.eventType==="INSERT"||payload.eventType==="UPDATE") toast(action+": "+label,payload.eventType==="INSERT"?"success":"info");
+      renderSoft();
+    }).subscribe();
+  ["chambers","doctors","chamber_partner_profiles","chamber_booking_settlements","chamber_payout_accounts"].forEach(table=>{
+    supabase.channel("admin-chamber-"+table+"-live")
+      .on("postgres_changes",{event:"*",schema:"public",table},payload=>{
+        loadChamberOperationsFromDB().then(renderSoft);
+        const row=payload.new||payload.old||{};
+        const labels={chambers:"Chamber partner",doctors:"Doctor profile",chamber_partner_profiles:"Chamber KYC",chamber_booking_settlements:"Chamber settlement",chamber_payout_accounts:"Chamber payout account"};
+        const title=(labels[table]||"Chamber record")+" "+(payload.eventType==="INSERT"?"created":payload.eventType==="DELETE"?"removed":"updated");
+        const detail=String(row.chamber_name||row.legal_name||row.full_name||row.payout_reference||row.id||"Record");
+        DATA.liveActivityNotifications.unshift({title,detail,at:new Date().toLocaleTimeString("en-IN"),nav:table==="chamber_partner_profiles"?"chambers":"chambers",tab:table==="chamber_partner_profiles"?"kyc":"overview"});
+        DATA.liveActivityNotifications=DATA.liveActivityNotifications.slice(0,30);
+        if(payload.eventType==="INSERT"||payload.eventType==="UPDATE") toast(title+": "+detail,payload.eventType==="INSERT"?"success":"info");
+        renderSoft();
+      }).subscribe();
+  });
+  const activityTables={profiles:"User",orders:"Order",merchants:"Merchant",riders:"Rider",medicines:"Medicine",prescription_orders:"Prescription",lab_bookings:"Lab booking",nurse_bookings:"Nurse booking",ambulance_bookings:"Ambulance booking",merchant_payouts:"Merchant payout",admin_payout_requests:"Payout request",cancelled_orders:"Refund / cancellation",admin_notification_broadcasts:"Admin notification"};
+  Object.entries(activityTables).forEach(([table,label])=>{
+    supabase.channel("admin-activity-feed-"+table)
+      .on("postgres_changes",{event:"*",schema:"public",table},payload=>{
+        const row=payload.new||payload.old||{};
+        const verb=payload.eventType==="INSERT"?"New":payload.eventType==="DELETE"?"Removed":"Updated";
+        const detail=String(row.order_id||row.booking_id||row.booking_code||row.id||row.name||row.full_name||row.title||"Record").slice(0,100);
+        DATA.liveActivityNotifications.unshift({title:verb+" "+label,detail,at:new Date().toLocaleTimeString("en-IN"),nav:table==="orders"?"orders":table==="profiles"?"users":table==="merchants"?"merchants":table==="medicines"?"products":table.includes("booking")?"booking":"notifications",tab:table==="lab_bookings"?"lab":table==="nurse_bookings"?"nurse":table==="ambulance_bookings"?"ambulance":undefined});
+        DATA.liveActivityNotifications=DATA.liveActivityNotifications.slice(0,30);
+        if(payload.eventType==="INSERT") toast(verb+" "+label+": "+detail,"success");
+        renderSoft();
+      }).subscribe();
+  });
   supabase.channel("admin-controls-live").on("postgres_changes",{event:"*",schema:"public",table:"platform_controls"},reload(loadPlatformControls)).subscribe();
 };
 
@@ -3474,6 +3659,7 @@ VIEWS.dashboard = () => {
     ${card("Lab Bookings Today", bookToday(DATA.labBookings))}
     ${card("Nurse Bookings Today", bookToday(DATA.nurseBookings))}
     ${card("Ambulance Rides Today", bookToday(DATA.ambulanceBookings))}
+    ${card("Chamber Appointments Today", (DATA.doctorBookings||[]).filter(b=>b.appointment_date===localDayStr()).length, `<div class="delta">${(DATA.chambers||[]).length} chambers · ${(DATA.doctors||[]).length} doctors</div>`)}
     ${card("Open Complaints", DATA.tickets.filter(t=>t.status==="open").length)}
   </div>
   <div class="card"><div class="card-head"><h3>Quick actions</h3></div><div class="card-body"><div class="quick-actions-grid">
@@ -3486,7 +3672,7 @@ VIEWS.dashboard = () => {
       <div class="legend"><span><span class="sw" style="background:var(--brand)"></span>Orders placed</span></div></div>
   </div>
   <div class="card"><div class="card-head"><h3>Recent activity</h3><span class="sub">New order / status-change feed</span></div><div class="card-body">
-    ${DATA.activityFeed.slice(0,8).map(a=>`<div class="alert-item"><span class="al-ic">${a.ic}</span><div><div>${esc(a.text)}</div><div class="al-sub">${esc(a.sub||"")}</div></div></div>`).join("") || `<div class="empty"><h4>No orders yet</h4></div>`}
+    ${[...(DATA.liveActivityNotifications||[]).slice(0,5).map(a=>({ic:"✚",text:a.title,sub:a.detail+" · "+a.at})),...DATA.activityFeed].slice(0,8).map(a=>`<div class="alert-item"><span class="al-ic">${a.ic}</span><div><div>${esc(a.text)}</div><div class="al-sub">${esc(a.sub||"")}</div></div></div>`).join("") || `<div class="empty"><h4>No recent activity yet</h4></div>`}
   </div></div>
   <div class="card"><div class="card-head"><h3>Live alerts</h3></div><div class="card-body">
     ${alerts.length ? alerts.map(a=>`<div class="alert-item"><span class="al-ic">${a.ic}</span><div><div>${esc(a.text)}</div><div class="al-sub">${esc(a.sub)}</div></div></div>`).join("") : `<div class="empty"><div class="ic">▢</div><h4>All clear</h4><p>No active alerts right now.</p></div>`}
@@ -3506,6 +3692,10 @@ VIEWS.dashboard = () => {
 
 function pendingAlertItems(){
   const kyc = kycAllRows().filter(r=>r.status==="pending");
+  const chamberKycPending=(DATA.chamberProfiles||[]).filter(p=>["pending","under_review","resubmission_required"].includes(p.kyc_status)).length;
+  const chamberBookingPending=(DATA.doctorBookings||[]).filter(b=>b.status==="requested").length;
+  const chamberSettlementPending=(DATA.chamberSettlements||[]).filter(s=>["pending","processing"].includes(s.settlement_status)).length;
+  const chamberPayoutReviewPending=(DATA.chamberPayoutAccounts||[]).filter(a=>a.verification_status==="pending").length;
   const kn = (k)=> kyc.filter(r=>r.kind===k).length;
   const bk = (arr)=> arr.filter(b=>b.status==="new").length;
   return [
@@ -3516,6 +3706,10 @@ function pendingAlertItems(){
     {ic:"✔", text:"Nurse KYC pending", n:kn("nurse"), nav:"kyc", tab:"nurse"},
     {ic:"✔", text:"Lab KYC pending", n:kn("lab"), nav:"kyc", tab:"lab"},
     {ic:"✔", text:"Ambulance KYC pending", n:kn("ambulance"), nav:"kyc", tab:"ambulance"},
+    {ic:"✚", text:"Chamber KYC pending", n:chamberKycPending, nav:"chambers", tab:"kyc"},
+    {ic:"✚", text:"Chamber appointments requested", n:chamberBookingPending, nav:"chambers", tab:"bookings"},
+    {ic:"₹", text:"Chamber settlements waiting", n:chamberSettlementPending, nav:"chambers", tab:"settlements"},
+    {ic:"₹", text:"Chamber payout accounts to verify", n:chamberPayoutReviewPending, nav:"chambers", tab:"settlements"},
     {ic:"⬡", text:"Medicines awaiting approval", n:DATA.products.filter(p=>p.approval==="pending").length, nav:"products", tab:"pending"},
     {ic:"▦", text:"Prescriptions pending", n:DATA.prescriptions.filter(p=>p.status==="pending").length, nav:"prescriptions"},
     {ic:"✚", text:"New lab bookings", n:bk(DATA.labBookings), nav:"booking", tab:"lab"},
@@ -3526,7 +3720,7 @@ function pendingAlertItems(){
   ].filter(x=>x.n>0);
 }
 function updateBell(){
-  const btn = document.querySelector(".topbar-actions .icon-btn"); if(!btn) return;
+  const btn = document.getElementById("bellBtn"); if(!btn) return;
   btn.id = "bellBtn";
   const items = pendingAlertItems(), total = items.reduce((s,x)=>s+x.n,0);
   const dot = btn.querySelector(".dot");
@@ -3537,7 +3731,8 @@ function updateBell(){
 }
 function bellPanelHtml(items, total){
   return `<div class="bell-head"><strong>Needs attention</strong><span>${total} item${total===1?"":"s"}</span></div>` +
-    (items.length ? items.map(x=>`<div class="bell-row" data-bell-nav="${x.nav}" data-bell-tab="${x.tab||""}"><span class="bell-ic">${x.ic}</span><span class="bell-txt">${esc(x.text)}</span><span class="bell-n">${x.n}</span></div>`).join("") : `<div class="bell-empty">✔ All clear — nothing is waiting.</div>`);
+    (items.length ? items.map(x=>`<div class="bell-row" data-bell-nav="${x.nav}" data-bell-tab="${x.tab||""}"><span class="bell-ic">${x.ic}</span><span class="bell-txt">${esc(x.text)}</span><span class="bell-n">${x.n}</span></div>`).join("") : `<div class="bell-empty">✔ All clear — nothing is waiting.</div>`) +
+    ((DATA.liveActivityNotifications||[]).length ? `<div class="bell-head"><strong>Latest activity</strong><span>Live</span></div>`+(DATA.liveActivityNotifications||[]).slice(0,8).map(n=>`<div class="bell-row" data-bell-nav="${n.nav||"chambers"}" data-bell-tab="${n.tab||"overview"}"><span class="bell-ic">✚</span><span class="bell-txt"><b>${esc(n.title)}</b><br><small>${esc(n.detail)} · ${esc(n.at)}</small></span></div>`).join("") : "");
 }
 document.addEventListener("click", (e)=>{
   const btn = e.target.closest("#bellBtn");
