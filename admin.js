@@ -1199,12 +1199,12 @@ VIEWS.chambers = () => {
   return `
   <div class="view-head"><h1>Chamber Management</h1><p>Manage chamber partners, doctor appointments and the 7% platform commission with live updates.</p></div>
   <div class="stat-grid">
-    <div class="stat-card"><div class="stat-label">Chamber Partners</div><div class="stat-value">${chambers.length}</div><div class="stat-foot">Registered chambers</div></div>
-    <div class="stat-card"><div class="stat-label">Doctors</div><div class="stat-value">${doctors.length}</div><div class="stat-foot">Doctor profiles</div></div>
-    <div class="stat-card"><div class="stat-label">Appointments</div><div class="stat-value">${bookings.length}</div><div class="stat-foot">${bookings.filter(b=>b.status==="requested").length} requested</div></div>
-    <div class="stat-card"><div class="stat-label">Paid Consultation Gross</div><div class="stat-value">${fmt(grossPaid)}</div><div class="stat-foot">Before 7% commission split</div></div>
-    <div class="stat-card"><div class="stat-label">Chamber Payout Pending</div><div class="stat-value">${fmt(pendingPay.reduce((s,x)=>s+Number(x.chamber_share_amount||0),0))}</div><div class="stat-foot">${pendingPay.length} online settlement(s)</div></div>
-    <div class="stat-card"><div class="stat-label">Commission Due to Medifinder</div><div class="stat-value">${fmt(pendingCollect.reduce((s,x)=>s+Number(x.commission_amount||0),0))}</div><div class="stat-foot">${pendingCollect.length} pay-at-chamber settlement(s)</div></div>
+    <div class="stat-card"><div class="lbl">Chamber Partners</div><div class="val">${chambers.length}</div><div class="delta">Registered chambers</div></div>
+    <div class="stat-card"><div class="lbl">Doctors</div><div class="val">${doctors.length}</div><div class="delta">Doctor profiles</div></div>
+    <div class="stat-card"><div class="lbl">Appointments</div><div class="val">${bookings.length}</div><div class="delta">${bookings.filter(b=>b.status==="requested").length} requested</div></div>
+    <div class="stat-card"><div class="lbl">Paid Consultation Gross</div><div class="val">${fmt(grossPaid)}</div><div class="delta">Before 7% commission split</div></div>
+    <div class="stat-card"><div class="lbl">Chamber Payout Pending</div><div class="val">${fmt(pendingPay.reduce((s,x)=>s+Number(x.chamber_share_amount||0),0))}</div><div class="delta">${pendingPay.length} online settlement(s)</div></div>
+    <div class="stat-card"><div class="lbl">Commission Due to Medifinder</div><div class="val">${fmt(pendingCollect.reduce((s,x)=>s+Number(x.commission_amount||0),0))}</div><div class="delta">${pendingCollect.length} pay-at-chamber settlement(s)</div></div>
   </div>
   <div class="tabs">
     <div class="tab ${state.tab==="overview"?"active":""}" data-tab="chambers" data-key="overview">Overview</div>
