@@ -992,7 +992,6 @@ const NAV = [
       children:[{key:"all",label:"All Riders"},{key:"live",label:"Live Riders"}]},
     {id:"products", icon:"⬡", label:"Medicine", count:()=>DATA.products.filter(p=>p.approval==="pending").length,
       children:[{key:"products",label:"Products"},{key:"pending",label:"Pending Approval"},{key:"categories",label:"Categories"},{key:"brands",label:"Brands"}]},
-    {id:"medicineimport", icon:"⇧", label:"Medicine Price Import", href:"admin-medicine-price-import.html"},
     {id:"orders", icon:"▤", label:"Order", count:()=>DATA.orders.filter(o=>["pending","confirmed"].includes(o.status)).length,
       children:[{key:"all",label:"All Orders"},{key:"pending",label:"Pending"},{key:"active",label:"Active"},{key:"delivered",label:"Delivered"},{key:"cancelled",label:"Cancelled"}]},
   ]},
@@ -1374,19 +1373,21 @@ VIEWS.products = () => {
   }
   if(state.tab==="pending"){
     const pend = DATA.products.filter(p=>p.approval==="pending");
+    const merchants = [...new Map(pend.map(p=>[String(p.merchantId||p.merchant_id||p.merchant||""),{id:String(p.merchantId||p.merchant_id||p.merchant||""),name:p.merchant||"Unknown merchant"}])).values()];
+    const selectedMerchant = String(state.merchantFilter||"all");
+    const shown = selectedMerchant==="all" ? pend : pend.filter(p=>String(p.merchantId||p.merchant_id||p.merchant||"")===selectedMerchant);
     return `
-    <div class="view-head"><h1>Product / Medicine Management</h1><p>New medicines submitted by merchants, waiting for admin approval before going live.</p></div>
+    <div class="view-head"><h1>Medicine Approval Centre</h1><p>Approve medicines merchant-wise, approve all pending medicines together, or review and approve one medicine at a time.</p></div>
     ${toolbarTabs("products", PRODUCT_TABS)}
+    <div class="stat-grid"><div class="stat-card"><div class="lbl">Pending medicines</div><div class="val">${pend.length}</div></div><div class="stat-card"><div class="lbl">Merchants waiting</div><div class="val">${merchants.length}</div></div><div class="stat-card"><div class="lbl">Shown in this view</div><div class="val">${shown.length}</div></div></div>
+    <div class="card"><div class="card-body"><div class="row-flex" style="gap:10px;flex-wrap:wrap;align-items:end"><div class="field" style="min-width:220px;flex:1"><label>Filter by merchant</label><select id="medicineApprovalMerchant"><option value="all">All merchants (${pend.length})</option>${merchants.map(m=>`<option value="${esc(m.id)}" ${selectedMerchant===m.id?"selected":""}>${esc(m.name)} (${pend.filter(p=>String(p.merchantId||p.merchant_id||p.merchant||"")===m.id).length})</option>`).join("")}</select></div><button class="btn primary" data-act="medicine-bulk-merchant" ${selectedMerchant==="all"||!shown.length?"disabled":""}>Approve this merchant (${shown.length})</button><button class="btn" data-act="medicine-bulk-all" ${!pend.length?"disabled":""}>Approve all pending (${pend.length})</button></div><div class="hint" style="margin-top:10px">Bulk approval keeps each medicine’s submitted selling price and existing return / exchange settings. Review the list first. For individual approval, use the Approve button on that medicine.</div></div></div>
     <div class="card"><div class="card-body pad0" id="tablewrap-products-pending">
       ${renderTable("products-pending",[
-        {key:"name",label:"Product",render:r=>medCell(r)},
-        {key:"merchant",label:"Merchant"},{key:"category",label:"Category"},{key:"price",label:"MRP / Price",render:r=>money(r.price)},
+        {key:"name",label:"Medicine",render:r=>medCell(r)},
+        {key:"merchant",label:"Merchant"},{key:"category",label:"Category"},{key:"price",label:"Submitted price",render:r=>money(r.price)},
         {key:"rx",label:"Rx",render:r=>r.rx?badge("Required","gold"):badge("OTC","gray")},
-        {key:"_actions",label:"",sortable:false,render:r=>`<div class="actions-cell">
-            <button class="btn sm primary" data-act="product-approve" data-id="${r.id}">Approve</button>
-            <button class="btn sm danger" data-act="product-reject" data-id="${r.id}">Reject</button>
-          </div>`},
-      ], pend, {emptyText:"No medicines waiting for approval."})}
+        {key:"_actions",label:"Individual action",sortable:false,render:r=>`<div class="actions-cell"><button class="btn sm primary" data-act="product-approve" data-id="${r.id}">Review & approve</button><button class="btn sm danger" data-act="product-reject" data-id="${r.id}">Reject</button></div>`},
+      ], shown, {emptyText:"No medicines waiting for approval."})}
     </div></div>`;
   }
   let rows = DATA.products;
@@ -3685,6 +3686,28 @@ async function updateMedicine(id, fields){
   return { error, partial:false };
 }
 function applyReturnToLocal(p, f){ p.returnable = f.is_returnable; p.returnDays = f.return_window_days; p.exchangeable = f.is_exchangeable; p.exchangeDays = f.exchange_window_days; }
+async function bulkApproveMedicines(rows, label){
+  const pending = rows.filter(p=>p.approval==="pending");
+  if(!pending.length){toast("No pending medicines to approve","info");return;}
+  if(!window.confirm(`Approve ${pending.length} pending medicine(s) ${label}? Each medicine keeps its current submitted selling price and existing return / exchange settings.`)) return;
+  let ok=0, failed=[];
+  for(const p of pending){
+    const {error}=await updateMedicine(p.id,{selling_price:Number(p.price),unit_price:Number(p.price),status:"Approved",admin_approved:true,is_visible:true});
+    if(error){failed.push(`${p.name}: ${error.message}`);continue;}
+    p.approval="approved";p.visible=true;ok++;
+  }
+  await logAdminAction(`Bulk approved ${ok} medicines ${label}`);
+  render();
+  if(failed.length) toast(`${ok} approved; ${failed.length} failed. ${failed.slice(0,2).join(" | ")}`,"danger");
+  else toast(`${ok} medicines approved and made live`);
+}
+Actions["medicine-bulk-merchant"] = ()=>{
+  const selected=String($("#medicineApprovalMerchant")?.value||"all");
+  if(selected==="all"){toast("Select one merchant first","danger");return;}
+  const rows=DATA.products.filter(p=>p.approval==="pending"&&String(p.merchantId||p.merchant_id||p.merchant||"")===selected);
+  bulkApproveMedicines(rows,"for the selected merchant");
+};
+Actions["medicine-bulk-all"] = ()=>bulkApproveMedicines(DATA.products.filter(p=>p.approval==="pending"),"across all merchants");
 Actions["product-approve"] = (el)=>{ const p = DATA.products.find(x=>x.id===Number(el.dataset.id)); if(!p) return;
   openModal(`Approve — ${p.name}`, `<div class="hint">Set the final customer Selling Price. After approval, the merchant cannot change this price. Also decide the return / exchange rule before the product goes live.</div>
     <div class="field"><label>Final Selling Price (₹)</label><input id="apPrice" type="number" min="0.01" step="0.01" value="${Number(p.price||0)}" required></div>${returnFields(p)}`,
