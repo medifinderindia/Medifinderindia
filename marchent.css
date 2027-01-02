@@ -1400,3 +1400,23 @@ html[data-theme="dark"] .alert-card-warn{
 .inv-horizontal-dock::-webkit-scrollbar-track{background:#e4e4e4;border-radius:10px}
 .inv-horizontal-dock::-webkit-scrollbar-thumb{background:#777;border:3px solid #e4e4e4;border-radius:10px}
 .inv-horizontal-dock::-webkit-scrollbar-thumb:hover{background:#555}
+
+
+/* Return focus to the product just submitted from the product wizard. */
+.page-outlet [data-inv-product].inv-return-highlight{
+  outline:3px solid var(--red-500,#e10600);
+  outline-offset:-3px;
+  background:rgba(225,6,0,.055);
+  transition:background .2s ease,outline-color .2s ease;
+}
+@media (prefers-reduced-motion:reduce){
+  .page-outlet [data-inv-product].inv-return-highlight{transition:none}
+}
+/* Keep the inventory horizontal scrollbar dock visible and usable after SPA re-renders. */
+.inv-horizontal-dock{
+  display:block;
+  min-height:19px;
+  touch-action:pan-x;
+  -webkit-overflow-scrolling:touch;
+}
+.inv-horizontal-dock[hidden]{display:none!important}
