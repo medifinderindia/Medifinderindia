@@ -2431,7 +2431,10 @@ console.log("marchent.js v15 loaded");
       setActiveNav(route, param);
       document.body.classList.toggle('wizard-mode', route === 'add-product');
       if (!outlet) throw new Error('Dashboard container #pageOutlet is missing from marchent.html.');
-      if (!silent) outlet.innerHTML = loadingHtml(route);
+      // Returning from product submission should not flash the inventory skeleton.
+      // Keep the confirmation screen in place until the fresh inventory data is ready.
+      const returningToInventory = route === 'inventory' && !!param;
+      if (!silent && !returningToInventory) outlet.innerHTML = loadingHtml(route);
       const scrollY = window.scrollY;
       if (!state.merchant) {
         state.merchant = await DB.getMerchant();
@@ -2442,7 +2445,8 @@ console.log("marchent.js v15 loaded");
       if (seq !== renderSeq) return;
       outlet.innerHTML = html;
       if (AFTER[route]) AFTER[route](param);
-      window.scrollTo(0, silent ? scrollY : 0);
+      // AFTER.inventory owns the scroll position when focusing the just-submitted product.
+      if (!returningToInventory) window.scrollTo(0, silent ? scrollY : 0);
     } catch (err) {
       if (seq !== renderSeq) return;
       if (err && err.code === 'AUTH_REQUIRED') { goHome(); return; }
