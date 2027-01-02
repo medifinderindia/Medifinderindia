@@ -1432,6 +1432,6 @@ html[data-theme="dark"] .alert-card-warn{
 /* Product image URL field: one address box directly beneath every image slot. */
 .img-item{display:flex;flex-direction:column;gap:6px;min-width:0;}
 .img-item .img-slot{width:100%;box-sizing:border-box;}
-.img-url-input{width:100%;min-width:0;height:38px;border:1px solid var(--ink-200);border-radius:var(--radius-s);background:var(--white);color:var(--ink-900);padding:8px 9px;font:500 11.5px/1.3 inherit;box-sizing:border-box;}
+.img-url-input{width:100%;min-width:0;height:38px;border:1px solid var(--ink-200);border-radius:var(--radius-s);background:var(--white);color:var(--ink-900);padding:8px 9px;font-family:inherit;font-size:11.5px;font-weight:500;line-height:1.3;box-sizing:border-box;}
 .img-url-input:focus{outline:2px solid var(--red-500);outline-offset:1px;border-color:var(--red-500);}
 .img-url-hint{font-size:10.5px;line-height:1.35;color:var(--ink-500);}
